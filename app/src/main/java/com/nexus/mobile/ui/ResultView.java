@@ -22,12 +22,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import com.nexus.mobile.widget.Palette;
+
 /**
  * Affiche n'importe quel résultat, comme public/js/views/inspector/result.js : les images en
  * image, les listes d'objets en tableau, le reste en fiche. Une nouvelle commande s'affiche
  * donc sans rien changer ici ; ajouter ses champs à LABELS leur donne un libellé lisible.
  */
 public final class ResultView {
+
+    private static final float PICTURE_BOTTOM_DP = 12;
+    private static final float HEADING_TOP_DP = 14;
+    private static final float HEADING_BOTTOM_DP = 4;
+    private static final float NOTE_TOP_DP = 12;
+    private static final float FACT_PAD_DP = 2;
+    private static final float KEY_GAP_DP = 18;
 
     /** Le repère de l'image d'une capture dans la vue construite (pour l'ouvrir en grand). */
     static final String PICTURE = "picture";
@@ -79,15 +88,15 @@ public final class ResultView {
     public static Built build(Context c, Object result, boolean expired) {
         LinearLayout box = Ui.column(c);
         if (expired) {
-            box.addView(Ui.text(c, "This result was temporary (kept 5 minutes in the server's memory) and has been erased.", 15, Ui.BRUME));
+            box.addView(Ui.text(c, "This result was temporary (kept 5 minutes in the server's memory) and has been erased.", TextSize.BODY, Palette.BRUME));
             return new Built(box, null, null);
         }
         if (result == null) {
-            box.addView(Ui.text(c, "Done, no data returned.", 15, Ui.CRAIE));
+            box.addView(Ui.text(c, "Done, no data returned.", TextSize.BODY, Palette.CRAIE));
             return new Built(box, null, null);
         }
         if (!(result instanceof JSONObject)) {
-            box.addView(Ui.mono(c, String.valueOf(result), 13, Ui.CRAIE));
+            box.addView(Ui.mono(c, String.valueOf(result), TextSize.SMALL, Palette.CRAIE));
             return new Built(box, null, null);
         }
 
@@ -107,7 +116,7 @@ public final class ResultView {
                 picture.setAdjustViewBounds(true);
                 picture.setContentDescription("Screenshot of the PC's screen");
                 picture.setTag(PICTURE);
-                box.addView(picture, Ui.margins(Ui.fill(), c, 0, 12));
+                box.addView(picture, Ui.margins(Ui.fill(), c, 0, PICTURE_BOTTOM_DP));
             }
         }
 
@@ -127,15 +136,15 @@ public final class ResultView {
             box.addView(facts, Ui.fill());
         }
         for (String key : lists) {
-            TextView heading = Ui.text(c, label(key), 16, Ui.CRAIE);
+            TextView heading = Ui.text(c, label(key), TextSize.LEAD, Palette.CRAIE);
             heading.setTypeface(Ui.bold(c));
-            box.addView(heading, Ui.margins(Ui.fill(), c, 14, 4));
+            box.addView(heading, Ui.margins(Ui.fill(), c, HEADING_TOP_DP, HEADING_BOTTOM_DP));
             JSONArray rows = json.optJSONArray(key);
-            if (rows == null || rows.length() == 0) box.addView(Ui.text(c, "None", 15, Ui.BRUME));
+            if (rows == null || rows.length() == 0) box.addView(Ui.text(c, "None", TextSize.BODY, Palette.BRUME));
             else box.addView(table(c, rows));
         }
         if (json.optBoolean("simulated", false)) {
-            box.addView(Ui.text(c, "Simulator response: nothing was run on a real PC.", 14, Ui.BRUME), Ui.margins(Ui.fill(), c, 12, 0));
+            box.addView(Ui.text(c, "Simulator response: nothing was run on a real PC.", TextSize.NOTE, Palette.BRUME), Ui.margins(Ui.fill(), c, NOTE_TOP_DP, 0));
         }
         return new Built(box, image, mime);
     }
@@ -149,9 +158,9 @@ public final class ResultView {
 
     private static TableRow fact(Context c, String key, String value) {
         TableRow row = new TableRow(c);
-        TextView name = Ui.text(c, key, 15, Ui.BRUME);
-        name.setPadding(0, Ui.dp(c, 2), Ui.dp(c, 18), Ui.dp(c, 2));
-        TextView text = Ui.mono(c, value, 14, Ui.CRAIE);
+        TextView name = Ui.text(c, key, TextSize.BODY, Palette.BRUME);
+        name.setPadding(0, Ui.dp(c, FACT_PAD_DP), Ui.dp(c, KEY_GAP_DP), Ui.dp(c, FACT_PAD_DP));
+        TextView text = Ui.mono(c, value, TextSize.NOTE, Palette.CRAIE);
         text.setPadding(0, Ui.dp(c, 2), 0, Ui.dp(c, 2));
         text.setTextIsSelectable(true);
         row.addView(name);
@@ -167,12 +176,12 @@ public final class ResultView {
         }
         TableLayout table = new TableLayout(c);
         TableRow head = new TableRow(c);
-        for (String key : keys) head.addView(cell(c, label(key), Ui.BRUME, false));
+        for (String key : keys) head.addView(cell(c, label(key), Palette.BRUME, false));
         table.addView(head);
         for (int i = 0; i < rows.length(); i++) {
             JSONObject item = rows.optJSONObject(i);
             TableRow line = new TableRow(c);
-            for (String key : keys) line.addView(cell(c, scalar(item.has(key) ? item.opt(key) : null), Ui.CRAIE, true));
+            for (String key : keys) line.addView(cell(c, scalar(item.has(key) ? item.opt(key) : null), Palette.CRAIE, true));
             table.addView(line);
         }
         HorizontalScrollView scroll = new HorizontalScrollView(c);
@@ -182,8 +191,8 @@ public final class ResultView {
     }
 
     private static TextView cell(Context c, String text, int color, boolean mono) {
-        TextView view = mono ? Ui.mono(c, text, 13, color) : Ui.text(c, text, 14, color);
-        view.setPadding(0, Ui.dp(c, 2), Ui.dp(c, 18), Ui.dp(c, 2));
+        TextView view = mono ? Ui.mono(c, text, TextSize.SMALL, color) : Ui.text(c, text, TextSize.NOTE, color);
+        view.setPadding(0, Ui.dp(c, FACT_PAD_DP), Ui.dp(c, KEY_GAP_DP), Ui.dp(c, FACT_PAD_DP));
         return view;
     }
 }

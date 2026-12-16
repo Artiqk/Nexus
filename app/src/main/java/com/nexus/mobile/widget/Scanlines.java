@@ -18,7 +18,7 @@ public class Scanlines extends Drawable {
 
     public Scanlines(int gap) {
         this.gap = Math.max(2, gap);
-        paint.setColor(0x16000000);
+        paint.setColor(Palette.BALAYAGE);
     }
 
     @Override

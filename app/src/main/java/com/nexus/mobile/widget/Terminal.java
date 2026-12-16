@@ -20,12 +20,16 @@ import java.util.Queue;
  */
 public class Terminal extends LinearLayout {
 
-    public static final int CRAIE = 0xFFF1F3F4;
-    public static final int BRUME = 0xFFA3ACB2;
-    public static final int ALERTE_TEXTE = 0xFFFF7A70;
-
-    /** Millisecondes par caractère tapé. */
-    private static final int SPEED = 9;
+    // Tailles, en dp (et sp pour le texte)
+    private static final float PAD_DP = 14;
+    private static final float STEP_DP = 3;
+    private static final float CURSOR_WIDTH_DP = 8;
+    private static final float CURSOR_HEIGHT_DP = 15;
+    private static final float CURSOR_TOP_DP = 3;
+    private static final float TEXT_SP = 13;
+    private static final float LINE_SPACING = 1.15f;
+    /** Le curseur clignote franchement : allumé la moitié du temps, éteint l'autre. */
+    private static final float BLINK_HALF = 0.5f;
 
     private final Typeface mono;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -37,21 +41,21 @@ public class Terminal extends LinearLayout {
         super(context);
         this.mono = mono;
         setOrientation(VERTICAL);
-        int pad = Pixels.dp(context, 14);
+        int pad = Pixels.dp(context, PAD_DP);
         setPadding(pad, pad, pad, pad);
-        setBackground(new CoinDrawable(0xFF000000, Pixels.dp(context, 3)));
+        setBackground(new CoinDrawable(Palette.NOIR, Pixels.dp(context, STEP_DP)));
 
         cursor = new View(context);
-        cursor.setBackgroundColor(CRAIE);
-        LayoutParams params = new LayoutParams(Pixels.dp(context, 8), Pixels.dp(context, 15));
-        params.topMargin = Pixels.dp(context, 3);
+        cursor.setBackgroundColor(Palette.CRAIE);
+        LayoutParams params = new LayoutParams(Pixels.dp(context, CURSOR_WIDTH_DP), Pixels.dp(context, CURSOR_HEIGHT_DP));
+        params.topMargin = Pixels.dp(context, CURSOR_TOP_DP);
         addView(cursor, params);
         if (!Pixels.calm(context)) {
             Animation blink = new AlphaAnimation(1, 0);
-            blink.setDuration(600);
+            blink.setDuration(Timing.CURSOR_BLINK_MS);
             blink.setRepeatMode(Animation.REVERSE);
             blink.setRepeatCount(Animation.INFINITE);
-            blink.setInterpolator(input -> input < 0.5f ? 0f : 1f);
+            blink.setInterpolator(input -> input < BLINK_HALF ? 0f : 1f);
             cursor.startAnimation(blink);
         }
     }
@@ -59,9 +63,9 @@ public class Terminal extends LinearLayout {
     private TextView newLine(int color) {
         TextView line = new TextView(getContext());
         line.setTypeface(mono);
-        line.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        line.setTextSize(TypedValue.COMPLEX_UNIT_SP, TEXT_SP);
         line.setTextColor(color);
-        line.setLineSpacing(0, 1.15f);
+        line.setLineSpacing(0, LINE_SPACING);
         addView(line, getChildCount() - 1, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         return line;
     }
@@ -88,7 +92,7 @@ public class Terminal extends LinearLayout {
                 public void run() {
                     shown[0] = Math.min(text.length(), shown[0] + 2);
                     line.setText(text.substring(0, shown[0]));
-                    if (shown[0] < text.length()) handler.postDelayed(this, SPEED * 2);
+                    if (shown[0] < text.length()) handler.postDelayed(this, Timing.TYPE_MS);
                     else next();
                 }
             });

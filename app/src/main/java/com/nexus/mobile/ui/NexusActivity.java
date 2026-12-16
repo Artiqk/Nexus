@@ -12,16 +12,30 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 
 import com.nexus.mobile.data.ApiException;
+import com.nexus.mobile.data.Limits;
 import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.CoinDrawable;
+import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.Pixels;
 import com.nexus.mobile.widget.Scanlines;
+import com.nexus.mobile.widget.Timing;
 
 /**
  * Base de tous les écrans : bords à bords, lignes de balayage, messages courts, volet du
  * bas, et retour à l'appairage si le serveur ne reconnaît plus ce téléphone.
  */
 public abstract class NexusActivity extends Activity {
+
+    /** L'écart des lignes de balayage, par-dessus tout l'écran. */
+    private static final float SCANLINE_DP = 3;
+    private static final float TOAST_STEP_DP = 3;
+    private static final float TOAST_PAD_X_DP = 16;
+    private static final float TOAST_PAD_Y_DP = 10;
+    private static final float TOAST_BOTTOM_DP = 24;
+    private static final float TOAST_SIDE_DP = 20;
+
+    /** L'identifiant du PC, passé d'un écran à l'autre. */
+    public static final String EXTRA_AGENT = "agent_id";
 
     protected FrameLayout root;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -35,8 +49,8 @@ public abstract class NexusActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         root = new FrameLayout(this);
-        root.setBackgroundColor(Ui.NOIR);
-        root.setForeground(new Scanlines(Pixels.dp(this, 3)));
+        root.setBackgroundColor(Palette.NOIR);
+        root.setForeground(new Scanlines(Pixels.dp(this, SCANLINE_DP)));
         // Android 15 dessine sous les barres système : on garde leur place.
         root.setOnApplyWindowInsetsListener((view, insets) -> {
             view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
@@ -59,8 +73,13 @@ public abstract class NexusActivity extends Activity {
 
     /** La capture en plein écran (zoom, enregistrer), par-dessus tout le reste. */
     void showImage(android.graphics.Bitmap image, String mime) {
+        showImage(image, mime, "Screenshot", true);
+    }
+
+    /** Une image en plein écran ; savable ajoute le bouton Save. */
+    void showImage(android.graphics.Bitmap image, String mime, String title, boolean savable) {
         if (viewer == null) viewer = new Viewer(this, root);
-        viewer.show(image, mime);
+        viewer.show(image, mime, title, savable);
     }
 
     public boolean imageOpen() {
@@ -101,8 +120,8 @@ public abstract class NexusActivity extends Activity {
         filePicked = null;
         if (result != RESULT_OK || data == null || data.getData() == null) return;
         Upload.Picked file = Upload.describe(getContentResolver(), data.getData());
-        if (file.size > Upload.MAX_BYTES) {
-            toast(file.name + " is " + Format.bytes(file.size) + ". Files are limited to 25 MB.");
+        if (file.size > Limits.FILE_BYTES) {
+            toast(file.name + " is " + Format.bytes(file.size) + ". Files are limited to " + Format.limit(Limits.FILE_BYTES) + ".");
             return;
         }
         then.picked(file);
@@ -124,20 +143,20 @@ public abstract class NexusActivity extends Activity {
     /** Un message court, inversé, en bas de l'écran. */
     public void toast(String message) {
         if (toast == null) {
-            toast = Ui.text(this, "", 15, Ui.NOIR);
-            toast.setBackground(new CoinDrawable(Ui.CRAIE, Ui.dp(this, 3)));
-            toast.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 10));
+            toast = Ui.text(this, "", TextSize.BODY, Palette.NOIR);
+            toast.setBackground(new CoinDrawable(Palette.CRAIE, Ui.dp(this, TOAST_STEP_DP)));
+            toast.setPadding(Ui.dp(this, TOAST_PAD_X_DP), Ui.dp(this, TOAST_PAD_Y_DP), Ui.dp(this, TOAST_PAD_X_DP), Ui.dp(this, TOAST_PAD_Y_DP));
             FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-            params.bottomMargin = Ui.dp(this, 24);
-            params.leftMargin = Ui.dp(this, 20);
-            params.rightMargin = Ui.dp(this, 20);
+            params.bottomMargin = Ui.dp(this, TOAST_BOTTOM_DP);
+            params.leftMargin = Ui.dp(this, TOAST_SIDE_DP);
+            params.rightMargin = Ui.dp(this, TOAST_SIDE_DP);
             root.addView(toast, params);
         }
         toast.bringToFront();
         toast.setText(message);
         toast.setVisibility(View.VISIBLE);
         handler.removeCallbacksAndMessages(null);
-        handler.postDelayed(() -> toast.setVisibility(View.GONE), 3200);
+        handler.postDelayed(() -> toast.setVisibility(View.GONE), Timing.TOAST_MS);
     }
 
     /**

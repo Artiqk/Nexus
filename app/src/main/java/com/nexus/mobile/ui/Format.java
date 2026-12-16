@@ -1,5 +1,7 @@
 package com.nexus.mobile.ui;
 
+import com.nexus.mobile.data.Limits;
+
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
@@ -8,28 +10,41 @@ import java.util.Locale;
 /** Dates, durées et nombres, dans la même forme que le tableau de bord. */
 public final class Format {
 
+    /** Les unités de temps, pour passer des millisecondes aux secondes, minutes, heures, jours. */
+    public static final long SECOND_MS = 1000;
+    public static final long MINUTE_S = 60;
+    public static final long HOUR_S = 60 * MINUTE_S;
+    public static final long DAY_S = 24 * HOUR_S;
+    /** En deçà, une action vient de se faire : « just now ». */
+    private static final long JUST_NOW_MS = 5 * SECOND_MS;
+
     private Format() {
     }
 
     /** « 42s », « 3 min », « 2h 05m », « 4d » */
     public static String span(long ms) {
-        long s = Math.max(0, ms / 1000);
-        if (s < 60) return s + "s";
-        if (s < 3600) return (s / 60) + " min";
-        if (s < 86400) return (s / 3600) + "h " + String.format(Locale.ROOT, "%02d", (s / 60) % 60) + "m";
-        return (s / 86400) + "d";
+        long s = Math.max(0, ms / SECOND_MS);
+        if (s < MINUTE_S) return s + "s";
+        if (s < HOUR_S) return (s / MINUTE_S) + " min";
+        if (s < DAY_S) return (s / HOUR_S) + "h " + String.format(Locale.ROOT, "%02d", (s / MINUTE_S) % MINUTE_S) + "m";
+        return (s / DAY_S) + "d";
     }
 
     /** « 3 min ago ». L'horloge du téléphone peut différer un peu de celle du serveur. */
     public static String ago(long at) {
         if (at <= 0) return "never";
         long elapsed = System.currentTimeMillis() - at;
-        return elapsed < 5000 ? "just now" : span(elapsed) + " ago";
+        return elapsed < JUST_NOW_MS ? "just now" : span(elapsed) + " ago";
     }
 
     /** « 143 ms », « 1.5 s » */
     public static String duration(long ms) {
-        return ms < 1000 ? ms + " ms" : String.format(Locale.ROOT, "%.1f s", ms / 1000f);
+        return ms < SECOND_MS ? ms + " ms" : tenths(ms);
+    }
+
+    /** « 0.5 s », « 12.3 s » : au dixième de seconde. */
+    public static String tenths(long ms) {
+        return String.format(Locale.ROOT, "%.1f s", ms / (float) SECOND_MS);
     }
 
     /** « 05:33:12 » aujourd'hui, « 14/12 05:33 » avant. */
@@ -45,16 +60,35 @@ public final class Format {
         return ms < 1 ? "< 1" : String.valueOf(ms);
     }
 
-    /** « 1 agent », « 3 agents » */
     /** « 2.4 MB », « 380 KB », « 12 B » ; « ? » si inconnue. */
     public static String bytes(long n) {
         if (n < 0) return "?";
-        if (n >= 1024 * 1024) return String.format(java.util.Locale.ROOT, "%.1f MB", n / (1024f * 1024f));
-        if (n >= 1024) return Math.round(n / 1024f) + " KB";
+        if (n >= Limits.GB) return String.format(Locale.ROOT, "%.1f GB", n / (float) Limits.GB);
+        if (n >= Limits.MB) return String.format(Locale.ROOT, "%.1f MB", n / (float) Limits.MB);
+        if (n >= Limits.KB) return Math.round(n / (float) Limits.KB) + " KB";
         return n + " B";
     }
 
+    /** Une limite ronde : « 25 MB ». */
+    public static String limit(long bytes) {
+        return bytes / Limits.MB + " MB";
+    }
+
+    /** « 1 agent », « 3 agents », « 0 agents » */
     public static String plural(int n, String one) {
-        return n + " " + one + (n > 1 ? "s" : "");
+        return n + " " + one + (n == 1 ? "" : "s");
+    }
+
+    /** « 1.9 / 3.0 MB », dans l'unité du total. */
+    public static String progress(long done, long total) {
+        if (total >= Limits.MB) return String.format(Locale.ROOT, "%.1f / %.1f MB", done / (float) Limits.MB, total / (float) Limits.MB);
+        if (total >= Limits.KB) return String.format(Locale.ROOT, "%d / %d KB", Math.round(done / (float) Limits.KB), Math.round(total / (float) Limits.KB));
+        return done + " / " + Math.max(0, total) + " B";
+    }
+
+    /** « 12 Dec 2026 · 18:42 » ; « ? » si inconnue. */
+    public static String date(long at) {
+        if (at <= 0) return "?";
+        return new SimpleDateFormat("dd MMM yyyy · HH:mm", Locale.ENGLISH).format(new Date(at));
     }
 }

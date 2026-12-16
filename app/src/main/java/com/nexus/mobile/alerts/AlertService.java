@@ -19,12 +19,15 @@ import com.nexus.mobile.data.ApiException;
 import com.nexus.mobile.data.Prefs;
 import com.nexus.mobile.data.TokenStore;
 import com.nexus.mobile.ui.BootActivity;
+import com.nexus.mobile.widget.Palette;
+import com.nexus.mobile.widget.Timing;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.text.DateFormat;
 import java.util.Date;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Écoute les alertes du serveur (GET /api/v1/alerts, requête longue) et les affiche en
@@ -42,13 +45,15 @@ public class AlertService extends Service {
     private static final String CHANNEL_INTRUSION = "intrusion";
     private static final int WATCH_ID = 1;
     private static final int WAIT_SECONDS = 25;
-    private static final int READ_TIMEOUT = (WAIT_SECONDS + 10) * 1000;
-    private static final long FIRST_RETRY = 5_000;
-    private static final long MAX_RETRY = 60_000;
+    /** Le serveur garde la requête ouverte WAIT_SECONDS secondes ; on lui laisse une marge. */
+    private static final int READ_MARGIN_SECONDS = 10;
+    private static final int READ_TIMEOUT = (int) TimeUnit.SECONDS.toMillis(WAIT_SECONDS + READ_MARGIN_SECONDS);
+    /** Les identifiants d'alertes commencent après ceux réservés (WATCH_ID…). */
+    private static final int FIRST_ALERT_ID = 100;
 
     private volatile boolean running;
     private Thread worker;
-    private int nextId = 100;
+    private int nextId = FIRST_ALERT_ID;
 
     /** Démarre l'écoute si elle est activée dans les réglages et que le téléphone est appairé. */
     public static void sync(Context context) {
@@ -78,7 +83,7 @@ public class AlertService extends Service {
                 .setContentText("Alerts for your paired PCs")
                 .setOngoing(true)
                 .build();
-        if (Build.VERSION.SDK_INT >= 34) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(WATCH_ID, watch, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         } else {
             startForeground(WATCH_ID, watch);
@@ -104,7 +109,7 @@ public class AlertService extends Service {
     }
 
     private void listen() {
-        long retry = FIRST_RETRY;
+        long retry = Timing.ALERTS_FIRST_RETRY_MS;
         while (running) {
             TokenStore.Pairing pairing = TokenStore.load(this);
             if (pairing == null || !Prefs.alerts(this)) break;
@@ -120,7 +125,7 @@ public class AlertService extends Service {
                 JSONArray alerts = body.optJSONArray("alerts");
                 for (int i = 0; alerts != null && i < alerts.length(); i++) show(alerts.optJSONObject(i));
                 Prefs.setAlertCursor(this, body.optLong("cursor", cursor));
-                retry = FIRST_RETRY;
+                retry = Timing.ALERTS_FIRST_RETRY_MS;
             } catch (ApiException e) {
                 if (e.isUnauthorized()) break; // révoqué : inutile d'insister
                 if ("INVALID_PARAMETER".equals(e.code)) Prefs.setAlertCursor(this, -1);
@@ -129,7 +134,7 @@ public class AlertService extends Service {
                 } catch (InterruptedException interrupted) {
                     break;
                 }
-                retry = Math.min(retry * 2, MAX_RETRY);
+                retry = Math.min(retry * 2, Timing.ALERTS_MAX_RETRY_MS);
             }
         }
         running = false;
@@ -178,13 +183,13 @@ public class AlertService extends Service {
                 .setAutoCancel(true)
                 .setWhen(alert.optLong("at", System.currentTimeMillis()))
                 .setShowWhen(true);
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
         NotificationManager manager = getSystemService(NotificationManager.class);
         if (manager != null) manager.notify(nextId++, note.build());
     }
 
     private Notification.Builder builder(String channel) {
-        return new Notification.Builder(this, channel).setColor(0xFFFF0000);
+        return new Notification.Builder(this, channel).setColor(Palette.ALERTE);
     }
 
     private void channels() {

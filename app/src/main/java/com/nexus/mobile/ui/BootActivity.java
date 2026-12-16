@@ -14,6 +14,8 @@ import com.nexus.mobile.data.Catalogue;
 import com.nexus.mobile.data.Prefs;
 import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.GlitchTextView;
+import com.nexus.mobile.widget.Palette;
+import com.nexus.mobile.widget.Timing;
 import com.nexus.mobile.widget.Terminal;
 
 import org.json.JSONObject;
@@ -26,6 +28,13 @@ import java.util.List;
  */
 public class BootActivity extends NexusActivity {
 
+    private static final float PAD_DP = 24;
+    private static final float BRAND_SP = 88;
+    private static final float TAGLINE_TOP_DP = 2;
+    private static final float TAGLINE_BOTTOM_DP = 24;
+    private static final float BUTTON_GAP_DP = 20;
+    private static final float ACTIONS_TOP_DP = 20;
+
     private Terminal terminal;
     private LinearLayout actions;
 
@@ -37,18 +46,18 @@ public class BootActivity extends NexusActivity {
         scroll.setFillViewport(true);
         LinearLayout page = Ui.column(this);
         page.setGravity(Gravity.CENTER_VERTICAL);
-        int pad = Ui.dp(this, 24);
+        int pad = Ui.dp(this, PAD_DP);
         page.setPadding(pad, pad, pad, pad);
         scroll.addView(page);
 
         GlitchTextView brand = new GlitchTextView(this);
         brand.setText(Ui.BRAND);
         brand.setTypeface(Ui.pixel(this));
-        brand.setTextSize(88);
-        brand.setTextColor(Ui.CRAIE);
+        brand.setTextSize(BRAND_SP);
+        brand.setTextColor(Palette.CRAIE);
         brand.setIncludeFontPadding(false);
         page.addView(brand, Ui.wrap());
-        page.addView(Ui.mono(this, "remote control uplink // mobile", 13, Ui.BRUME), Ui.margins(Ui.fill(), this, 2, 24));
+        page.addView(Ui.mono(this, "remote control uplink // mobile", TextSize.SMALL, Palette.BRUME), Ui.margins(Ui.fill(), this, TAGLINE_TOP_DP, TAGLINE_BOTTOM_DP));
 
         terminal = new Terminal(this, Ui.mono(this));
         page.addView(terminal, Ui.fill());
@@ -64,18 +73,18 @@ public class BootActivity extends NexusActivity {
         change.setOnClickListener(v -> toPairing());
         actions.addView(retry, Ui.wrap());
         LinearLayout.LayoutParams params = Ui.wrap();
-        params.leftMargin = Ui.dp(this, 20);
+        params.leftMargin = Ui.dp(this, BUTTON_GAP_DP);
         actions.addView(change, params);
-        page.addView(actions, Ui.margins(Ui.fill(), this, 20, 0));
+        page.addView(actions, Ui.margins(Ui.fill(), this, ACTIONS_TOP_DP, 0));
 
         setPage(scroll);
         brand.post(brand::glitch);
 
-        terminal.type(Ui.BRAND + " MOBILE " + versionName(), Ui.CRAIE);
+        terminal.type(Ui.BRAND + " MOBILE " + versionName(), Palette.CRAIE);
         if (Session.open(this)) com.nexus.mobile.alerts.AlertService.sync(this);
         if (!Session.open(this)) {
-            terminal.type("> no pairing found on this phone", Ui.BRUME);
-            terminal.pause(450);
+            terminal.type("> no pairing found on this phone", Palette.BRUME);
+            terminal.pause(Timing.BOOT_NO_PAIRING_PAUSE_MS);
             terminal.then(this::toPairing);
             return;
         }
@@ -92,13 +101,13 @@ public class BootActivity extends NexusActivity {
 
     private void connect() {
         final String server = Session.pairing().server;
-        terminal.type("> uplink " + server, Ui.BRUME);
-        if (Api.isExposed(server)) terminal.type("! unencrypted connection over the internet: use https://", Ui.ALERTE_TEXTE);
+        terminal.type("> uplink " + server, Palette.BRUME);
+        if (Api.isExposed(server)) terminal.type("! unencrypted connection over the internet: use https://", Palette.ALERTE_TEXTE);
 
         Session.api().get(this, "/api/v1/me", new Api.Callback() {
             @Override
             public void done(JSONObject me) {
-                terminal.type("> identity ..... " + me.optString("name") + " [" + me.optString("device_id") + "]", Ui.CRAIE);
+                terminal.type("> identity ..... " + me.optString("name") + " [" + me.optString("device_id") + "]", Palette.CRAIE);
                 loadCatalogue();
             }
 
@@ -115,7 +124,7 @@ public class BootActivity extends NexusActivity {
             public void done(JSONObject body) {
                 Catalogue catalogue = new Catalogue(body);
                 Session.setCatalogue(catalogue);
-                terminal.type("> catalogue .... " + catalogue.commands.size() + " commands", Ui.CRAIE);
+                terminal.type("> catalogue .... " + catalogue.commands.size() + " commands", Palette.CRAIE);
                 loadAgents();
             }
 
@@ -134,9 +143,9 @@ public class BootActivity extends NexusActivity {
                 Session.setAgents(agents);
                 int online = 0;
                 for (Agent agent : agents) if (agent.isOnline()) online++;
-                terminal.type("> agents ....... " + online + "/" + agents.size() + " online", Ui.CRAIE);
-                terminal.type("> link established", Ui.CRAIE);
-                terminal.pause(380);
+                terminal.type("> agents ....... " + online + "/" + agents.size() + " online", Palette.CRAIE);
+                terminal.type("> link established", Palette.CRAIE);
+                terminal.pause(Timing.BOOT_DONE_PAUSE_MS);
                 terminal.then(() -> {
                     startActivity(new Intent(BootActivity.this, HomeActivity.class));
                     overridePendingTransition(0, 0);
@@ -153,7 +162,7 @@ public class BootActivity extends NexusActivity {
 
     private void fail(ApiException error) {
         if (handleRevoked(error)) return;
-        terminal.type("! " + error.code + ": " + error.getMessage(), Ui.ALERTE_TEXTE);
+        terminal.type("! " + error.code + ": " + error.getMessage(), Palette.ALERTE_TEXTE);
         terminal.then(() -> actions.setVisibility(LinearLayout.VISIBLE));
     }
 

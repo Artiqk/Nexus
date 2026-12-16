@@ -19,22 +19,29 @@ import java.util.Random;
  */
 public class BigIconView extends View {
 
+    /** Part de la largeur, puis de la hauteur, que l'icône peut occuper. */
+    private static final float DEFAULT_FILL = 0.62f;
+    private static final float HEIGHT_FILL = 0.92f;
+    // Le glitch : des bandes d'une à quatre lignes, une sur trois décalée de deux pixels au plus
+    private static final int MAX_BAND_ROWS = 4;
+    private static final int SHIFT_ONE_IN = 3;
+    private static final int MAX_SHIFT = 2;
+
     public static final int WHITE = 0;
     public static final int BLACK = 1;
     public static final int RED = 2;
 
-    private static final long GLITCH = 220;
 
     private final Paint paint = new Paint();
     private final Rect source = new Rect();
     private final Rect target = new Rect();
     private final Random random = new Random();
-    private final PorterDuffColorFilter red = new PorterDuffColorFilter(0xFFFF0000, PorterDuff.Mode.SRC_IN);
+    private final PorterDuffColorFilter red = new PorterDuffColorFilter(Palette.ALERTE, PorterDuff.Mode.SRC_IN);
     private Bitmap bitmap;
     private int tone = WHITE;
     private long glitchUntil;
     /** Part de la largeur que l'icône peut occuper. */
-    private float fill = 0.62f;
+    private float fill = DEFAULT_FILL;
 
     public BigIconView(Context context) {
         super(context);
@@ -61,13 +68,13 @@ public class BigIconView extends View {
 
     public void glitch() {
         if (Pixels.calm(getContext())) return;
-        glitchUntil = SystemClock.uptimeMillis() + GLITCH;
+        glitchUntil = SystemClock.uptimeMillis() + Timing.ICON_GLITCH_MS;
         postInvalidateOnAnimation();
     }
 
     /** La taille d'un pixel de l'icône, en pixels écran. */
     public int scale() {
-        int room = (int) Math.min(getWidth() * fill, getHeight() * 0.92f);
+        int room = (int) Math.min(getWidth() * fill, getHeight() * HEIGHT_FILL);
         return Math.max(1, room / Pixels.GRID);
     }
 
@@ -87,9 +94,9 @@ public class BigIconView extends View {
         // Bandes horizontales d'une à quatre lignes de pixels, décalées d'un ou deux pixels d'icône
         int row = 0;
         while (row < Pixels.GRID) {
-            int height = 1 + random.nextInt(4);
+            int height = 1 + random.nextInt(MAX_BAND_ROWS);
             int end = Math.min(Pixels.GRID, row + height);
-            int shift = random.nextInt(3) == 0 ? (random.nextInt(5) - 2) * s : 0;
+            int shift = random.nextInt(SHIFT_ONE_IN) == 0 ? (random.nextInt(2 * MAX_SHIFT + 1) - MAX_SHIFT) * s : 0;
             source.set(0, row, Pixels.GRID, end);
             target.set(left + shift, top + row * s, left + shift + size, top + end * s);
             canvas.drawBitmap(bitmap, source, target, paint);

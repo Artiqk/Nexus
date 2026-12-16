@@ -13,10 +13,30 @@ import android.view.View;
  */
 public class LiveMeter extends View {
 
+    // Tailles, en dp
+    private static final float TITLE_DP = 24;
+    private static final float BIG_DP = 32;
+    private static final float SMALL_DP = 11;
+    private static final float HEIGHT_DP = 62;
+    private static final float BAR_TOP_DP = 44;
+    private static final float BAR_DP = 12;
+    /** La ligne du nom et de la valeur, au-dessus de la barre. */
+    private static final float BASELINE_ABOVE_BAR_DP = 10;
+    private static final float DETAIL_X_DP = 66;
+    private static final float VALUE_GAP_DP = 12;
+    private static final float HISTORY_WIDTH_DP = 104;
+    private static final float DETAIL_GAP_DP = 10;
+    private static final float HISTORY_HEIGHT_DP = 16;
+    /** Une mesure inconnue : une barre minuscule ; connue : au moins un peu plus. */
+    private static final float UNKNOWN_DP = 1;
+    private static final float MIN_BAR_DP = 2;
+    private static final float HISTORY_GAP_DP = 1.5f;
+    private static final float GAP_DP = 2;
+    /** Évite qu'un arrondi remplisse un segment de trop. */
+    private static final float ROUNDING = 0.0001f;
+
     private static final int HISTORY = 20;
     private static final int SEGMENTS = 24;
-    private static final int CRAIE = 0xFFF1F3F4;
-    private static final int BRUME = 0xFFA3ACB2;
 
     private final String name;
     private final float[] history = new float[HISTORY];
@@ -33,15 +53,15 @@ public class LiveMeter extends View {
         super(context);
         this.name = name;
         title.setTypeface(pixel);
-        title.setColor(CRAIE);
-        title.setTextSize(Pixels.dp(context, 24));
+        title.setColor(Palette.CRAIE);
+        title.setTextSize(Pixels.dp(context, TITLE_DP));
         big.setTypeface(pixel);
-        big.setColor(CRAIE);
-        big.setTextSize(Pixels.dp(context, 32));
+        big.setColor(Palette.CRAIE);
+        big.setTextSize(Pixels.dp(context, BIG_DP));
         big.setTextAlign(Paint.Align.RIGHT);
         small.setTypeface(mono);
-        small.setColor(BRUME);
-        small.setTextSize(Pixels.dp(context, 11));
+        small.setColor(Palette.BRUME);
+        small.setTextSize(Pixels.dp(context, SMALL_DP));
         setContentDescription(name);
     }
 
@@ -63,44 +83,44 @@ public class LiveMeter extends View {
 
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
-        setMeasuredDimension(MeasureSpec.getSize(widthSpec), Pixels.dp(getContext(), 62));
+        setMeasuredDimension(MeasureSpec.getSize(widthSpec), Pixels.dp(getContext(), HEIGHT_DP));
     }
 
     @Override
     protected void onDraw(Canvas canvas) {
         float w = getWidth();
-        float barTop = Pixels.dp(getContext(), 44);
-        float barH = Pixels.dp(getContext(), 12);
-        float base = barTop - Pixels.dp(getContext(), 10);
+        float barTop = Pixels.dp(getContext(), BAR_TOP_DP);
+        float barH = Pixels.dp(getContext(), BAR_DP);
+        float base = barTop - Pixels.dp(getContext(), BASELINE_ABOVE_BAR_DP);
 
         canvas.drawText(name, 0, base, title);
-        float detailX = Pixels.dp(getContext(), 66);
+        float detailX = Pixels.dp(getContext(), DETAIL_X_DP);
         canvas.drawText(detail, detailX, base, small);
         canvas.drawText(value, w, base, big);
 
         // Historique : 20 petites barres entre le détail et la valeur
-        float valueLeft = w - big.measureText(value) - Pixels.dp(getContext(), 12);
-        float histW = Pixels.dp(getContext(), 104);
+        float valueLeft = w - big.measureText(value) - Pixels.dp(getContext(), VALUE_GAP_DP);
+        float histW = Pixels.dp(getContext(), HISTORY_WIDTH_DP);
         float histLeft = valueLeft - histW;
-        float detailRight = detailX + small.measureText(detail) + Pixels.dp(getContext(), 10);
+        float detailRight = detailX + small.measureText(detail) + Pixels.dp(getContext(), DETAIL_GAP_DP);
         if (histLeft > detailRight) {
             float step = histW / HISTORY;
-            float maxH = Pixels.dp(getContext(), 16);
+            float maxH = Pixels.dp(getContext(), HISTORY_HEIGHT_DP);
             for (int i = HISTORY - samples; i < HISTORY; i++) {
                 float v = history[i];
-                float h = v < 0 ? Pixels.dp(getContext(), 1) : Math.max(Pixels.dp(getContext(), 2), v * maxH);
-                block.setColor(i == HISTORY - 1 ? CRAIE : BRUME);
+                float h = v < 0 ? Pixels.dp(getContext(), UNKNOWN_DP) : Math.max(Pixels.dp(getContext(), MIN_BAR_DP), v * maxH);
+                block.setColor(i == HISTORY - 1 ? Palette.CRAIE : Palette.BRUME);
                 float x = histLeft + i * step;
-                canvas.drawRect(x, base - h, x + step - Pixels.dp(getContext(), 1.5f), base, block);
+                canvas.drawRect(x, base - h, x + step - Pixels.dp(getContext(), HISTORY_GAP_DP), base, block);
             }
         }
 
         // La barre en segments
-        float gap = Pixels.dp(getContext(), 2);
+        float gap = Pixels.dp(getContext(), GAP_DP);
         float segW = (w - gap * (SEGMENTS - 1)) / SEGMENTS;
-        int filled = level < 0 ? 0 : (int) Math.ceil(Math.min(1, level) * SEGMENTS - 0.0001f);
+        int filled = level < 0 ? 0 : (int) Math.ceil(Math.min(1, level) * SEGMENTS - ROUNDING);
         for (int i = 0; i < SEGMENTS; i++) {
-            block.setColor(i < filled ? CRAIE : Hex.ACIER);
+            block.setColor(i < filled ? Palette.CRAIE : Palette.ACIER);
             float x = i * (segW + gap);
             canvas.drawRect(x, barTop, x + segW, barTop + barH, block);
         }

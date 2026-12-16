@@ -3,9 +3,11 @@ package com.nexus.mobile.ui;
 import android.view.View;
 
 import com.nexus.mobile.data.Agent;
+import com.nexus.mobile.data.CommandIds;
 import com.nexus.mobile.data.Prefs;
 import com.nexus.mobile.data.Runner;
 import com.nexus.mobile.widget.ScreenPicker;
+import com.nexus.mobile.widget.Timing;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -17,12 +19,9 @@ import org.json.JSONObject;
  */
 final class ScreenChoice {
 
-    static final String TYPE = "screens";
-    static final String LIST = "screen_list";
 
     /** Dernière lecture des écrans de chaque PC : pas plus d'une par minute. */
     private static final java.util.Map<String, Long> READ = new java.util.HashMap<>();
-    private static final long FRESH_MS = 60_000;
 
     private ScreenChoice() {
     }
@@ -43,12 +42,12 @@ final class ScreenChoice {
                 if (stillShown != null) stillShown.run();
             }
         });
-        if (!agent.commands.contains(LIST)) return;
+        if (!agent.commands.contains(CommandIds.SCREEN_LIST)) return;
         Long last = READ.get(agent.id);
         long now = android.os.SystemClock.elapsedRealtime();
-        if (last != null && now - last < FRESH_MS && Prefs.screenCount(activity, agent.id) > 0) return;
+        if (last != null && now - last < Timing.SCREEN_COUNT_FRESH_MS && Prefs.screenCount(activity, agent.id) > 0) return;
         READ.put(agent.id, now);
-        Runner.run(activity, agent.id, LIST, null, (command, error) -> {
+        Runner.run(activity, agent.id, CommandIds.SCREEN_LIST, null, (command, error) -> {
             if (command == null || command.isFailed() || !(command.result instanceof JSONObject)) return;
             if (!agent.id.equals(picker.getTag())) return;
             JSONArray screens = ((JSONObject) command.result).optJSONArray("screens");

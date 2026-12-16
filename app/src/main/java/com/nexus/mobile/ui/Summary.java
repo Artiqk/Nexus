@@ -31,7 +31,7 @@ final class Summary {
         if (r.has("cpu") || r.has("os")) return r.optString("hostname", "") + "\n" + r.optString("os", "");
         if (r.has("user")) {
             String line = r.optString("user") + (r.optBoolean("locked", false) ? " · locked" : " · unlocked");
-            return r.has("idle_seconds") ? line + "\nidle " + Format.span(r.optLong("idle_seconds") * 1000) : line;
+            return r.has("idle_seconds") ? line + "\nidle " + Format.span(r.optLong("idle_seconds") * Format.SECOND_MS) : line;
         }
         if (r.has("app_id")) return "launched";
         if (r.has("text")) return "message shown";

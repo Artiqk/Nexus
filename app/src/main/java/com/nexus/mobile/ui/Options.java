@@ -8,12 +8,25 @@ import android.widget.TextView;
 import com.nexus.mobile.alerts.AlertService;
 import com.nexus.mobile.data.Prefs;
 import com.nexus.mobile.widget.CoinDrawable;
+import com.nexus.mobile.widget.Palette;
 
 /**
- * Les options du téléphone : sons, effet d'envoi, alertes. Les mêmes sur la feuille « This
+ * Les options du téléphone : sons et alertes. Les mêmes sur la feuille « This
  * phone » de la liste des PC et dans l'onglet SETTINGS des pages de commandes.
  */
 final class Options {
+
+    private static final float TOP_DP = 4;
+    private static final float BOTTOM_DP = 16;
+    private static final float NOTE_TOP_DP = 14;
+    private static final float ROW_PAD_DP = 8;
+    private static final float STATE_PAD_X_DP = 12;
+    private static final float STATE_PAD_Y_DP = 8;
+    private static final float STEP_DP = 3;
+    private static final float STATE_GAP_DP = 12;
+    /** Un geste vers la droite compte s'il est nettement plus horizontal que vertical. */
+    private static final float DOMINANT_RATIO = 1.2f;
+    private static final int NOTIFICATIONS_REQUEST = 1;
 
     interface Switch {
         void set(boolean on);
@@ -22,15 +35,11 @@ final class Options {
     private Options() {
     }
 
-    /** Les trois options, l'une sous l'autre. */
+    /** Les options, l'une sous l'autre. */
     static LinearLayout panel(final NexusActivity activity) {
         LinearLayout box = Ui.column(activity);
         box.addView(toggle(activity, "Sounds", "Short beeps on send, success and failure", Prefs.sounds(activity),
                 on -> Prefs.setSounds(activity, on)), Ui.fill());
-        // FLASH (blanc) : l'écran s'inverse trois fois ; BLINK (gris) : il s'inverse sous le doigt
-        box.addView(toggle(activity, "Send effect",
-                "FLASH: the screen inverts 3 times when sending. BLINK: the screen inverts while you hold the icon. Simple view only.",
-                !Prefs.blink(activity), "FLASH", "BLINK", on -> Prefs.setBlink(activity, !on)), Ui.fill());
         box.addView(toggle(activity, "Alerts",
                 "Notify when a PC goes online or offline, or someone signs in or unlocks it. Keeps a small notification while listening.",
                 Prefs.alerts(activity), on -> setAlerts(activity, on)), Ui.fill());
@@ -50,17 +59,17 @@ final class Options {
                 new android.view.GestureDetector.SimpleOnGestureListener() {
                     @Override
                     public boolean onFling(android.view.MotionEvent a, android.view.MotionEvent b, float vx, float vy) {
-                        if (a == null || vx <= 0 || Math.abs(vx) < Math.abs(vy) * 1.2f) return false;
+                        if (a == null || vx <= 0 || Math.abs(vx) < Math.abs(vy) * DOMINANT_RATIO) return false;
                         back.run();
                         return true;
                     }
                 });
         LinearLayout box = Ui.column(activity);
         int side = Ui.dp(activity, sideDp);
-        box.setPadding(side, Ui.dp(activity, 4), side, Ui.dp(activity, 16));
+        box.setPadding(side, Ui.dp(activity, TOP_DP), side, Ui.dp(activity, BOTTOM_DP));
         box.addView(panel(activity), Ui.fill());
-        box.addView(Ui.text(activity, "Pairing, server and battery settings are behind the gear on the PC list.", 13, Ui.BRUME),
-                Ui.margins(Ui.fill(), activity, 14, 0));
+        box.addView(Ui.text(activity, "Pairing, server and battery settings are behind the gear on the PC list.", TextSize.SMALL, Palette.BRUME),
+                Ui.margins(Ui.fill(), activity, NOTE_TOP_DP, 0));
         android.widget.ScrollView scroll = new android.widget.ScrollView(activity) {
             @Override
             public boolean dispatchTouchEvent(android.view.MotionEvent event) {
@@ -82,21 +91,21 @@ final class Options {
     static View toggle(final NexusActivity activity, String name, String description, boolean initial,
                        final String onText, final String offText, final Switch onChange) {
         LinearLayout row = Ui.row(activity);
-        row.setPadding(0, Ui.dp(activity, 8), 0, Ui.dp(activity, 8));
+        row.setPadding(0, Ui.dp(activity, ROW_PAD_DP), 0, Ui.dp(activity, ROW_PAD_DP));
         LinearLayout texts = Ui.column(activity);
-        TextView title = Ui.text(activity, name, 16, Ui.CRAIE);
+        TextView title = Ui.text(activity, name, TextSize.LEAD, Palette.CRAIE);
         title.setTypeface(Ui.bold(activity));
         texts.addView(title, Ui.fill());
-        texts.addView(Ui.text(activity, description, 13, Ui.BRUME), Ui.fill());
+        texts.addView(Ui.text(activity, description, TextSize.SMALL, Palette.BRUME), Ui.fill());
         row.addView(texts, Ui.weight(1));
-        final TextView state = Ui.mono(activity, "", 14, Ui.NOIR);
+        final TextView state = Ui.mono(activity, "", TextSize.NOTE, Palette.NOIR);
         state.setGravity(Gravity.CENTER);
-        state.setPadding(Ui.dp(activity, 12), Ui.dp(activity, 8), Ui.dp(activity, 12), Ui.dp(activity, 8));
+        state.setPadding(Ui.dp(activity, STATE_PAD_X_DP), Ui.dp(activity, STATE_PAD_Y_DP), Ui.dp(activity, STATE_PAD_X_DP), Ui.dp(activity, STATE_PAD_Y_DP));
         final boolean[] on = {initial};
         final Runnable paint = () -> {
             state.setText(on[0] ? onText : offText);
-            state.setTextColor(on[0] ? Ui.NOIR : Ui.BRUME);
-            state.setBackground(new CoinDrawable(on[0] ? Ui.CRAIE : Ui.ACIER, Ui.dp(activity, 3)));
+            state.setTextColor(on[0] ? Palette.NOIR : Palette.BRUME);
+            state.setBackground(new CoinDrawable(on[0] ? Palette.CRAIE : Palette.ACIER, Ui.dp(activity, STEP_DP)));
         };
         paint.run();
         row.setOnClickListener(v -> {
@@ -106,16 +115,16 @@ final class Options {
             onChange.set(on[0]);
         });
         LinearLayout.LayoutParams params = Ui.wrap();
-        params.leftMargin = Ui.dp(activity, 12);
+        params.leftMargin = Ui.dp(activity, STATE_GAP_DP);
         row.addView(state, params);
         return row;
     }
 
     static void setAlerts(NexusActivity activity, boolean on) {
         Prefs.setAlerts(activity, on);
-        if (on && android.os.Build.VERSION.SDK_INT >= 33
+        if (on && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU
                 && activity.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            activity.requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 1);
+            activity.requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATIONS_REQUEST);
         }
         AlertService.sync(activity);
         activity.toast(on ? "Listening for alerts" : "Alerts off");

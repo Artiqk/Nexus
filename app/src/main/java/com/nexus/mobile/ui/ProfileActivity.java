@@ -9,18 +9,20 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TableLayout;
-import android.widget.TableRow;
 import android.widget.TextView;
 
 import com.nexus.mobile.data.Agent;
 import com.nexus.mobile.data.ApiException;
 import com.nexus.mobile.data.Command;
+import com.nexus.mobile.data.CommandIds;
 import com.nexus.mobile.data.Runner;
 import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.HexBackdrop;
 import com.nexus.mobile.widget.HexLoader;
 import com.nexus.mobile.widget.LiveMeter;
+import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.Pixels;
+import com.nexus.mobile.widget.Timing;
 
 import org.json.JSONObject;
 
@@ -34,10 +36,31 @@ import java.util.Locale;
  */
 public class ProfileActivity extends NexusActivity {
 
-    public static final String EXTRA_ID = "agent_id";
-    private static final int SLASHES = 0xFF3A4046;
-    private static final String LIVE = "live_stats";
-    private static final long PERIOD = 1000;
+    // Tailles de l'écran, en dp
+    private static final float SIDE_DP = 20;
+    private static final float CONTENT_TOP_DP = 4;
+    private static final float CONTENT_BOTTOM_DP = 32;
+    private static final float DOT_DP = 8;
+    private static final float DOT_LEFT_DP = 14;
+    private static final float DOT_RIGHT_DP = 8;
+    private static final float METER_TOP_DP = 8;
+    private static final float METER_BOTTOM_DP = 6;
+    private static final float NOTE_TOP_DP = 4;
+    private static final float WAIT_TEXT_TOP_DP = 18;
+    private static final float WAIT_TOP_DP = 30;
+    private static final float WAIT_BOTTOM_DP = 10;
+    private static final float STATUS_TOP_DP = 10;
+    private static final float STATUS_BOTTOM_DP = 14;
+    /** Le point rouge s'éteint jusque-là entre deux mesures. */
+    private static final float DOT_DIM = 0.2f;
+    private static final int PERCENT = 100;
+    private static final float MB_PER_GB = 1024f;
+    private static final double KBPS_PER_MBPS = 1000;
+    /** La jauge de température va de 20 °C (vide) à 100 °C (pleine). */
+    private static final double TEMP_EMPTY_C = 20;
+    private static final double TEMP_SPAN_C = 80;
+
+    public static final String EXTRA_ID = NexusActivity.EXTRA_AGENT;
     /** Débit plein échelle de la jauge réseau : 100 Mbit/s. */
     private static final float NET_FULL_KBPS = 100_000;
 
@@ -79,28 +102,28 @@ public class ProfileActivity extends NexusActivity {
 
         results = new ScrollView(this);
         LinearLayout content = Ui.column(this);
-        int pad = Ui.dp(this, 20);
-        content.setPadding(pad, Ui.dp(this, 4), pad, Ui.dp(this, 32));
+        int pad = Ui.dp(this, SIDE_DP);
+        content.setPadding(pad, Ui.dp(this, CONTENT_TOP_DP), pad, Ui.dp(this, CONTENT_BOTTOM_DP));
 
         // LIVE : un point rouge qui bat à chaque mesure, et la période
         LinearLayout liveTitle = Ui.row(this);
         liveTitle.setGravity(Gravity.CENTER_VERTICAL);
-        liveTitle.addView(Ui.title(this, "LIVE", 30, Ui.CRAIE), Ui.wrap());
+        liveTitle.addView(Ui.title(this, "LIVE", Blocks.TITLE_SP, Palette.CRAIE), Ui.wrap());
         dot = new View(this);
-        dot.setBackgroundColor(Ui.ALERTE);
-        LinearLayout.LayoutParams dotParams = new LinearLayout.LayoutParams(Ui.dp(this, 8), Ui.dp(this, 8));
-        dotParams.leftMargin = Ui.dp(this, 14);
-        dotParams.rightMargin = Ui.dp(this, 8);
+        dot.setBackgroundColor(Palette.ALERTE);
+        LinearLayout.LayoutParams dotParams = new LinearLayout.LayoutParams(Ui.dp(this, DOT_DP), Ui.dp(this, DOT_DP));
+        dotParams.leftMargin = Ui.dp(this, DOT_LEFT_DP);
+        dotParams.rightMargin = Ui.dp(this, DOT_RIGHT_DP);
         liveTitle.addView(dot, dotParams);
-        liveTitle.addView(Ui.mono(this, "1 s", 12, Ui.ALERTE_TEXTE), Ui.wrap());
-        section(content, liveTitle);
+        liveTitle.addView(Ui.mono(this, "1 s", TextSize.CAPTION, Palette.ALERTE_TEXTE), Ui.wrap());
+        Blocks.section(content, liveTitle);
         cpu = new LiveMeter(this, "CPU", Ui.pixel(this), Ui.mono(this));
         ram = new LiveMeter(this, "RAM", Ui.pixel(this), Ui.mono(this));
         net = new LiveMeter(this, "NET", Ui.pixel(this), Ui.mono(this));
         temp = new LiveMeter(this, "TEMP", Ui.pixel(this), Ui.mono(this));
-        for (LiveMeter meter : new LiveMeter[]{cpu, ram, net, temp}) content.addView(meter, Ui.margins(Ui.fill(), this, 8, 6));
-        liveNote = Ui.mono(this, "> connecting", 12, Ui.BRUME);
-        content.addView(liveNote, Ui.margins(Ui.fill(), this, 4, 0));
+        for (LiveMeter meter : new LiveMeter[]{cpu, ram, net, temp}) content.addView(meter, Ui.margins(Ui.fill(), this, METER_TOP_DP, METER_BOTTOM_DP));
+        liveNote = Ui.mono(this, "> connecting", TextSize.CAPTION, Palette.BRUME);
+        content.addView(liveNote, Ui.margins(Ui.fill(), this, NOTE_TOP_DP, 0));
 
         // Le profil : le chargeur pendant la lecture, puis les trois blocs
         LinearLayout wait = Ui.column(this);
@@ -109,22 +132,22 @@ public class ProfileActivity extends NexusActivity {
         LinearLayout.LayoutParams loaderParams = Ui.wrap();
         loaderParams.gravity = Gravity.CENTER_HORIZONTAL;
         wait.addView(loader, loaderParams);
-        TextView waitText = Ui.mono(this, "> profiling " + agent.name, 12, Ui.BRUME);
+        TextView waitText = Ui.mono(this, "> profiling " + agent.name, TextSize.CAPTION, Palette.BRUME);
         waitText.setGravity(Gravity.CENTER);
-        wait.addView(waitText, Ui.margins(Ui.fill(), this, 18, 0));
+        wait.addView(waitText, Ui.margins(Ui.fill(), this, WAIT_TEXT_TOP_DP, 0));
         waiting = wait;
-        content.addView(wait, Ui.margins(Ui.fill(), this, 30, 10));
+        content.addView(wait, Ui.margins(Ui.fill(), this, WAIT_TOP_DP, WAIT_BOTTOM_DP));
         blocks = Ui.column(this);
         content.addView(blocks, Ui.fill());
-        status = Ui.mono(this, "", 12, Ui.BRUME);
-        content.addView(status, Ui.margins(Ui.fill(), this, 10, 14));
+        status = Ui.mono(this, "", TextSize.CAPTION, Palette.BRUME);
+        content.addView(status, Ui.margins(Ui.fill(), this, STATUS_TOP_DP, STATUS_BOTTOM_DP));
         results.addView(content);
         page.addView(results, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
         new HexBackdrop(this).follow(page, loader);
         setPage(page);
         // Lancé depuis la page de la commande : le profil est déjà là, pas de chargeur
-        Command ready = Screens.ready(Profiler.COMMAND, agent.id);
+        Command ready = Screens.ready(CommandIds.PROFILE, agent.id);
         if (ready != null && !ready.isFailed() && ready.result instanceof JSONObject) {
             waiting.setVisibility(View.GONE);
             show((JSONObject) ready.result);
@@ -142,7 +165,7 @@ public class ProfileActivity extends NexusActivity {
         waiting.setVisibility(View.VISIBLE);
         Sfx.send(this);
         final long at = System.currentTimeMillis();
-        Runner.run(this, agent.id, Profiler.COMMAND, null, (Command command, ApiException error) -> {
+        Runner.run(this, agent.id, CommandIds.PROFILE, null, (Command command, ApiException error) -> {
             busy = false;
             if (error != null && handleRevoked(error)) return;
             waiting.setVisibility(View.GONE);
@@ -153,8 +176,8 @@ public class ProfileActivity extends NexusActivity {
             } else {
                 Sfx.failure(this);
                 blocks.removeAllViews();
-                String why = command != null ? command.errorCode + " · " + command.errorMessage : error != null ? error.getMessage() : "no answer";
-                status.setTextColor(Ui.ALERTE_TEXTE);
+                String why = Runner.why(command, error);
+                status.setTextColor(Palette.ALERTE_TEXTE);
                 status.setText("> profile failed\n> " + why);
                 Ui.gone(status, false);
             }
@@ -166,32 +189,11 @@ public class ProfileActivity extends NexusActivity {
         JSONObject system = profile.optJSONObject("system");
         if (system != null) cores = system.optInt("cores", cores);
         for (Profiler.Section section : Profiler.sections(agent, profile)) {
-            section(blocks, Ui.title(this, section.title, 30, Ui.CRAIE));
-            TableLayout table = new TableLayout(this);
-            table.setColumnShrinkable(1, true);
-            for (Profiler.Fact fact : section.facts) {
-                TableRow row = new TableRow(this);
-                TextView key = Ui.mono(this, fact.key, 11, Ui.BRUME);
-                key.setPadding(0, Ui.dp(this, 4), Ui.dp(this, 18), Ui.dp(this, 4));
-                TextView value = Ui.mono(this, fact.value, 13, fact.alert ? Ui.ALERTE_TEXTE : Ui.CRAIE);
-                value.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
-                row.addView(key);
-                row.addView(value);
-                table.addView(row);
-            }
+            Blocks.section(blocks, Ui.title(this, section.title, Blocks.TITLE_SP, Palette.CRAIE));
+            TableLayout table = Blocks.facts(this);
+            for (Profiler.Fact fact : section.facts) Blocks.fact(table, fact.key, fact.value, fact.alert);
             blocks.addView(table, Ui.fill());
         }
-    }
-
-    /** Le haut d'un bloc : la ligne de « //// », le titre, puis un trait. */
-    private void section(LinearLayout parent, View title) {
-        TextView slashes = Ui.mono(this, "////////////////////", 11, SLASHES);
-        slashes.setSingleLine(true);
-        parent.addView(slashes, Ui.margins(Ui.fill(), this, 18, 0));
-        parent.addView(title, Ui.fill());
-        View rule = new View(this);
-        rule.setBackgroundColor(Ui.ACIER);
-        parent.addView(rule, Ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 1)), this, 2, 6));
     }
 
     // --- En direct ------------------------------------------------------------------------
@@ -201,10 +203,10 @@ public class ProfileActivity extends NexusActivity {
         super.onResume();
         if (isFinishing()) return;
         visible = true;
-        if (!agent.commands.contains(LIVE)) {
+        if (!agent.commands.contains(CommandIds.LIVE_STATS)) {
             // Agent trop ancien : pas de mesures en direct, le profil reste
             liveNote.setText("> live stats are not shared by this PC (update its agent)");
-            liveNote.setTextColor(Ui.ALERTE_TEXTE);
+            liveNote.setTextColor(Palette.ALERTE_TEXTE);
             return;
         }
         if (!measuring) measure();
@@ -228,33 +230,33 @@ public class ProfileActivity extends NexusActivity {
         if (!visible || measuring) return;
         measuring = true;
         final long at = System.currentTimeMillis();
-        Runner.run(this, agent.id, LIVE, null, (Command command, ApiException error) -> {
+        Runner.run(this, agent.id, CommandIds.LIVE_STATS, null, (Command command, ApiException error) -> {
             measuring = false;
             if (error != null && handleRevoked(error)) return;
             if (command != null && !command.isFailed() && command.result instanceof JSONObject) {
                 showLive((JSONObject) command.result);
-                liveNote.setTextColor(Ui.BRUME);
+                liveNote.setTextColor(Palette.BRUME);
                 liveNote.setText(String.format(Locale.ROOT, "> sampled in %d ms", System.currentTimeMillis() - at));
                 // Le point rouge bat à chaque mesure
                 dot.setAlpha(1f);
-                if (!Pixels.calm(this)) dot.animate().alpha(0.2f).setDuration(600).start();
+                if (!Pixels.calm(this)) dot.animate().alpha(DOT_DIM).setDuration(Timing.CURSOR_BLINK_MS).start();
             } else {
-                liveNote.setTextColor(Ui.ALERTE_TEXTE);
+                liveNote.setTextColor(Palette.ALERTE_TEXTE);
                 liveNote.setText("> " + (command != null ? command.errorMessage : error != null ? error.getMessage() : "no data"));
             }
-            if (visible) handler.postDelayed(tick, Math.max(200, PERIOD - (System.currentTimeMillis() - at)));
+            if (visible) handler.postDelayed(tick, Math.max(Timing.LIVE_STATS_MIN_MS, Timing.LIVE_STATS_MS - (System.currentTimeMillis() - at)));
         });
     }
 
     private void showLive(JSONObject r) {
         double cpuPercent = r.optDouble("cpu_percent", Double.NaN);
         int cores = r.optInt("cores", this.cores);
-        cpu.set(Double.isNaN(cpuPercent) ? -1 : (float) (cpuPercent / 100), Double.isNaN(cpuPercent) ? "--" : Math.round(cpuPercent) + "%", cores > 0 ? cores + " cores" : "load");
+        cpu.set(Double.isNaN(cpuPercent) ? -1 : (float) (cpuPercent / PERCENT), Double.isNaN(cpuPercent) ? "--" : Math.round(cpuPercent) + "%", cores > 0 ? cores + " cores" : "load");
 
         long used = r.optLong("ram_used_mb", -1);
         long total = r.optLong("ram_total_mb", -1);
         if (used >= 0 && total > 0) {
-            ram.set(used / (float) total, Math.round(used * 100f / total) + "%", String.format(Locale.ROOT, "%.1f / %.0f GB", used / 1024f, total / 1024f));
+            ram.set(used / (float) total, Math.round(used * (float) PERCENT / total) + "%", String.format(Locale.ROOT, "%.1f / %.0f GB", used / MB_PER_GB, total / MB_PER_GB));
         } else {
             ram.set(-1, "--", "memory");
         }
@@ -263,18 +265,18 @@ public class ProfileActivity extends NexusActivity {
         double tx = r.optDouble("net_tx_kbps", 0);
         // Échelle logarithmique : quelques ko/s restent visibles à côté de 100 Mbit/s
         float level = (float) (Math.log10(1 + rx + tx) / Math.log10(1 + NET_FULL_KBPS));
-        net.set(Math.min(1, level), rate(rx + tx), String.format(Locale.ROOT, "↓%.1f ↑%.1f", rx / 1000, tx / 1000));
+        net.set(Math.min(1, level), rate(rx + tx), String.format(Locale.ROOT, "↓%.1f ↑%.1f", rx / KBPS_PER_MBPS, tx / KBPS_PER_MBPS));
 
         if (r.isNull("cpu_temp_c") || !r.has("cpu_temp_c")) {
             temp.set(-1, "N/A", "not reported");
         } else {
             double c = r.optDouble("cpu_temp_c");
-            temp.set((float) Math.max(0, Math.min(1, (c - 20) / 80)), Math.round(c) + "°C", "hottest zone");
+            temp.set((float) Math.max(0, Math.min(1, (c - TEMP_EMPTY_C) / TEMP_SPAN_C)), Math.round(c) + "°C", "hottest zone");
         }
     }
 
     private static String rate(double kbps) {
-        if (kbps >= 1000) return String.format(Locale.ROOT, "%.1f Mb/s", kbps / 1000);
+        if (kbps >= KBPS_PER_MBPS) return String.format(Locale.ROOT, "%.1f Mb/s", kbps / KBPS_PER_MBPS);
         return String.format(Locale.ROOT, "%.0f kb/s", kbps);
     }
 }

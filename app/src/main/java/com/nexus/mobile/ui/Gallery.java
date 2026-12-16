@@ -18,6 +18,9 @@ import java.io.OutputStream;
  */
 final class Gallery {
 
+    /** La qualité d'une capture JPEG enregistrée. */
+    private static final int JPEG_QUALITY = 92;
+
     static final int REQUEST = 41;
     private static final String FOLDER = "NEXUS";
 
@@ -25,7 +28,7 @@ final class Gallery {
     }
 
     static void save(final NexusActivity activity, final Bitmap image, final String mime) {
-        if (Build.VERSION.SDK_INT < 29 && activity.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && activity.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
             activity.afterPermission(() -> write(activity, image, mime));
             activity.requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQUEST);
             return;
@@ -38,7 +41,7 @@ final class Gallery {
         ContentValues values = new ContentValues();
         values.put(MediaStore.Images.Media.DISPLAY_NAME, "nexus-" + System.currentTimeMillis() + (png ? ".png" : ".jpg"));
         values.put(MediaStore.Images.Media.MIME_TYPE, png ? "image/png" : "image/jpeg");
-        if (Build.VERSION.SDK_INT >= 29) values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/" + FOLDER);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/" + FOLDER);
         ContentResolver resolver = activity.getContentResolver();
         Uri uri;
         try {
@@ -51,8 +54,8 @@ final class Gallery {
             return;
         }
         try (OutputStream out = resolver.openOutputStream(uri)) {
-            image.compress(png ? Bitmap.CompressFormat.PNG : Bitmap.CompressFormat.JPEG, 92, out);
-            activity.toast(Build.VERSION.SDK_INT >= 29 ? "Saved in Pictures/" + FOLDER + "." : "Saved in your pictures.");
+            image.compress(png ? Bitmap.CompressFormat.PNG : Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out);
+            activity.toast(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ? "Saved in Pictures/" + FOLDER + "." : "Saved in your pictures.");
         } catch (Exception e) {
             resolver.delete(uri, null, null);
             activity.toast("Could not save the image.");

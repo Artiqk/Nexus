@@ -11,8 +11,13 @@ import android.view.Gravity;
  */
 public class ModeButton extends GlitchTextView {
 
-    private static final int CRAIE = 0xFFF1F3F4;
-    private static final int NOIR = 0xFF000000;
+    private static final float TEXT_SP = 18;
+    private static final float PAD_X_DP = 10;
+    private static final float PAD_Y_DP = 6;
+    private static final float MIN_WIDTH_DP = 78;
+    private static final float MIN_HEIGHT_DP = 36;
+    private static final float STROKE_DP = 1.5f;
+
 
     private final GradientDrawable box = new GradientDrawable();
 
@@ -20,15 +25,15 @@ public class ModeButton extends GlitchTextView {
         super(context);
         setIdle(false);
         setTypeface(pixel);
-        setTextSize(18);
+        setTextSize(TEXT_SP);
         setIncludeFontPadding(false);
         setGravity(Gravity.CENTER);
         setSingleLine(true);
-        int h = Pixels.dp(context, 10);
-        setPadding(h, Pixels.dp(context, 6), h, Pixels.dp(context, 6));
-        setMinWidth(Pixels.dp(context, 78));
-        setMinHeight(Pixels.dp(context, 36));
-        box.setColor(0);
+        int h = Pixels.dp(context, PAD_X_DP);
+        setPadding(h, Pixels.dp(context, PAD_Y_DP), h, Pixels.dp(context, PAD_Y_DP));
+        setMinWidth(Pixels.dp(context, MIN_WIDTH_DP));
+        setMinHeight(Pixels.dp(context, MIN_HEIGHT_DP));
+        box.setColor(Palette.TRANSPARENT);
         setBackground(box);
         setInverted(false);
     }
@@ -41,8 +46,8 @@ public class ModeButton extends GlitchTextView {
 
     /** Pendant les clignotements, le bouton s'inverse avec l'écran. */
     public void setInverted(boolean inverted) {
-        int color = inverted ? NOIR : CRAIE;
+        int color = inverted ? Palette.NOIR : Palette.CRAIE;
         setTextColor(color);
-        box.setStroke(Pixels.dp(getContext(), 1.5f), color);
+        box.setStroke(Pixels.dp(getContext(), STROKE_DP), color);
     }
 }

@@ -18,12 +18,26 @@ public class HexCheck extends View {
         void onChange(boolean checked);
     }
 
-    private static final int CRAIE = 0xFFF1F3F4;
-    private static final int BRUME = 0xFFA3ACB2;
-    private static final int NOIR = 0xFF000000;
-    private static final long STEP_MS = 30;
+
+    private static final float TEXT_DP = 17;
+    private static final float RADIUS_DP = 10;
+    private static final float SMALL_TEXT_DP = 13;
+    private static final float SMALL_RADIUS_DP = 7;
+    private static final float LINE_DP = 1.5f;
+    /** Le trait de la croix, une fois cochée. */
+    private static final float CROSS_DP = 2;
+    /** Entre le bord et l'hexagone, entre l'hexagone et le libellé, après le libellé. */
+    private static final float PAD_DP = 12;
+    private static final float GAP_DP = 8;
+    private static final float END_DP = 12;
+    /** Une cible de toucher confortable, quelle que soit la taille du dessin. */
+    private static final float TOUCH_DP = 44;
+    /** La croix fait la moitié du rayon. */
+    private static final float CROSS_RATIO = 0.5f;
+    private static final int PARTS = Hex.SIDES;
 
     private final String label;
+    private final float radiusDp;
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint text = new TextPaint(Paint.ANTI_ALIAS_FLAG);
@@ -35,21 +49,31 @@ public class HexCheck extends View {
     private final Runnable animate = new Runnable() {
         @Override
         public void run() {
-            int target = checked ? 6 : 0;
+            int target = checked ? PARTS : 0;
             if (parts == target) return;
             parts += checked ? 1 : -1;
             invalidate();
-            postDelayed(this, STEP_MS);
+            postDelayed(this, Timing.CHECK_STEP_MS);
         }
     };
 
     public HexCheck(Context context, String label, Typeface pixel) {
+        this(context, label, pixel, TEXT_DP, RADIUS_DP);
+    }
+
+    /** Une case plus petite (AUTO DETAILS, en bas de la page d'une commande). */
+    public static HexCheck small(Context context, String label, Typeface pixel) {
+        return new HexCheck(context, label, pixel, SMALL_TEXT_DP, SMALL_RADIUS_DP);
+    }
+
+    private HexCheck(Context context, String label, Typeface pixel, float textDp, float radiusDp) {
         super(context);
         this.label = label;
+        this.radiusDp = radiusDp;
         line.setStyle(Paint.Style.STROKE);
-        line.setStrokeWidth(Pixels.dp(context, 1.5f));
+        line.setStrokeWidth(Pixels.dp(context, LINE_DP));
         text.setTypeface(pixel);
-        text.setTextSize(Pixels.dp(context, 17));
+        text.setTextSize(Pixels.dp(context, textDp));
         setClickable(true);
         setOnClickListener(v -> {
             setChecked(!checked, true);
@@ -71,7 +95,7 @@ public class HexCheck extends View {
         checked = value;
         removeCallbacks(animate);
         if (animated && !Pixels.calm(getContext())) post(animate);
-        else parts = value ? 6 : 0;
+        else parts = value ? PARTS : 0;
         updateDescription();
         invalidate();
     }
@@ -86,40 +110,35 @@ public class HexCheck extends View {
     }
 
     private float radius() {
-        return Pixels.dp(getContext(), 10);
+        return Pixels.dp(getContext(), radiusDp);
     }
 
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
-        float w = 2 * radius() + Pixels.dp(getContext(), 8) + text.measureText(label) + Pixels.dp(getContext(), 24);
-        setMeasuredDimension((int) Math.ceil(w), Pixels.dp(getContext(), 44));
+        float w = Pixels.dp(getContext(), PAD_DP) + 2 * radius() + Pixels.dp(getContext(), GAP_DP) + text.measureText(label) + Pixels.dp(getContext(), END_DP);
+        setMeasuredDimension((int) Math.ceil(w), Pixels.dp(getContext(), TOUCH_DP));
     }
 
     @Override
     protected void onDraw(Canvas canvas) {
         float r = radius();
-        float pad = Pixels.dp(getContext(), 12);
+        float pad = Pixels.dp(getContext(), PAD_DP);
         float cx = pad + r;
         float cy = getHeight() / 2f;
-        int main = inverted ? NOIR : CRAIE;
-        int soft = inverted ? 0xFF4D565C : BRUME;
+        int main = inverted ? Palette.NOIR : Palette.CRAIE;
+        int soft = inverted ? Palette.ENCRE_DOUCE : Palette.BRUME;
         fill.setColor(main);
         for (int k = 0; k < parts; k++) canvas.drawPath(Hex.slice(cx, cy, r, k), fill);
         line.setColor(checked ? main : soft);
         canvas.drawPath(Hex.outline(cx, cy, r), line);
-        if (parts == 6) {
+        if (parts == PARTS) {
             // La croix du chargeur, en creux
-            line.setColor(inverted ? CRAIE : NOIR);
-            line.setStrokeWidth(Pixels.dp(getContext(), 2));
-            float c = r * 0.5f;
-            for (int angle : new int[]{-30, 30}) {
-                float dx = c * (float) Math.cos(Math.toRadians(angle));
-                float dy = c * (float) Math.sin(Math.toRadians(angle));
-                canvas.drawLine(cx - dx, cy - dy, cx + dx, cy + dy, line);
-            }
-            line.setStrokeWidth(Pixels.dp(getContext(), 1.5f));
+            line.setColor(inverted ? Palette.CRAIE : Palette.NOIR);
+            line.setStrokeWidth(Pixels.dp(getContext(), CROSS_DP));
+            Hex.cross(canvas, cx, cy, r * CROSS_RATIO, line);
+            line.setStrokeWidth(Pixels.dp(getContext(), LINE_DP));
         }
         text.setColor(checked ? main : soft);
-        canvas.drawText(label, cx + r + Pixels.dp(getContext(), 8), cy - (text.descent() + text.ascent()) / 2, text);
+        canvas.drawText(label, cx + r + Pixels.dp(getContext(), GAP_DP), cy - (text.descent() + text.ascent()) / 2, text);
     }
 }

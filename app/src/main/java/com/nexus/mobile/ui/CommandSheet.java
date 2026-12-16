@@ -16,18 +16,22 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.nexus.mobile.data.Agent;
-import com.nexus.mobile.data.ApiException;
 import com.nexus.mobile.data.Api;
+import com.nexus.mobile.data.ApiException;
 import com.nexus.mobile.data.Catalogue;
 import com.nexus.mobile.data.Command;
+import com.nexus.mobile.data.CommandIds;
+import com.nexus.mobile.data.Limits;
 import com.nexus.mobile.data.Prefs;
 import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.CoinDrawable;
 import com.nexus.mobile.widget.LevelSlider;
-import com.nexus.mobile.widget.ScreenPicker;
 import com.nexus.mobile.widget.GlitchTextView;
+import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.Pixels;
+import com.nexus.mobile.widget.ScreenPicker;
 import com.nexus.mobile.widget.Terminal;
+import com.nexus.mobile.widget.Timing;
 import com.nexus.mobile.widget.UplinkView;
 
 import org.json.JSONException;
@@ -45,12 +49,46 @@ import java.util.Map;
  */
 final class CommandSheet {
 
-    /** Durée de la montée du volet. */
-    private static final long SLIDE_MS = 160;
-    /** Intervalle d'interrogation conseillé par le protocole : 300 à 500 ms. */
-    private static final long POLL = 400;
-    /** Marge au-delà du délai de la commande avant d'abandonner le suivi. */
-    private static final long GRACE = 15_000;
+    private static final int MESSAGE_LINES = 3;
+    private static final float APP_GAP_DP = 4;
+    /** Le début d'un request_id suffit à le reconnaître. */
+    private static final int SHORT_ID_CHARS = 8;
+
+    // Tailles du volet, en dp
+    private static final float SLIDE_FROM_DP = 60;
+    private static final float CORNER_DP = 4;
+    private static final float STEP_DP = 3;
+    private static final float SIDE_DP = 20;
+    private static final float TOP_DP = 16;
+    private static final float BOTTOM_DP = 12;
+    private static final float HEAD_ICON_DP = 24;
+    private static final float HEAD_GAP_DP = 12;
+    private static final float HEAD_BOTTOM_DP = 10;
+    /** La zone de toucher de la croix, plus grande que l'icône. */
+    private static final float TOUCH_DP = 44;
+    private static final float BODY_BOTTOM_DP = 8;
+    private static final float BUTTON_GAP_DP = 20;
+    private static final float ACTIONS_TOP_DP = 20;
+    private static final float NOTE_TOP_DP = 6;
+    private static final float LABEL_TOP_DP = 16;
+    private static final float LABEL_BOTTOM_DP = 4;
+    private static final float FIELD_TOP_DP = 4;
+    private static final float PICK_PAD_DP = 12;
+    private static final float APP_PAD_DP = 10;
+    private static final float APP_ICON_DP = 20;
+    private static final float UPLINK_BOTTOM_DP = 10;
+    private static final float RESULT_TOP_DP = 14;
+    private static final float FINISH_TOP_DP = 18;
+    /** Le volet ne monte pas plus haut que cette part de l'écran. */
+    private static final float MAX_HEIGHT = 0.86f;
+    /** Un bouton qui n'a rien à envoyer (presse-papiers vide). */
+    private static final float DISABLED_ALPHA = 0.5f;
+    /** Un argument plus long est coupé dans la ligne de commande affichée. */
+    private static final int ARGUMENT_CHARS = 40;
+    private static final String CLIPBOARD_TEXT = "text";
+    /** Le paramètre de SHELL : une ligne de commande, en police à chasse fixe. */
+    private static final String SHELL_PARAMETER = "command";
+
 
     private final NexusActivity activity;
     private final FrameLayout host;
@@ -94,9 +132,9 @@ final class CommandSheet {
             overlay.setVisibility(View.VISIBLE);
             if (!Pixels.calm(activity)) {
                 View panel = overlay.getChildAt(0);
-                panel.setTranslationY(Ui.dp(activity, 60));
+                panel.setTranslationY(Ui.dp(activity, SLIDE_FROM_DP));
                 panel.setAlpha(0f);
-                panel.animate().translationY(0).alpha(1f).setDuration(SLIDE_MS).start();
+                panel.animate().translationY(0).alpha(1f).setDuration(Timing.SLIDE_MS).start();
             }
         }
         headTitle.glitch();
@@ -105,51 +143,51 @@ final class CommandSheet {
 
     private void build() {
         overlay = new FrameLayout(activity);
-        overlay.setBackgroundColor(0xCC141719);
+        overlay.setBackgroundColor(Palette.VOILE_VOLET);
         overlay.setOnClickListener(v -> close());
 
         LinearLayout panel = new LinearLayout(activity) {
             @Override
             protected void onMeasure(int widthSpec, int heightSpec) {
-                int max = (int) (View.MeasureSpec.getSize(heightSpec) * 0.86f);
+                int max = (int) (View.MeasureSpec.getSize(heightSpec) * MAX_HEIGHT);
                 super.onMeasure(widthSpec, View.MeasureSpec.makeMeasureSpec(max, View.MeasureSpec.AT_MOST));
             }
         };
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackground(new CoinDrawable(Ui.NOIR, Ui.dp(activity, 4)));
+        panel.setBackground(new CoinDrawable(Palette.NOIR, Ui.dp(activity, CORNER_DP)));
         panel.setClickable(true);
-        int side = Ui.dp(activity, 20);
-        panel.setPadding(side, Ui.dp(activity, 16), side, Ui.dp(activity, 12));
+        int side = Ui.dp(activity, SIDE_DP);
+        panel.setPadding(side, Ui.dp(activity, TOP_DP), side, Ui.dp(activity, BOTTOM_DP));
 
         LinearLayout header = Ui.row(activity);
-        headIcon = Pixels.icon(activity, "info_circled", 24);
+        headIcon = Pixels.icon(activity, "info_circled", HEAD_ICON_DP);
         header.addView(headIcon);
         headTitle = new GlitchTextView(activity);
         headTitle.setIdle(false);
         headTitle.setTypeface(Ui.pixel(activity));
-        headTitle.setTextSize(28);
-        headTitle.setTextColor(Ui.CRAIE);
+        headTitle.setTextSize(TextSize.HEADING);
+        headTitle.setTextColor(Palette.CRAIE);
         headTitle.setSingleLine(true);
         headTitle.setIncludeFontPadding(false);
         LinearLayout.LayoutParams titleParams = Ui.weight(1);
-        titleParams.leftMargin = Ui.dp(activity, 12);
+        titleParams.leftMargin = Ui.dp(activity, HEAD_GAP_DP);
         header.addView(headTitle, titleParams);
-        ImageView close = Pixels.icon(activity, "cross_circled", 24);
+        ImageView close = Pixels.icon(activity, "cross_circled", HEAD_ICON_DP);
         close.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         close.setContentDescription("Close");
         close.setPadding(0, 0, 0, 0);
         FrameLayout closeBox = new FrameLayout(activity);
-        int touch = Ui.dp(activity, 44);
+        int touch = Ui.dp(activity, TOUCH_DP);
         closeBox.addView(close, new FrameLayout.LayoutParams(close.getLayoutParams().width, close.getLayoutParams().height, Gravity.CENTER));
         closeBox.setOnClickListener(v -> close());
-        closeBox.setBackground(CoinDrawable.pressable(0, Ui.ACIER, Ui.dp(activity, 3)));
+        closeBox.setBackground(CoinDrawable.pressable(Palette.TRANSPARENT, Palette.ACIER, Ui.dp(activity, STEP_DP)));
         header.addView(closeBox, new LinearLayout.LayoutParams(touch, touch));
-        panel.addView(header, Ui.margins(Ui.fill(), activity, 0, 10));
+        panel.addView(header, Ui.margins(Ui.fill(), activity, 0, HEAD_BOTTOM_DP));
 
         scroll = new ScrollView(activity);
         scroll.setVerticalScrollBarEnabled(false);
         body = Ui.column(activity);
-        body.setPadding(0, 0, 0, Ui.dp(activity, 8));
+        body.setPadding(0, 0, 0, Ui.dp(activity, BODY_BOTTOM_DP));
         scroll.addView(body);
         panel.addView(scroll, Ui.fill());
 
@@ -163,7 +201,7 @@ final class CommandSheet {
         LinearLayout row = Ui.row(activity);
         for (int i = 0; i < buttons.length; i++) {
             LinearLayout.LayoutParams params = Ui.wrap();
-            if (i > 0) params.leftMargin = Ui.dp(activity, 20);
+            if (i > 0) params.leftMargin = Ui.dp(activity, BUTTON_GAP_DP);
             row.addView(buttons[i], params);
         }
         return row;
@@ -173,30 +211,82 @@ final class CommandSheet {
 
     /** Point d'entrée d'une tuile : formulaire, confirmation, ou envoi direct. */
     void ask(Agent agent, Catalogue.Command def) {
+        String reverse = Card.reverse(def.id, agent);
+        Catalogue catalogue = Session.catalogue();
+        Catalogue.Command back = reverse == null || catalogue == null ? null : catalogue.command(reverse);
+        // CLIPBOARD, TRANSFER : un bouton par sens
+        if (back != null) {
+            exchange(agent, def, back);
+            return;
+        }
         // SCREENSHOT sur un PC à un seul écran : rien à choisir, la capture part tout de suite
-        boolean onlyScreens = def.parameters.size() == 1 && ScreenChoice.TYPE.equals(def.parameters.get(0).type);
+        boolean onlyScreens = def.parameters.size() == 1 && Catalogue.Parameter.SCREENS.equals(def.parameters.get(0).type);
         if (onlyScreens && Prefs.screenCount(activity, agent.id) == 1) run(agent, def, new JSONObject());
-        else if (!def.parameters.isEmpty()) form(agent, def);
+        else if (typed(def)) form(agent, def);
         else if (def.confirm) confirm(agent, def);
         else run(agent, def, new JSONObject());
     }
 
+    /** Vrai si la commande a un paramètre à remplir (FILES part toujours du dossier de l'utilisateur). */
+    private static boolean typed(Catalogue.Command def) {
+        for (Catalogue.Parameter param : def.parameters) if (!param.is(Catalogue.Parameter.PATH)) return true;
+        return false;
+    }
+
+    /**
+     * CLIPBOARD et TRANSFER : deux boutons, Phone > PC et PC > phone. Vers le PC, le
+     * presse-papiers du téléphone (montré avant) ou un fichier choisi ; vers le téléphone,
+     * le presse-papiers du PC, ou son navigateur de fichiers pour en choisir un.
+     */
+    private void exchange(final Agent agent, final Catalogue.Command def, final Catalogue.Command back) {
+        LinearLayout box = open(def.icon, def.label);
+        box.addView(Ui.text(activity, "On " + agent.name, TextSize.BODY, Palette.BRUME));
+        final boolean clipboard = CommandIds.CLIPBOARD_SET.equals(def.id);
+        final String text = clipboard ? PhoneClipboard.read(activity) : null;
+        String what = !clipboard ? "Send a file to the PC, or get one from your user folder. Up to " + Format.limit(Limits.FILE_BYTES) + "."
+                : text == null ? "Your phone's clipboard is empty. You can still copy the PC's."
+                : "Your phone's clipboard: " + PhoneClipboard.preview(text);
+        box.addView(Ui.text(activity, what, TextSize.BODY, Palette.CRAIE), Ui.margins(Ui.fill(), activity, FIELD_TOP_DP, 0));
+
+        TextView toPc = Ui.button(activity, "Phone > PC", Ui.Kind.PRIMARY);
+        toPc.setOnClickListener(v -> {
+            if (!clipboard) {
+                activity.pickFile(file -> runFile(agent, def, file));
+                return;
+            }
+            Catalogue.Parameter field = def.parameter(Catalogue.Parameter.TEXT);
+            if (text == null || field == null) {
+                activity.toast("Your phone's clipboard is empty.");
+            } else if (field.max > 0 && text.length() > field.max) {
+                activity.toast("Too long: " + field.max + " characters at most.");
+            } else {
+                JSONObject params = new JSONObject();
+                put(params, field.name, text);
+                run(agent, def, params);
+            }
+        });
+        if (clipboard && text == null) toPc.setAlpha(DISABLED_ALPHA);
+        TextView toPhone = Ui.button(activity, "PC > phone", Ui.Kind.PRIMARY);
+        toPhone.setOnClickListener(v -> run(agent, back, new JSONObject(), clipboard ? null : FilesActivity.MODE_GET));
+        box.addView(actions(toPc, toPhone), Ui.margins(Ui.fill(), activity, ACTIONS_TOP_DP, 0));
+    }
+
     private void confirm(final Agent agent, final Catalogue.Command def) {
         LinearLayout box = open(def.icon, def.label);
-        box.addView(Ui.text(activity, def.label + " on " + agent.name + " now?", 17, Ui.CRAIE));
-        if ("power".equals(def.category)) {
-            box.addView(Ui.text(activity, agent.name + " will stop answering until it is back on and its agent reconnects.", 15, Ui.BRUME), Ui.margins(Ui.fill(), activity, 6, 0));
+        box.addView(Ui.text(activity, def.label + " on " + agent.name + " now?", TextSize.STRONG, Palette.CRAIE));
+        if (CommandIds.POWER_CATEGORY.equals(def.category)) {
+            box.addView(Ui.text(activity, agent.name + " will stop answering until it is back on and its agent reconnects.", TextSize.BODY, Palette.BRUME), Ui.margins(Ui.fill(), activity, NOTE_TOP_DP, 0));
         }
         TextView go = Ui.button(activity, def.label, Ui.Kind.DANGER);
         go.setOnClickListener(v -> run(agent, def, new JSONObject()));
         TextView cancel = Ui.button(activity, "Cancel", Ui.Kind.LINK);
         cancel.setOnClickListener(v -> close());
-        box.addView(actions(go, cancel), Ui.margins(Ui.fill(), activity, 20, 0));
+        box.addView(actions(go, cancel), Ui.margins(Ui.fill(), activity, ACTIONS_TOP_DP, 0));
     }
 
     private void form(final Agent agent, final Catalogue.Command def) {
         LinearLayout box = open(def.icon, def.label);
-        box.addView(Ui.text(activity, "On " + agent.name, 15, Ui.BRUME));
+        box.addView(Ui.text(activity, "On " + agent.name, TextSize.BODY, Palette.BRUME));
 
         final Map<Catalogue.Parameter, EditText> fields = new LinkedHashMap<>();
         final Map<Catalogue.Parameter, TextView> errors = new LinkedHashMap<>();
@@ -205,17 +295,17 @@ final class CommandSheet {
         final LevelSlider[] slider = {null};
         final ScreenPicker[] picker = {null};
         boolean sendsFile = false;
-        for (Catalogue.Parameter param : def.parameters) if ("file".equals(param.type)) sendsFile = true;
+        for (Catalogue.Parameter param : def.parameters) if (Catalogue.Parameter.FILE.equals(param.type)) sendsFile = true;
         EditText first = null;
 
         for (Catalogue.Parameter param : def.parameters) {
             // DROP : le nom vient du fichier choisi, il ne se tape pas
-            if (sendsFile && !"file".equals(param.type)) continue;
+            if (sendsFile && !Catalogue.Parameter.FILE.equals(param.type)) continue;
             // Les écrans ont leur propre légende (SCREENS) sous les hexagones
-            if (!ScreenChoice.TYPE.equals(param.type)) {
-                box.addView(Ui.text(activity, param.label + (param.required ? "" : " (optional)"), 14, Ui.BRUME), Ui.margins(Ui.fill(), activity, 16, 4));
+            if (!Catalogue.Parameter.SCREENS.equals(param.type)) {
+                box.addView(Ui.text(activity, param.label + (param.required ? "" : " (optional)"), TextSize.NOTE, Palette.BRUME), Ui.margins(Ui.fill(), activity, LABEL_TOP_DP, LABEL_BOTTOM_DP));
             }
-            if (ScreenChoice.TYPE.equals(param.type)) {
+            if (Catalogue.Parameter.SCREENS.equals(param.type)) {
                 picker[0] = new ScreenPicker(activity, Ui.pixel(activity));
                 final Catalogue.Parameter screensParam = param;
                 ScreenChoice.attach(activity, agent, picker[0], () -> {
@@ -223,59 +313,60 @@ final class CommandSheet {
                     error.setText("At least one screen.");
                     error.setVisibility(View.VISIBLE);
                 });
-                box.addView(picker[0], Ui.margins(Ui.fill(), activity, 16, 0));
-            } else if ("app".equals(param.type)) {
+                box.addView(picker[0], Ui.margins(Ui.fill(), activity, LABEL_TOP_DP, 0));
+            } else if (Catalogue.Parameter.APP.equals(param.type)) {
                 box.addView(appPicker(agent, chosenApp));
-            } else if ("percent".equals(param.type)) {
+            } else if (Catalogue.Parameter.PERCENT.equals(param.type)) {
                 slider[0] = new LevelSlider(activity, Ui.pixel(activity), Ui.mono(activity));
                 box.addView(slider[0], Ui.fill());
                 readVolume(agent, slider[0]);
-            } else if ("file".equals(param.type)) {
-                final TextView row = Ui.mono(activity, "tap to choose a file (up to 25 MB)", 15, Ui.BRUME);
-                row.setBackgroundColor(Ui.ACIER);
-                row.setPadding(Ui.dp(activity, 12), Ui.dp(activity, 12), Ui.dp(activity, 12), Ui.dp(activity, 12));
+            } else if (Catalogue.Parameter.FILE.equals(param.type)) {
+                final TextView row = Ui.mono(activity, "tap to choose a file (up to " + Format.limit(Limits.FILE_BYTES) + ")", TextSize.BODY, Palette.BRUME);
+                row.setBackgroundColor(Palette.ACIER);
+                int pickPad = Ui.dp(activity, PICK_PAD_DP);
+                row.setPadding(pickPad, pickPad, pickPad, pickPad);
                 row.setOnClickListener(v -> activity.pickFile(file -> {
                     chosenFile[0] = file;
                     row.setText(file.describe());
-                    row.setTextColor(Ui.CRAIE);
+                    row.setTextColor(Palette.CRAIE);
                 }));
                 box.addView(row, Ui.fill());
             } else {
                 EditText field = Ui.field(activity, param.placeholder, param.max);
-                if ("host".equals(param.type)) {
+                if (Catalogue.Parameter.HOST.equals(param.type)) {
                     field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
                     field.setTypeface(Ui.text(activity));
-                } else if ("command".equals(param.name)) {
+                } else if (SHELL_PARAMETER.equals(param.name)) {
                     field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
                     field.setTypeface(Ui.mono(activity));
                     field.setMinLines(2);
                 } else {
                     field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
                     field.setTypeface(Ui.text(activity));
-                    field.setMinLines(3);
+                    field.setMinLines(MESSAGE_LINES);
                     field.setGravity(Gravity.TOP);
                 }
                 box.addView(field, Ui.fill());
                 fields.put(param, field);
                 if (first == null) first = field;
             }
-            if (!param.hint.isEmpty()) box.addView(Ui.text(activity, param.hint, 14, Ui.BRUME), Ui.margins(Ui.fill(), activity, 4, 0));
-            TextView error = Ui.text(activity, "", 14, Ui.ALERTE_TEXTE);
+            if (!param.hint.isEmpty()) box.addView(Ui.text(activity, param.hint, TextSize.NOTE, Palette.BRUME), Ui.margins(Ui.fill(), activity, FIELD_TOP_DP, 0));
+            TextView error = Ui.text(activity, "", TextSize.NOTE, Palette.ALERTE_TEXTE);
             error.setVisibility(View.GONE);
-            box.addView(error, Ui.margins(Ui.fill(), activity, 4, 0));
+            box.addView(error, Ui.margins(Ui.fill(), activity, FIELD_TOP_DP, 0));
             errors.put(param, error);
         }
 
         TextView send = Ui.button(activity, def.confirm ? def.label : "Send", def.confirm ? Ui.Kind.DANGER : Ui.Kind.PRIMARY);
         TextView cancel = Ui.button(activity, "Cancel", Ui.Kind.LINK);
         cancel.setOnClickListener(v -> close());
-        box.addView(actions(send, cancel), Ui.margins(Ui.fill(), activity, 20, 0));
+        box.addView(actions(send, cancel), Ui.margins(Ui.fill(), activity, ACTIONS_TOP_DP, 0));
 
         final boolean file = sendsFile;
         send.setOnClickListener(v -> {
             if (file) {
                 Catalogue.Parameter param = null;
-                for (Catalogue.Parameter p : def.parameters) if ("file".equals(p.type)) param = p;
+                for (Catalogue.Parameter p : def.parameters) if (Catalogue.Parameter.FILE.equals(p.type)) param = p;
                 if (chosenFile[0] == null) {
                     errors.get(param).setText("Choose a file.");
                     errors.get(param).setVisibility(View.VISIBLE);
@@ -288,13 +379,13 @@ final class CommandSheet {
             boolean valid = true;
             for (Catalogue.Parameter param : def.parameters) {
                 String value;
-                if ("app".equals(param.type)) value = chosenApp[0] == null ? "" : chosenApp[0];
-                else if ("percent".equals(param.type)) value = String.valueOf(slider[0].level());
-                else if (ScreenChoice.TYPE.equals(param.type)) value = ScreenChoice.value(picker[0]);
+                if (Catalogue.Parameter.APP.equals(param.type)) value = chosenApp[0] == null ? "" : chosenApp[0];
+                else if (Catalogue.Parameter.PERCENT.equals(param.type)) value = String.valueOf(slider[0].level());
+                else if (Catalogue.Parameter.SCREENS.equals(param.type)) value = ScreenChoice.value(picker[0]);
                 else value = fields.get(param).getText().toString().trim();
                 TextView error = errors.get(param);
                 if (param.required && value.isEmpty()) {
-                    error.setText("app".equals(param.type) ? "Choose an application." : "Required.");
+                    error.setText(Catalogue.Parameter.APP.equals(param.type) ? "Choose an application." : "Required.");
                     error.setVisibility(View.VISIBLE);
                     valid = false;
                     continue;
@@ -316,18 +407,19 @@ final class CommandSheet {
     private View appPicker(Agent agent, final String[] chosen) {
         final LinearLayout list = Ui.column(activity);
         if (agent.apps.isEmpty()) {
-            list.addView(Ui.text(activity, "No application is configured on this PC. Add them in the agent's local configuration file.", 15, Ui.ALERTE_TEXTE));
+            list.addView(Ui.text(activity, "No application is configured on this PC. Add them in the agent's local configuration file.", TextSize.BODY, Palette.ALERTE_TEXTE));
             return list;
         }
         for (final Agent.App app : agent.apps) {
             final LinearLayout row = Ui.row(activity);
-            row.setPadding(Ui.dp(activity, 10), Ui.dp(activity, 10), Ui.dp(activity, 10), Ui.dp(activity, 10));
-            row.setBackground(CoinDrawable.pressable(Ui.ACIER, Ui.CRAIE, Ui.dp(activity, 3)));
-            final ImageView icon = Pixels.icon(activity, "provisoires/apps", 20);
+            int appPad = Ui.dp(activity, APP_PAD_DP);
+            row.setPadding(appPad, appPad, appPad, appPad);
+            row.setBackground(CoinDrawable.pressable(Palette.ACIER, Palette.CRAIE, Ui.dp(activity, STEP_DP)));
+            final ImageView icon = Pixels.icon(activity, "provisoires/apps", APP_ICON_DP);
             row.addView(icon);
-            final TextView name = Ui.text(activity, app.name, 16, Ui.CRAIE);
+            final TextView name = Ui.text(activity, app.name, TextSize.LEAD, Palette.CRAIE);
             LinearLayout.LayoutParams params = Ui.weight(1);
-            params.leftMargin = Ui.dp(activity, 12);
+            params.leftMargin = Ui.dp(activity, HEAD_GAP_DP);
             row.addView(name, params);
             row.setClickable(true);
             row.setOnClickListener(v -> {
@@ -337,10 +429,10 @@ final class CommandSheet {
                     boolean on = other == row;
                     other.setSelected(on);
                     ((ImageView) other.getChildAt(0)).setColorFilter(on ? Pixels.ON_LIGHT : null);
-                    ((TextView) other.getChildAt(1)).setTextColor(on ? Ui.NOIR : Ui.CRAIE);
+                    ((TextView) other.getChildAt(1)).setTextColor(on ? Palette.NOIR : Palette.CRAIE);
                 }
             });
-            list.addView(row, Ui.margins(Ui.fill(), activity, 0, 4));
+            list.addView(row, Ui.margins(Ui.fill(), activity, 0, APP_GAP_DP));
         }
         return list;
     }
@@ -358,6 +450,8 @@ final class CommandSheet {
         final LinearLayout result;
         final long started = SystemClock.elapsedRealtime();
         String requestId;
+        /** L'usage de l'écran qui s'ouvre à la fin (TRANSFER vers le téléphone), ou null. */
+        String screenMode;
         String lastStatus = "";
         long deadline;
 
@@ -369,16 +463,16 @@ final class CommandSheet {
             if (live) {
                 uplink = new UplinkView(activity, Ui.text(activity));
                 uplink.setAgent(agent == null ? "PC" : agent.name, agent != null && !agent.isOnline());
-                box.addView(uplink, Ui.margins(Ui.fill(), activity, 0, 10));
+                box.addView(uplink, Ui.margins(Ui.fill(), activity, 0, UPLINK_BOTTOM_DP));
             } else {
                 uplink = null;
             }
             Terminal terminal = new Terminal(activity, Ui.mono(activity));
-            terminal.print(commandLine, Ui.CRAIE);
-            status = terminal.print("  sending…", Ui.BRUME);
+            terminal.print(commandLine, Palette.CRAIE);
+            status = terminal.print("  sending…", Palette.BRUME);
             box.addView(terminal, Ui.fill());
             result = Ui.column(activity);
-            box.addView(result, Ui.margins(Ui.fill(), activity, 14, 0));
+            box.addView(result, Ui.margins(Ui.fill(), activity, RESULT_TOP_DP, 0));
         }
 
         boolean stale() {
@@ -387,8 +481,14 @@ final class CommandSheet {
     }
 
     void run(final Agent agent, final Catalogue.Command def, final JSONObject params) {
+        run(agent, def, params, null);
+    }
+
+    /** screenMode : l'usage de l'écran qui s'ouvre ensuite (FilesActivity.MODE_GET), ou null. */
+    private void run(final Agent agent, final Catalogue.Command def, final JSONObject params, String screenMode) {
         open(def.icon, def.label);
-        final Run run = new Run(agent, def, params, true, "> " + def.id + describe(params) + "  @" + agent.name);
+        final Run run = new Run(agent, def, params, true, "> " + def.id + describe(def, params) + "  @" + agent.name);
+        run.screenMode = screenMode;
         run.uplink.post(run.uplink::sent);
         Sfx.send(activity);
 
@@ -421,7 +521,7 @@ final class CommandSheet {
                 if (run.stale()) return;
                 Command command = new Command(json);
                 run.requestId = command.requestId;
-                run.deadline = SystemClock.elapsedRealtime() + def.timeout + GRACE;
+                run.deadline = SystemClock.elapsedRealtime() + def.timeout + Timing.FOLLOW_GRACE_MS;
                 follow(run, command);
             }
 
@@ -433,7 +533,7 @@ final class CommandSheet {
                 Sfx.failure(activity);
                 if (error.http > 0) run.uplink.finished(true, true);
                 run.status.setText("  refused · " + error.code);
-                run.status.setTextColor(Ui.ALERTE_TEXTE);
+                run.status.setTextColor(Palette.ALERTE_TEXTE);
                 problem(run, error.getMessage());
                 finishActions(run, null);
             }
@@ -442,8 +542,8 @@ final class CommandSheet {
 
     /** VOLUME : place le repère sur le niveau actuel du PC, et le curseur avec. */
     private void readVolume(Agent agent, final LevelSlider slider) {
-        if (!agent.commands.contains("volume_get")) return;
-        com.nexus.mobile.data.Runner.run(activity, agent.id, "volume_get", null, (command, error) -> {
+        if (!agent.commands.contains(CommandIds.VOLUME_GET)) return;
+        com.nexus.mobile.data.Runner.run(activity, agent.id, CommandIds.VOLUME_GET, null, (command, error) -> {
             if (command == null || command.isFailed() || !(command.result instanceof JSONObject)) return;
             int now = ((JSONObject) command.result).optInt("volume", -1);
             slider.setCurrent(now);
@@ -460,15 +560,15 @@ final class CommandSheet {
         boolean sliding = !Pixels.calm(activity) && (overlay == null || overlay.getVisibility() != View.VISIBLE);
         open(icon, label);
         final Run run = new Run(Session.agent(command.agentId), def, command.parameters, false,
-                "> " + command.cmdId + describe(command.parameters) + "  @" + Session.agentName(command.agentId));
+                "> " + command.cmdId + describe(def, command.parameters) + "  @" + Session.agentName(command.agentId));
         run.requestId = command.requestId;
-        run.deadline = SystemClock.elapsedRealtime() + (def == null ? 10_000 : def.timeout) + GRACE;
+        run.deadline = SystemClock.elapsedRealtime() + (def == null ? Catalogue.DEFAULT_TIMEOUT_MS : def.timeout) + Timing.FOLLOW_GRACE_MS;
         // Déjà finie : le résultat est là, sans le redemander. Il se construit une fois le volet
         // monté : une longue liste (port scan) prendrait sinon le temps de l'animation.
         if (command.isFinished()) {
             if (sliding) handler.postDelayed(() -> {
                 if (!run.stale()) follow(run, command);
-            }, SLIDE_MS + 20);
+            }, Timing.AFTER_SLIDE_MS);
             else follow(run, command);
             return;
         }
@@ -488,13 +588,13 @@ final class CommandSheet {
                 if (run.stale() || activity.handleRevoked(error)) return;
                 if (SystemClock.elapsedRealtime() > run.deadline || "COMMAND_NOT_FOUND".equals(error.code)) {
                     run.status.setText("  lost · " + error.code);
-                    run.status.setTextColor(Ui.ALERTE_TEXTE);
+                    run.status.setTextColor(Palette.ALERTE_TEXTE);
                     problem(run, error.getMessage());
                     finishActions(run, null);
                     return;
                 }
                 run.status.setText("  connection lost, retrying… (" + error.code + ")");
-                handler.postDelayed(() -> poll(run), POLL * 2);
+                handler.postDelayed(() -> poll(run), Timing.POLL_RETRY_MS);
             }
         });
     }
@@ -507,14 +607,14 @@ final class CommandSheet {
         }
         if (!command.isFinished()) {
             long elapsed = live ? SystemClock.elapsedRealtime() - run.started : System.currentTimeMillis() - command.createdAt;
-            run.status.setText(String.format(Locale.ROOT, "  %s · %s · %.1f s", shortId(command.requestId), command.status, Math.max(0, elapsed) / 1000f));
+            run.status.setText("  " + shortId(command.requestId) + " · " + command.status + " · " + Format.tenths(Math.max(0, elapsed)));
             if (SystemClock.elapsedRealtime() > run.deadline) {
                 run.status.setText("  no final answer yet · " + command.status);
                 problem(run, "The server has not concluded yet. Check Logs in a moment.");
                 finishActions(run, null);
                 return;
             }
-            handler.postDelayed(() -> poll(run), POLL);
+            handler.postDelayed(() -> poll(run), Timing.POLL_MS);
             return;
         }
 
@@ -526,7 +626,7 @@ final class CommandSheet {
         // PROFILER, NETWORK SCAN : le volet a servi d'attente, leur écran s'ouvre déjà rempli
         if (live && !command.isFailed() && run.agent != null && Screens.has(command.cmdId)) {
             close();
-            Screens.open(activity, run.agent, command);
+            Screens.open(activity, run.agent, command, run.screenMode);
             activity.onCommandFinished(command);
             return;
         }
@@ -534,12 +634,19 @@ final class CommandSheet {
         String took = command.took() > 0 ? " · " + Format.duration(command.took()) : "";
         if (command.isFailed()) {
             run.status.setText("  FAILED · " + command.errorCode + took);
-            run.status.setTextColor(Ui.ALERTE_TEXTE);
+            run.status.setTextColor(Palette.ALERTE_TEXTE);
             problem(run, command.errorMessage);
             finishActions(run, null);
         } else {
             run.status.setText("  done" + took + (live ? "" : " · " + Format.clock(command.finishedAt)));
-            run.status.setTextColor(Ui.CRAIE);
+            run.status.setTextColor(Palette.CRAIE);
+            // CLIPBOARD vers le téléphone : le texte du PC part dans le presse-papiers du téléphone
+            if (live && CommandIds.CLIPBOARD_GET.equals(command.cmdId) && command.result instanceof JSONObject) {
+                String text = ((JSONObject) command.result).optString(CLIPBOARD_TEXT, "");
+                PhoneClipboard.write(activity, text);
+                run.result.addView(Ui.text(activity, "Copied to your phone's clipboard · " + Format.plural(text.length(), "character") + ".", TextSize.BODY, Palette.CRAIE),
+                        Ui.margins(Ui.fill(), activity, 0, FIELD_TOP_DP));
+            }
             ResultView.Built built = ResultView.build(activity, command.result, command.resultExpired);
             run.result.addView(built.view, Ui.fill());
             View picture = built.view.findViewWithTag(ResultView.PICTURE);
@@ -556,7 +663,7 @@ final class CommandSheet {
 
     private void problem(Run run, String message) {
         if (message == null || message.isEmpty()) return;
-        run.result.addView(Ui.text(activity, message, 15, Ui.ALERTE_TEXTE), Ui.fill());
+        run.result.addView(Ui.text(activity, message, TextSize.BODY, Palette.ALERTE_TEXTE), Ui.fill());
     }
 
     private void finishActions(final Run run, final ResultView.Built built) {
@@ -569,27 +676,37 @@ final class CommandSheet {
         TextView close = Ui.button(activity, "Close", Ui.Kind.LINK);
         close.setOnClickListener(v -> close());
         LinearLayout.LayoutParams params = Ui.wrap();
-        params.leftMargin = row.getChildCount() > 0 ? Ui.dp(activity, 20) : 0;
+        params.leftMargin = row.getChildCount() > 0 ? Ui.dp(activity, BUTTON_GAP_DP) : 0;
         row.addView(close, params);
-        run.result.addView(row, Ui.margins(Ui.fill(), activity, 18, 0));
+        run.result.addView(row, Ui.margins(Ui.fill(), activity, FINISH_TOP_DP, 0));
     }
 
     // --- Petits outils ---------------------------------------------------------------
 
-    /** « --host 1.1.1.1 », tronqué si c'est un long message. */
-    private static String describe(JSONObject params) {
+    /**
+     * « --host 1.1.1.1 », tronqué si c'est un long message. Un paramètre privé (le texte de
+     * CLIPBOARD) n'est montré que par sa longueur, comme dans l'historique du serveur.
+     */
+    private static String describe(Catalogue.Command def, JSONObject params) {
         StringBuilder text = new StringBuilder();
         for (Iterator<String> it = params.keys(); it.hasNext(); ) {
             String key = it.next();
             String value = params.optString(key);
-            if (value.length() > 40) value = value.substring(0, 39) + "…";
+            if (secret(def, key)) value = Format.plural(value.length(), "character");
+            if (value.length() > ARGUMENT_CHARS) value = value.substring(0, ARGUMENT_CHARS - 1) + "…";
             text.append(" --").append(key).append(' ').append(value.contains(" ") ? "\"" + value + "\"" : value);
         }
         return text.toString();
     }
 
+    private static boolean secret(Catalogue.Command def, String name) {
+        if (def == null) return false;
+        for (Catalogue.Parameter param : def.parameters) if (param.name.equals(name)) return param.secret;
+        return false;
+    }
+
     private static String shortId(String requestId) {
-        return requestId == null ? "?" : requestId.length() > 8 ? requestId.substring(0, 8) : requestId;
+        return requestId == null ? "?" : requestId.length() > SHORT_ID_CHARS ? requestId.substring(0, SHORT_ID_CHARS) : requestId;
     }
 
     private static void put(JSONObject json, String key, Object value) {

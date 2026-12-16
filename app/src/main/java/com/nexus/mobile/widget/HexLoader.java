@@ -12,10 +12,8 @@ import android.view.View;
  */
 public class HexLoader extends View {
 
-    private static final long STEP_MS = 80;
     /** Dernière position, partagée : un nouveau chargeur reprend là où le précédent s'est arrêté. */
     private static int lastStep;
-    private static final int WHITE = 0xFFF1F3F4;
 
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint fill = new Paint();
@@ -26,10 +24,10 @@ public class HexLoader extends View {
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
-            step = (step + 1) % 6;
+            step = (step + 1) % Hex.SIDES;
             lastStep = step;
             invalidate();
-            postDelayed(this, STEP_MS);
+            postDelayed(this, Timing.LOADER_STEP_MS);
         }
     };
 
@@ -39,9 +37,9 @@ public class HexLoader extends View {
         calm = Pixels.calm(context);
         stroke.setStyle(Paint.Style.STROKE);
         stroke.setStrokeWidth(Hex.mainLine(context));
-        stroke.setColor(Hex.TRAIT);
+        stroke.setColor(Palette.TRAIT);
         stroke.setStrokeJoin(Paint.Join.MITER);
-        fill.setColor(WHITE);
+        fill.setColor(Palette.CRAIE);
     }
 
     /** Rayon du chargeur, pour aligner le fond sur lui. */
@@ -62,12 +60,7 @@ public class HexLoader extends View {
         canvas.drawPath(Hex.slice(cx, cy, r, step), fill);
         canvas.drawPath(Hex.outline(cx, cy, r), stroke);
         // Petite croix, dans l'axe des sommets latéraux
-        float c = r * 0.42f;
-        for (int angle : new int[]{-30, 30}) {
-            float dx = c * (float) Math.cos(Math.toRadians(angle));
-            float dy = c * (float) Math.sin(Math.toRadians(angle));
-            canvas.drawLine(cx - dx, cy - dy, cx + dx, cy + dy, stroke);
-        }
+        Hex.cross(canvas, cx, cy, r * Hex.CROSS_RATIO, stroke);
     }
 
     @Override
@@ -91,6 +84,6 @@ public class HexLoader extends View {
     /** Ne tourne que visible (et jamais si les animations sont coupées). */
     private void restart() {
         removeCallbacks(tick);
-        if (!calm && isShown()) postDelayed(tick, STEP_MS);
+        if (!calm && isShown()) postDelayed(tick, Timing.LOADER_STEP_MS);
     }
 }

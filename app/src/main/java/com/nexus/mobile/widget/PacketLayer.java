@@ -21,6 +21,19 @@ import java.util.Map;
  */
 public final class PacketLayer {
 
+    /** Opacité pleine d'un pixel. */
+    private static final int OPAQUE = 255;
+    /** Une liaison hors ligne : un pixel sur cinq, en pointillés. */
+    private static final int OFFLINE_DOT_EVERY = 5;
+    /** La tête du paquet : deux cases plus grosses (3×3 pixels) avant la traîne. */
+    private static final int HEAD_CELLS = 2;
+    private static final int HEAD_SIZE = 3;
+    /** L'onde d'arrivée grandit de 9 à 15 pixels de demi-côté. */
+    private static final int PULSE_START = 9;
+    private static final int PULSE_GROWTH = 6;
+    /** Part de l'écart parcourue tout droit avant la diagonale. */
+    private static final float STRAIGHT_LEAD = 0.45f;
+
     public static final int IDLE = 0;
     public static final int ACTIVE = 1;
     public static final int OFFLINE = 2;
@@ -28,12 +41,7 @@ public final class PacketLayer {
     /** Cases parcourues par milliseconde. */
     private static final float SPEED = 0.11f;
     private static final int TAIL = 10;
-    private static final long PULSE = 420;
 
-    private static final int LINK_IDLE = 0xFF3C4349;
-    private static final int LINK_ACTIVE = 0xFF8D979E;
-    private static final int WHITE = 0xFFFFFFFF;
-    private static final int RED = 0xFFFF0000;
 
     private static final class Route {
         final int[][] cells;
@@ -158,10 +166,10 @@ public final class PacketLayer {
         bitmap.eraseColor(0);
 
         for (Route route : routes.values()) {
-            pen.setColor(route.style == ACTIVE ? LINK_ACTIVE : LINK_IDLE);
-            pen.setAlpha(255);
+            pen.setColor(route.style == ACTIVE ? Palette.LIEN_ACTIF : Palette.LIEN_REPOS);
+            pen.setAlpha(OPAQUE);
             for (int i = 0; i < route.cells.length; i++) {
-                if (route.style == OFFLINE && i % 5 != 0) continue;
+                if (route.style == OFFLINE && i % OFFLINE_DOT_EVERY != 0) continue;
                 dot(route.cells[i][0], route.cells[i][1], 1);
             }
         }
@@ -189,25 +197,25 @@ public final class PacketLayer {
             packet.arrived = true;
             if (packet.target != null) pulses.add(new Pulse(packet.target[0], packet.target[1], now, packet.red));
         }
-        pen.setColor(packet.red ? RED : WHITE);
+        pen.setColor(packet.red ? Palette.ALERTE : Palette.BLANC);
         for (int i = 0; i < TAIL; i++) {
             int index = (int) head - i;
             if (index < 0 || index >= length) continue;
             int[] cell = route.cells[packet.reverse ? length - 1 - index : index];
-            pen.setAlpha(255 - 255 * i / TAIL);
-            if (i < 2) dot(cell[0] - 1, cell[1] - 1, 3);
+            pen.setAlpha(OPAQUE - OPAQUE * i / TAIL);
+            if (i < HEAD_CELLS) dot(cell[0] - 1, cell[1] - 1, HEAD_SIZE);
             else dot(cell[0], cell[1], 1);
         }
         return true;
     }
 
     private boolean drawPulse(Pulse pulse, long now) {
-        float age = (now - pulse.start) / (float) PULSE;
+        float age = (now - pulse.start) / (float) Timing.PACKET_PULSE_MS;
         if (age > 1) return false;
         if (age < 0) return true;
-        int size = 9 + (int) (age * 6);
-        pen.setColor(pulse.red ? RED : WHITE);
-        pen.setAlpha((int) (255 * (1 - age)));
+        int size = PULSE_START + (int) (age * PULSE_GROWTH);
+        pen.setColor(pulse.red ? Palette.ALERTE : Palette.BLANC);
+        pen.setAlpha((int) (OPAQUE * (1 - age)));
         int left = pulse.x - size;
         int top = pulse.y - size;
         int side = size * 2;
@@ -235,7 +243,7 @@ public final class PacketLayer {
         int dx = Math.abs(to[0] - x);
         int dy = Math.abs(to[1] - y);
         if (dy >= dx) {
-            int lead = Math.max(0, Math.round((dy - dx) * 0.45f));
+            int lead = Math.max(0, Math.round((dy - dx) * STRAIGHT_LEAD));
             for (int i = 0; i < lead; i++) cells.add(new int[]{x, y += sy});
             while (x != to[0]) {
                 if (y != to[1]) y += sy;
@@ -243,7 +251,7 @@ public final class PacketLayer {
             }
             while (y != to[1]) cells.add(new int[]{x, y += sy});
         } else {
-            int lead = Math.max(0, Math.round((dx - dy) * 0.45f));
+            int lead = Math.max(0, Math.round((dx - dy) * STRAIGHT_LEAD));
             for (int i = 0; i < lead; i++) cells.add(new int[]{x += sx, y});
             while (y != to[1]) {
                 if (x != to[0]) x += sx;

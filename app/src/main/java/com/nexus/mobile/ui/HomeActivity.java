@@ -26,7 +26,9 @@ import com.nexus.mobile.data.TokenStore;
 import com.nexus.mobile.widget.CoinDrawable;
 import com.nexus.mobile.widget.GlitchTextView;
 import com.nexus.mobile.widget.NetworkMapView;
+import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.Pixels;
+import com.nexus.mobile.widget.Timing;
 
 import org.json.JSONObject;
 
@@ -39,9 +41,35 @@ import java.util.List;
  */
 public class HomeActivity extends NexusActivity {
 
+    // Tailles de l'écran, en dp (et sp pour les titres propres à l'écran)
+    private static final float SIDE_DP = 20;
+    private static final float HEADER_Y_DP = 10;
+    private static final float HEADER_END_DP = 8;
+    private static final float BRAND_SP = 40;
+    private static final float SUMMARY_GAP_DP = 16;
+    private static final float TABS_TOP_DP = 6;
+    private static final float TAB_SP = 26;
+    private static final float TAB_PAD_DP = 8;
+    private static final float UNDERLINE_DP = 4;
+    private static final float TAB_GAP_DP = 24;
+    private static final float LOGS_PAD_DP = 12;
+    private static final float LOGS_BOTTOM_DP = 24;
+    private static final float LOGS_INNER_X_DP = 4;
+    private static final float LOGS_INNER_Y_DP = 10;
+    private static final float LOGS_NOTE_TOP_DP = 10;
+    private static final float STEP_DP = 3;
+    private static final float ICON_DP = 24;
+    private static final float TOUCH_DP = 48;
+    private static final float OPTIONS_SP = 24;
+    private static final float SECTION_TOP_DP = 22;
+    private static final float SECTION_BOTTOM_DP = 4;
+    private static final float NOTE_TOP_DP = 6;
+    private static final float BUTTON_GAP_DP = 20;
+    private static final float ACTIONS_TOP_DP = 20;
+    private static final float FACT_PAD_DP = 3;
+    private static final float KEY_GAP_DP = 18;
+
     /** Rafraîchissement des agents, en millisecondes. */
-    private static final long REFRESH = 3000;
-    private static final long LOGS_REFRESH = 5000;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable refreshAgents = this::refreshAgents;
@@ -68,46 +96,46 @@ public class HomeActivity extends NexusActivity {
         }
 
         LinearLayout page = Ui.column(this);
-        page.setBackgroundColor(Ui.GRAPHITE);
+        page.setBackgroundColor(Palette.GRAPHITE);
 
         // En-tête
         LinearLayout top = Ui.row(this);
-        top.setBackgroundColor(Ui.NOIR);
-        top.setPadding(Ui.dp(this, 20), Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10));
+        top.setBackgroundColor(Palette.NOIR);
+        top.setPadding(Ui.dp(this, SIDE_DP), Ui.dp(this, HEADER_Y_DP), Ui.dp(this, HEADER_END_DP), Ui.dp(this, HEADER_Y_DP));
         GlitchTextView brand = new GlitchTextView(this);
         brand.setText(Ui.BRAND);
         brand.setTypeface(Ui.pixel(this));
-        brand.setTextSize(40);
-        brand.setTextColor(Ui.CRAIE);
+        brand.setTextSize(BRAND_SP);
+        brand.setTextColor(Palette.CRAIE);
         brand.setIncludeFontPadding(false);
         top.addView(brand, Ui.wrap());
-        summary = Ui.text(this, "", 15, Ui.BRUME);
+        summary = Ui.text(this, "", TextSize.BODY, Palette.BRUME);
         summary.setSingleLine(true);
         summary.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams summaryParams = Ui.weight(1);
-        summaryParams.leftMargin = Ui.dp(this, 16);
+        summaryParams.leftMargin = Ui.dp(this, SUMMARY_GAP_DP);
         top.addView(summary, summaryParams);
         top.addView(iconButton("process", "Settings", v -> settings()));
         page.addView(top, Ui.fill());
 
         // Onglets
         LinearLayout tabRow = Ui.row(this);
-        tabRow.setPadding(Ui.dp(this, 20), Ui.dp(this, 6), Ui.dp(this, 20), 0);
+        tabRow.setPadding(Ui.dp(this, SIDE_DP), Ui.dp(this, TABS_TOP_DP), Ui.dp(this, SIDE_DP), 0);
         tabs = new TextView[2];
         underlines = new View[2];
         String[] names = {"Network", "Logs"};
         for (int i = 0; i < 2; i++) {
             final int index = i;
             LinearLayout tab = Ui.column(this);
-            tabs[i] = Ui.title(this, names[i], 26, Ui.BRUME);
-            tabs[i].setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
+            tabs[i] = Ui.title(this, names[i], TAB_SP, Palette.BRUME);
+            tabs[i].setPadding(0, Ui.dp(this, TAB_PAD_DP), 0, Ui.dp(this, TAB_PAD_DP));
             tab.addView(tabs[i], Ui.wrap());
             underlines[i] = new View(this);
-            underlines[i].setBackgroundColor(Ui.CRAIE);
-            tab.addView(underlines[i], new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 4)));
+            underlines[i].setBackgroundColor(Palette.CRAIE);
+            tab.addView(underlines[i], new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, UNDERLINE_DP)));
             tab.setOnClickListener(v -> select(index == 1));
             LinearLayout.LayoutParams params = Ui.wrap();
-            params.rightMargin = Ui.dp(this, 24);
+            params.rightMargin = Ui.dp(this, TAB_GAP_DP);
             tabRow.addView(tab, params);
         }
         page.addView(tabRow, Ui.fill());
@@ -117,7 +145,7 @@ public class HomeActivity extends NexusActivity {
         ScrollView mapScroll = new ScrollView(this);
         mapScroll.setFillViewport(true);
         map = new NetworkMapView(this, Ui.pixel(this), Ui.text(this));
-        map.setBackgroundColor(Ui.NOIR);
+        map.setBackgroundColor(Palette.NOIR);
         map.setListener(new NetworkMapView.Listener() {
             @Override
             public void onAgent(Agent agent) {
@@ -133,19 +161,19 @@ public class HomeActivity extends NexusActivity {
             }
         });
         mapScroll.addView(map);
-        mapScroll.setBackgroundColor(Ui.NOIR);
+        mapScroll.setBackgroundColor(Palette.NOIR);
         mapPage = mapScroll;
         content.addView(mapScroll);
 
         ScrollView logScroll = new ScrollView(this);
         LinearLayout logBox = Ui.column(this);
-        logBox.setPadding(Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 24));
+        logBox.setPadding(Ui.dp(this, LOGS_PAD_DP), Ui.dp(this, LOGS_PAD_DP), Ui.dp(this, LOGS_PAD_DP), Ui.dp(this, LOGS_BOTTOM_DP));
         logs = Ui.column(this);
-        logs.setBackground(new CoinDrawable(Ui.NOIR, Ui.dp(this, 3)));
-        logs.setPadding(Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10));
-        logs.addView(Ui.mono(this, "  loading…", 13, Ui.BRUME));
+        logs.setBackground(new CoinDrawable(Palette.NOIR, Ui.dp(this, STEP_DP)));
+        logs.setPadding(Ui.dp(this, LOGS_INNER_X_DP), Ui.dp(this, LOGS_INNER_Y_DP), Ui.dp(this, LOGS_INNER_X_DP), Ui.dp(this, LOGS_INNER_Y_DP));
+        logs.addView(Ui.mono(this, "  loading…", TextSize.SMALL, Palette.BRUME));
         logBox.addView(logs, Ui.fill());
-        logBox.addView(Ui.text(this, "The last 50 commands sent from this phone. Tap one to see its result.", 14, Ui.BRUME), Ui.margins(Ui.fill(), this, 10, 0));
+        logBox.addView(Ui.text(this, "The last 50 commands sent from this phone. Tap one to see its result.", TextSize.NOTE, Palette.BRUME), Ui.margins(Ui.fill(), this, LOGS_NOTE_TOP_DP, 0));
         logScroll.addView(logBox);
         logsPage = logScroll;
         content.addView(logScroll);
@@ -159,12 +187,12 @@ public class HomeActivity extends NexusActivity {
 
     private View iconButton(String icon, String description, View.OnClickListener listener) {
         FrameLayout box = new FrameLayout(this);
-        ImageView image = Pixels.icon(this, icon, 24);
+        ImageView image = Pixels.icon(this, icon, ICON_DP);
         box.addView(image, new FrameLayout.LayoutParams(image.getLayoutParams().width, image.getLayoutParams().height, android.view.Gravity.CENTER));
-        box.setBackground(CoinDrawable.pressable(0, Ui.ACIER, Ui.dp(this, 3)));
+        box.setBackground(CoinDrawable.pressable(Palette.TRANSPARENT, Palette.ACIER, Ui.dp(this, STEP_DP)));
         box.setContentDescription(description);
         box.setOnClickListener(listener);
-        int size = Ui.dp(this, 48);
+        int size = Ui.dp(this, TOUCH_DP);
         box.setLayoutParams(new LinearLayout.LayoutParams(size, size));
         return box;
     }
@@ -173,7 +201,7 @@ public class HomeActivity extends NexusActivity {
         showingLogs = logsTab;
         for (int i = 0; i < 2; i++) {
             boolean on = (i == 1) == logsTab;
-            tabs[i].setTextColor(on ? Ui.CRAIE : Ui.BRUME);
+            tabs[i].setTextColor(on ? Palette.CRAIE : Palette.BRUME);
             underlines[i].setVisibility(on ? View.VISIBLE : View.INVISIBLE);
         }
         mapPage.setVisibility(logsTab ? View.GONE : View.VISIBLE);
@@ -220,7 +248,7 @@ public class HomeActivity extends NexusActivity {
             }
 
             private void next() {
-                if (resumed) handler.postDelayed(refreshAgents, REFRESH);
+                if (resumed) handler.postDelayed(refreshAgents, Timing.AGENTS_REFRESH_MS);
             }
         });
     }
@@ -232,13 +260,13 @@ public class HomeActivity extends NexusActivity {
         for (Agent agent : agents) if (agent.isOnline()) online++;
         if (!reachable) {
             summary.setText("Server unreachable");
-            summary.setTextColor(Ui.ALERTE_TEXTE);
+            summary.setTextColor(Palette.ALERTE_TEXTE);
         } else if (agents.isEmpty()) {
             summary.setText("No PC paired yet");
-            summary.setTextColor(Ui.BRUME);
+            summary.setTextColor(Palette.BRUME);
         } else {
             summary.setText(online + " of " + Format.plural(agents.size(), "PC") + " online");
-            summary.setTextColor(Ui.BRUME);
+            summary.setTextColor(Palette.BRUME);
         }
     }
 
@@ -248,13 +276,13 @@ public class HomeActivity extends NexusActivity {
             @Override
             public void done(JSONObject body) {
                 LogLines.fill(HomeActivity.this, logs, Command.list(body), true, command -> sheet().show(command));
-                if (resumed && showingLogs) handler.postDelayed(refreshLogs, LOGS_REFRESH);
+                if (resumed && showingLogs) handler.postDelayed(refreshLogs, Timing.LOGS_REFRESH_MS);
             }
 
             @Override
             public void failed(ApiException error) {
                 if (handleRevoked(error)) return;
-                if (resumed && showingLogs) handler.postDelayed(refreshLogs, LOGS_REFRESH);
+                if (resumed && showingLogs) handler.postDelayed(refreshLogs, Timing.LOGS_REFRESH_MS);
             }
         });
     }
@@ -270,21 +298,21 @@ public class HomeActivity extends NexusActivity {
         LinearLayout box = sheet().open("provisoires/phone", "This phone");
         TableLayout facts = new TableLayout(this);
         facts.setColumnShrinkable(1, true);
-        facts.addView(fact("Name", pairing.name, Ui.CRAIE));
-        facts.addView(fact("Device", pairing.deviceId, Ui.CRAIE));
-        facts.addView(fact("Server", pairing.server, Ui.CRAIE));
+        facts.addView(fact("Name", pairing.name, Palette.CRAIE));
+        facts.addView(fact("Device", pairing.deviceId, Palette.CRAIE));
+        facts.addView(fact("Server", pairing.server, Palette.CRAIE));
         String link;
-        int color = Ui.CRAIE;
+        int color = Palette.CRAIE;
         if (pairing.server.startsWith("https://")) link = "Encrypted (https)";
         else if (Api.isExposed(pairing.server)) {
             link = "Unencrypted over the internet";
-            color = Ui.ALERTE_TEXTE;
+            color = Palette.ALERTE_TEXTE;
         } else link = "Unencrypted, local network";
         facts.addView(fact("Link", link, color));
-        facts.addView(fact("Token", "Encrypted with an Android Keystore key", Ui.CRAIE));
+        facts.addView(fact("Token", "Encrypted with an Android Keystore key", Palette.CRAIE));
         box.addView(facts, Ui.fill());
 
-        box.addView(Ui.title(this, "Options", 24, Ui.CRAIE), Ui.margins(Ui.fill(), this, 22, 4));
+        box.addView(Ui.title(this, "Options", OPTIONS_SP, Palette.CRAIE), Ui.margins(Ui.fill(), this, SECTION_TOP_DP, SECTION_BOTTOM_DP));
         box.addView(Options.panel(this), Ui.fill());
         TextView battery = Ui.button(this, "Battery settings (for reliable alerts)", Ui.Kind.LINK);
         battery.setOnClickListener(v -> {
@@ -298,14 +326,14 @@ public class HomeActivity extends NexusActivity {
 
         TextView forget = Ui.button(this, "Forget this pairing", Ui.Kind.DANGER);
         forget.setOnClickListener(v -> confirmForget());
-        LinearLayout.LayoutParams params = Ui.margins(Ui.wrap(), this, 22, 0);
+        LinearLayout.LayoutParams params = Ui.margins(Ui.wrap(), this, SECTION_TOP_DP, 0);
         box.addView(forget, params);
     }
 
     private void confirmForget() {
         LinearLayout box = sheet().open("warning", "Forget pairing?");
-        box.addView(Ui.text(this, "This phone deletes its token and goes back to the pairing screen.", 16, Ui.CRAIE));
-        box.addView(Ui.text(this, "The token stays valid on the server until you click Revoke on this phone in the dashboard.", 15, Ui.BRUME), Ui.margins(Ui.fill(), this, 6, 0));
+        box.addView(Ui.text(this, "This phone deletes its token and goes back to the pairing screen.", TextSize.LEAD, Palette.CRAIE));
+        box.addView(Ui.text(this, "The token stays valid on the server until you click Revoke on this phone in the dashboard.", TextSize.BODY, Palette.BRUME), Ui.margins(Ui.fill(), this, NOTE_TOP_DP, 0));
         LinearLayout row = Ui.row(this);
         TextView forget = Ui.button(this, "Forget", Ui.Kind.DANGER);
         forget.setOnClickListener(v -> {
@@ -321,17 +349,17 @@ public class HomeActivity extends NexusActivity {
         cancel.setOnClickListener(v -> sheet().close());
         row.addView(forget, Ui.wrap());
         LinearLayout.LayoutParams params = Ui.wrap();
-        params.leftMargin = Ui.dp(this, 20);
+        params.leftMargin = Ui.dp(this, BUTTON_GAP_DP);
         row.addView(cancel, params);
-        box.addView(row, Ui.margins(Ui.fill(), this, 20, 0));
+        box.addView(row, Ui.margins(Ui.fill(), this, ACTIONS_TOP_DP, 0));
     }
 
     private TableRow fact(String key, String value, int color) {
         TableRow row = new TableRow(this);
-        TextView name = Ui.text(this, key, 15, Ui.BRUME);
-        name.setPadding(0, Ui.dp(this, 3), Ui.dp(this, 18), Ui.dp(this, 3));
-        TextView text = Ui.mono(this, value, 14, color);
-        text.setPadding(0, Ui.dp(this, 3), 0, Ui.dp(this, 3));
+        TextView name = Ui.text(this, key, TextSize.BODY, Palette.BRUME);
+        name.setPadding(0, Ui.dp(this, FACT_PAD_DP), Ui.dp(this, KEY_GAP_DP), Ui.dp(this, FACT_PAD_DP));
+        TextView text = Ui.mono(this, value, TextSize.NOTE, color);
+        text.setPadding(0, Ui.dp(this, FACT_PAD_DP), 0, Ui.dp(this, FACT_PAD_DP));
         row.addView(name);
         row.addView(text);
         return row;

@@ -3,6 +3,7 @@ package com.nexus.mobile.ui;
 import android.content.Context;
 import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.text.InputFilter;
 import android.text.TextUtils;
 import android.util.TypedValue;
@@ -14,6 +15,7 @@ import android.widget.TextView;
 
 import com.nexus.mobile.R;
 import com.nexus.mobile.widget.CoinDrawable;
+import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.Pixels;
 
 /**
@@ -26,16 +28,14 @@ public final class Ui {
     /** Le nom de l'application, avec ses deux barres obliques inversées. */
     public static final String BRAND = "\\\\NEXUS";
 
-    public static final int NOIR = 0xFF000000;
-    public static final int GRAPHITE = 0xFF1F2326;
-    public static final int ACIER = 0xFF343A3F;
-    public static final int BRUME = 0xFFA3ACB2;
-    public static final int CRAIE = 0xFFF1F3F4;
-    public static final int ALERTE = 0xFFFF0000;
-    public static final int ALERTE_TEXTE = 0xFFFF7A70;
-    /** Gris et rouge lisibles sur fond blanc (panneau inversé). */
-    public static final int ENCRE_DOUCE = 0xFF4D565C;
-    public static final int ALERTE_SUR_BLANC = 0xFFC40000;
+    /** Le pas des coins coupés des boutons. */
+    private static final float BUTTON_STEP_DP = 3;
+    private static final float BUTTON_PAD_X_DP = 22;
+    private static final float BUTTON_PAD_Y_DP = 11;
+    private static final float LINK_PAD_X_DP = 4;
+    private static final float LINK_PAD_Y_DP = 10;
+    private static final float FIELD_PAD_X_DP = 12;
+    private static final float FIELD_PAD_Y_DP = 10;
 
     public enum Kind { PRIMARY, DANGER, LINK }
 
@@ -97,23 +97,32 @@ public final class Ui {
 
     /** Bouton principal (blanc), action dangereuse (rouge) ou lien souligné. */
     public static TextView button(Context c, String label, Kind kind) {
-        TextView view = text(c, label, 16, kind == Kind.LINK ? CRAIE : NOIR);
+        TextView view = text(c, label, TextSize.LEAD, kind == Kind.LINK ? Palette.CRAIE : Palette.NOIR);
         view.setTypeface(bold(c));
         view.setGravity(Gravity.CENTER);
         view.setClickable(true);
         view.setFocusable(true);
-        int step = dp(c, 3);
         if (kind == Kind.LINK) {
             view.setPaintFlags(view.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
-            view.setPadding(dp(c, 4), dp(c, 10), dp(c, 4), dp(c, 10));
-            view.setBackground(CoinDrawable.pressable(0, ACIER, step));
+            view.setPadding(dp(c, LINK_PAD_X_DP), dp(c, LINK_PAD_Y_DP), dp(c, LINK_PAD_X_DP), dp(c, LINK_PAD_Y_DP));
         } else {
-            view.setPadding(dp(c, 22), dp(c, 11), dp(c, 22), dp(c, 11));
-            view.setBackground(kind == Kind.DANGER
-                    ? CoinDrawable.pressable(ALERTE, 0xFFC80000, step)
-                    : CoinDrawable.pressable(CRAIE, 0xFFCFD5D8, step));
+            view.setPadding(dp(c, BUTTON_PAD_X_DP), dp(c, BUTTON_PAD_Y_DP), dp(c, BUTTON_PAD_X_DP), dp(c, BUTTON_PAD_Y_DP));
         }
+        view.setBackground(buttonBackground(c, kind));
         return view;
+    }
+
+    /** Le fond d'un bouton, qui fonce quand on appuie. */
+    public static Drawable buttonBackground(Context c, Kind kind) {
+        int step = dp(c, BUTTON_STEP_DP);
+        switch (kind) {
+            case LINK:
+                return CoinDrawable.pressable(Palette.TRANSPARENT, Palette.ACIER, step);
+            case DANGER:
+                return CoinDrawable.pressable(Palette.ALERTE, Palette.ALERTE_ENFONCEE, step);
+            default:
+                return CoinDrawable.pressable(Palette.CRAIE, Palette.CRAIE_ENFONCEE, step);
+        }
     }
 
     /** Un champ de saisie, gris acier et souligné, comme sur le web. */
@@ -121,13 +130,13 @@ public final class Ui {
         EditText field = new EditText(c);
         field.setBackgroundResource(R.drawable.field);
         field.setTypeface(text(c));
-        field.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
-        field.setTextColor(CRAIE);
-        field.setHintTextColor(BRUME);
+        field.setTextSize(TypedValue.COMPLEX_UNIT_SP, TextSize.STRONG);
+        field.setTextColor(Palette.CRAIE);
+        field.setHintTextColor(Palette.BRUME);
         field.setHint(hint);
-        field.setPadding(dp(c, 12), dp(c, 10), dp(c, 12), dp(c, 10));
+        field.setPadding(dp(c, FIELD_PAD_X_DP), dp(c, FIELD_PAD_Y_DP), dp(c, FIELD_PAD_X_DP), dp(c, FIELD_PAD_Y_DP));
         if (max > 0) field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(max)});
-        if (android.os.Build.VERSION.SDK_INT >= 29) field.setTextCursorDrawable(R.drawable.cursor);
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) field.setTextCursorDrawable(R.drawable.cursor);
         return field;
     }
 

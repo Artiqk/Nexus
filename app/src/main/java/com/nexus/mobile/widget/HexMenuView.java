@@ -29,6 +29,50 @@ import java.util.Locale;
  */
 public class HexMenuView extends View {
 
+    // Le geste en cours : aucun, changer de page (de côté), ou défiler la page (vertical)
+    private static final int NO_GESTURE = 0;
+    private static final int PAGING = 1;
+    private static final int SCROLLING = 2;
+    // Tailles, en dp
+    private static final float LABEL_DP = 18;
+    private static final float SLASH_DP = 10;
+    private static final float SMALL_DP = 13;
+    /** La place des traits de liaison entre deux cases d'une ligne. */
+    private static final float LINKS_DP = 22;
+    private static final float MAX_RADIUS_DP = 54;
+    /** Sous chaque case : la ligne de « / » et le nom. */
+    private static final float LABEL_ROOM_DP = 44;
+    private static final float GRID_TOP_DP = 8;
+    private static final float GRID_BOTTOM_DP = 12;
+    private static final float THUMB_MIN_DP = 24;
+    private static final float THUMB_WIDTH_DP = 3;
+    /** En deçà, le retour en place s'arrête net. */
+    private static final float SETTLE_STOP_DP = 2;
+    private static final float EMPTY_TOP_DP = 60;
+    private static final float LINK_GAP_DP = 3;
+    private static final float LABEL_SIDE_DP = 6;
+    private static final float SLASH_SIDE_DP = 8;
+    private static final float SLASH_EXTRA_DP = 12;
+    private static final float SLASH_BELOW_DP = 14;
+    /** Le nom, une ligne sous les « / ». */
+    private static final float LABEL_LINE = 1.05f;
+    /** Une icône occupe au plus 90 % du rayon, et jamais plus de 48 dp. */
+    private static final float ICON_OF_RADIUS = 0.9f;
+    private static final float ICON_MAX_DP = 48;
+    private static final int OPAQUE = 255;
+    private static final int DISABLED_ALPHA = 80;
+    /** Animation : à chaque image, le retour en place et l'élan perdent une part. */
+    private static final float SETTLE_KEEP = 0.55f;
+    private static final float FLING_KEEP = 0.9f;
+    /** Résistance au bord : le glissement n'avance qu'à 30 %. */
+    private static final float EDGE_RESISTANCE = 0.3f;
+    /** Au-delà de cette part de la largeur, la page change. */
+    private static final float PAGE_THRESHOLD = 0.18f;
+    /** Un onglet touché : la page arrive de cette part de la largeur. */
+    private static final float JUMP_FROM = 0.35f;
+    /** La vitesse de l'élan, en pixels par image (16 ms). */
+    private static final int VELOCITY_UNITS_MS = 16;
+
     /** Une case du menu. index = sa position dans la liste de l'écran. */
     public static final class Entry {
         final String label;
@@ -53,9 +97,6 @@ public class HexMenuView extends View {
     }
 
     public static final int COLUMNS = 3;
-    private static final int CRAIE = 0xFFF1F3F4;
-    private static final int BRUME = 0xFFA3ACB2;
-    private static final int SLASH = 0xFF3A4046;
 
     private final List<List<Entry>> pages = new ArrayList<>();
     private float[] scroll = new float[0];
@@ -91,20 +132,20 @@ public class HexMenuView extends View {
         super(context);
         stroke.setStyle(Paint.Style.STROKE);
         stroke.setStrokeWidth(Hex.line(context));
-        stroke.setColor(Hex.ACIER);
-        fill.setColor(CRAIE);
+        stroke.setColor(Palette.ACIER);
+        fill.setColor(Palette.CRAIE);
         pixels.setFilterBitmap(false);
         label.setTypeface(pixel);
-        label.setColor(CRAIE);
+        label.setColor(Palette.CRAIE);
         label.setTextAlign(Paint.Align.CENTER);
-        label.setTextSize(Pixels.dp(context, 18));
+        label.setTextSize(Pixels.dp(context, LABEL_DP));
         slash.setTypeface(mono);
-        slash.setColor(SLASH);
-        slash.setTextSize(Pixels.dp(context, 10));
+        slash.setColor(Palette.OBLIQUES);
+        slash.setTextSize(Pixels.dp(context, SLASH_DP));
         small.setTypeface(mono);
-        small.setColor(BRUME);
+        small.setColor(Palette.BRUME);
         small.setTextAlign(Paint.Align.CENTER);
-        small.setTextSize(Pixels.dp(context, 13));
+        small.setTextSize(Pixels.dp(context, SMALL_DP));
         slop = ViewConfiguration.get(context).getScaledTouchSlop();
         setClickable(true);
     }
@@ -174,8 +215,8 @@ public class HexMenuView extends View {
 
     /** Rayon des hexagones : la colonne moins la place des traits de liaison. */
     private float radius(float width) {
-        float byWidth = (width / COLUMNS - Pixels.dp(getContext(), 22)) / (float) Math.sqrt(3);
-        return Math.min(byWidth, Pixels.dp(getContext(), 54));
+        float byWidth = (width / COLUMNS - Pixels.dp(getContext(), LINKS_DP)) / (float) Math.sqrt(3);
+        return Math.min(byWidth, Pixels.dp(getContext(), MAX_RADIUS_DP));
     }
 
     private float radius() {
@@ -183,11 +224,11 @@ public class HexMenuView extends View {
     }
 
     private float rowHeight(float r) {
-        return 2 * r + Pixels.dp(getContext(), 44);
+        return 2 * r + Pixels.dp(getContext(), LABEL_ROOM_DP);
     }
 
     private float gridTop() {
-        return Pixels.dp(getContext(), 8);
+        return Pixels.dp(getContext(), GRID_TOP_DP);
     }
 
     private int rows(int p) {
@@ -198,7 +239,7 @@ public class HexMenuView extends View {
     /** Hauteur du contenu d'une page, marges comprises. */
     private float contentHeight(int p, float width) {
         float r = radius(width);
-        return gridTop() + Math.max(1, rows(p)) * rowHeight(r) + Pixels.dp(getContext(), 12);
+        return gridTop() + Math.max(1, rows(p)) * rowHeight(r) + Pixels.dp(getContext(), GRID_BOTTOM_DP);
     }
 
     private float maxScroll(int p) {
@@ -226,7 +267,7 @@ public class HexMenuView extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        float offset = gesture == 1 ? drag : settle;
+        float offset = gesture == PAGING ? drag : settle;
         drawPage(canvas, page, offset);
         if (!jumping) {
             if (offset < 0 && page + 1 < pages()) drawPage(canvas, page + 1, offset + getWidth());
@@ -237,23 +278,23 @@ public class HexMenuView extends View {
         float max = maxScroll(page);
         if (max > 0 && page < scroll.length) {
             float track = getHeight();
-            float thumb = Math.max(Pixels.dp(getContext(), 24), track * track / (track + max));
+            float thumb = Math.max(Pixels.dp(getContext(), THUMB_MIN_DP), track * track / (track + max));
             float y = (track - thumb) * scroll[page] / max;
-            block.setColor(Hex.ACIER);
-            int x = getWidth() - Pixels.dp(getContext(), 3);
+            block.setColor(Palette.ACIER);
+            int x = getWidth() - Pixels.dp(getContext(), THUMB_WIDTH_DP);
             canvas.drawRect(x, y, getWidth(), y + thumb, block);
         }
 
         boolean again = false;
-        if (gesture != 1 && settle != 0) {
-            settle = Math.abs(settle) < Pixels.dp(getContext(), 2) ? 0 : settle * 0.55f;
+        if (gesture != PAGING && settle != 0) {
+            settle = Math.abs(settle) < Pixels.dp(getContext(), SETTLE_STOP_DP) ? 0 : settle * SETTLE_KEEP;
             if (settle == 0) jumping = false;
             again = true;
         }
-        if (gesture != 2 && fling != 0 && page < scroll.length) {
+        if (gesture != SCROLLING && fling != 0 && page < scroll.length) {
             float before = scroll[page];
             scroll[page] = Math.max(0, Math.min(max, scroll[page] + fling));
-            fling = scroll[page] == before || Math.abs(fling) < 1 ? 0 : fling * 0.9f;
+            fling = scroll[page] == before || Math.abs(fling) < 1 ? 0 : fling * FLING_KEEP;
             again |= fling != 0;
         }
         if (again) postInvalidateOnAnimation();
@@ -265,16 +306,16 @@ public class HexMenuView extends View {
         float dy = p < scroll.length ? -scroll[p] : 0;
         if (entries.isEmpty()) {
             if (p == blank) return;
-            canvas.drawText(empty, dx + getWidth() / 2f, gridTop() + Pixels.dp(getContext(), 60), small);
+            canvas.drawText(empty, dx + getWidth() / 2f, gridTop() + Pixels.dp(getContext(), EMPTY_TOP_DP), small);
             return;
         }
         float r = radius();
         float col = columnWidth();
         float rowH = rowHeight(r);
         float half = r * (float) Math.sqrt(3) / 2;
-        int iconScale = Math.max(1, Pixels.scale(getContext(), Math.min(48, r * 0.9f / getResources().getDisplayMetrics().density)));
+        int iconScale = Math.max(1, Pixels.scale(getContext(), Math.min(ICON_MAX_DP, r * ICON_OF_RADIUS / getResources().getDisplayMetrics().density)));
         int iconSize = Pixels.GRID * iconScale;
-        float gapStub = Pixels.dp(getContext(), 3);
+        float gapStub = Pixels.dp(getContext(), LINK_GAP_DP);
         for (int i = 0; i < entries.size(); i++) {
             Entry e = entries.get(i);
             int c = i % COLUMNS;
@@ -295,20 +336,20 @@ public class HexMenuView extends View {
             int top = Math.round(cy - iconSize / 2f);
             box.set(left, top, left + iconSize, top + iconSize);
             pixels.setColorFilter(on ? Pixels.ON_LIGHT : null);
-            pixels.setAlpha(e.enabled ? 255 : 80);
+            pixels.setAlpha(e.enabled ? OPAQUE : DISABLED_ALPHA);
             canvas.drawBitmap(Pixels.bitmap(getContext(), e.icon), null, box, pixels);
-            pixels.setAlpha(255);
+            pixels.setAlpha(OPAQUE);
 
             String text = e.label.toUpperCase(Locale.ROOT);
-            CharSequence fitted = TextUtils.ellipsize(text, label, col - Pixels.dp(getContext(), 6), TextUtils.TruncateAt.END);
+            CharSequence fitted = TextUtils.ellipsize(text, label, col - Pixels.dp(getContext(), LABEL_SIDE_DP), TextUtils.TruncateAt.END);
             float width = label.measureText(fitted, 0, fitted.length());
-            float slashWidth = Math.min(col - Pixels.dp(getContext(), 8), width + Pixels.dp(getContext(), 12));
+            float slashWidth = Math.min(col - Pixels.dp(getContext(), SLASH_SIDE_DP), width + Pixels.dp(getContext(), SLASH_EXTRA_DP));
             StringBuilder line = new StringBuilder();
             while (slash.measureText(line + "/") < slashWidth) line.append('/');
-            float baseY = cy + r + Pixels.dp(getContext(), 14);
+            float baseY = cy + r + Pixels.dp(getContext(), SLASH_BELOW_DP);
             canvas.drawText(line.toString(), cx - slash.measureText(line.toString()) / 2, baseY, slash);
-            label.setColor(e.enabled ? CRAIE : BRUME);
-            canvas.drawText(fitted, 0, fitted.length(), cx, baseY + label.getTextSize() * 1.05f, label);
+            label.setColor(e.enabled ? Palette.CRAIE : Palette.BRUME);
+            canvas.drawText(fitted, 0, fitted.length(), cx, baseY + label.getTextSize() * LABEL_LINE, label);
         }
     }
 
@@ -323,34 +364,34 @@ public class HexMenuView extends View {
                 downX = event.getX();
                 downY = event.getY();
                 downScroll = page < scroll.length ? scroll[page] : 0;
-                gesture = 0;
+                gesture = NO_GESTURE;
                 drag = 0;
                 fling = 0;
                 return true;
             case MotionEvent.ACTION_MOVE: {
                 float dx = event.getX() - downX;
                 float dy = event.getY() - downY;
-                if (gesture == 0 && Math.max(Math.abs(dx), Math.abs(dy)) > slop) {
-                    if (Math.abs(dx) > Math.abs(dy)) gesture = 1;
-                    else if (maxScroll(page) > 0) gesture = 2;
+                if (gesture == NO_GESTURE && Math.max(Math.abs(dx), Math.abs(dy)) > slop) {
+                    if (Math.abs(dx) > Math.abs(dy)) gesture = PAGING;
+                    else if (maxScroll(page) > 0) gesture = SCROLLING;
                     // Dans une page qui défile : le glissement de côté est pour le menu
-                    if (gesture == 1 && getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
-                    if (gesture == 2 && getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+                    if (gesture == PAGING && getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+                    if (gesture == SCROLLING && getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
                 }
-                if (gesture == 1) {
+                if (gesture == PAGING) {
                     // Résistance aux bords
                     boolean edge = (dx > 0 && page == 0) || (dx < 0 && page == pages() - 1);
-                    drag = edge ? dx * 0.3f : dx;
+                    drag = edge ? dx * EDGE_RESISTANCE : dx;
                     invalidate();
-                } else if (gesture == 2 && page < scroll.length) {
+                } else if (gesture == SCROLLING && page < scroll.length) {
                     scroll[page] = Math.max(0, Math.min(maxScroll(page), downScroll - dy));
                     invalidate();
                 }
                 return true;
             }
             case MotionEvent.ACTION_UP:
-                if (gesture == 1) {
-                    float threshold = getWidth() * 0.18f;
+                if (gesture == PAGING) {
+                    float threshold = getWidth() * PAGE_THRESHOLD;
                     if (drag < -threshold && page < pages() - 1) {
                         page++;
                         pageChanged();
@@ -367,19 +408,19 @@ public class HexMenuView extends View {
                     jumping = false;
                     drag = 0;
                     invalidate();
-                } else if (gesture == 2) {
-                    velocity.computeCurrentVelocity(16);
+                } else if (gesture == SCROLLING) {
+                    velocity.computeCurrentVelocity(VELOCITY_UNITS_MS);
                     fling = -velocity.getYVelocity();
                     invalidate();
                 } else {
                     pick(event.getX(), event.getY());
                 }
-                gesture = 0;
+                gesture = NO_GESTURE;
                 recycle();
                 return true;
             case MotionEvent.ACTION_CANCEL:
-                if (gesture == 1) settle = drag;
-                gesture = 0;
+                if (gesture == PAGING) settle = drag;
+                gesture = NO_GESTURE;
                 drag = 0;
                 recycle();
                 invalidate();
@@ -419,7 +460,7 @@ public class HexMenuView extends View {
     public void showPage(int p, boolean animate) {
         int target = Math.max(0, Math.min(pages() - 1, p));
         if (animate && target != page && !Pixels.calm(getContext())) {
-            settle = (target > page ? 1 : -1) * getWidth() * 0.35f;
+            settle = (target > page ? 1 : -1) * getWidth() * JUMP_FROM;
             jumping = true;
         } else {
             settle = 0;

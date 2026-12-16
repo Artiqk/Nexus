@@ -21,6 +21,7 @@ import com.nexus.mobile.data.Agent;
 import com.nexus.mobile.data.Api;
 import com.nexus.mobile.data.ApiException;
 import com.nexus.mobile.data.Command;
+import com.nexus.mobile.data.CommandIds;
 import com.nexus.mobile.data.Runner;
 import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.BreachView;
@@ -28,8 +29,10 @@ import com.nexus.mobile.widget.CoinDrawable;
 import com.nexus.mobile.widget.GlitchTextView;
 import com.nexus.mobile.widget.HexBackdrop;
 import com.nexus.mobile.widget.HexLoader;
+import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.Pixels;
 import com.nexus.mobile.widget.SegmentBar;
+import com.nexus.mobile.widget.Timing;
 
 import org.json.JSONObject;
 
@@ -48,14 +51,39 @@ import java.util.Locale;
  */
 public class TargetActivity extends NexusActivity {
 
-    public static final String EXTRA_ID = "agent_id";
-    /** Durée d'appui du HACK. */
-    static final long HOLD_MS = 500;
-    private static final long GRANTED_MS = 900;
-    /** Affichage simple : la sixième part reste un instant, puis l'hexagone passe au cyan. */
-    private static final long FULL_MS = 180;
-    private static final long CHECKED_MS = 750;
-    private static final long REFRESH = 4000;
+    // Tailles de l'écran, en dp (et sp pour ses grands titres)
+    private static final float SIDE_DP = 20;
+    private static final float LOADING_TOP_DP = 18;
+    private static final float BOTTOM_TOP_DP = 8;
+    private static final float BOTTOM_PAD_DP = 14;
+    private static final float BAR_TOP_DP = 6;
+    private static final float BAR_BOTTOM_DP = 14;
+    private static final float HACK_SP = 44;
+    private static final float HACK_PAD_DP = 6;
+    private static final float HINT_TOP_DP = 8;
+    private static final float CORNER_DP = 4;
+    /** Le bouton HACK, tant que le profil n'est pas arrivé. */
+    private static final float NOT_READY_ALPHA = 0.5f;
+    private static final float CARD_PAD_DP = 12;
+    private static final float COMPUTER_DP = 96;
+    private static final float COMPUTER_BOX_DP = 150;
+    private static final float NAME_SP = 40;
+    private static final float NAME_TOP_DP = 10;
+    private static final float NAME_BOTTOM_DP = 8;
+    private static final float RULE_DP = 1;
+    private static final float RULE_BOTTOM_DP = 10;
+    private static final float FACT_PAD_DP = 4;
+    private static final float KEY_GAP_DP = 18;
+    private static final float NOTE_TOP_DP = 8;
+    private static final int PERCENT = 100;
+    private static final float GRANTED_SP = 72;
+    private static final float GRANTED_LINE_SPACING = 0.85f;
+    private static final float GRANTED_RULE_WIDTH_DP = 240;
+    private static final float GRANTED_RULE_DP = 3;
+    private static final float GRANTED_RULE_TOP_DP = 10;
+    private static final float GRANTED_RULE_BOTTOM_DP = 12;
+
+    public static final String EXTRA_ID = NexusActivity.EXTRA_AGENT;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable refresh = this::refreshAgent;
@@ -83,13 +111,13 @@ public class TargetActivity extends NexusActivity {
         @Override
         public void run() {
             if (holdStart < 0) return;
-            float p = (SystemClock.uptimeMillis() - holdStart) / (float) HOLD_MS;
+            float p = (SystemClock.uptimeMillis() - holdStart) / (float) Timing.HOLD_MS;
             setBreach(p);
             if (p >= 1) {
                 holdStart = -1;
                 grant();
             } else {
-                handler.postDelayed(this, 16);
+                handler.postDelayed(this, Timing.FRAME_MS);
             }
         }
     };
@@ -127,29 +155,29 @@ public class TargetActivity extends NexusActivity {
         LinearLayout.LayoutParams loaderParams = Ui.wrap();
         loaderParams.gravity = Gravity.CENTER_HORIZONTAL;
         wait.addView(loader, loaderParams);
-        loading = Ui.mono(this, "> profiling " + agent.name, 12, Ui.BRUME);
-        wait.addView(loading, Ui.margins(Ui.wrap(), this, 18, 0));
+        loading = Ui.mono(this, "> profiling " + agent.name, TextSize.CAPTION, Palette.BRUME);
+        wait.addView(loading, Ui.margins(Ui.wrap(), this, LOADING_TOP_DP, 0));
         FrameLayout.LayoutParams waitParams = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
         if (breachView == null) stage.addView(wait, waitParams);
         page.addView(stage, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
         // Bas : barre de progression et bouton HACK
         LinearLayout bottom = Ui.column(this);
-        int pad = Ui.dp(this, 20);
-        bottom.setPadding(pad, Ui.dp(this, 8), pad, Ui.dp(this, 14));
-        breach = Ui.mono(this, "", 12, Ui.CRAIE);
+        int pad = Ui.dp(this, SIDE_DP);
+        bottom.setPadding(pad, Ui.dp(this, BOTTOM_TOP_DP), pad, Ui.dp(this, BOTTOM_PAD_DP));
+        breach = Ui.mono(this, "", TextSize.CAPTION, Palette.CRAIE);
         bottom.addView(breach, Ui.fill());
         bar = new SegmentBar(this);
-        bottom.addView(bar, Ui.margins(Ui.fill(), this, 6, 14));
-        hack = Ui.title(this, "HACK", 44, Ui.CRAIE);
+        bottom.addView(bar, Ui.margins(Ui.fill(), this, BAR_TOP_DP, BAR_BOTTOM_DP));
+        hack = Ui.title(this, "HACK", HACK_SP, Palette.CRAIE);
         hack.setGravity(Gravity.CENTER);
-        hack.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
+        hack.setPadding(0, Ui.dp(this, HACK_PAD_DP), 0, Ui.dp(this, HACK_PAD_DP));
         hack.setContentDescription("Hold to hack");
         hack.setOnTouchListener(this::touchHack);
         bottom.addView(hack, Ui.fill());
-        hint = Ui.mono(this, "", 11, Ui.BRUME);
+        hint = Ui.mono(this, "", TextSize.LEGEND, Palette.BRUME);
         hint.setGravity(Gravity.CENTER);
-        bottom.addView(hint, Ui.margins(Ui.fill(), this, 8, 0));
+        bottom.addView(hint, Ui.margins(Ui.fill(), this, HINT_TOP_DP, 0));
         if (breachView == null) page.addView(bottom, Ui.fill());
 
         backdrop = new HexBackdrop(this);
@@ -180,7 +208,7 @@ public class TargetActivity extends NexusActivity {
         super.onResume();
         if (isFinishing()) return;
         resumed = true;
-        handler.postDelayed(refresh, REFRESH);
+        handler.postDelayed(refresh, Timing.AGENT_REFRESH_MS);
     }
 
     @Override
@@ -198,11 +226,11 @@ public class TargetActivity extends NexusActivity {
         subtitle.setText("TARGET · " + status + latency);
         boolean ready = agent.isOnline() && profile != null;
         hack.setEnabled(ready);
-        hack.setBackground(new CoinDrawable(agent.isOnline() ? Ui.ALERTE : Ui.ACIER, Ui.dp(this, 4)));
-        hack.setTextColor(agent.isOnline() ? Ui.CRAIE : Ui.BRUME);
+        hack.setBackground(new CoinDrawable(agent.isOnline() ? Palette.ALERTE : Palette.ACIER, Ui.dp(this, CORNER_DP)));
+        hack.setTextColor(agent.isOnline() ? Palette.CRAIE : Palette.BRUME);
         hack.setText(agent.isOnline() ? "HACK" : "OFFLINE");
-        hack.setAlpha(ready || !agent.isOnline() ? 1f : 0.5f);
-        hint.setText(agent.isOnline() ? "hold " + String.format(Locale.ROOT, "%.1f", HOLD_MS / 1000f) + " s" : "the target is offline · last seen " + Format.ago(agent.lastSeen));
+        hack.setAlpha(ready || !agent.isOnline() ? 1f : NOT_READY_ALPHA);
+        hint.setText(agent.isOnline() ? "hold " + Format.tenths(Timing.HOLD_MS) : "the target is offline · last seen " + Format.ago(agent.lastSeen));
         if (breachView != null) {
             breachView.setOnline(agent.isOnline());
             breachView.setContentDescription(agent.isOnline() ? "Hold HACK to breach " + agent.name : agent.name + " is offline");
@@ -219,27 +247,27 @@ public class TargetActivity extends NexusActivity {
                 Session.setAgents(list);
                 for (Agent a : list) if (a.id.equals(agent.id)) agent = a;
                 if (holdStart < 0 && !granted) paintAgent();
-                if (resumed) handler.postDelayed(refresh, REFRESH);
+                if (resumed) handler.postDelayed(refresh, Timing.AGENT_REFRESH_MS);
             }
 
             @Override
             public void failed(ApiException error) {
                 if (handleRevoked(error)) return;
-                if (resumed) handler.postDelayed(refresh, REFRESH);
+                if (resumed) handler.postDelayed(refresh, Timing.AGENT_REFRESH_MS);
             }
         });
     }
 
     /** Lance « profile » ; hors ligne, la fiche se contente de ce qu'on sait. */
     private void load() {
-        if (!agent.isOnline() || !agent.commands.contains(Profiler.COMMAND)) {
+        if (!agent.isOnline() || !agent.commands.contains(CommandIds.PROFILE)) {
             // Laisse voir le chargeur un instant, sinon l'écran saute
             String note = !agent.isOnline() ? null : "this PC does not share its profile (update its agent)";
-            handler.postDelayed(() -> showProfile(null, note), 600);
+            handler.postDelayed(() -> showProfile(null, note), Timing.PROFILE_NOTE_MS);
             return;
         }
         Sfx.send(this);
-        Runner.run(this, agent.id, Profiler.COMMAND, null, (Command command, ApiException error) -> {
+        Runner.run(this, agent.id, CommandIds.PROFILE, null, (Command command, ApiException error) -> {
             if (error != null && handleRevoked(error)) return;
             if (isFinishing()) return;
             boolean ok = command != null && !command.isFailed() && command.result instanceof JSONObject;
@@ -264,36 +292,36 @@ public class TargetActivity extends NexusActivity {
         ScrollView scroll = new ScrollView(this);
         scroll.setVerticalScrollBarEnabled(false);
         LinearLayout box = Ui.column(this);
-        int pad = Ui.dp(this, 20);
-        box.setPadding(pad, Ui.dp(this, 12), pad, Ui.dp(this, 12));
+        int pad = Ui.dp(this, SIDE_DP);
+        box.setPadding(pad, Ui.dp(this, CARD_PAD_DP), pad, Ui.dp(this, CARD_PAD_DP));
         FrameLayout iconBox = new FrameLayout(this);
-        computer = Pixels.icon(this, agent.isOnline() ? "computer" : "computer_off_red", 96);
+        computer = Pixels.icon(this, agent.isOnline() ? "computer" : "computer_off_red", COMPUTER_DP);
         iconBox.addView(computer, new FrameLayout.LayoutParams(computer.getLayoutParams().width, computer.getLayoutParams().height, Gravity.CENTER));
-        box.addView(iconBox, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 150)));
+        box.addView(iconBox, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, COMPUTER_BOX_DP)));
         GlitchTextView name = new GlitchTextView(this);
         name.setText(agent.name);
         name.setTypeface(Ui.pixel(this));
-        name.setTextSize(40);
-        name.setTextColor(Ui.CRAIE);
+        name.setTextSize(NAME_SP);
+        name.setTextColor(Palette.CRAIE);
         name.setIncludeFontPadding(false);
-        box.addView(name, Ui.margins(Ui.fill(), this, 10, 8));
+        box.addView(name, Ui.margins(Ui.fill(), this, NAME_TOP_DP, NAME_BOTTOM_DP));
         View rule = new View(this);
-        rule.setBackgroundColor(Ui.ACIER);
-        box.addView(rule, Ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 1)), this, 0, 10));
+        rule.setBackgroundColor(Palette.ACIER);
+        box.addView(rule, Ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, RULE_DP)), this, 0, RULE_BOTTOM_DP));
         TableLayout table = new TableLayout(this);
         table.setColumnShrinkable(1, true);
         for (Profiler.Fact fact : Profiler.facts(agent, profile)) {
             TableRow row = new TableRow(this);
-            TextView key = Ui.mono(this, fact.key, 11, Ui.BRUME);
-            key.setPadding(0, Ui.dp(this, 4), Ui.dp(this, 18), Ui.dp(this, 4));
-            TextView value = Ui.mono(this, fact.value, 13, fact.alert ? Ui.ALERTE_TEXTE : Ui.CRAIE);
-            value.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
+            TextView key = Ui.mono(this, fact.key, TextSize.LEGEND, Palette.BRUME);
+            key.setPadding(0, Ui.dp(this, FACT_PAD_DP), Ui.dp(this, KEY_GAP_DP), Ui.dp(this, FACT_PAD_DP));
+            TextView value = Ui.mono(this, fact.value, TextSize.SMALL, fact.alert ? Palette.ALERTE_TEXTE : Palette.CRAIE);
+            value.setPadding(0, Ui.dp(this, FACT_PAD_DP), 0, Ui.dp(this, FACT_PAD_DP));
             row.addView(key);
             row.addView(value);
             table.addView(row);
         }
         box.addView(table, Ui.fill());
-        if (note != null) box.addView(Ui.mono(this, "> " + note, 11, Ui.BRUME), Ui.margins(Ui.fill(), this, 8, 0));
+        if (note != null) box.addView(Ui.mono(this, "> " + note, TextSize.LEGEND, Palette.BRUME), Ui.margins(Ui.fill(), this, NOTE_TOP_DP, 0));
         scroll.addView(box);
         stage.removeAllViews();
         stage.addView(scroll, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -314,7 +342,7 @@ public class TargetActivity extends NexusActivity {
                 holdStart = SystemClock.uptimeMillis();
                 (breachView != null ? breachView : hack).performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                 holdSound = Sfx.hold(this);
-                hack.setBackground(new CoinDrawable(0xFFC40000, Ui.dp(this, 4)));
+                hack.setBackground(new CoinDrawable(Palette.ALERTE_SUR_BLANC, Ui.dp(this, CORNER_DP)));
                 if (breachView != null) breachView.setPressed2(true);
                 handler.post(holding);
                 return true;
@@ -337,20 +365,20 @@ public class TargetActivity extends NexusActivity {
             breachView.setProgress(0);
             breachView.setStatus("> breach aborted", true);
         }
-        if (hack.isEnabled()) hack.setBackground(new CoinDrawable(Ui.ALERTE, Ui.dp(this, 4)));
+        if (hack.isEnabled()) hack.setBackground(new CoinDrawable(Palette.ALERTE, Ui.dp(this, CORNER_DP)));
         breach.setText("> breach aborted");
-        breach.setTextColor(Ui.ALERTE_TEXTE);
+        breach.setTextColor(Palette.ALERTE_TEXTE);
         bar.setProgress(0);
     }
 
     private void setBreach(float p) {
         bar.setProgress(p);
-        breach.setTextColor(Ui.CRAIE);
+        breach.setTextColor(Palette.CRAIE);
         if (p <= 0) breach.setText(profile == null ? "> profiling…" : agent.isOnline() ? "> target locked" : "> no route to target");
-        else breach.setText(String.format(Locale.ROOT, "> BREACHING… %d%%", Math.min(100, Math.round(p * 100))));
+        else breach.setText(String.format(Locale.ROOT, "> BREACHING… %d%%", Math.min(PERCENT, Math.round(p * PERCENT))));
         if (breachView != null) {
             breachView.setProgress(p);
-            if (p > 0) breachView.setStatus(String.format(Locale.ROOT, "> breaching %d %%", Math.min(100, Math.round(p * 100))), false);
+            if (p > 0) breachView.setStatus(String.format(Locale.ROOT, "> breaching %d %%", Math.min(PERCENT, Math.round(p * PERCENT))), false);
         }
     }
 
@@ -365,35 +393,35 @@ public class TargetActivity extends NexusActivity {
                 Sfx.granted(this);
                 breachView.setGranted(true);
                 breachView.setStatus("> access granted", false);
-                handler.postDelayed(this::enter, CHECKED_MS);
-            }, FULL_MS);
+                handler.postDelayed(this::enter, Timing.GRANTED_CHECK_MS);
+            }, Timing.HOLD_FULL_MS);
             return;
         }
         Sfx.granted(this);
         FrameLayout flash = new FrameLayout(this);
-        flash.setBackgroundColor(Ui.NOIR);
+        flash.setBackgroundColor(Palette.NOIR);
         flash.setClickable(true);
         LinearLayout column = Ui.column(this);
         column.setGravity(Gravity.CENTER_HORIZONTAL);
         final GlitchTextView text = new GlitchTextView(this);
         text.setText("ACCESS\nGRANTED");
         text.setTypeface(Ui.pixel(this));
-        text.setTextSize(72);
-        text.setLineSpacing(0, 0.85f);
+        text.setTextSize(GRANTED_SP);
+        text.setLineSpacing(0, GRANTED_LINE_SPACING);
         text.setGravity(Gravity.CENTER);
-        text.setTextColor(Ui.CRAIE);
+        text.setTextColor(Palette.CRAIE);
         text.setIncludeFontPadding(false);
         text.setIdle(false);
         column.addView(text, Ui.wrap());
         View rule = new View(this);
-        rule.setBackgroundColor(Ui.ALERTE);
-        column.addView(rule, Ui.margins(new LinearLayout.LayoutParams(Ui.dp(this, 240), Ui.dp(this, 3)), this, 10, 12));
-        column.addView(Ui.mono(this, "> " + agent.name + (ip == null ? "" : " · " + ip), 13, Ui.BRUME), Ui.wrap());
+        rule.setBackgroundColor(Palette.ALERTE);
+        column.addView(rule, Ui.margins(new LinearLayout.LayoutParams(Ui.dp(this, GRANTED_RULE_WIDTH_DP), Ui.dp(this, GRANTED_RULE_DP)), this, GRANTED_RULE_TOP_DP, GRANTED_RULE_BOTTOM_DP));
+        column.addView(Ui.mono(this, "> " + agent.name + (ip == null ? "" : " · " + ip), TextSize.SMALL, Palette.BRUME), Ui.wrap());
         flash.addView(column, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         root.addView(flash, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         text.glitch();
-        handler.postDelayed(text::glitch, 330);
-        handler.postDelayed(this::enter, GRANTED_MS);
+        handler.postDelayed(text::glitch, Timing.GRANTED_GLITCH_MS);
+        handler.postDelayed(this::enter, Timing.GRANTED_MS);
     }
 
     private void enter() {

@@ -8,6 +8,7 @@ import android.util.Base64;
 
 import com.nexus.mobile.data.Api;
 import com.nexus.mobile.data.ApiException;
+import com.nexus.mobile.data.Limits;
 import com.nexus.mobile.data.Session;
 
 import org.json.JSONObject;
@@ -18,14 +19,14 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
 /**
- * DROP : un fichier du téléphone vers le PC. Le corps JSON est écrit à la main, le contenu
+ * TRANSFER, du téléphone vers le PC (drop_file). Le corps JSON est écrit à la main, le contenu
  * en base64 tel quel : on évite ainsi une chaîne géante en mémoire (et l'échappement des
  * « / » par org.json).
  */
 final class Upload {
 
-    /** 25 Mo, comme le catalogue du serveur. */
-    static final long MAX_BYTES = 25L * 1024 * 1024;
+    /** Le fichier est lu par morceaux de 64 Ko. */
+    private static final int READ_CHUNK = (int) (64 * Limits.KB);
 
     /** Un fichier choisi dans le sélecteur d'Android. */
     static final class Picked {
@@ -87,11 +88,11 @@ final class Upload {
         try (InputStream in = resolver.openInputStream(uri)) {
             if (in == null) throw new IOException("no content");
             ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buffer = new byte[64 * 1024];
+            byte[] buffer = new byte[READ_CHUNK];
             int n;
             while ((n = in.read(buffer)) != -1) {
                 out.write(buffer, 0, n);
-                if (out.size() > MAX_BYTES) throw new ApiException("FILE_TOO_LARGE", "Files are limited to 25 MB.", 0);
+                if (out.size() > Limits.FILE_BYTES) throw new ApiException("FILE_TOO_LARGE", "Files are limited to " + Format.limit(Limits.FILE_BYTES) + ".", 0);
             }
             return out.toByteArray();
         }

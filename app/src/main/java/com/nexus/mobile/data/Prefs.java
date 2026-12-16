@@ -87,15 +87,6 @@ public final class Prefs {
         prefs(context).edit().putInt("screen_count." + agentId, count).apply();
     }
 
-    /** Effet d'envoi : vrai pour BLINK (l'écran s'inverse sous le doigt), faux pour FLASH (l'écran s'inverse trois fois). */
-    public static boolean blink(Context context) {
-        return prefs(context).getBoolean("send_blink", false);
-    }
-
-    public static void setBlink(Context context, boolean on) {
-        prefs(context).edit().putBoolean("send_blink", on).apply();
-    }
-
     /** Les favoris ont disparu (v0.7.1) : efface les compteurs d'usage laissés par les versions précédentes. */
     public static void dropUsage(Context context) {
         context.getSharedPreferences(USAGE, Context.MODE_PRIVATE).edit().clear().apply();

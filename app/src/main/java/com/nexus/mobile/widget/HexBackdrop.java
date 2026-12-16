@@ -13,9 +13,14 @@ import android.view.ViewTreeObserver;
 /**
  * Fond des écrans : un pavage sans espace de grands hexagones très sombres, chacun divisé
  * en six par ses diagonales. Une case « principale » (le chargeur, ou l'icône de la
- * commande) peut être placée : le pavage s'aligne sur elle et elle reste vide.
+ * commande) peut être placée : le pavage s'aligne sur elle et elle reste vide, son contour
+ * en évidence. Le pavage peut aussi s'aligner sans case principale (alignAbove : un bouton
+ * en losange posé sous la pointe d'une case).
  */
 public class HexBackdrop extends Drawable {
+
+    /** Rangées et colonnes en plus autour de l'écran, pour qu'aucun bord ne reste vide. */
+    private static final int SPARE = 4;
 
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint main = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -23,6 +28,10 @@ public class HexBackdrop extends Drawable {
     private float mainX = Float.NaN;
     private float mainY = Float.NaN;
     private boolean hasMain;
+    /** La case principale est dessinée, en trait épais ; sinon le pavage est seulement aligné. */
+    private boolean highlight = true;
+    /** alignAbove : le pavage s'aligne sur le haut de la cible, pas sur son centre. */
+    private boolean above;
     private boolean inverted;
     private View followed;
 
@@ -30,10 +39,10 @@ public class HexBackdrop extends Drawable {
         r = Hex.tile(context);
         line.setStyle(Paint.Style.STROKE);
         line.setStrokeWidth(Hex.line(context));
-        line.setColor(Hex.FOND);
+        line.setColor(Palette.FOND);
         main.setStyle(Paint.Style.STROKE);
         main.setStrokeWidth(Hex.mainLine(context));
-        main.setColor(Hex.TRAIT);
+        main.setColor(Palette.TRAIT);
     }
 
     /** Aligne le pavage sur une case vide centrée en (x, y), coordonnées du dessin. */
@@ -49,8 +58,8 @@ public class HexBackdrop extends Drawable {
     public void setInverted(boolean value) {
         if (inverted == value) return;
         inverted = value;
-        line.setColor(value ? negative(Hex.FOND) : Hex.FOND);
-        main.setColor(value ? negative(Hex.TRAIT) : Hex.TRAIT);
+        line.setColor(value ? Palette.negative(Palette.FOND) : Palette.FOND);
+        main.setColor(value ? Palette.negative(Palette.TRAIT) : Palette.TRAIT);
         invalidateSelf();
     }
 
@@ -58,9 +67,6 @@ public class HexBackdrop extends Drawable {
         return inverted;
     }
 
-    private static int negative(int color) {
-        return 0xFF000000 | (~color & 0x00FFFFFF);
-    }
 
     /**
      * Pose ce fond sur host et garde sa case principale centrée sur target, même quand
@@ -68,6 +74,23 @@ public class HexBackdrop extends Drawable {
      * ou une capture la remplace) : le pavage ne bouge pas. Seule une cible GONE le recentre.
      */
     public void follow(final View host, final View target) {
+        highlight = true;
+        above = false;
+        track(host, target);
+    }
+
+    /**
+     * Pose ce fond sur host, aligné pour que la pointe basse d'une case touche le haut de
+     * target, au milieu : un losange aussi large qu'une case, posé là, suit les diagonales
+     * du pavage. Aucune case n'est mise en évidence.
+     */
+    public void alignAbove(final View host, final View target) {
+        highlight = false;
+        above = true;
+        track(host, target);
+    }
+
+    private void track(final View host, final View target) {
         host.setBackground(this);
         final int[] a = new int[2];
         final int[] b = new int[2];
@@ -78,7 +101,8 @@ public class HexBackdrop extends Drawable {
                 if (placed(t) && t.getWidth() > 0) {
                     host.getLocationInWindow(a);
                     t.getLocationInWindow(b);
-                    setMain(b[0] - a[0] + t.getWidth() / 2f, b[1] - a[1] + t.getHeight() / 2f);
+                    float x = b[0] - a[0] + t.getWidth() / 2f;
+                    setMain(x, above ? b[1] - a[1] - r : b[1] - a[1] + t.getHeight() / 2f);
                 } else if (hasMain) {
                     clearMain();
                 }
@@ -111,13 +135,13 @@ public class HexBackdrop extends Drawable {
     @Override
     public void draw(Canvas canvas) {
         Rect b = getBounds();
-        canvas.drawColor(inverted ? 0xFFF1F3F4 : 0xFF000000);
+        canvas.drawColor(inverted ? Palette.CRAIE : Palette.NOIR);
         float w = r * (float) Math.sqrt(3);
         float dy = 1.5f * r;
         float ox = hasMain ? mainX : b.exactCenterX();
         float oy = hasMain ? mainY : b.exactCenterY();
-        int rows = (int) Math.ceil(b.height() / dy) + 4;
-        int cols = (int) Math.ceil(b.width() / w) + 4;
+        int rows = (int) Math.ceil(b.height() / dy) + SPARE;
+        int cols = (int) Math.ceil(b.width() / w) + SPARE;
         int firstRow = (int) Math.floor((b.top - oy) / dy) - 1;
         int firstCol = (int) Math.floor((b.left - ox) / w) - 1;
         for (int row = firstRow; row < firstRow + rows; row++) {
@@ -125,7 +149,7 @@ public class HexBackdrop extends Drawable {
             float shift = (row & 1) != 0 ? w / 2 : 0;
             for (int col = firstCol; col < firstCol + cols; col++) {
                 float cx = ox + col * w + shift;
-                if (hasMain && row == 0 && col == 0) continue;
+                if (hasMain && highlight && row == 0 && col == 0) continue;
                 canvas.drawPath(Hex.outline(cx, cy, r), line);
                 for (int k = 0; k < 3; k++) {
                     canvas.drawLine(Hex.x(cx, r, k), Hex.y(cy, r, k), Hex.x(cx, r, k + 3), Hex.y(cy, r, k + 3), line);
@@ -134,7 +158,7 @@ public class HexBackdrop extends Drawable {
         }
         // La case principale en dernier : les bords fins de ses voisines passeraient sinon
         // au milieu de son trait épais, qui paraîtrait creux par endroits
-        if (hasMain) canvas.drawPath(Hex.outline(ox, oy, r), main);
+        if (hasMain && highlight) canvas.drawPath(Hex.outline(ox, oy, r), main);
     }
 
     @Override

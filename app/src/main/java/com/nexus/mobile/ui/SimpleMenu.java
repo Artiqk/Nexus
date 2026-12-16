@@ -1,0 +1,199 @@
+package com.nexus.mobile.ui;
+
+import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import com.nexus.mobile.data.Catalogue;
+import com.nexus.mobile.widget.GlitchTextView;
+import com.nexus.mobile.widget.HexBackdrop;
+import com.nexus.mobile.widget.HexMenuView;
+import com.nexus.mobile.widget.ModeButton;
+import com.nexus.mobile.widget.Palette;
+import com.nexus.mobile.widget.Pixels;
+import com.nexus.mobile.widget.TabBar;
+import com.nexus.mobile.widget.Timing;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Le menu en hexagones, par-dessus la page d'une commande : une page par catégorie, qu'on
+ * change en glissant de côté ou avec les onglets du bas, et SETTINGS en dernier. Toucher une
+ * case la sélectionne (elle se remplit de blanc) et ramène à la page de la commande.
+ */
+final class SimpleMenu {
+
+    interface Listener {
+        void picked(int index);
+
+        void onAdvanced();
+    }
+
+    private static final float AGENT_SP = 34;
+    private static final float TITLE_SP = 40;
+    private static final float SLASHES_SP = 11;
+    private static final int SIDE_DP = 20;
+    private static final int HEADER_TOP_DP = 12;
+    private static final int HEADER_END_DP = 16;
+    private static final int HEADER_BOTTOM_DP = 4;
+    private static final int SLASHES_TOP_DP = 14;
+    private static final int GRID_SIDE_DP = 8;
+    private static final int GRID_TOP_DP = 10;
+    private static final String SLASHES = "//////////////////";
+
+    private final NexusActivity activity;
+    private final Listener listener;
+    private final FrameLayout menu;
+    private final HexMenuView grid;
+    private final TextView page;
+    private final GlitchTextView title;
+    private final TextView status;
+    private final ModeButton mode;
+    private final TabBar tabs;
+    /** L'onglet SETTINGS, par-dessus la grille. */
+    private final View settings;
+    private final List<Catalogue.Category> categories = new ArrayList<>();
+
+    SimpleMenu(NexusActivity activity, FrameLayout host, String agentName, Listener listener) {
+        this.activity = activity;
+        this.listener = listener;
+        menu = new FrameLayout(activity);
+        menu.setClickable(true);
+        menu.setBackground(new HexBackdrop(activity));
+        LinearLayout column = Ui.column(activity);
+        int side = Ui.dp(activity, SIDE_DP);
+
+        // En-tête : le PC, son état, et le bouton SIMPLE / ADV
+        LinearLayout top = Ui.row(activity);
+        top.setPadding(side, Ui.dp(activity, HEADER_TOP_DP), Ui.dp(activity, HEADER_END_DP), Ui.dp(activity, HEADER_BOTTOM_DP));
+        LinearLayout names = Ui.column(activity);
+        names.addView(Ui.title(activity, agentName, AGENT_SP, Palette.CRAIE), Ui.fill());
+        status = Ui.mono(activity, "", TextSize.CAPTION, Palette.ALERTE_TEXTE);
+        names.addView(status, Ui.fill());
+        top.addView(names, Ui.weight(1));
+        mode = Chrome.mode(activity, listener::onAdvanced);
+        top.addView(mode, Ui.wrap());
+        column.addView(top, Ui.fill());
+
+        // Le nom de la catégorie, sous sa ligne de « //// », et la page sur le total
+        TextView slashes = Ui.mono(activity, SLASHES, SLASHES_SP, Palette.OBLIQUES);
+        slashes.setSingleLine(true);
+        slashes.setPadding(side, 0, side, 0);
+        column.addView(slashes, Ui.margins(Ui.fill(), activity, SLASHES_TOP_DP, 0));
+        LinearLayout heading = Ui.row(activity);
+        heading.setGravity(Gravity.BOTTOM);
+        heading.setPadding(side, 0, side, 0);
+        title = new GlitchTextView(activity);
+        title.setTypeface(Ui.pixel(activity));
+        title.setTextSize(TITLE_SP);
+        title.setTextColor(Palette.CRAIE);
+        title.setIncludeFontPadding(false);
+        title.setIdle(false);
+        heading.addView(title, Ui.weight(1));
+        page = Ui.mono(activity, "", TextSize.SMALL, Palette.BRUME);
+        heading.addView(page, Ui.wrap());
+        column.addView(heading, Ui.fill());
+
+        grid = new HexMenuView(activity, Ui.pixel(activity), Ui.mono(activity));
+        grid.setListener(picked -> {
+            Sfx.select(activity);
+            listener.picked(picked);
+            // Laisse voir la case remplie un instant, puis revient à la commande
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(this::close, Pixels.calm(activity) ? 0 : Timing.MENU_PICKED_MS);
+        });
+        // La grille, et par-dessus, sur la dernière page, l'onglet SETTINGS
+        FrameLayout box = new FrameLayout(activity);
+        FrameLayout.LayoutParams inGrid = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
+        inGrid.leftMargin = Ui.dp(activity, GRID_SIDE_DP);
+        inGrid.rightMargin = Ui.dp(activity, GRID_SIDE_DP);
+        box.addView(grid, inGrid);
+        settings = Options.tab(activity, SIDE_DP, () -> {
+            Sfx.select(activity);
+            grid.showPage(grid.page() - 1, true);
+        });
+        settings.setVisibility(View.GONE);
+        box.addView(settings, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        LinearLayout.LayoutParams gridParams = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1);
+        gridParams.topMargin = Ui.dp(activity, GRID_TOP_DP);
+        column.addView(box, gridParams);
+
+        tabs = new TabBar(activity, Ui.pixel(activity));
+        tabs.setListener(tab -> {
+            if (tab == grid.page()) return;
+            Sfx.select(activity);
+            grid.showPage(tab, true);
+        });
+        column.addView(tabs, Ui.fill());
+        menu.addView(column, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        menu.setVisibility(View.GONE);
+        host.addView(menu, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        // En dernier : la grille signale tout de suite sa page, et tout doit déjà exister
+        grid.setPageListener(this::pageShown);
+    }
+
+    /**
+     * Ouvre le menu : une page par catégorie du catalogue, dans son ordre, même vide sur ce PC.
+     * chosen est la carte déjà choisie (remplie), ou -1.
+     */
+    void open(Catalogue catalogue, List<Card> cards, int chosen, String agentStatus) {
+        categories.clear();
+        categories.addAll(catalogue.categories);
+        List<List<HexMenuView.Entry>> pages = new ArrayList<>();
+        List<String> labels = new ArrayList<>();
+        List<String> icons = new ArrayList<>();
+        for (Catalogue.Category category : categories) {
+            List<HexMenuView.Entry> entries = new ArrayList<>();
+            for (int i = 0; i < cards.size(); i++) {
+                Card card = cards.get(i);
+                if (card.categoryId.equals(category.id)) entries.add(new HexMenuView.Entry(card.label, card.icon, i, true));
+            }
+            pages.add(entries);
+            labels.add(category.label);
+            icons.add(category.icon);
+        }
+        // Dernier onglet : SETTINGS, une page vide de la grille recouverte par les options
+        pages.add(new ArrayList<>());
+        labels.add(Options.TAB_LABEL);
+        icons.add(Options.TAB_ICON);
+        grid.setBlankPage(pages.size() - 1);
+        tabs.set(labels, icons);
+        grid.set(pages, chosen);
+        mode.setMode(true);
+        setStatus(agentStatus);
+        menu.setVisibility(View.VISIBLE);
+        menu.bringToFront();
+        grid.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
+    }
+
+    void setStatus(String agentStatus) {
+        status.setText(agentStatus.toUpperCase(Locale.ROOT));
+    }
+
+    void close() {
+        menu.setVisibility(View.GONE);
+    }
+
+    boolean isOpen() {
+        return menu.getVisibility() == View.VISIBLE;
+    }
+
+    /** La page a changé : titre, compteur, onglet et SETTINGS suivent. */
+    private void pageShown(int shown, int total) {
+        // Pas encore ouvert : aucune catégorie à montrer
+        if (categories.isEmpty()) return;
+        boolean onSettings = shown >= categories.size();
+        settings.setVisibility(onSettings ? View.VISIBLE : View.GONE);
+        String text = (onSettings ? Options.TAB_LABEL : categories.get(shown).label).toUpperCase(Locale.ROOT);
+        if (!text.equals(title.getText().toString())) {
+            title.setText(text);
+            title.glitch();
+        }
+        page.setText(String.format(Locale.ROOT, "%d/%d", shown + 1, total));
+        tabs.setSelected(shown);
+    }
+}

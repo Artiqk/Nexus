@@ -14,7 +14,21 @@ import java.util.Random;
  */
 public class GlitchTextView extends TextView {
 
-    private static final long LENGTH = 260;
+    /** Un bloc de glitch, en dp : jamais moins de deux pixels écran. */
+    private static final int BLOCK_DP = 2;
+    private static final int MIN_BLOCK_PX = 2;
+    /** Décalage maximal d'une bande, en blocs. */
+    private static final int JITTER_BLOCKS = 4;
+    /** Le fantôme gris : opacité (sur 255) et décalage, en blocs. */
+    private static final int GHOST_ALPHA = 70;
+    private static final int GHOST_BLOCKS = 2;
+    /** Quatre à sept bandes, de hauteur variable de trois blocs. */
+    private static final int MIN_BANDS = 4;
+    private static final int EXTRA_BANDS = 4;
+    private static final int BAND_SPREAD_BLOCKS = 3;
+    /** Deux bandes sur trois bougent. */
+    private static final int STILL_ONE_IN = 3;
+
 
     private final Random random = new Random();
     private final Runnable next = this::glitch;
@@ -49,14 +63,14 @@ public class GlitchTextView extends TextView {
     }
 
     private void schedule() {
-        postDelayed(next, 2500 + random.nextInt(5000));
+        postDelayed(next, Timing.IDLE_GLITCH_MIN_MS + random.nextInt((int) Timing.IDLE_GLITCH_SPREAD_MS));
     }
 
     /** Déclenche un glitch maintenant, par exemple quand une commande aboutit. */
     public void glitch() {
         removeCallbacks(next);
         if (!Pixels.calm(getContext())) {
-            until = SystemClock.uptimeMillis() + LENGTH;
+            until = SystemClock.uptimeMillis() + Timing.GLITCH_MS;
             postInvalidateOnAnimation();
         }
         if (idle) schedule();
@@ -70,23 +84,23 @@ public class GlitchTextView extends TextView {
         }
         int width = getWidth();
         int height = getHeight();
-        int unit = Math.max(2, Pixels.dp(getContext(), 2));
-        int jitter = unit * 4;
+        int unit = Math.max(MIN_BLOCK_PX, Pixels.dp(getContext(), BLOCK_DP));
+        int jitter = unit * JITTER_BLOCKS;
 
         // Fantôme gris, décalé d'un bloc
-        canvas.saveLayerAlpha(0, 0, width, height, 70);
-        canvas.translate(random.nextBoolean() ? unit * 2 : -unit * 2, 0);
+        canvas.saveLayerAlpha(0, 0, width, height, GHOST_ALPHA);
+        canvas.translate(random.nextBoolean() ? unit * GHOST_BLOCKS : -unit * GHOST_BLOCKS, 0);
         super.onDraw(canvas);
         canvas.restore();
 
         // Le texte, découpé en bandes horizontales décalées
-        int bands = 4 + random.nextInt(4);
+        int bands = MIN_BANDS + random.nextInt(EXTRA_BANDS);
         int top = 0;
         for (int i = 0; i < bands; i++) {
-            int bottom = i == bands - 1 ? height : top + Math.max(unit, (height - top) / (bands - i) + random.nextInt(unit * 3) - unit);
+            int bottom = i == bands - 1 ? height : top + Math.max(unit, (height - top) / (bands - i) + random.nextInt(unit * BAND_SPREAD_BLOCKS) - unit);
             canvas.save();
             canvas.clipRect(0, top, width, bottom);
-            if (random.nextInt(3) > 0) canvas.translate((random.nextInt(jitter * 2 + 1) - jitter) / unit * unit, 0);
+            if (random.nextInt(STILL_ONE_IN) > 0) canvas.translate((random.nextInt(jitter * 2 + 1) - jitter) / unit * unit, 0);
             super.onDraw(canvas);
             canvas.restore();
             top = bottom;

@@ -16,7 +16,16 @@ import java.util.Locale;
  */
 final class Profiler {
 
-    static final String COMMAND = "profile";
+    /** Mémoire presque pleine : la valeur passe en rouge. */
+    private static final int RAM_ALERT_PERCENT = 90;
+    /** Les seuils de la menace « pour rire ». */
+    private static final long NEVER_REBOOTS_DAYS = 14;
+    private static final int HOARDS_RAM_PERCENT = 85;
+    private static final long NO_REBOOT_DAYS = 3;
+    private static final long NOBODY_HOME_S = Format.HOUR_S;
+    private static final int POWERFUL_CORES = 16;
+    /** En deçà, la session est active. */
+    private static final long ACTIVE_IDLE_S = Format.MINUTE_S;
 
     /** Une ligne de la fiche ; alert = valeur en rouge. */
     static final class Fact {
@@ -64,9 +73,9 @@ final class Profiler {
         int used = system.optInt("memory_used_percent", -1);
         String ram = system.has("memory_gb") ? trim(system.optDouble("memory_gb")) + " GB" : "unknown";
         if (used >= 0) ram += " · " + used + " % used";
-        facts.add(new Fact("RAM", ram, used >= 90));
+        facts.add(new Fact("RAM", ram, used >= RAM_ALERT_PERCENT));
         long uptime = session.optLong("uptime_seconds", -1);
-        facts.add(new Fact("UPTIME", uptime < 0 ? "unknown" : Format.span(uptime * 1000), false));
+        facts.add(new Fact("UPTIME", uptime < 0 ? "unknown" : Format.span(uptime * Format.SECOND_MS), false));
         facts.add(new Fact("IP", text(network, "ipv4", "unknown"), false));
         String user = text(session, "user", "unknown");
         if (session.optBoolean("locked", false)) user += " · locked";
@@ -95,7 +104,7 @@ final class Profiler {
         int used = system.optInt("memory_used_percent", -1);
         String ram = system.has("memory_gb") ? trim(system.optDouble("memory_gb")) + " GB" : "unknown";
         if (used >= 0) ram += " · " + used + " % used";
-        s.add(new Fact("RAM", ram, used >= 90));
+        s.add(new Fact("RAM", ram, used >= RAM_ALERT_PERCENT));
         s.add(new Fact("AGENT", agent.version == null || agent.version.isEmpty() ? "unknown" : agent.version, false));
         sections.add(new Section("SYSTEM", s));
 
@@ -106,9 +115,9 @@ final class Profiler {
         boolean locked = session.optBoolean("locked", false);
         u.add(new Fact("STATE", !session.has("locked") ? "unknown" : locked ? "locked" : "unlocked", false));
         long idle = session.optLong("idle_seconds", -1);
-        u.add(new Fact("IDLE", idle < 0 ? "unknown" : idle < 60 ? "active now" : Format.span(idle * 1000), false));
+        u.add(new Fact("IDLE", idle < 0 ? "unknown" : idle < ACTIVE_IDLE_S ? "active now" : Format.span(idle * Format.SECOND_MS), false));
         long uptime = session.optLong("uptime_seconds", -1);
-        u.add(new Fact("UPTIME", uptime < 0 ? "unknown" : Format.span(uptime * 1000), false));
+        u.add(new Fact("UPTIME", uptime < 0 ? "unknown" : Format.span(uptime * Format.SECOND_MS), false));
         String threat = agent.isOnline() ? threat(system, session, uptime, used) : "DORMANT · offline";
         u.add(new Fact("THREAT LEVEL", threat, threat.startsWith("HIGH") || threat.startsWith("CRITICAL")));
         sections.add(new Section("SESSION", u));
@@ -128,11 +137,11 @@ final class Profiler {
     /** Pour rire : déduit d'indices sans importance. */
     private static String threat(JSONObject system, JSONObject session, long uptime, int memoryUsed) {
         long idle = session.optLong("idle_seconds", -1);
-        if (uptime > 14 * 86_400) return "CRITICAL · never reboots (" + uptime / 86_400 + " days)";
-        if (memoryUsed >= 85) return "HIGH · hoards RAM like a dragon";
-        if (uptime > 3 * 86_400) return "ELEVATED · " + uptime / 86_400 + " days without a reboot";
-        if (idle > 3600) return "LOW · nobody home";
-        if (system.optInt("cores", 0) >= 16) return "MODERATE · suspiciously powerful";
+        if (uptime > NEVER_REBOOTS_DAYS * Format.DAY_S) return "CRITICAL · never reboots (" + uptime / Format.DAY_S + " days)";
+        if (memoryUsed >= HOARDS_RAM_PERCENT) return "HIGH · hoards RAM like a dragon";
+        if (uptime > NO_REBOOT_DAYS * Format.DAY_S) return "ELEVATED · " + uptime / Format.DAY_S + " days without a reboot";
+        if (idle > NOBODY_HOME_S) return "LOW · nobody home";
+        if (system.optInt("cores", 0) >= POWERFUL_CORES) return "MODERATE · suspiciously powerful";
         return "MINIMAL · behaves itself";
     }
 

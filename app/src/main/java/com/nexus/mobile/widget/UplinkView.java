@@ -16,6 +16,16 @@ import android.view.View;
  */
 public class UplinkView extends View {
 
+    // Tailles, en dp
+    private static final float ICON_DP = 28;
+    private static final float TEXT_DP = 13;
+    /** Sous les icônes : leurs noms. */
+    private static final float LABEL_ROOM_DP = 26;
+    private static final float LABEL_GAP_DP = 8;
+    private static final float LABEL_BASELINE_DP = 18;
+    /** Trois noms côte à côte : téléphone, serveur, PC. */
+    private static final float NAMES = 3f;
+
     private static final String OUT = "OUT";
     private static final String RELAY = "RELAY";
 
@@ -32,11 +42,11 @@ public class UplinkView extends View {
 
     public UplinkView(Context context, Typeface font) {
         super(context);
-        scale = Pixels.scale(context, 28);
+        scale = Pixels.scale(context, ICON_DP);
         blit.setFilterBitmap(false);
         text.setTypeface(font);
-        text.setTextSize(Pixels.dp(context, 13));
-        text.setColor(0xFFA3ACB2);
+        text.setTextSize(Pixels.dp(context, TEXT_DP));
+        text.setColor(Palette.BRUME);
         text.setTextAlign(Paint.Align.CENTER);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
@@ -50,7 +60,7 @@ public class UplinkView extends View {
 
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
-        int height = Pixels.GRID * scale + Pixels.dp(getContext(), 26);
+        int height = Pixels.GRID * scale + Pixels.dp(getContext(), LABEL_ROOM_DP);
         setMeasuredDimension(MeasureSpec.getSize(widthSpec), height);
     }
 
@@ -119,9 +129,9 @@ public class UplinkView extends View {
         int top = (at[1] - Pixels.GRID / 2) * scale;
         box.set(left, top, left + Pixels.GRID * scale, top + Pixels.GRID * scale);
         canvas.drawBitmap(bitmap, null, box, blit);
-        float max = getWidth() / 3f - Pixels.dp(getContext(), 8);
+        float max = getWidth() / NAMES - Pixels.dp(getContext(), LABEL_GAP_DP);
         CharSequence fitted = TextUtils.ellipsize(label, text, max, TextUtils.TruncateAt.END);
         float x = Math.max(max / 2, Math.min(getWidth() - max / 2, box.centerX()));
-        canvas.drawText(fitted, 0, fitted.length(), x, box.bottom + Pixels.dp(getContext(), 18), text);
+        canvas.drawText(fitted, 0, fitted.length(), x, box.bottom + Pixels.dp(getContext(), LABEL_BASELINE_DP), text);
     }
 }

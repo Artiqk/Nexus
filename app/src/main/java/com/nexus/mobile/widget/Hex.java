@@ -1,6 +1,8 @@
 package com.nexus.mobile.widget;
 
 import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.Path;
 
 /**
@@ -13,14 +15,21 @@ public final class Hex {
     public static final float TILE_DP = 130;
     /** Épaisseur des traits. */
     public static final float LINE_DP = 2;
-    /** Acier : contour du chargeur et des cases du menu. */
-    public static final int ACIER = 0xFF343A3F;
-    /** Presque noir : le pavage du fond. */
-    public static final int FOND = 0xFF181B1E;
     /** Épaisseur du trait de l'hexagone principal (icône de commande, chargeur, HACK). */
     public static final float MAIN_DP = 4;
-    /** Gris du trait de l'hexagone principal, un peu plus clair que l'acier pour ressortir. */
-    public static final int TRAIT = 0xFF545C62;
+    /** Six sommets, six côtés, six parts. */
+    public static final int SIDES = 6;
+    /** La croix du chargeur : demi-longueur, en fraction du rayon. */
+    public static final float CROSS_RATIO = 0.42f;
+
+    /** Le sommet 0 est en haut ; les suivants tournent dans le sens des aiguilles d'une montre. */
+    private static final int TOP_DEGREES = -90;
+    private static final int STEP_DEGREES = 360 / SIDES;
+    /** Les branches de la croix suivent l'axe des sommets latéraux. */
+    private static final int CROSS_DEGREES = 30;
+    /** En dessous, les traits deviennent flous : épaisseur minimale en pixels écran. */
+    private static final float MIN_LINE_PX = 2;
+    private static final float MIN_MAIN_LINE_PX = 3;
 
     private Hex() {
     }
@@ -30,26 +39,26 @@ public final class Hex {
     }
 
     public static float line(Context context) {
-        return Math.max(2, Pixels.dp(context, LINE_DP));
+        return Math.max(MIN_LINE_PX, Pixels.dp(context, LINE_DP));
     }
 
     public static float mainLine(Context context) {
-        return Math.max(3, Pixels.dp(context, MAIN_DP));
+        return Math.max(MIN_MAIN_LINE_PX, Pixels.dp(context, MAIN_DP));
     }
 
     /** Sommet k (0 = en haut, puis dans le sens des aiguilles d'une montre). */
     public static float x(float cx, float r, int k) {
-        return cx + r * (float) Math.cos(Math.toRadians(-90 + 60 * k));
+        return cx + r * (float) Math.cos(Math.toRadians(TOP_DEGREES + STEP_DEGREES * k));
     }
 
     public static float y(float cy, float r, int k) {
-        return cy + r * (float) Math.sin(Math.toRadians(-90 + 60 * k));
+        return cy + r * (float) Math.sin(Math.toRadians(TOP_DEGREES + STEP_DEGREES * k));
     }
 
     public static Path outline(float cx, float cy, float r) {
         Path path = new Path();
         path.moveTo(x(cx, r, 0), y(cy, r, 0));
-        for (int k = 1; k < 6; k++) path.lineTo(x(cx, r, k), y(cy, r, k));
+        for (int k = 1; k < SIDES; k++) path.lineTo(x(cx, r, k), y(cy, r, k));
         path.close();
         return path;
     }
@@ -59,8 +68,17 @@ public final class Hex {
         Path path = new Path();
         path.moveTo(cx, cy);
         path.lineTo(x(cx, r, k), y(cy, r, k));
-        path.lineTo(x(cx, r, (k + 1) % 6), y(cy, r, (k + 1) % 6));
+        path.lineTo(x(cx, r, (k + 1) % SIDES), y(cy, r, (k + 1) % SIDES));
         path.close();
         return path;
+    }
+
+    /** La croix du chargeur, centrée en (cx, cy), de demi-longueur half. */
+    public static void cross(Canvas canvas, float cx, float cy, float half, Paint paint) {
+        for (int angle : new int[]{-CROSS_DEGREES, CROSS_DEGREES}) {
+            float dx = half * (float) Math.cos(Math.toRadians(angle));
+            float dy = half * (float) Math.sin(Math.toRadians(angle));
+            canvas.drawLine(cx - dx, cy - dy, cx + dx, cy + dy, paint);
+        }
     }
 }

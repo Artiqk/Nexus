@@ -8,13 +8,20 @@ import android.widget.TextView;
 
 import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.ModeButton;
+import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.Pixels;
+import com.nexus.mobile.widget.Timing;
 
 /**
  * Ce qui revient sur tous les écrans d'un PC : l'en-tête (titre, sous-titre rouge, bouton
  * SIMPLE / ADV).
  */
 final class Chrome {
+
+    private static final float PAD_LEFT_DP = 20;
+    private static final float PAD_TOP_DP = 12;
+    private static final float PAD_RIGHT_DP = 16;
+    private static final float PAD_BOTTOM_DP = 8;
 
     private Chrome() {
     }
@@ -32,7 +39,7 @@ final class Chrome {
             Sfx.select(activity);
             button.setMode(simple);
             button.glitch();
-            if (then != null) new Handler(Looper.getMainLooper()).postDelayed(then, Pixels.calm(activity) ? 0 : 200);
+            if (then != null) new Handler(Looper.getMainLooper()).postDelayed(then, Pixels.calm(activity) ? 0 : Timing.MODE_SWITCH_MS);
         });
         return button;
     }
@@ -45,13 +52,18 @@ final class Chrome {
     /** Pareil, et then s'exécute après un changement d'affichage (l'écran se reconstruit). */
     static LinearLayout header(NexusActivity activity, String title, String subtitle, Runnable then) {
         LinearLayout top = Ui.row(activity);
-        top.setPadding(Ui.dp(activity, 20), Ui.dp(activity, 12), Ui.dp(activity, 16), Ui.dp(activity, 8));
+        top.setPadding(Ui.dp(activity, PAD_LEFT_DP), Ui.dp(activity, PAD_TOP_DP), Ui.dp(activity, PAD_RIGHT_DP), Ui.dp(activity, PAD_BOTTOM_DP));
         LinearLayout names = Ui.column(activity);
-        names.addView(Ui.title(activity, title, 34, Ui.CRAIE), Ui.fill());
-        names.addView(Ui.mono(activity, subtitle, 12, Ui.ALERTE_TEXTE), Ui.fill());
+        names.addView(Ui.title(activity, title, TextSize.TITLE, Palette.CRAIE), Ui.fill());
+        names.addView(Ui.mono(activity, subtitle, TextSize.CAPTION, Palette.ALERTE_TEXTE), Ui.fill());
         top.addView(names, Ui.weight(1));
         top.addView(mode(activity, then), Ui.wrap());
         return top;
+    }
+
+    /** Le titre d'un en-tête fait par header(). */
+    static TextView title(LinearLayout header) {
+        return (TextView) ((LinearLayout) header.getChildAt(0)).getChildAt(0);
     }
 
     /** Le sous-titre d'un en-tête fait par header(). */

@@ -69,6 +69,14 @@
             android:name=".ui.LanActivity"
             android:screenOrientation="portrait" />
 
+        <activity
+            android:name=".ui.FilesActivity"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".ui.ProcessesActivity"
+            android:screenOrientation="portrait" />
+
         <!-- Requête longue vers le serveur pour les alertes : aucun type standard ne convient. -->
         <service
             android:name=".alerts.AlertService"

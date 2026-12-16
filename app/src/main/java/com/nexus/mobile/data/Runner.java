@@ -8,6 +8,8 @@ import android.os.SystemClock;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import com.nexus.mobile.widget.Timing;
+
 /**
  * Envoie une commande et attend sa fin (protocole : POST puis lecture toutes les 400 ms).
  * Pour les écrans qui affichent un résultat sans passer par la fiche de commande :
@@ -20,8 +22,6 @@ public final class Runner {
         void finished(Command command, ApiException error);
     }
 
-    private static final long POLL = 400;
-    private static final long GRACE = 10_000;
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     private Runner() {
@@ -38,7 +38,7 @@ public final class Runner {
         }
         Catalogue catalogue = Session.catalogue();
         Catalogue.Command def = catalogue == null ? null : catalogue.command(cmdId);
-        final long deadline = SystemClock.elapsedRealtime() + (def == null ? 30_000 : def.timeout) + GRACE;
+        final long deadline = SystemClock.elapsedRealtime() + (def == null ? Catalogue.DEFAULT_TIMEOUT_MS : def.timeout) + Timing.FOLLOW_GRACE_MS;
         Session.api().post(owner, "/api/v1/commands", body, new Api.Callback() {
             @Override
             public void done(JSONObject json) {
@@ -50,6 +50,12 @@ public final class Runner {
                 done.finished(null, error);
             }
         });
+    }
+
+    /** Pourquoi une commande a échoué, en une ligne : « CODE · message ». */
+    public static String why(Command command, ApiException error) {
+        if (command != null && command.errorCode != null) return command.errorCode + " · " + command.errorMessage;
+        return error != null ? error.getMessage() : "no answer";
     }
 
     private static void poll(final Activity owner, final String requestId, final long deadline, final Done done) {
@@ -64,7 +70,7 @@ public final class Runner {
                 } else {
                     MAIN.postDelayed(() -> {
                         if (!owner.isFinishing() && !owner.isDestroyed()) poll(owner, requestId, deadline, done);
-                    }, POLL);
+                    }, Timing.POLL_MS);
                 }
             }
 
@@ -76,7 +82,7 @@ public final class Runner {
                 }
                 MAIN.postDelayed(() -> {
                     if (!owner.isFinishing() && !owner.isDestroyed()) poll(owner, requestId, deadline, done);
-                }, POLL * 2);
+                }, Timing.POLL_RETRY_MS);
             }
         });
     }

@@ -19,13 +19,16 @@ import com.nexus.mobile.data.Api;
 import com.nexus.mobile.data.ApiException;
 import com.nexus.mobile.data.Catalogue;
 import com.nexus.mobile.data.Command;
+import com.nexus.mobile.data.CommandIds;
 import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.CoinDrawable;
 import com.nexus.mobile.widget.GlitchTextView;
 import com.nexus.mobile.widget.HexBackdrop;
 import com.nexus.mobile.widget.HexMenuView;
 import com.nexus.mobile.widget.ModeButton;
+import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.TabBar;
+import com.nexus.mobile.widget.Timing;
 
 import org.json.JSONObject;
 
@@ -40,8 +43,36 @@ import java.util.List;
  */
 public class AgentActivity extends NexusActivity {
 
-    public static final String EXTRA_ID = "agent_id";
-    private static final long REFRESH = 3000;
+    // Tailles de l'écran, en dp (et sp pour ses grands titres)
+    private static final float SIDE_DP = 20;
+    private static final float HEADER_TOP_DP = 12;
+    private static final float HEADER_END_DP = 16;
+    private static final float HEADER_BOTTOM_DP = 8;
+    private static final float NAME_SP = 36;
+    private static final float CONTENT_PAD_DP = 16;
+    private static final float CONTENT_BOTTOM_DP = 32;
+    private static final float SECTION_TOP_DP = 24;
+    private static final float MENU_TITLE_SP = 34;
+    private static final float HEADING_BOTTOM_DP = 6;
+    private static final float RECENT_TITLE_BOTTOM_DP = 8;
+    private static final float STEP_DP = 3;
+    private static final float RECENT_PAD_X_DP = 4;
+    private static final float RECENT_PAD_Y_DP = 10;
+    /** Défiler jusqu'aux commandes laisse un peu d'air au-dessus. */
+    private static final float SCROLL_AIR_DP = 8;
+    private static final float CORNER_DP = 4;
+    private static final float PANEL_PAD_DP = 18;
+    private static final float PANEL_TOP_DP = 14;
+    private static final float LATENCY_SP = 44;
+    private static final float RULE_DP = 1;
+    private static final float RULE_TOP_DP = 6;
+    private static final float RULE_BOTTOM_DP = 10;
+    private static final float FACT_PAD_DP = 1;
+    private static final float KEY_GAP_DP = 18;
+    /** Les dernières commandes de ce PC montrées en bas. */
+    private static final int RECENT_SHOWN = 6;
+
+    public static final String EXTRA_ID = NexusActivity.EXTRA_AGENT;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable refresh = this::refresh;
@@ -85,11 +116,11 @@ public class AgentActivity extends NexusActivity {
 
         // En-tête : le nom du PC et le bouton SIMPLE / ADV (le geste retour ramène à la carte)
         LinearLayout top = Ui.row(this);
-        top.setPadding(Ui.dp(this, 20), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 8));
+        top.setPadding(Ui.dp(this, SIDE_DP), Ui.dp(this, HEADER_TOP_DP), Ui.dp(this, HEADER_END_DP), Ui.dp(this, HEADER_BOTTOM_DP));
         name = new GlitchTextView(this);
         name.setTypeface(Ui.pixel(this));
-        name.setTextSize(36);
-        name.setTextColor(Ui.CRAIE);
+        name.setTextSize(NAME_SP);
+        name.setTextColor(Palette.CRAIE);
         name.setSingleLine(true);
         name.setEllipsize(TextUtils.TruncateAt.END);
         name.setIncludeFontPadding(false);
@@ -100,30 +131,30 @@ public class AgentActivity extends NexusActivity {
 
         ScrollView scroll = new ScrollView(this);
         LinearLayout content = Ui.column(this);
-        int pad = Ui.dp(this, 16);
-        content.setPadding(pad, pad, pad, Ui.dp(this, 32));
+        int pad = Ui.dp(this, CONTENT_PAD_DP);
+        content.setPadding(pad, pad, pad, Ui.dp(this, CONTENT_BOTTOM_DP));
         scroll.addView(content);
         page.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
         content.addView(profile(), Ui.fill());
 
         // Le nom de la catégorie affichée, et la page sur le total
-        TextView slashes = Ui.mono(this, "//////////////////", 11, 0xFF3A4046);
+        TextView slashes = Ui.mono(this, "//////////////////", TextSize.LEGEND, Palette.OBLIQUES);
         slashes.setSingleLine(true);
         commandsAt = slashes;
-        content.addView(slashes, Ui.margins(Ui.fill(), this, 24, 0));
+        content.addView(slashes, Ui.margins(Ui.fill(), this, SECTION_TOP_DP, 0));
         LinearLayout heading = Ui.row(this);
         heading.setGravity(Gravity.BOTTOM);
         menuTitle = new GlitchTextView(this);
         menuTitle.setTypeface(Ui.pixel(this));
-        menuTitle.setTextSize(34);
-        menuTitle.setTextColor(Ui.CRAIE);
+        menuTitle.setTextSize(MENU_TITLE_SP);
+        menuTitle.setTextColor(Palette.CRAIE);
         menuTitle.setIncludeFontPadding(false);
         menuTitle.setIdle(false);
         heading.addView(menuTitle, Ui.weight(1));
-        menuPage = Ui.mono(this, "", 13, Ui.BRUME);
+        menuPage = Ui.mono(this, "", TextSize.SMALL, Palette.BRUME);
         heading.addView(menuPage, Ui.wrap());
-        content.addView(heading, Ui.margins(Ui.fill(), this, 0, 6));
+        content.addView(heading, Ui.margins(Ui.fill(), this, 0, HEADING_BOTTOM_DP));
         menu = new HexMenuView(this, Ui.pixel(this), Ui.mono(this));
         menu.setListener(i -> pick(menuItems.get(i)));
         menu.setPageListener(this::pageShown);
@@ -138,11 +169,11 @@ public class AgentActivity extends NexusActivity {
         menuBox.addView(settings, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
         content.addView(menuBox, Ui.fill());
 
-        content.addView(Ui.title(this, "Recent from this phone", 28, Ui.CRAIE), Ui.margins(Ui.fill(), this, 24, 8));
+        content.addView(Ui.title(this, "Recent from this phone", TextSize.HEADING, Palette.CRAIE), Ui.margins(Ui.fill(), this, SECTION_TOP_DP, RECENT_TITLE_BOTTOM_DP));
         recent = Ui.column(this);
-        recent.setBackground(new CoinDrawable(Ui.NOIR, Ui.dp(this, 3)));
-        recent.setPadding(Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10));
-        recent.addView(Ui.mono(this, "  loading…", 13, Ui.BRUME));
+        recent.setBackground(new CoinDrawable(Palette.NOIR, Ui.dp(this, STEP_DP)));
+        recent.setPadding(Ui.dp(this, RECENT_PAD_X_DP), Ui.dp(this, RECENT_PAD_Y_DP), Ui.dp(this, RECENT_PAD_X_DP), Ui.dp(this, RECENT_PAD_Y_DP));
+        recent.addView(Ui.mono(this, "  loading…", TextSize.SMALL, Palette.BRUME));
         content.addView(recent, Ui.fill());
 
         // Les onglets des catégories, toujours visibles en bas
@@ -151,7 +182,7 @@ public class AgentActivity extends NexusActivity {
             Sfx.select(this);
             menu.showPage(tab, true);
             // Ramène le menu à l'écran s'il est plus haut ou plus bas
-            scroll.smoothScrollTo(0, Math.max(0, commandsAt.getTop() - Ui.dp(this, 8)));
+            scroll.smoothScrollTo(0, Math.max(0, commandsAt.getTop() - Ui.dp(this, SCROLL_AIR_DP)));
         });
         page.addView(tabs, Ui.fill());
         this.scroll = scroll;
@@ -186,22 +217,22 @@ public class AgentActivity extends NexusActivity {
     /** La fiche du PC : panneau inversé, comme le panneau de sélection du tableau de bord. */
     private View profile() {
         LinearLayout panel = Ui.column(this);
-        panel.setBackground(new CoinDrawable(Ui.CRAIE, Ui.dp(this, 4)));
-        int pad = Ui.dp(this, 18);
-        panel.setPadding(pad, Ui.dp(this, 14), pad, pad);
+        panel.setBackground(new CoinDrawable(Palette.CRAIE, Ui.dp(this, CORNER_DP)));
+        int pad = Ui.dp(this, PANEL_PAD_DP);
+        panel.setPadding(pad, Ui.dp(this, PANEL_TOP_DP), pad, pad);
 
         LinearLayout line = Ui.row(this);
         line.setGravity(Gravity.BOTTOM);
-        status = Ui.text(this, "", 17, Ui.NOIR);
+        status = Ui.text(this, "", TextSize.STRONG, Palette.NOIR);
         status.setTypeface(Ui.bold(this));
         line.addView(status, Ui.weight(1));
-        latency = Ui.title(this, "", 44, Ui.NOIR);
+        latency = Ui.title(this, "", LATENCY_SP, Palette.NOIR);
         line.addView(latency, Ui.wrap());
         panel.addView(line, Ui.fill());
 
         View rule = new View(this);
-        rule.setBackgroundColor(Ui.NOIR);
-        panel.addView(rule, Ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 1)), this, 6, 10));
+        rule.setBackgroundColor(Palette.NOIR);
+        panel.addView(rule, Ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, RULE_DP)), this, RULE_TOP_DP, RULE_BOTTOM_DP));
 
         facts = new TableLayout(this);
         facts.setColumnShrinkable(1, true);
@@ -259,7 +290,7 @@ public class AgentActivity extends NexusActivity {
         if (def.planned) return def.label + " is not available yet.";
         if (!agent.isOnline()) return agent.name + " is offline.";
         if (!agent.commands.contains(def.id)) {
-            if ("shell".equals(def.id)) return "Shell is disabled on this PC. It can only be enabled locally, on the PC itself.";
+            if (CommandIds.SHELL.equals(def.id)) return "Shell is disabled on this PC. It can only be enabled locally, on the PC itself.";
             return agent.name + " does not accept this command.";
         }
         return null;
@@ -271,13 +302,13 @@ public class AgentActivity extends NexusActivity {
         boolean online = agent.isOnline();
         if (!online) {
             status.setText("Offline · seen " + Format.ago(agent.lastSeen));
-            status.setTextColor(Ui.ALERTE_SUR_BLANC);
+            status.setTextColor(Palette.ALERTE_SUR_BLANC);
         } else if (agent.activeCommands > 0) {
             status.setText("Busy · " + agent.activeCommands + " running");
-            status.setTextColor(Ui.NOIR);
+            status.setTextColor(Palette.NOIR);
         } else {
             status.setText("Online");
-            status.setTextColor(Ui.NOIR);
+            status.setTextColor(Palette.NOIR);
         }
         latency.setText(online && agent.latencyMs >= 0 ? Format.latency(agent.latencyMs) + " ms" : "");
 
@@ -295,9 +326,9 @@ public class AgentActivity extends NexusActivity {
     private void fact(String key, String value) {
         if (value == null || value.isEmpty()) return;
         TableRow row = new TableRow(this);
-        TextView label = Ui.text(this, key, 15, Ui.ENCRE_DOUCE);
-        label.setPadding(0, Ui.dp(this, 1), Ui.dp(this, 18), Ui.dp(this, 1));
-        TextView text = Ui.text(this, value, 15, Ui.NOIR);
+        TextView label = Ui.text(this, key, TextSize.BODY, Palette.ENCRE_DOUCE);
+        label.setPadding(0, Ui.dp(this, FACT_PAD_DP), Ui.dp(this, KEY_GAP_DP), Ui.dp(this, FACT_PAD_DP));
+        TextView text = Ui.text(this, value, TextSize.BODY, Palette.NOIR);
         text.setPadding(0, Ui.dp(this, 1), 0, Ui.dp(this, 1));
         row.addView(label);
         row.addView(text);
@@ -334,7 +365,7 @@ public class AgentActivity extends NexusActivity {
                 Agent fresh = new Agent(body);
                 Session.putAgent(fresh);
                 show(fresh);
-                if (resumed) handler.postDelayed(refresh, REFRESH);
+                if (resumed) handler.postDelayed(refresh, Timing.AGENTS_REFRESH_MS);
             }
 
             @Override
@@ -345,7 +376,7 @@ public class AgentActivity extends NexusActivity {
                     finish();
                     return;
                 }
-                if (resumed) handler.postDelayed(refresh, REFRESH);
+                if (resumed) handler.postDelayed(refresh, Timing.AGENTS_REFRESH_MS);
             }
         });
     }
@@ -357,7 +388,7 @@ public class AgentActivity extends NexusActivity {
                 List<Command> mine = new ArrayList<>();
                 for (Command command : Command.list(body)) {
                     if (command.agentId.equals(agentId)) mine.add(command);
-                    if (mine.size() == 6) break;
+                    if (mine.size() == RECENT_SHOWN) break;
                 }
                 LogLines.fill(AgentActivity.this, recent, mine, false, command -> sheet().show(command));
             }

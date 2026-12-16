@@ -20,6 +20,10 @@ import javax.crypto.spec.GCMParameterSpec;
  */
 public final class TokenStore {
 
+    /** AES-GCM : clé de 256 bits, étiquette d'authentification de 128 bits. */
+    private static final int KEY_BITS = 256;
+    private static final int TAG_BITS = 128;
+
     private static final String PREFS = "nexus";
     private static final String KEY_ALIAS = "nexus_token_key";
     private static final String KEYSTORE = "AndroidKeyStore";
@@ -63,7 +67,7 @@ public final class TokenStore {
         if (iv == null || secret == null) return null;
         try {
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(Cipher.DECRYPT_MODE, key(), new GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)));
+            cipher.init(Cipher.DECRYPT_MODE, key(), new GCMParameterSpec(TAG_BITS, Base64.decode(iv, Base64.NO_WRAP)));
             String token = new String(cipher.doFinal(Base64.decode(secret, Base64.NO_WRAP)), StandardCharsets.UTF_8);
             return new Pairing(prefs.getString("server", ""), token, prefs.getString("device_id", ""), prefs.getString("name", ""));
         } catch (Exception e) {
@@ -94,7 +98,7 @@ public final class TokenStore {
         generator.init(new KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256)
+                .setKeySize(KEY_BITS)
                 .build());
         return generator.generateKey();
     }

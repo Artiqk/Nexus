@@ -28,6 +28,24 @@ import java.util.Set;
  */
 public class NetworkMapView extends ViewGroup {
 
+    // Tailles, en dp (et sp pour les textes)
+    private static final float NODE_PAD_DP = 8;
+    private static final float NODE_STEP_DP = 3;
+    private static final float NODE_ICON_DP = 36;
+    private static final float NODE_NAME_SP = 24;
+    private static final float NODE_DETAIL_SP = 14;
+    private static final float ROW_DP = 124;
+    private static final float MARGIN_DP = 12;
+    private static final float EMPTY_SP = 15;
+    private static final float NODE_MAX_WIDTH_DP = 156;
+    private static final float NODE_GAP_DP = 8;
+    /** La grille des paquets suit la taille des icônes de 36 dp. */
+    private static final float PACKET_CELL_DP = 36;
+    /** La branche d'un PC part trois cases au-dessus de lui. */
+    private static final int BRANCH_ABOVE_CELLS = 3;
+    /** Le téléphone et le serveur occupent les deux premières lignes. */
+    private static final int TOP_ROWS = 2;
+
     public interface Listener {
         void onAgent(Agent agent);
 
@@ -37,8 +55,6 @@ public class NetworkMapView extends ViewGroup {
     public static final String PHONE = "PHONE";
     public static final String SERVER = "SERVER";
 
-    private static final int BRUME = 0xFFA3ACB2;
-    private static final int ALERTE_TEXTE = 0xFFFF7A70;
 
     private final PacketLayer layer = new PacketLayer();
     private final Map<String, Node> nodes = new LinkedHashMap<>();
@@ -61,15 +77,15 @@ public class NetworkMapView extends ViewGroup {
             super(context);
             setOrientation(VERTICAL);
             setGravity(Gravity.CENTER_HORIZONTAL);
-            int pad = Pixels.dp(context, 8);
+            int pad = Pixels.dp(context, NODE_PAD_DP);
             setPadding(pad / 2, pad, pad / 2, pad);
-            setBackground(CoinDrawable.pressable(0, 0xFF343A3F, Pixels.dp(context, 3)));
-            icon = Pixels.icon(context, iconName, 36);
+            setBackground(CoinDrawable.pressable(Palette.TRANSPARENT, Palette.ACIER, Pixels.dp(context, NODE_STEP_DP)));
+            icon = Pixels.icon(context, iconName, NODE_ICON_DP);
             addView(icon);
             name = new TextView(context);
             name.setTypeface(title);
-            name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
-            name.setTextColor(0xFFF1F3F4);
+            name.setTextSize(TypedValue.COMPLEX_UNIT_SP, NODE_NAME_SP);
+            name.setTextColor(Palette.CRAIE);
             name.setSingleLine(true);
             name.setEllipsize(TextUtils.TruncateAt.END);
             name.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -79,7 +95,7 @@ public class NetworkMapView extends ViewGroup {
             addView(name, params);
             detail = new TextView(context);
             detail.setTypeface(body);
-            detail.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            detail.setTextSize(TypedValue.COMPLEX_UNIT_SP, NODE_DETAIL_SP);
             detail.setSingleLine(true);
             detail.setGravity(Gravity.CENTER_HORIZONTAL);
             addView(detail, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
@@ -89,7 +105,7 @@ public class NetworkMapView extends ViewGroup {
             Pixels.set(icon, iconName);
             name.setText(text);
             detail.setText(info);
-            detail.setTextColor(alert ? ALERTE_TEXTE : BRUME);
+            detail.setTextColor(alert ? Palette.ALERTE_TEXTE : Palette.BRUME);
             setContentDescription(text + ", " + info);
         }
     }
@@ -100,13 +116,13 @@ public class NetworkMapView extends ViewGroup {
         this.body = body;
         setWillNotDraw(false);
         setClipChildren(false);
-        row = Pixels.dp(context, 124);
-        margin = Pixels.dp(context, 12);
+        row = Pixels.dp(context, ROW_DP);
+        margin = Pixels.dp(context, MARGIN_DP);
 
         empty = new TextView(context);
         empty.setTypeface(body);
-        empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        empty.setTextColor(BRUME);
+        empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, EMPTY_SP);
+        empty.setTextColor(Palette.BRUME);
         empty.setGravity(Gravity.CENTER);
         empty.setText("No PC yet. Pair an agent from the dashboard: it shows up here as soon as it connects.");
         addView(empty);
@@ -191,8 +207,8 @@ public class NetworkMapView extends ViewGroup {
         int width = MeasureSpec.getSize(widthSpec);
         int columns = COLUMNS;
         int agentRows = Math.max(1, (agents.size() + columns - 1) / columns);
-        int height = margin * 2 + row * (2 + agentRows);
-        int nodeWidth = Math.min(Pixels.dp(getContext(), 156), width / columns - Pixels.dp(getContext(), 8));
+        int height = margin * 2 + row * (TOP_ROWS + agentRows);
+        int nodeWidth = Math.min(Pixels.dp(getContext(), NODE_MAX_WIDTH_DP), width / columns - Pixels.dp(getContext(), NODE_GAP_DP));
         for (int i = 0; i < getChildCount(); i++) {
             View child = getChildAt(i);
             if (child == empty) {
@@ -214,7 +230,7 @@ public class NetworkMapView extends ViewGroup {
         for (String id : agents.keySet()) {
             int column = index % columns;
             int line = index / columns;
-            place(nodes.get(id), width * (2 * column + 1) / (2 * columns), margin + row * (2 + line));
+            place(nodes.get(id), width * (2 * column + 1) / (2 * columns), margin + row * (TOP_ROWS + line));
             index++;
         }
         empty.layout(margin * 2, margin + row * 2 + row / 4, margin * 2 + empty.getMeasuredWidth(), margin + row * 2 + row / 4 + empty.getMeasuredHeight());
@@ -237,7 +253,7 @@ public class NetworkMapView extends ViewGroup {
     }
 
     private void buildRoutes(int width, int height) {
-        layer.resize(width, height, Pixels.scale(getContext(), 36));
+        layer.resize(width, height, Pixels.scale(getContext(), PACKET_CELL_DP));
         layer.clearRoutes();
         layer.route(PHONE, anchor(PHONE, false), anchor(SERVER, true), serverOk ? PacketLayer.IDLE : PacketLayer.OFFLINE);
         for (Agent agent : agents.values()) {
@@ -245,7 +261,7 @@ public class NetworkMapView extends ViewGroup {
             // Tronc central, puis une branche horizontale juste au-dessus du PC.
             int[] from = anchor(SERVER, false);
             int[] to = anchor(agent.id, true);
-            int branch = to[1] - 3;
+            int branch = to[1] - BRANCH_ABOVE_CELLS;
             layer.path(agent.id, new int[][]{from, {from[0], branch}, {to[0], branch}, to}, style);
         }
     }

@@ -22,6 +22,15 @@ import java.nio.ByteOrder;
  */
 public final class Sfx {
 
+    // Les sons, dans l'ordre de RAW
+    private static final int SELECT = 0;
+    private static final int SEND = 1;
+    private static final int SUCCESS = 2;
+    private static final int FAILURE = 3;
+    private static final int HOLD = 4;
+    private static final int GRANTED = 5;
+    private static final int READ_BUFFER = 8192;
+
     private static final int RATE = 44_100;
 
     /** Un son en cours, qu'on peut couper (le maintien du HACK). */
@@ -40,35 +49,35 @@ public final class Sfx {
 
     /** Une case du menu choisie. */
     public static void select(Context context) {
-        play(context, 0);
+        play(context, SELECT);
     }
 
     public static void send(Context context) {
-        play(context, 1);
+        play(context, SEND);
     }
 
     public static void success(Context context) {
-        play(context, 2);
+        play(context, SUCCESS);
     }
 
     public static void failure(Context context) {
-        play(context, 3);
+        play(context, FAILURE);
     }
 
     /** Le bouton HACK maintenu : une montée de 0,5 s, coupée si on relâche avant. */
     public static Playing hold(Context context) {
-        return play(context, 4);
+        return play(context, HOLD);
     }
 
     public static void granted(Context context) {
-        play(context, 5);
+        play(context, GRANTED);
     }
 
     private static short[] pcm(Context context, int which) {
         if (CACHE[which] != null) return CACHE[which];
         try (InputStream in = context.getResources().openRawResource(RAW[which])) {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            byte[] buffer = new byte[8192];
+            byte[] buffer = new byte[READ_BUFFER];
             for (int n; (n = in.read(buffer)) > 0; ) bytes.write(buffer, 0, n);
             short[] samples = new short[bytes.size() / 2];
             ByteBuffer.wrap(bytes.toByteArray()).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(samples);

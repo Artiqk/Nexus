@@ -18,6 +18,8 @@ public class ZoomImageView extends View {
 
     private static final float MAX = 6f;
     private static final float DOUBLE = 2.5f;
+    /** Au-delà, un double tap ramène l'image à sa taille d'origine. */
+    private static final float ZOOMED = 1.05f;
 
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Matrix matrix = new Matrix();
@@ -47,7 +49,7 @@ public class ZoomImageView extends View {
 
             @Override
             public boolean onDoubleTap(MotionEvent e) {
-                if (zoom > 1.05f) {
+                if (zoom > ZOOMED) {
                     zoom = 1f;
                     panX = 0;
                     panY = 0;

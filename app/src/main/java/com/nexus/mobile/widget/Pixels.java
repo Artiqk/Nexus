@@ -108,6 +108,11 @@ public final class Pixels {
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, dp, context.getResources().getDisplayMetrics()));
     }
 
+    /** Une taille de texte en pixels, selon le réglage de taille du texte d'Android. */
+    public static float sp(Context context, float sp) {
+        return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, context.getResources().getDisplayMetrics());
+    }
+
     /** Vrai si les animations sont coupées dans les réglages d'Android. */
     public static boolean calm(Context context) {
         try {

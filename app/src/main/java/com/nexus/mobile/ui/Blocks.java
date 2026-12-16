@@ -1,0 +1,90 @@
+package com.nexus.mobile.ui;
+
+import android.content.Context;
+import android.text.TextUtils;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.TableLayout;
+import android.widget.TableRow;
+import android.widget.TextView;
+
+import com.nexus.mobile.widget.Palette;
+
+/**
+ * Les blocs des écrans de résultat (PROFILER, FILES, PROCESSES) : la ligne de « //// » qui
+ * ouvre un bloc, son titre, le trait fin, et les fiches clé / valeur.
+ */
+final class Blocks {
+
+    private static final String SLASHES = "////////////////////";
+    private static final float SLASHES_TOP_DP = 18;
+    private static final float RULE_DP = 1;
+    private static final float RULE_TOP_DP = 2;
+    private static final float RULE_BOTTOM_DP = 6;
+    private static final float FACT_PAD_DP = 4;
+    private static final float KEY_GAP_DP = 18;
+    /** Les titres de bloc, plus petits que celui de l'écran. */
+    static final float TITLE_SP = 30;
+
+    private Blocks() {
+    }
+
+    /** La ligne de « //// » qui ouvre un bloc. */
+    static TextView slashes(Context c) {
+        TextView slashes = Ui.mono(c, SLASHES, TextSize.LEGEND, Palette.OBLIQUES);
+        slashes.setSingleLine(true);
+        return slashes;
+    }
+
+    static void addSlashes(LinearLayout parent) {
+        parent.addView(slashes(parent.getContext()), Ui.margins(Ui.fill(), parent.getContext(), SLASHES_TOP_DP, 0));
+    }
+
+    /** Un trait fin, gris acier, sur toute la largeur. */
+    static View rule(Context c) {
+        View rule = new View(c);
+        rule.setBackgroundColor(Palette.ACIER);
+        return rule;
+    }
+
+    static LinearLayout.LayoutParams ruleParams(Context c) {
+        return new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(c, RULE_DP));
+    }
+
+    /** Le haut d'un bloc : la ligne de « //// », le titre, puis un trait. */
+    static void section(LinearLayout parent, View title) {
+        Context c = parent.getContext();
+        addSlashes(parent);
+        parent.addView(title, Ui.fill());
+        parent.addView(rule(c), Ui.margins(ruleParams(c), c, RULE_TOP_DP, RULE_BOTTOM_DP));
+    }
+
+    /** Une fiche : des lignes clé (petite, grise) / valeur. */
+    static TableLayout facts(Context c) {
+        TableLayout table = new TableLayout(c);
+        table.setColumnShrinkable(1, true);
+        return table;
+    }
+
+    /** Une ligne de fiche ; alert met la valeur en rouge. Retourne la valeur, pour la changer. */
+    static TextView fact(TableLayout table, String key, String value, boolean alert) {
+        Context c = table.getContext();
+        TableRow row = new TableRow(c);
+        int pad = Ui.dp(c, FACT_PAD_DP);
+        TextView k = Ui.mono(c, key, TextSize.LEGEND, Palette.BRUME);
+        k.setPadding(0, pad, Ui.dp(c, KEY_GAP_DP), pad);
+        TextView v = Ui.mono(c, value, TextSize.SMALL, alert ? Palette.ALERTE_TEXTE : Palette.CRAIE);
+        v.setPadding(0, pad, 0, pad);
+        row.addView(k);
+        row.addView(v);
+        table.addView(row);
+        return v;
+    }
+
+    /** Pareil, sur une seule ligne coupée au début (un chemin : « …\AppData\Spotify »). */
+    static void path(TableLayout table, String key, String value) {
+        TextView v = fact(table, key, value, false);
+        v.setSingleLine(true);
+        v.setEllipsize(TextUtils.TruncateAt.START);
+    }
+}

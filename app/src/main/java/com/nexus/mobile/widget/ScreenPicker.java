@@ -20,6 +20,18 @@ import java.util.Locale;
  */
 public class ScreenPicker extends View {
 
+    // Tailles, en dp
+    private static final float RADIUS_DP = 17;
+    private static final float GAP_DP = 20;
+    private static final float STROKE_DP = 1.5f;
+    private static final float NUMBER_DP = 22;
+    private static final float CAPTION_DP = 14;
+    /** Sous les hexagones : la légende SCREENS. */
+    private static final float CAPTION_ROOM_DP = 22;
+    private static final float CAPTION_BASELINE_DP = 18;
+    /** Le trait ne doit pas être coupé en haut. */
+    private static final float TOP_DP = 1;
+
     public interface Listener {
         /** Le choix a changé : « 1,2 », ou « 2 ». */
         void onChange(String screens);
@@ -28,10 +40,6 @@ public class ScreenPicker extends View {
         void onRefused();
     }
 
-    private static final int CRAIE = 0xFFF1F3F4;
-    private static final int BRUME = 0xFFA3ACB2;
-    private static final int NOIR = 0xFF000000;
-    private static final int ENCRE_DOUCE = 0xFF4D565C;
 
     private final float r;
     private final float gap;
@@ -45,15 +53,15 @@ public class ScreenPicker extends View {
 
     public ScreenPicker(Context context, Typeface pixel) {
         super(context);
-        r = Pixels.dp(context, 17);
-        gap = Pixels.dp(context, 20);
+        r = Pixels.dp(context, RADIUS_DP);
+        gap = Pixels.dp(context, GAP_DP);
         line.setStyle(Paint.Style.STROKE);
-        line.setStrokeWidth(Pixels.dp(context, 1.5f));
+        line.setStrokeWidth(Pixels.dp(context, STROKE_DP));
         number.setTypeface(pixel);
-        number.setTextSize(Pixels.dp(context, 22));
+        number.setTextSize(Pixels.dp(context, NUMBER_DP));
         number.setTextAlign(Paint.Align.CENTER);
         caption.setTypeface(pixel);
-        caption.setTextSize(Pixels.dp(context, 14));
+        caption.setTextSize(Pixels.dp(context, CAPTION_DP));
         caption.setTextAlign(Paint.Align.CENTER);
         setClickable(true);
     }
@@ -113,15 +121,15 @@ public class ScreenPicker extends View {
 
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
-        int height = (int) Math.ceil(2 * r + Pixels.dp(getContext(), 22));
+        int height = (int) Math.ceil(2 * r + Pixels.dp(getContext(), CAPTION_ROOM_DP));
         setMeasuredDimension(MeasureSpec.getSize(widthSpec), resolveSize(height, heightSpec));
     }
 
     @Override
     protected void onDraw(Canvas canvas) {
-        int on = inverted ? NOIR : CRAIE;
-        int off = inverted ? ENCRE_DOUCE : BRUME;
-        float cy = r + Pixels.dp(getContext(), 1);
+        int on = inverted ? Palette.NOIR : Palette.CRAIE;
+        int off = inverted ? Palette.ENCRE_DOUCE : Palette.BRUME;
+        float cy = r + Pixels.dp(getContext(), TOP_DP);
         float x0 = startX();
         for (int i = 0; i < chosen.length; i++) {
             float cx = x0 + i * (hexWidth() + gap);
@@ -131,11 +139,11 @@ public class ScreenPicker extends View {
             }
             line.setColor(chosen[i] ? on : off);
             canvas.drawPath(Hex.outline(cx, cy, r), line);
-            number.setColor(chosen[i] ? (inverted ? CRAIE : NOIR) : off);
+            number.setColor(chosen[i] ? (inverted ? Palette.CRAIE : Palette.NOIR) : off);
             canvas.drawText(String.valueOf(i + 1), cx, cy - (number.descent() + number.ascent()) / 2, number);
         }
         caption.setColor(off);
-        canvas.drawText("SCREENS", getWidth() / 2f, 2 * r + Pixels.dp(getContext(), 18), caption);
+        canvas.drawText("SCREENS", getWidth() / 2f, 2 * r + Pixels.dp(getContext(), CAPTION_BASELINE_DP), caption);
     }
 
     @Override
