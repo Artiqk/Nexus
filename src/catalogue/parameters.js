@@ -34,9 +34,10 @@ const RULES = {
  * @param {CommandDefinition} definition
  * @param {unknown} input ce que le client a envoyé
  * @param {AgentInfo} agent
+ * @param {string} [sender] adresse IP de l'appareil qui envoie la commande
  * @returns {Record<string, string>}
  */
-function checkParameters(definition, input, agent) {
+function checkParameters(definition, input, agent, sender) {
   if (input === null || typeof input !== 'object' || Array.isArray(input)) {
     throw invalid('“parameters” must be an object.')
   }
@@ -49,10 +50,14 @@ function checkParameters(definition, input, agent) {
 
   /** @type {Record<string, string>} */
   const checked = {}
-  for (const { name, type, label, required, max } of definition.parameters) {
+  for (const { name, type, label, required, max, fallback } of definition.parameters) {
     const raw = values[name] ?? ''
     if (typeof raw !== 'string') throw invalid(`“${label}” must be text.`)
-    const value = raw.trim()
+    let value = raw.trim()
+    if (!value && fallback === 'sender') {
+      if (!sender) throw invalid(`“${label}” is required.`)
+      value = sender
+    }
     if (!value) {
       if (required) throw invalid(`“${label}” is required.`)
       continue

@@ -112,10 +112,10 @@ function createCommands({ table, devices, hub, journal, changes, volatileTtl }) 
     /**
      * Vérifie tout, enregistre la commande, puis l'envoie. N'attend pas la réponse.
      *
-     * @param {{ cmdId: unknown, agentId: unknown, parameters?: unknown, issuedBy: string }} request
+     * @param {{ cmdId: unknown, agentId: unknown, parameters?: unknown, issuedBy: string, sender?: string }} request
      * @returns {Command}
      */
-    create({ cmdId, agentId, parameters = {}, issuedBy }) {
+    create({ cmdId, agentId, parameters = {}, issuedBy, sender }) {
       const definition = catalogue.get(cmdId)
       if (!definition) throw new NexusError('UNKNOWN_COMMAND', 'This command does not exist.')
       if (definition.planned) throw new NexusError('NOT_IMPLEMENTED', 'This command is not available yet.')
@@ -133,7 +133,7 @@ function createCommands({ table, devices, hub, journal, changes, volatileTtl }) 
       const command = {
         request_id: crypto.randomUUID(),
         cmd_id: definition.cmd_id,
-        parameters: catalogue.checkParameters(definition, parameters, agent.info),
+        parameters: catalogue.checkParameters(definition, parameters, agent.info, sender),
         agent_id: agent.device_id,
         issued_by: issuedBy,
         created_at: now,

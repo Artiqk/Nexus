@@ -68,6 +68,8 @@ export interface ParameterDefinition {
   max?: number
   placeholder?: string
   hint?: string
+  /** Vide : remplacé par l'adresse de l'appareil qui envoie la commande ('sender'). */
+  fallback?: 'sender'
 }
 
 export interface CommandDefinition {

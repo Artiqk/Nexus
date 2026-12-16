@@ -22,6 +22,18 @@ class CommandError extends Error {
 function createFakeCommands(agent) {
   let volume = 50
   let load = 20
+  async function networkInfo() {
+    await wait(between(80, 200))
+    return { simulated: true, interface: 'Ethernet', ipv4: agent.ip, gateway: '192.168.1.1', dns: '192.168.1.1' }
+  }
+  async function systemInfo() {
+    await wait(between(80, 250))
+    return { simulated: true, hostname: agent.hostname, os: agent.os, cpu: 'Simulated processor, 8 cores', memory_gb: 16, memory_used_percent: Math.round(between(30, 70)) }
+  }
+  async function sessionInfo() {
+    await wait(between(80, 200))
+    return { simulated: true, user: 'user', domain: 'HOME', locked: false, idle_seconds: Math.round(between(0, 600)), uptime_seconds: Math.round(between(3600, 5 * 86400)) }
+  }
   return {
     shutdown: simulated,
     restart: simulated,
@@ -62,13 +74,10 @@ function createFakeCommands(agent) {
       await wait(between(400, 900))
       return { simulated: true, mime: 'image/png', data: fakeScreen() }
     },
-    async network_info() {
-      await wait(between(80, 200))
-      return { simulated: true, interface: 'Ethernet', ipv4: agent.ip, gateway: '192.168.1.1', dns: '192.168.1.1' }
-    },
-    async system_info() {
-      await wait(between(80, 250))
-      return { simulated: true, hostname: agent.hostname, os: agent.os, cpu: 'Simulated processor, 8 cores', memory_gb: 16, memory_used_percent: Math.round(between(30, 70)) }
+    async profile() {
+      const [system, session, network] = await Promise.all([systemInfo(), sessionInfo(), networkInfo()])
+      for (const part of [system, session, network]) delete part.simulated
+      return { simulated: true, system, session, network }
     },
     async live_stats() {
       await wait(between(30, 90))
@@ -98,10 +107,6 @@ function createFakeCommands(agent) {
         ],
         partial: false,
       }
-    },
-    async session_info() {
-      await wait(between(80, 200))
-      return { simulated: true, user: 'user', domain: 'HOME', locked: false, idle_seconds: Math.round(between(0, 600)), uptime_seconds: Math.round(between(3600, 5 * 86400)) }
     },
   }
 }

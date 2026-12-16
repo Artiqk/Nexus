@@ -40,10 +40,10 @@ async function main() {
 `)
 
   const scenarios = [
-    ['ping'], ['ping'], ['ping', { host: '1.1.1.1' }], ['system_info'], ['network_info'], ['session_info'],
+    ['ping'], ['ping'], ['ping', { host: '1.1.1.1' }], ['profile'],
     ['volume_up'], ['volume_down'], ['mute'], ['media_play_pause'], ['media_next'], ['lock'], ['screenshot'],
     ['launch_app', { app_id: 'spotify' }], ['message_box', { text: 'Dinner is ready' }],
-    ['traceroute', { host: 'example.com' }], ['traceroute', { host: '10.0.0.9' }], ['port_scan'], ['live_stats'], ['network_devices'],
+    ['traceroute', { host: 'example.com' }], ['traceroute'], ['traceroute', { host: '10.0.0.9' }], ['port_scan'], ['live_stats'], ['network_devices'],
   ]
 
   let running = true

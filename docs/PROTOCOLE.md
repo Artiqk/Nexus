@@ -184,11 +184,11 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 |---|---|---|
 | `shutdown`, `restart`, `sleep` | | 10 s |
 | `screenshot` | | 20 s |
-| `network_info`, `system_info`, `session_info` | | 10 s |
+| `profile` | | 15 s |
 | `live_stats` | | 5 s |
 | `network_devices` | | 30 s |
 | `ping` | `host` facultatif | 15 s |
-| `traceroute` | `host` | 90 s |
+| `traceroute` | `host` facultatif : vide, la route vers l'appareil qui envoie la commande | 90 s |
 | `port_scan` | | 20 s |
 | `mute`, `volume_up`, `volume_down` | | 10 s |
 | `message_box` | `text`, 500 caractères max | 10 s |
@@ -205,5 +205,9 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 `live_stats` répond des mesures instantanées, interrogées environ toutes les secondes par l'application : `{ "cpu_percent": 12.5, "ram_used_mb": 9120, "ram_total_mb": 32768, "net_rx_kbps": 140.2, "net_tx_kbps": 12.0, "cpu_temp_c": 48 }`. `cpu_temp_c` vaut `null` si Windows ne la donne pas.
 
 `network_devices` liste les appareils du réseau local du PC : `{ "subnet": "192.168.1.0/24", "devices": [{ "ip": "192.168.1.1", "mac": "AA:BB:CC:DD:EE:FF", "name": "router.lan", "vendor": null, "self": false }], "partial": false }`. L'agent ne regarde que son propre sous-réseau privé (/24 au plus) et rien d'autre. Le balayage dure au plus 18 s environ ; `partial` vaut `true` si le temps a manqué et que des appareils peuvent manquer.
+
+`profile` répond tout le profil du PC d'un coup : `{ "system": { "hostname", "os", "cpu", "cores", "memory_gb", "memory_used_percent" }, "session": { "user", "domain", "locked", "idle_seconds", "uptime_seconds" }, "network": { "interface", "description", "ipv4", "gateway", "dns", "mac", "speed_mbps" } }`.
+
+`traceroute` sans `host` : le serveur le remplace par l'adresse IP de l'appareil qui envoie la commande, telle qu'il la voit (derrière Caddy, la vraie adresse du client). L'agent reçoit donc toujours un `host`.
 
 `message_box` doit répondre dès que la fenêtre est affichée, sans attendre que quelqu'un la ferme.

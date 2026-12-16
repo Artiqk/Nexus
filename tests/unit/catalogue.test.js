@@ -29,7 +29,9 @@ test('adresses : acceptées si elles ressemblent à une adresse, refusées si el
 test('paramètres : facultatif absent, obligatoire absent, en trop, trop long', () => {
   assert.deepEqual(check('ping', {}), {})
   assert.deepEqual(check('ping', { host: '  ' }), {})
-  assert.throws(() => check('traceroute', {}), refused)
+  assert.throws(() => check('traceroute', {}), refused) // aucune adresse d'expéditeur connue
+  assert.deepEqual(catalogue.checkParameters(catalogue.get('traceroute'), {}, agent, '192.168.1.52'), { host: '192.168.1.52' })
+  assert.deepEqual(catalogue.checkParameters(catalogue.get('traceroute'), { host: '1.1.1.1' }, agent, '192.168.1.52'), { host: '1.1.1.1' })
   assert.throws(() => check('lock', { force: 'oui' }), refused)
   assert.throws(() => check('message_box', { text: 'a'.repeat(501) }), refused)
   for (const input of [null, [], 'texte']) assert.throws(() => check('ping', input), refused)

@@ -1,5 +1,6 @@
 const { Router } = require('express')
 const { currentDevice } = require('../../middleware/authenticate')
+const { clientAddress } = require('../../../shared/address')
 
 /** Une application ne voit que ses propres commandes. @param {{ commands: import('../../../services/commands').Commands }} deps */
 function commandRoutes({ commands }) {
@@ -8,7 +9,7 @@ function commandRoutes({ commands }) {
   // 202 : « accepté, pas encore terminé ». Location indique où lire le résultat.
   router.post('/', (req, res) => {
     const { cmd_id, agent_id, parameters } = req.body ?? {}
-    const command = commands.create({ cmdId: cmd_id, agentId: agent_id, parameters, issuedBy: currentDevice(res).device_id })
+    const command = commands.create({ cmdId: cmd_id, agentId: agent_id, parameters, issuedBy: currentDevice(res).device_id, sender: clientAddress(req.ip) })
     res.status(202).location(`/api/v1/commands/${command.request_id}`).json(command)
   })
 

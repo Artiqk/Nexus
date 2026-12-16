@@ -37,9 +37,8 @@ const commands = [
   { cmd_id: 'screenshot', category: 'desktop', label: 'Screenshot', icon: 'screenshot', timeout: 20 * SECOND, volatile: true },
   { cmd_id: 'live_feed', category: 'desktop', label: 'Live screen', icon: 'live_desktop', planned: true },
 
-  { cmd_id: 'network_info', category: 'network', label: 'Network info', icon: 'discovery' },
-  // Appareils du réseau local du PC (son propre sous-réseau privé seulement), pour la carte.
-  { cmd_id: 'network_devices', category: 'network', label: 'Home network', icon: 'router', timeout: 30 * SECOND },
+  // Appareils du réseau local du PC (son propre sous-réseau privé seulement), sans sonder de port.
+  { cmd_id: 'network_devices', category: 'network', label: 'Network scan', icon: 'spider', timeout: 30 * SECOND },
 
   {
     cmd_id: 'ping', category: 'diagnostics', label: 'Ping', icon: 'ping', timeout: 15 * SECOND,
@@ -47,7 +46,8 @@ const commands = [
   },
   {
     cmd_id: 'traceroute', category: 'diagnostics', label: 'Traceroute', icon: 'traceroute', timeout: 90 * SECOND,
-    parameters: [{ ...HOST, required: true }],
+    // Sans hôte : la route jusqu'à l'appareil qui envoie la commande (le téléphone, le navigateur).
+    parameters: [{ ...HOST, required: false, fallback: 'sender', hint: 'Empty: traces the route back to this device.' }],
   },
   // Liste les ports ouverts du PC lui-même : l'agent ne sonde aucune autre machine.
   { cmd_id: 'port_scan', category: 'diagnostics', label: 'Port scan', icon: 'spying', timeout: 20 * SECOND },
@@ -56,8 +56,8 @@ const commands = [
   { cmd_id: 'volume_down', category: 'audio', label: 'Volume down', icon: 'audio_low' },
   { cmd_id: 'volume_up', category: 'audio', label: 'Volume up', icon: 'audio_high' },
 
-  { cmd_id: 'system_info', category: 'profiler', label: 'System info', icon: 'info_circled' },
-  { cmd_id: 'session_info', category: 'profiler', label: 'Session info', icon: 'session' },
+  // Tout le profil d'un coup : système, session et réseau.
+  { cmd_id: 'profile', category: 'profiler', label: 'Profiler', icon: 'profiler', timeout: 15 * SECOND },
   // Mesures instantanées pour les jauges de l'application, interrogée toutes les secondes.
   { cmd_id: 'live_stats', category: 'profiler', label: 'Live HUD', icon: 'hud', timeout: 5 * SECOND },
 
@@ -72,7 +72,7 @@ const commands = [
     parameters: [{ name: 'command', type: 'string', label: 'Command', required: true, max: 2000 }],
   },
 
-  { cmd_id: 'lock', category: 'lock', label: 'Lock the PC', icon: 'lock' },
+  { cmd_id: 'lock', category: 'lock', label: 'Lock', icon: 'lock' },
 
   { cmd_id: 'media_previous', category: 'media', label: 'Previous track', icon: 'provisoires/media_previous' },
   { cmd_id: 'media_play_pause', category: 'media', label: 'Play or pause', icon: 'provisoires/media_play_pause' },
