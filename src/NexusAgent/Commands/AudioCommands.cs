@@ -71,9 +71,11 @@ internal sealed class AudioCommand(string id, string[] allowed, Action<IAudioEnd
         }
     }
 
+    // S_FALSE (1) n'est pas une erreur : Windows dit seulement qu'il n'y avait rien à changer
+    // (par exemple rétablir le son alors qu'il n'est pas coupé). Seul un code négatif échoue.
     private static void Check(int hresult)
     {
-        if (hresult != 0) throw new CommandError("AUDIO_FAILED", $"The Windows audio API failed (0x{hresult:X8}).");
+        if (hresult < 0) throw new CommandError("AUDIO_FAILED", $"The Windows audio API failed (0x{hresult:X8}).");
     }
 }
 
