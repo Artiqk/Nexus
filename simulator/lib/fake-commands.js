@@ -21,6 +21,7 @@ class CommandError extends Error {
  */
 function createFakeCommands(agent) {
   let volume = 50
+  let load = 20
   return {
     shutdown: simulated,
     restart: simulated,
@@ -68,6 +69,34 @@ function createFakeCommands(agent) {
     async system_info() {
       await wait(between(80, 250))
       return { simulated: true, hostname: agent.hostname, os: agent.os, cpu: 'Simulated processor, 8 cores', memory_gb: 16, memory_used_percent: Math.round(between(30, 70)) }
+    },
+    async live_stats() {
+      await wait(between(30, 90))
+      load = Math.max(3, Math.min(97, load + between(-12, 12)))
+      return {
+        simulated: true,
+        cpu_percent: Math.round(load * 10) / 10,
+        ram_used_mb: Math.round(between(7800, 9400)),
+        ram_total_mb: 16384,
+        net_rx_kbps: Math.round(between(20, 2400) * 10) / 10,
+        net_tx_kbps: Math.round(between(5, 300) * 10) / 10,
+        cpu_temp_c: Math.round(38 + load * 0.4),
+      }
+    },
+    async network_devices() {
+      await wait(between(1200, 2500))
+      return {
+        simulated: true,
+        subnet: '192.168.1.0/24',
+        devices: [
+          { ip: '192.168.1.1', mac: '3C:A6:2F:10:22:01', name: 'router.lan', vendor: 'AVM' },
+          { ip: agent.ip, mac: '00:D8:61:4A:7B:12', name: agent.hostname.toLowerCase(), vendor: 'Micro-Star' },
+          { ip: '192.168.1.52', mac: 'F0:99:B6:31:0C:9E', name: 'iphone-de-marie', vendor: 'Apple' },
+          { ip: '192.168.1.60', mac: 'B8:27:EB:55:12:AA', name: 'raspberrypi', vendor: 'Raspberry Pi' },
+          { ip: '192.168.1.77', mac: '18:B4:30:2E:91:03', name: null, vendor: 'Nest Labs' },
+          { ip: '192.168.1.88', mac: 'A4:77:33:0F:EE:21', name: 'chromecast', vendor: 'Google' },
+        ],
+      }
     },
     async session_info() {
       await wait(between(80, 200))

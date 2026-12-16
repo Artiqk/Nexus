@@ -145,6 +145,34 @@ export interface JournalEvent {
   device_id: string | null
 }
 
+// --- Alertes pour le téléphone ----------------------------------------------
+
+export type AlertKind = 'online' | 'offline' | 'session'
+
+/** Ce qui s'est passé dans une session Windows, tel que l'agent le signale. */
+export type SessionEventName = 'logon' | 'logoff' | 'lock' | 'unlock' | 'remote_connect' | 'remote_disconnect'
+
+export interface SessionDetail {
+  event: SessionEventName
+  /** Nom d'utilisateur Windows, s'il est connu. */
+  user: string | null
+  session_id: number | null
+}
+
+export interface Alert {
+  id: number
+  at: number
+  kind: AlertKind
+  agent_id: string
+  /** Rempli pour « session ». */
+  detail: SessionDetail | null
+}
+
+/** Une alerte telle que l'application la reçoit. */
+export interface AlertView extends Alert {
+  agent_name: string
+}
+
 // --- Changements diffusés en direct ------------------------------------------
 
 /** Ce que les services publient, et la donnée qui accompagne chaque type. */
@@ -192,4 +220,6 @@ export interface Config {
   helloTimeout: number
   retention: number
   volatileTtl: number
+  /** Un PC revenu avant ce délai ne déclenche ni alerte hors ligne ni alerte en ligne. */
+  offlineGrace: number
 }

@@ -43,7 +43,7 @@ async function main() {
     ['ping'], ['ping'], ['ping', { host: '1.1.1.1' }], ['system_info'], ['network_info'], ['session_info'],
     ['volume_up'], ['volume_down'], ['mute'], ['media_play_pause'], ['media_next'], ['lock'], ['screenshot'],
     ['launch_app', { app_id: 'spotify' }], ['message_box', { text: 'Dinner is ready' }],
-    ['traceroute', { host: 'example.com' }], ['traceroute', { host: '10.0.0.9' }], ['port_scan'],
+    ['traceroute', { host: 'example.com' }], ['traceroute', { host: '10.0.0.9' }], ['port_scan'], ['live_stats'], ['network_devices'],
   ]
 
   let running = true
@@ -57,6 +57,11 @@ async function main() {
 
   // Une coupure réseau de temps en temps, sur le PC du salon.
   setInterval(() => agents[2].link.drop(), 55_000)
+  // Une vraie panne de temps en temps sur le portable : assez longue pour une alerte.
+  setInterval(() => agents[1].link.drop(35_000), 150_000)
+  // Quelqu'un verrouille et déverrouille le PC de bureau.
+  let locked = false
+  setInterval(() => { locked = !locked; agents[0].link.session(locked ? 'lock' : 'unlock') }, 45_000)
 
   while (running) {
     await wait(700 + Math.random() * 2600)

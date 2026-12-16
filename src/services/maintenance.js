@@ -8,11 +8,12 @@ const HOUR = 60 * 60 * SECOND
  *   pairing: import('./pairing').Pairing,
  *   commands: import('./commands').Commands,
  *   journal: import('./journal').Journal,
+ *   alerts: import('./alerts').Alerts,
  *   retention: number,
  * }} deps
  * @returns {() => void} à appeler pour tout arrêter
  */
-function startMaintenance({ pairing, commands, journal, retention }) {
+function startMaintenance({ pairing, commands, journal, alerts, retention }) {
   const sweep = () => {
     commands.sweep()
     pairing.sweep()
@@ -21,6 +22,7 @@ function startMaintenance({ pairing, commands, journal, retention }) {
     const date = Date.now() - retention
     commands.purge(date)
     journal.purge(date)
+    alerts.purge(date)
   }
 
   purge()

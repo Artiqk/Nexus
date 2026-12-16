@@ -11,6 +11,7 @@ const { migrate } = require('./migrate')
 const { createDeviceTable } = require('./devices')
 const { createCommandTable } = require('./commands')
 const { createEventTable } = require('./events')
+const { createAlertTable } = require('./alerts')
 
 /** @param {string} file chemin du fichier, ou « :memory: » pour les tests */
 function openDatabase(file) {
@@ -23,6 +24,7 @@ function openDatabase(file) {
     devices: createDeviceTable(db),
     commands: createCommandTable(db),
     events: createEventTable(db),
+    alerts: createAlertTable(db),
     close: () => db.close(),
   }
 }

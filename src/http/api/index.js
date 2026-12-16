@@ -4,6 +4,7 @@ const express = require('express')
 const { authenticate, requireApplication } = require('../middleware/authenticate')
 const { errorHandler, notFound } = require('../middleware/errors')
 const { agentRoutes } = require('./routes/agents')
+const { alertRoutes } = require('./routes/alerts')
 const { catalogueRoutes } = require('./routes/catalogue')
 const { commandRoutes } = require('./routes/commands')
 const { meRoutes } = require('./routes/me')
@@ -15,9 +16,10 @@ const { pairingRoutes } = require('./routes/pairing')
  *   pairing: import('../../services/pairing').Pairing,
  *   commands: import('../../services/commands').Commands,
  *   views: import('../../services/views').Views,
+ *   alerts: import('../../services/alerts').Alerts,
  * }} deps
  */
-function createApi({ devices, pairing, commands, views }) {
+function createApi({ devices, pairing, commands, views, alerts }) {
   const app = express()
   app.disable('x-powered-by')
   app.set('trust proxy', 'loopback') // vraie adresse IP du client derrière Caddy
@@ -34,6 +36,7 @@ function createApi({ devices, pairing, commands, views }) {
   v1.use('/catalogue', catalogueRoutes())
   v1.use('/agents', agentRoutes({ devices, views }))
   v1.use('/commands', commandRoutes({ commands }))
+  v1.use('/alerts', alertRoutes({ alerts }))
 
   app.use('/api/v1', v1)
   app.use(notFound)

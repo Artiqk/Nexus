@@ -9,7 +9,8 @@ const { createFakeCommands } = require('./fake-commands')
  * Démarre l'agent et le garde connecté.
  *
  * @param {{ url: string, token: string, hostname?: string, os?: string, ip?: string, onLog?: (line: string) => void }} options
- * @returns {{ stop: () => void, drop: () => void }} drop simule une coupure réseau
+ * @returns {{ stop: () => void, drop: (outage?: number) => void, session: (event: string, user?: string) => void }}
+ *   drop simule une coupure réseau, session un événement de session Windows
  */
 function startFakeAgent({ url, token, hostname = 'PC-SIMULE', os = 'Windows 11 (simulated)', ip = '192.168.1.24', onLog = () => {} }) {
   const commands = createFakeCommands({ hostname, os, ip })
@@ -80,7 +81,10 @@ function startFakeAgent({ url, token, hostname = 'PC-SIMULE', os = 'Windows 11 (
   connect()
   return {
     stop() { stopped = true; clearTimeout(timer); socket.close() },
-    drop() { retry = 12_000; socket.terminate() },
+    drop(outage = 12_000) { retry = outage; socket.terminate() },
+    session(event, user = 'user') {
+      if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'session_event', event, user, session_id: 1 }))
+    },
   }
 }
 

@@ -26,6 +26,7 @@ const config = {
   helloTimeout: 5 * SECOND, // délai laissé à l'agent pour se présenter
   retention: 30 * DAY, // conservation de l'historique
   volatileTtl: 5 * MINUTE, // durée de vie en mémoire des captures d'écran
+  offlineGrace: 20 * SECOND, // une coupure plus courte ne prévient pas le téléphone
 }
 
 module.exports = config

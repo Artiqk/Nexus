@@ -39,6 +39,7 @@ Jamais le jeton dans l'URL : les URL finissent dans les logs.
 | `POST /api/v1/commands` | Envoie une commande, répond `202` tout de suite |
 | `GET /api/v1/commands/:request_id` | Son état, et son résultat une fois finie |
 | `GET /api/v1/commands` | Les 50 dernières commandes de cette application |
+| `GET /api/v1/alerts` | Alertes : PC en ligne ou hors ligne, sessions Windows (voir plus bas) |
 
 Envoyer une commande :
 
@@ -55,6 +56,22 @@ POST /api/v1/commands
 Puis interroger `GET /api/v1/commands/:request_id` (toutes les 300 à 500 ms) jusqu'à `done` ou `failed`.
 
 `cmd_id` désigne le type de commande, `request_id` un envoi précis.
+
+### Alertes
+
+Le téléphone apprend sans le demander qu'un PC passe en ligne ou hors ligne, ou qu'une session Windows s'ouvre ou se déverrouille. Pas de service de notification extérieur : une requête longue.
+
+```
+GET /api/v1/alerts
+→ { "cursor": 41, "alerts": [] }
+
+GET /api/v1/alerts?after=41&wait=25
+→ { "cursor": 42, "alerts": [{ "id": 42, "at": 1765890000000, "kind": "session", "agent_id": "AGENT-001", "agent_name": "Desktop PC", "detail": { "event": "unlock", "user": "antoine", "session_id": 1 } }] }
+```
+
+Sans `after`, la réponse est immédiate et donne le curseur actuel : on écoute à partir de maintenant. Avec `after`, le serveur répond dès qu'une alerte arrive, ou au bout de `wait` secondes (25 au plus) avec une liste vide. Relancer aussitôt avec le nouveau `cursor`.
+
+`kind` vaut `online`, `offline` ou `session`. Une coupure de moins de 20 secondes ne produit aucune alerte, ni au départ ni au retour. Après un redémarrage du serveur, un PC déjà signalé en ligne revient sans alerte.
 
 ### États
 
@@ -132,6 +149,16 @@ En cas d'échec :
 
 Au-delà de 8 Mo par message, la connexion est coupée. Compresser les captures d'écran en JPEG.
 
+### L'agent signale les sessions Windows
+
+À tout moment après le `hello`, sans `request_id` :
+
+```
+{ "type": "session_event", "event": "unlock", "user": "antoine", "session_id": 1 }
+```
+
+`event` : `logon`, `logoff`, `lock`, `unlock`, `remote_connect`, `remote_disconnect`. `user` est facultatif (100 caractères au plus). Le serveur en garde 20 par minute et par agent au plus.
+
 ### Codes de fermeture
 
 | Code | Raison | Que faire |
@@ -158,6 +185,8 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 | `shutdown`, `restart`, `sleep` | | 10 s |
 | `screenshot` | | 20 s |
 | `network_info`, `system_info`, `session_info` | | 10 s |
+| `live_stats` | | 5 s |
+| `network_devices` | | 30 s |
 | `ping` | `host` facultatif | 15 s |
 | `traceroute` | `host` | 90 s |
 | `port_scan` | | 20 s |
@@ -172,5 +201,9 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 `screenshot` répond `{ "mime": "image/jpeg", "data": "<Base64>" }` (PNG accepté). Les autres résultats sont des objets libres : le tableau de bord affiche leurs champs.
 
 `port_scan` liste les ports ouverts du PC lui-même, sans sonder d'autre machine : `{ "open": [{ "port": 445, "protocol": "tcp", "process": "System" }] }`.
+
+`live_stats` répond des mesures instantanées, interrogées environ toutes les secondes par l'application : `{ "cpu_percent": 12.5, "ram_used_mb": 9120, "ram_total_mb": 32768, "net_rx_kbps": 140.2, "net_tx_kbps": 12.0, "cpu_temp_c": 48 }`. `cpu_temp_c` vaut `null` si Windows ne la donne pas.
+
+`network_devices` liste les appareils du réseau local du PC : `{ "subnet": "192.168.1.0/24", "devices": [{ "ip": "192.168.1.1", "mac": "AA:BB:CC:DD:EE:FF", "name": "router.lan", "vendor": null }] }`. L'agent ne regarde que son propre sous-réseau privé (/24 au plus) et rien d'autre.
 
 `message_box` doit répondre dès que la fenêtre est affichée, sans attendre que quelqu'un la ferme.

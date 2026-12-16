@@ -11,6 +11,7 @@ const config = require('./config')
 const { openDatabase } = require('./database')
 const { createAdmin } = require('./http/admin')
 const { createApi } = require('./http/api')
+const { createAlerts } = require('./services/alerts')
 const { createChanges } = require('./services/changes')
 const { createCommands } = require('./services/commands')
 const { createDevices } = require('./services/devices')
@@ -57,10 +58,11 @@ function createNexus(overrides = {}) {
   const pairing = createPairing({ devices, journal, changes, ttl: options.pairingTtl })
   const hub = createHub({ devices, journal, heartbeatInterval: options.heartbeatInterval, helloTimeout: options.helloTimeout })
   const commands = createCommands({ table: database.commands, devices, hub, journal, changes, volatileTtl: options.volatileTtl })
+  const alerts = createAlerts({ table: database.alerts, devices, journal, hub, offlineGrace: options.offlineGrace })
   const views = createViews({ devices, pairing, commands, journal, hub, publicUrl: () => publicUrl })
 
   const admin = createAdmin({ devices, pairing, commands, views, changes })
-  const apiServer = http.createServer(createApi({ devices, pairing, commands, views }))
+  const apiServer = http.createServer(createApi({ devices, pairing, commands, views, alerts }))
   const adminServer = http.createServer(admin.app)
   hub.attach(apiServer)
 
@@ -72,7 +74,7 @@ function createNexus(overrides = {}) {
     if (type === 'revoked') hub.disconnect(/** @type {string} */ (data))
   })
 
-  const stopMaintenance = startMaintenance({ pairing, commands, journal, retention: options.retention })
+  const stopMaintenance = startMaintenance({ pairing, commands, journal, alerts, retention: options.retention })
 
   return {
     async start() {
@@ -85,6 +87,7 @@ function createNexus(overrides = {}) {
 
     async stop() {
       stopMaintenance()
+      alerts.close()
       hub.close()
       admin.closeStreams()
       await Promise.all([close(apiServer), close(adminServer)])

@@ -80,6 +80,8 @@ function createCommands({ table, devices, hub, journal, changes, volatileTtl }) 
 
   /** @param {string} agentId @param {AgentMessage} message */
   function receive(agentId, message) {
+    // Les événements de session sont l'affaire de services/alerts.js
+    if (message.type === 'session_event') return
     const command = typeof message.request_id === 'string' ? table.find(message.request_id) : null
     // Un agent ne peut répondre qu'à ses propres commandes.
     if (!command || command.agent_id !== agentId) {

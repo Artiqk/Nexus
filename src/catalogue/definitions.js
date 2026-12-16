@@ -38,6 +38,8 @@ const commands = [
   { cmd_id: 'live_feed', category: 'desktop', label: 'Live screen', icon: 'live_desktop', planned: true },
 
   { cmd_id: 'network_info', category: 'network', label: 'Network info', icon: 'discovery' },
+  // Appareils du réseau local du PC (son propre sous-réseau privé seulement), pour la carte.
+  { cmd_id: 'network_devices', category: 'network', label: 'Home network', icon: 'router', timeout: 30 * SECOND },
 
   {
     cmd_id: 'ping', category: 'diagnostics', label: 'Ping', icon: 'ping', timeout: 15 * SECOND,
@@ -48,14 +50,16 @@ const commands = [
     parameters: [{ ...HOST, required: true }],
   },
   // Liste les ports ouverts du PC lui-même : l'agent ne sonde aucune autre machine.
-  { cmd_id: 'port_scan', category: 'diagnostics', label: 'Port scan', icon: 'provisoires/port_scan', timeout: 20 * SECOND },
+  { cmd_id: 'port_scan', category: 'diagnostics', label: 'Port scan', icon: 'spying', timeout: 20 * SECOND },
 
   { cmd_id: 'mute', category: 'audio', label: 'Mute', icon: 'audio_mute' },
-  { cmd_id: 'volume_down', category: 'audio', label: 'Volume down', icon: 'audio_down' },
-  { cmd_id: 'volume_up', category: 'audio', label: 'Volume up', icon: 'audio_up' },
+  { cmd_id: 'volume_down', category: 'audio', label: 'Volume down', icon: 'audio_low' },
+  { cmd_id: 'volume_up', category: 'audio', label: 'Volume up', icon: 'audio_high' },
 
   { cmd_id: 'system_info', category: 'profiler', label: 'System info', icon: 'info_circled' },
-  { cmd_id: 'session_info', category: 'profiler', label: 'Session info', icon: 'profiler' },
+  { cmd_id: 'session_info', category: 'profiler', label: 'Session info', icon: 'session' },
+  // Mesures instantanées pour les jauges de l'application, interrogée toutes les secondes.
+  { cmd_id: 'live_stats', category: 'profiler', label: 'Live HUD', icon: 'hud', timeout: 5 * SECOND },
 
   {
     cmd_id: 'message_box', category: 'message', label: 'Show a message', icon: 'popup',

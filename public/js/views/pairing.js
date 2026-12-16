@@ -41,7 +41,7 @@ export function renderPairing(force = false) {
       h('header', {}, h('h2', { id: 'pairing-title' }, 'Add a device'), close),
       h('div', { class: 'choices' },
         choice('agent', 'computer', 'Agent', 'A PC to control'),
-        choice('application', 'provisoires/phone', 'Application', 'A phone that sends commands')),
+        choice('application', 'phone', 'Application', 'A phone that sends commands')),
       h('div', { class: 'field' }, h('label', { for: 'device-name' }, 'Name'),
         h('input', { id: 'device-name', name: 'name', required: true, maxlength: 40, placeholder: 'Desktop PC', autocomplete: 'off', autofocus: true })),
       h('button', { class: 'primary wide', type: 'submit' }, 'Create code'))])
