@@ -186,6 +186,7 @@ public class AgentActivity extends NexusActivity {
     }
 
     private void pick(Catalogue.Command def) {
+        Sfx.select(this);
         String why = unavailable(def);
         if (why != null) {
             toast(why);

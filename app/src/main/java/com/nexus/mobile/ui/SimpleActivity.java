@@ -397,7 +397,9 @@ public class SimpleActivity extends NexusActivity {
         } else {
             input.setVisibility(View.GONE);
         }
-        String what = param == null ? "tap the icon to run" : param.label.toLowerCase(Locale.ROOT) + (param.required ? "" : " (optional)") + ", then tap the icon";
+        String what = param == null ? "tap the icon to run"
+                : !param.required && !param.hint.isEmpty() ? param.hint.toLowerCase(Locale.ROOT).replace(".", "") + "\nor type " + param.label.toLowerCase(Locale.ROOT) + ", then tap the icon"
+                : param.label.toLowerCase(Locale.ROOT) + (param.required ? "" : " (optional)") + ", then tap the icon";
         output.setText(card.def.confirm ? (param == null ? "tap twice" : what + " twice") : what);
         counter.setText(String.format(Locale.ROOT, "%02d/%02d", index + 1, cards.size()));
         hint.setVisibility(View.VISIBLE);
@@ -751,6 +753,7 @@ public class SimpleActivity extends NexusActivity {
             column.addView(top, Ui.fill());
             menuGrid = new HexMenuView(this, Ui.pixel(this), Ui.mono(this));
             menuGrid.setListener(picked -> {
+                Sfx.select(this);
                 chosen = true;
                 index = picked;
                 show(true);

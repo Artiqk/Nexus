@@ -5,62 +5,84 @@ import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
 
+import com.nexus.mobile.R;
 import com.nexus.mobile.data.Prefs;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+
 /**
- * Sons d'interface, minimalistes : des bips carrés très courts, fabriqués au démarrage
- * (aucun fichier audio). Envoi : deux bips montants. Succès : trois notes qui montent.
- * Échec : deux notes graves qui descendent. Désactivables dans les réglages.
+ * Sons d'interface « verre + cyber » : des bips doux à l'écho court, avec un grain
+ * numérique (rafales de données, bégaiements, notes dégradées). Volume bas, durées
+ * courtes. Les sons sont fabriqués à l'avance (res/raw, PCM 16 bits mono 44,1 kHz) par
+ * le script decrit dans le README. Désactivables dans les réglages.
  */
 public final class Sfx {
 
-    private static final int RATE = 22_050;
-    private static final float VOLUME = 0.22f;
+    private static final int RATE = 44_100;
 
-    private static short[] send;
-    private static short[] success;
-    private static short[] failure;
+    /** Un son en cours, qu'on peut couper (le maintien du HACK). */
+    public interface Playing {
+        void stop();
+    }
+
+    private static final Playing NOTHING = () -> {
+    };
+
+    private static final int[] RAW = {R.raw.sfx_select, R.raw.sfx_send, R.raw.sfx_success, R.raw.sfx_failure, R.raw.sfx_hack_hold, R.raw.sfx_granted};
+    private static final short[][] CACHE = new short[RAW.length][];
 
     private Sfx() {
     }
 
+    /** Une case du menu choisie. */
+    public static void select(Context context) {
+        play(context, 0);
+    }
+
     public static void send(Context context) {
-        if (send == null) send = notes(new float[]{988, 1480}, 34, 14, false);
-        play(context, send);
+        play(context, 1);
     }
 
     public static void success(Context context) {
-        if (success == null) success = notes(new float[]{784, 1175, 1568}, 42, 10, false);
-        play(context, success);
+        play(context, 2);
     }
 
     public static void failure(Context context) {
-        if (failure == null) failure = notes(new float[]{311, 208}, 90, 22, true);
-        play(context, failure);
+        play(context, 3);
     }
 
-    /** Une suite de notes carrées, avec une attaque et une chute brèves pour éviter les clics. */
-    private static short[] notes(float[] frequencies, int noteMs, int gapMs, boolean rough) {
-        int note = RATE * noteMs / 1000;
-        int gap = RATE * gapMs / 1000;
-        short[] pcm = new short[frequencies.length * (note + gap)];
-        int at = 0;
-        for (float frequency : frequencies) {
-            for (int i = 0; i < note; i++) {
-                double phase = (i * frequency / RATE) % 1.0;
-                double wave = phase < 0.5 ? 1 : -1;
-                // Échec : un léger grésillement d'une octave en dessous, plus « système en panne »
-                if (rough) wave = 0.7 * wave + 0.3 * (((i * frequency / 2 / RATE) % 1.0) < 0.5 ? 1 : -1);
-                double envelope = Math.min(1, Math.min(i / (RATE * 0.003), (note - i) / (RATE * 0.012)));
-                pcm[at + i] = (short) (wave * envelope * VOLUME * Short.MAX_VALUE);
-            }
-            at += note + gap;
+    /** Le bouton HACK maintenu : une montée de 0,5 s, coupée si on relâche avant. */
+    public static Playing hold(Context context) {
+        return play(context, 4);
+    }
+
+    public static void granted(Context context) {
+        play(context, 5);
+    }
+
+    private static short[] pcm(Context context, int which) {
+        if (CACHE[which] != null) return CACHE[which];
+        try (InputStream in = context.getResources().openRawResource(RAW[which])) {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            byte[] buffer = new byte[8192];
+            for (int n; (n = in.read(buffer)) > 0; ) bytes.write(buffer, 0, n);
+            short[] samples = new short[bytes.size() / 2];
+            ByteBuffer.wrap(bytes.toByteArray()).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(samples);
+            CACHE[which] = samples;
+        } catch (IOException | RuntimeException e) {
+            CACHE[which] = new short[0];
         }
-        return pcm;
+        return CACHE[which];
     }
 
-    private static void play(Context context, short[] pcm) {
-        if (!Prefs.sounds(context)) return;
+    private static Playing play(Context context, int which) {
+        if (!Prefs.sounds(context)) return NOTHING;
+        short[] pcm = pcm(context, which);
+        if (pcm.length == 0) return NOTHING;
         try {
             final AudioTrack track = new AudioTrack.Builder()
                     .setAudioAttributes(new AudioAttributes.Builder()
@@ -77,10 +99,14 @@ public final class Sfx {
                     .build();
             track.write(pcm, 0, pcm.length);
             track.setNotificationMarkerPosition(pcm.length);
+            final boolean[] released = {false};
             track.setPlaybackPositionUpdateListener(new AudioTrack.OnPlaybackPositionUpdateListener() {
                 @Override
                 public void onMarkerReached(AudioTrack t) {
-                    t.release();
+                    if (!released[0]) {
+                        released[0] = true;
+                        t.release();
+                    }
                 }
 
                 @Override
@@ -88,8 +114,19 @@ public final class Sfx {
                 }
             });
             track.play();
+            return () -> {
+                if (released[0]) return;
+                released[0] = true;
+                try {
+                    track.stop();
+                } catch (IllegalStateException ignored) {
+                    // déjà terminé
+                }
+                track.release();
+            };
         } catch (RuntimeException e) {
             // Pas de sortie audio disponible : l'interface reste muette, rien de grave
+            return NOTHING;
         }
     }
 }

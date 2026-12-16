@@ -19,8 +19,8 @@ Les animations se coupent si elles sont désactivées dans les réglages d'Andro
 ## Parcours
 
 1. **Carte** (`HomeActivity`) : le réseau (ce téléphone, le serveur, les PC) et l'onglet Logs. C'est l'écran parent.
-2. **Cible** (`TargetActivity`) : toucher un PC ouvre le chargeur pendant que `system_info`, `session_info` et `network_info` partent ensemble, puis sa fiche : nom, système, processeur, mémoire, temps allumé, IP, utilisateur, et un « threat level » pour rire (`ui/Profiler.java`).
-3. **HACK** : maintenir le bouton rouge 0,5 s. La barre en segments se remplit (« BREACHING… xx % ») ; relâcher avant annule. Grisé si le PC est hors ligne.
+2. **Cible** (`TargetActivity`) : toucher un PC ouvre le chargeur pendant que la commande `profile` lit le PC, puis sa fiche : nom, système, processeur, mémoire, temps allumé, IP, utilisateur, et un « threat level » pour rire (`ui/Profiler.java`).
+3. **HACK** : maintenir le bouton rouge 0,5 s (un son qui monte, coupé si on relâche). La barre en segments se remplit (« BREACHING… xx % ») ; relâcher avant annule. Grisé si le PC est hors ligne.
 4. **ACCESS GRANTED** : un flash glitché d'environ 0,9 s, puis la page des commandes, en affichage simple ou avancé (le dernier choisi). Retour ramène à la carte.
 
 ## Deux affichages des commandes
@@ -48,16 +48,18 @@ On passe de l'un à l'autre avec l'icône de logs (vers Advanced) ou l'icône é
 
 ## Fonctions
 
+- **PROFILER** (`profile`, catégorie Profile) : tout le profil du PC d'une seule commande, en trois blocs : système (hôte, OS, processeur, cœurs, mémoire, version de l'agent), session (utilisateur, verrouillée ou non, inactivité, temps allumé, threat level), réseau (IP, MAC, passerelle, DNS, carte) (`ui/ProfileActivity.java`). Remplace System info, Session info et Network info.
 - **Live HUD** (`live_stats`, catégorie Profile) : jauges processeur, mémoire, réseau et température en direct, une mesure par seconde, l'une après l'autre et seulement écran visible (`ui/HudActivity.java`). La température n'est pas exposée par tous les PC : « N/A ».
-- **Home network** (`network_devices`, catégorie Network) : le chargeur pendant que le PC balaie son propre sous-réseau privé (requêtes ARP, aucun port sondé), puis une liste simple : nom, IP, fabricant, et « Scan again » (`ui/LanActivity.java`). Le balayage dure au plus ~18 s ; si le temps manque, la liste le dit.
+- **Network scan** (`network_devices`, catégorie Network, icône araignée) : le chargeur pendant que le PC balaie son propre sous-réseau privé (requêtes ARP, aucun port sondé), puis une liste simple : nom, IP, fabricant, et « Scan again » (`ui/LanActivity.java`). Le balayage dure au plus ~18 s ; si le temps manque, la liste le dit.
 - **Alertes** (réglages, désactivées par défaut) : notification quand un PC appairé passe en ligne ou hors ligne (coupures de moins de 20 s ignorées), et **alerte d'intrusion** quand quelqu'un ouvre une session, la déverrouille ou s'y connecte à distance. Un service au premier plan garde une requête longue vers `GET /api/v1/alerts`, avec une petite notification permanente, sans service extérieur (`alerts/AlertService.java`). Quand le téléphone dort profondément, Android peut retarder une alerte : le lien « Battery settings » permet d'exclure Nexus de l'optimisation de batterie.
-- **Sons** : bips carrés très courts, fabriqués à la volée (aucun fichier) : deux montants à l'envoi, trois notes au succès, deux graves à l'échec (`ui/Sfx.java`). Désactivables.
+- **Traceroute** : champ vide, la route part du PC vers ce téléphone (le serveur remplace l'hôte vide par l'adresse de l'appareil qui envoie la commande).
+- **Sons** « verre + cyber » : bips doux à l'écho court, avec un grain numérique (rafale de données à l'envoi, note qui bégaie au succès, notes dégradées et coup sourd à l'échec, montée qui crépite pendant le HACK, impact et accord pour ACCESS GRANTED). Volume bas. Fabriqués à l'avance en PCM 16 bits dans `res/raw/sfx_*.pcm` (`ui/Sfx.java`). Désactivables.
 
 Réglages : roue dentée sur la carte (Sounds, Alerts).
 
 ## Icônes
 
-Le catalogue du serveur utilise maintenant les mêmes icônes que l'app (œil pour Port scan, vagues pour le volume, `phone`, `server`, `session`, `hud`, `router`). `Pixels.ALIASES` garde les anciens noms pour un serveur pas encore mis à jour. Nouvelles icônes dessinées : `screenshot` (un viseur, remplace le carré pointillé), `hexmenu` (un hexagone et six points), `computer_off` / `computer_off_red` (PC hors ligne), `session` (Session info), `hud` (Live HUD), `router` (Home network). L'icône de l'application est l'éclair.
+Le catalogue du serveur utilise maintenant les mêmes icônes que l'app (œil pour Port scan, vagues pour le volume, `phone`, `server`, `session`, `hud`, `router`). `Pixels.ALIASES` garde les anciens noms pour un serveur pas encore mis à jour. Nouvelles icônes dessinées : `screenshot` (un viseur, remplace le carré pointillé), `hexmenu` (un hexagone et six points), `computer_off` / `computer_off_red` (PC hors ligne), `session` (Session info), `hud` (Live HUD), `spider` (Network scan, ton icône), `profiler` (PROFILER, ton icône). L'icône de l'application : un N en pixels dans un hexagone, « glitché » avec un fantôme rouge.
 
 ## Écrans
 
@@ -71,7 +73,8 @@ Le catalogue du serveur utilise maintenant les mêmes icônes que l'app (œil po
 | `AgentActivity` | Affichage avancé : fiche du PC, menu en hexagones, commandes récentes |
 | `CommandSheet` | Volet du bas : formulaire, confirmation, suivi en direct, résultat |
 | `HudActivity` | Live HUD : jauges en direct |
-| `LanActivity` | Chargeur, puis liste des appareils du réseau local |
+| `ProfileActivity` | PROFILER : chargeur, puis le profil en trois blocs |
+| `LanActivity` | Network scan : chargeur, puis liste des appareils du réseau local |
 | `alerts/AlertService` | Écoute des alertes en arrière-plan, notifications |
 
 Une commande grisée (affichage avancé) reste touchable et dit pourquoi : PC hors ligne, `shell` non activé sur le PC, `live_feed` pas encore disponible.

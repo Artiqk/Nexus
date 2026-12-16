@@ -7,7 +7,8 @@ import com.nexus.mobile.data.Agent;
 
 /**
  * Commandes qui ont leur propre écran au lieu d'un résultat en une fois : le Live HUD
- * (live_stats, mesuré en continu) et la carte du réseau domestique (network_devices).
+ * (live_stats, mesuré en continu), le scan du réseau (network_devices) et le PROFILER
+ * (profile, en trois blocs).
  */
 final class Screens {
 
@@ -21,6 +22,9 @@ final class Screens {
         if ("live_stats".equals(cmdId)) {
             screen = HudActivity.class;
             extra = HudActivity.EXTRA_ID;
+        } else if (Profiler.COMMAND.equals(cmdId)) {
+            screen = ProfileActivity.class;
+            extra = ProfileActivity.EXTRA_ID;
         } else if ("network_devices".equals(cmdId)) {
             screen = LanActivity.class;
             extra = LanActivity.EXTRA_ID;

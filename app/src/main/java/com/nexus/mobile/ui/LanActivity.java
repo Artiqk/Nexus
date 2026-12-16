@@ -23,7 +23,7 @@ import org.json.JSONObject;
 import java.util.Locale;
 
 /**
- * Le réseau domestique vu depuis un PC : network_devices liste les appareils de son
+ * NETWORK SCAN : le réseau local vu depuis un PC : network_devices liste les appareils de son
  * sous-réseau privé (requêtes ARP, aucun port sondé). Le chargeur pendant le balayage,
  * puis une liste simple : nom, adresse IP, fabricant.
  */
@@ -53,7 +53,7 @@ public class LanActivity extends NexusActivity {
             return;
         }
         LinearLayout page = Ui.column(this);
-        LinearLayout top = HudActivity.header(this, "Home network", "SEEN FROM " + agent.name.toUpperCase(Locale.ROOT));
+        LinearLayout top = HudActivity.header(this, "Network scan", "SEEN FROM " + agent.name.toUpperCase(Locale.ROOT));
         subtitle = (TextView) ((LinearLayout) top.getChildAt(1)).getChildAt(1);
         page.addView(top, Ui.fill());
 

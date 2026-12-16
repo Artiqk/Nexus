@@ -63,6 +63,7 @@ public class TargetActivity extends NexusActivity {
     private TextView hack;
     private TextView hint;
     private long holdStart = -1;
+    private Sfx.Playing holdSound;
     private boolean granted;
     private boolean resumed;
     private String ip;
@@ -188,34 +189,26 @@ public class TargetActivity extends NexusActivity {
         });
     }
 
-    /** Lance les trois commandes du profil ensemble ; hors ligne, la fiche se contente de ce qu'on sait. */
+    /** Lance « profile » ; hors ligne, la fiche se contente de ce qu'on sait. */
     private void load() {
-        final JSONObject[] results = new JSONObject[Profiler.COMMANDS.length];
-        final int[] pending = {0};
-        if (agent.isOnline()) for (String cmd : Profiler.COMMANDS) if (agent.commands.contains(cmd)) pending[0]++;
-        if (pending[0] == 0) {
+        if (!agent.isOnline() || !agent.commands.contains(Profiler.COMMAND)) {
             // Laisse voir le chargeur un instant, sinon l'écran saute
-            handler.postDelayed(() -> showProfile(results, agent.isOnline() ? "this PC shares nothing about itself" : null), 600);
+            String note = !agent.isOnline() ? null : "this PC does not share its profile (update its agent)";
+            handler.postDelayed(() -> showProfile(null, note), 600);
             return;
         }
         Sfx.send(this);
-        for (int i = 0; i < Profiler.COMMANDS.length; i++) {
-            if (!agent.commands.contains(Profiler.COMMANDS[i])) continue;
-            final int slot = i;
-            Runner.run(this, agent.id, Profiler.COMMANDS[i], null, (Command command, ApiException error) -> {
-                if (error != null && handleRevoked(error)) return;
-                if (command != null && !command.isFailed() && command.result instanceof JSONObject) results[slot] = (JSONObject) command.result;
-                if (--pending[0] == 0 && !isFinishing()) {
-                    boolean partial = false;
-                    for (int j = 0; j < Profiler.COMMANDS.length; j++) if (agent.commands.contains(Profiler.COMMANDS[j]) && results[j] == null) partial = true;
-                    showProfile(results, partial ? "profile incomplete" : null);
-                }
-            });
-        }
+        Runner.run(this, agent.id, Profiler.COMMAND, null, (Command command, ApiException error) -> {
+            if (error != null && handleRevoked(error)) return;
+            if (isFinishing()) return;
+            boolean ok = command != null && !command.isFailed() && command.result instanceof JSONObject;
+            showProfile(ok ? (JSONObject) command.result : null, ok ? null : "profile incomplete");
+        });
     }
 
-    private void showProfile(JSONObject[] results, String note) {
-        ip = results[2] == null ? null : results[2].optString("ipv4", null);
+    private void showProfile(JSONObject profile, String note) {
+        JSONObject network = profile == null ? null : profile.optJSONObject("network");
+        ip = network == null ? null : network.optString("ipv4", null);
         ScrollView scroll = new ScrollView(this);
         scroll.setVerticalScrollBarEnabled(false);
         LinearLayout box = Ui.column(this);
@@ -237,7 +230,7 @@ public class TargetActivity extends NexusActivity {
         box.addView(rule, Ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 1)), this, 0, 10));
         TableLayout table = new TableLayout(this);
         table.setColumnShrinkable(1, true);
-        for (Profiler.Fact fact : Profiler.facts(agent, results)) {
+        for (Profiler.Fact fact : Profiler.facts(agent, profile)) {
             TableRow row = new TableRow(this);
             TextView key = Ui.mono(this, fact.key, 11, Ui.BRUME);
             key.setPadding(0, Ui.dp(this, 4), Ui.dp(this, 18), Ui.dp(this, 4));
@@ -252,7 +245,7 @@ public class TargetActivity extends NexusActivity {
         scroll.addView(box);
         stage.removeAllViews();
         stage.addView(scroll, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        profile = scroll;
+        this.profile = scroll;
         loader = null;
         backdrop.retarget(computer);
         name.glitch();
@@ -268,6 +261,7 @@ public class TargetActivity extends NexusActivity {
             case MotionEvent.ACTION_DOWN:
                 holdStart = SystemClock.uptimeMillis();
                 hack.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                holdSound = Sfx.hold(this);
                 hack.setBackground(new CoinDrawable(0xFFC40000, Ui.dp(this, 4)));
                 hack.post(holding);
                 return true;
@@ -284,6 +278,7 @@ public class TargetActivity extends NexusActivity {
         if (holdStart < 0 || granted) return;
         holdStart = -1;
         hack.removeCallbacks(holding);
+        if (holdSound != null) holdSound.stop();
         if (hack.isEnabled()) hack.setBackground(new CoinDrawable(Ui.ALERTE, Ui.dp(this, 4)));
         breach.setText("> breach aborted");
         breach.setTextColor(Ui.ALERTE_TEXTE);
@@ -301,7 +296,7 @@ public class TargetActivity extends NexusActivity {
     private void grant() {
         granted = true;
         hack.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-        Sfx.success(this);
+        Sfx.granted(this);
         FrameLayout flash = new FrameLayout(this);
         flash.setBackgroundColor(Ui.NOIR);
         flash.setClickable(true);

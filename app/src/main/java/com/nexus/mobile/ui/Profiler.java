@@ -10,12 +10,13 @@ import java.util.Locale;
 
 /**
  * La fiche profil d'un PC (écran cible) : nom d'hôte, système, processeur, mémoire, temps
- * allumé, adresse IP, utilisateur, et un niveau de menace pour rire. Les informations
- * viennent de system_info, session_info et network_info, lancées ensemble.
+ * allumé, adresse IP, utilisateur, et un niveau de menace pour rire. Tout vient d'une
+ * seule commande, « profile » : { system, session, network }. Sert aussi à l'écran
+ * PROFILER, en trois blocs.
  */
 final class Profiler {
 
-    static final String[] COMMANDS = {"system_info", "session_info", "network_info"};
+    static final String COMMAND = "profile";
 
     /** Une ligne de la fiche ; alert = valeur en rouge. */
     static final class Fact {
@@ -33,11 +34,27 @@ final class Profiler {
     private Profiler() {
     }
 
-    /** r = résultats de COMMANDS, dans l'ordre ; null si absents. */
-    static List<Fact> facts(Agent agent, JSONObject[] r) {
-        JSONObject system = r[0] == null ? new JSONObject() : r[0];
-        JSONObject session = r[1] == null ? new JSONObject() : r[1];
-        JSONObject network = r[2] == null ? new JSONObject() : r[2];
+    /** Un bloc de l'écran PROFILER. */
+    static final class Section {
+        final String title;
+        final List<Fact> facts;
+
+        Section(String title, List<Fact> facts) {
+            this.title = title;
+            this.facts = facts;
+        }
+    }
+
+    private static JSONObject part(JSONObject profile, String key) {
+        JSONObject value = profile == null ? null : profile.optJSONObject(key);
+        return value == null ? new JSONObject() : value;
+    }
+
+    /** La fiche courte de l'écran cible. profile = résultat de « profile », ou null. */
+    static List<Fact> facts(Agent agent, JSONObject profile) {
+        JSONObject system = part(profile, "system");
+        JSONObject session = part(profile, "session");
+        JSONObject network = part(profile, "network");
         List<Fact> facts = new ArrayList<>();
         facts.add(new Fact("HOST", text(system, "hostname", agent.hostname), false));
         facts.add(new Fact("OS", text(system, "os", agent.os), false));
@@ -61,6 +78,51 @@ final class Profiler {
             facts.add(new Fact("THREAT LEVEL", threat, threat.startsWith("HIGH") || threat.startsWith("CRITICAL")));
         }
         return facts;
+    }
+
+    /** Le profil complet, en trois blocs : système, session, réseau. */
+    static List<Section> sections(Agent agent, JSONObject profile) {
+        JSONObject system = part(profile, "system");
+        JSONObject session = part(profile, "session");
+        JSONObject network = part(profile, "network");
+        List<Section> sections = new ArrayList<>();
+
+        List<Fact> s = new ArrayList<>();
+        s.add(new Fact("HOST", text(system, "hostname", agent.hostname), false));
+        s.add(new Fact("OS", text(system, "os", agent.os), false));
+        s.add(new Fact("CPU", text(system, "cpu", null), false));
+        if (system.has("cores")) s.add(new Fact("CORES", String.valueOf(system.optInt("cores")), false));
+        int used = system.optInt("memory_used_percent", -1);
+        String ram = system.has("memory_gb") ? trim(system.optDouble("memory_gb")) + " GB" : "unknown";
+        if (used >= 0) ram += " · " + used + " % used";
+        s.add(new Fact("RAM", ram, used >= 90));
+        s.add(new Fact("AGENT", agent.version == null || agent.version.isEmpty() ? "unknown" : agent.version, false));
+        sections.add(new Section("SYSTEM", s));
+
+        List<Fact> u = new ArrayList<>();
+        String user = text(session, "user", "unknown");
+        if (session.has("domain") && !session.isNull("domain")) user += " @ " + session.optString("domain");
+        u.add(new Fact("USER", user, false));
+        boolean locked = session.optBoolean("locked", false);
+        u.add(new Fact("STATE", !session.has("locked") ? "unknown" : locked ? "locked" : "unlocked", false));
+        long idle = session.optLong("idle_seconds", -1);
+        u.add(new Fact("IDLE", idle < 0 ? "unknown" : idle < 60 ? "active now" : Format.span(idle * 1000), false));
+        long uptime = session.optLong("uptime_seconds", -1);
+        u.add(new Fact("UPTIME", uptime < 0 ? "unknown" : Format.span(uptime * 1000), false));
+        String threat = agent.isOnline() ? threat(system, session, uptime, used) : "DORMANT · offline";
+        u.add(new Fact("THREAT LEVEL", threat, threat.startsWith("HIGH") || threat.startsWith("CRITICAL")));
+        sections.add(new Section("SESSION", u));
+
+        List<Fact> n = new ArrayList<>();
+        n.add(new Fact("IP", text(network, "ipv4", "unknown"), false));
+        n.add(new Fact("MAC", text(network, "mac", "unknown"), false));
+        n.add(new Fact("GATEWAY", text(network, "gateway", "unknown"), false));
+        n.add(new Fact("DNS", text(network, "dns", "unknown"), false));
+        String card = text(network, "interface", "unknown");
+        if (network.has("speed_mbps") && !network.isNull("speed_mbps")) card += " · " + network.optLong("speed_mbps") + " Mbit/s";
+        n.add(new Fact("CARD", card, false));
+        sections.add(new Section("NETWORK", n));
+        return sections;
     }
 
     /** Pour rire : déduit d'indices sans importance. */
