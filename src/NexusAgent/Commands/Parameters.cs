@@ -54,6 +54,36 @@ internal sealed partial class Parameters
         return host;
     }
 
+    /// <summary>Un entier de 0 à 100, obligatoire (envoyé en texte, comme tous les paramètres).</summary>
+    public int RequiredPercent(string name)
+    {
+        var text = OptionalText(name, 3) ?? throw CommandError.InvalidParameter($"{name} is required.");
+        if (!int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var value) || value > 100)
+            throw CommandError.InvalidParameter($"{name} must be a whole number from 0 to 100.");
+        return value;
+    }
+
+    /// <summary>Un contenu en base64, obligatoire, de maxBytes octets au plus une fois décodé.</summary>
+    public byte[] RequiredBase64(string name, int maxBytes)
+    {
+        if (_values.ValueKind != JsonValueKind.Object || !_values.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.String)
+            throw CommandError.InvalidParameter($"{name} is required.");
+        var text = value.GetString()!;
+        // 4 caractères pour 3 octets : on refuse avant de décoder ce qui serait trop gros.
+        if (text.Length / 4L * 3 > maxBytes + 3L)
+            throw CommandError.InvalidParameter($"{name} is larger than {maxBytes / (1024 * 1024)} MB.");
+        try
+        {
+            var bytes = Convert.FromBase64String(text);
+            if (bytes.Length > maxBytes) throw CommandError.InvalidParameter($"{name} is larger than {maxBytes / (1024 * 1024)} MB.");
+            return bytes;
+        }
+        catch (FormatException)
+        {
+            throw CommandError.InvalidParameter($"{name} is not valid base64.");
+        }
+    }
+
     [GeneratedRegex("^[A-Za-z0-9.:-]+$")]
     private static partial Regex HostPattern();
 }

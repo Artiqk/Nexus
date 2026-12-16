@@ -14,7 +14,7 @@ namespace Nexus.Agent;
 internal sealed class AgentConnection(AgentConfig config, string token, CommandRegistry commands)
 {
     private const int ProtocolVersion = 1;
-    private const int MaxMessageBytes = 8 * 1024 * 1024; // Au-delà, le serveur coupe la connexion.
+    private const int MaxMessageBytes = 40 * 1024 * 1024; // Un fichier de 25 Mo en base64 (drop_file) tient dedans.
 
     // Codes de fermeture envoyés par le serveur.
     private const int CloseReplaced = 4000;

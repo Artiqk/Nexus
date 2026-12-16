@@ -4,32 +4,38 @@ using System.Text.Json;
 namespace Nexus.Agent.Commands;
 
 /// <summary>
-/// mute, volume_up et volume_down, sur la sortie audio par défaut. Passer par l'API audio
-/// de Windows, plutôt que simuler les touches du clavier, permet de renvoyer le niveau réel.
+/// mute, volume_set et volume_get, sur la sortie audio par défaut. Passer par l'API audio
+/// de Windows, plutôt que simuler les touches du clavier, permet de régler un niveau exact
+/// et de renvoyer le niveau réel.
 /// </summary>
-internal sealed class AudioCommand(string id, Action<IAudioEndpointVolume> change) : ICommand
+internal sealed class AudioCommand(string id, string[] allowed, Action<IAudioEndpointVolume, Parameters> change) : ICommand
 {
-    private const float Step = 0.05f; // 5 % par appui.
-
     public string Id => id;
 
-    public static AudioCommand Mute() => new("mute", volume =>
+    public static AudioCommand Mute() => new("mute", [], (volume, _) =>
     {
         Check(volume.GetMute(out var muted));
         Check(volume.SetMute(!muted, 0));
     });
 
-    public static AudioCommand VolumeUp() => new("volume_up", volume => Shift(volume, +Step));
+    /// <summary>Règle le volume à un niveau exact, de 0 à 100 (« level »), et rétablit le son.</summary>
+    public static AudioCommand VolumeSet() => new("volume_set", ["level"], (volume, read) =>
+    {
+        var level = read.RequiredPercent("level");
+        Check(volume.SetMasterVolumeLevelScalar(level / 100f, 0));
+        if (level > 0) Check(volume.SetMute(false, 0));
+    });
 
-    public static AudioCommand VolumeDown() => new("volume_down", volume => Shift(volume, -Step));
+    /// <summary>Lit seulement le niveau actuel (pour placer le curseur de l'application).</summary>
+    public static AudioCommand VolumeGet() => new("volume_get", [], (_, _) => { });
 
     public Task<object> RunAsync(JsonElement? parameters, CancellationToken cancel)
     {
-        Parameters.Read(parameters);
+        var read = Parameters.Read(parameters, allowed);
         var volume = DefaultOutput();
         try
         {
-            change(volume);
+            change(volume, read);
             Check(volume.GetMasterVolumeLevelScalar(out var level));
             Check(volume.GetMute(out var muted));
             return Task.FromResult<object>(new { volume = (int)Math.Round(level * 100), muted });
@@ -38,12 +44,6 @@ internal sealed class AudioCommand(string id, Action<IAudioEndpointVolume> chang
         {
             Marshal.ReleaseComObject(volume);
         }
-    }
-
-    private static void Shift(IAudioEndpointVolume volume, float delta)
-    {
-        Check(volume.GetMasterVolumeLevelScalar(out var level));
-        Check(volume.SetMasterVolumeLevelScalar(Math.Clamp(level + delta, 0f, 1f), 0));
     }
 
     private static IAudioEndpointVolume DefaultOutput()

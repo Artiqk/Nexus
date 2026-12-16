@@ -103,7 +103,8 @@ Ajouter une commande : écrire une classe qui implémente `ICommand` dans `Comma
 | `ping` avec `host` | `{ "host", "sent", "received", "average_ms" }`, ou `HOST_UNREACHABLE` |
 | `traceroute` | `{ "host", "address", "reached", "hops": [{ "hop", "address", "ms" }] }`, 30 sauts au plus ; sans hôte saisi, le serveur envoie l'adresse de l'appareil qui a lancé la commande |
 | `port_scan` | `{ "open": [{ "port", "protocol", "process" }] }` : TCP en écoute et UDP de ce PC, comme `netstat -ano` |
-| `mute`, `volume_up`, `volume_down` | `{ "volume", "muted" }` ; `mute` bascule, le volume change de 5 % |
+| `mute`, `volume_set`, `volume_get` | `{ "volume", "muted" }` ; `mute` bascule, `volume_set` règle le niveau exact `level` (0 à 100, rétablit le son), `volume_get` lit seulement |
+| `drop_file` | `{ "name", "folder", "size" }` : le fichier `data` (base64, 25 Mo au plus) enregistré sous `name` dans Téléchargements\NEXUS ; seul le nom est gardé, jamais un chemin, et un fichier existant n'est jamais écrasé (« nom (2).ext ») |
 | `profile` | `{ "system": { "hostname", "os", "cpu", "cores", "memory_gb", "memory_used_percent" }, "session": { "user", "domain", "locked", "idle_seconds", "uptime_seconds" }, "network": { "interface", "description", "ipv4", "gateway", "dns", "mac", "speed_mbps" } }` ; une partie illisible vaut `null` |
 | `live_stats` | `{ "cpu_percent", "ram_used_mb", "ram_total_mb", "net_rx_kbps", "net_tx_kbps", "cpu_temp_c" }` ; la température vaut `null` si Windows ne l'expose pas (compteur « Thermal Zone Information ») |
 | `network_devices` | `{ "subnet", "devices": [{ "ip", "mac", "name", "vendor", "self" }], "partial" }` : une requête ARP par adresse du /24 privé de la carte principale (une vraie carte Ethernet ou Wi-Fi passe avant un VPN ou une carte virtuelle), aucun port sondé ; 64 threads dédiés, 18 s au plus, `partial` si le temps a manqué ; fabricant d'après la liste IEEE (`Resources/oui.txt.gz`), `NO_NETWORK` hors réseau privé |
