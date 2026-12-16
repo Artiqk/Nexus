@@ -204,6 +204,10 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 
 `port_scan` liste les ports ouverts du PC lui-même, sans sonder d'autre machine : `{ "open": [{ "port": 445, "protocol": "tcp", "process": "System" }] }`.
 
+**Fichiers** (`drop_file`) : le fichier part en base64 dans `parameters.data`, 25 Mo au plus une fois décodé. C'est le seul envoi dont le corps peut dépasser 16 Ko (36 Mo au plus, lu après l'authentification). Son contenu va à l'agent et n'est jamais écrit : la base, l'historique et les logs ne gardent que sa taille (`"data": "2.4 MB"`). L'agent l'enregistre dans Téléchargements\NEXUS sous le seul nom du fichier, sans jamais écraser. Le tableau de bord ne l'envoie pas (« Only from the phone »).
+
+`volume_set` règle le volume à `level` (0 à 100) et rétablit le son ; `volume_get` (cachée) lit seulement le niveau. Les deux répondent `{ "volume", "muted" }`.
+
 `live_stats` est cachée (`hidden`) : elle n'apparaît pas dans les menus, mais alimente les jauges en direct de l'écran Profiler. Elle répond des mesures instantanées, interrogées environ toutes les secondes par l'application : `{ "cpu_percent": 12.5, "ram_used_mb": 9120, "ram_total_mb": 32768, "net_rx_kbps": 140.2, "net_tx_kbps": 12.0, "cpu_temp_c": 48 }`. `cpu_temp_c` vaut `null` si Windows ne la donne pas.
 
 `network_devices` liste les appareils du réseau local du PC : `{ "subnet": "192.168.1.0/24", "devices": [{ "ip": "192.168.1.1", "mac": "AA:BB:CC:DD:EE:FF", "name": "router.lan", "vendor": null, "self": false }], "partial": false }`. L'agent ne regarde que son propre sous-réseau privé (/24 au plus) et rien d'autre. Le balayage dure au plus 18 s environ ; `partial` vaut `true` si le temps a manqué et que des appareils peuvent manquer.
