@@ -28,6 +28,8 @@ internal sealed class CommandRegistry
             AudioCommand.VolumeDown(),
             new SystemInfoCommand(),
             new SessionInfoCommand(),
+            new LiveStatsCommand(),
+            new NetworkDevicesCommand(),
             new MessageBoxCommand(),
             new LockCommand(),
             MediaKeyCommand.PlayPause(),

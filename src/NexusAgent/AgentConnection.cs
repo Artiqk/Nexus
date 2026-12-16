@@ -31,6 +31,35 @@ internal sealed class AgentConnection(AgentConfig config, string token, CommandR
     // Plusieurs commandes peuvent finir en même temps : un seul envoi à la fois sur le socket.
     private readonly SemaphoreSlim _sendLock = new(1, 1);
 
+    // Événements de session survenus hors connexion : envoyés après le prochain « hello ».
+    private const int MaxPendingEvents = 20;
+    private readonly Lock _eventsLock = new();
+    private readonly Queue<object> _pendingEvents = new();
+    private ClientWebSocket? _ready;
+    private static readonly int SessionId = System.Diagnostics.Process.GetCurrentProcess().SessionId;
+
+    /// <summary>
+    /// Signale un événement de session (logon, lock, unlock…). Tout de suite si la connexion
+    /// est prête, sinon dès le retour du serveur.
+    /// </summary>
+    public void ReportSession(string name)
+    {
+        var message = new { type = "session_event", @event = name, user = Environment.UserName, session_id = SessionId };
+        ClientWebSocket? socket;
+        lock (_eventsLock)
+        {
+            socket = _ready;
+            if (socket is null)
+            {
+                if (_pendingEvents.Count >= MaxPendingEvents) _pendingEvents.Dequeue();
+                _pendingEvents.Enqueue(message);
+                return;
+            }
+        }
+        Log.Info($"Session event: {name}.");
+        _ = TrySendAsync(socket, message);
+    }
+
     /// <summary>Tourne jusqu'à un arrêt demandé par le serveur, ou jusqu'à <paramref name="stop"/>.</summary>
     public async Task RunAsync(CancellationToken stop)
     {
@@ -106,6 +135,14 @@ internal sealed class AgentConnection(AgentConfig config, string token, CommandR
                 commands = commands.Ids,
                 apps = config.Apps.Select(app => new { id = app.Id, name = app.Name }),
             });
+            object[] pending;
+            lock (_eventsLock)
+            {
+                pending = [.. _pendingEvents];
+                _pendingEvents.Clear();
+                _ready = socket;
+            }
+            foreach (var message in pending) await SendAsync(socket, message);
             await ReceiveLoopAsync(socket, stop);
         }
         catch (OperationCanceledException)
@@ -116,6 +153,10 @@ internal sealed class AgentConnection(AgentConfig config, string token, CommandR
         {
             Log.Error($"Connection lost: {error.Message}");
             return Outcome.Connected;
+        }
+        finally
+        {
+            lock (_eventsLock) _ready = null;
         }
 
         return HandleClose(socket.CloseStatus, socket.CloseStatusDescription);

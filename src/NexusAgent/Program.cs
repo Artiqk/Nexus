@@ -77,7 +77,12 @@ static async Task<int> Run()
     Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
 
     Log.Info($"Nexus agent {config.DeviceId} started. Logs are also written to {AgentPaths.Log}");
-    await new AgentConnection(config, token, CommandRegistry.Create(config)).RunAsync(stop.Token);
+    var connection = new AgentConnection(config, token, CommandRegistry.Create(config));
+    // L'agent démarre avec la session (clé Run) : il arrive après l'ouverture et ne la voit
+    // pas passer. Son démarrage tient lieu d'ouverture de session.
+    connection.ReportSession("logon");
+    SessionWatcher.Start(connection.ReportSession);
+    await connection.RunAsync(stop.Token);
     Log.Info("Nexus agent stopped.");
     return Pause(0);
 }

@@ -27,6 +27,18 @@ internal static partial class Native
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool GlobalMemoryStatusEx([In, Out] MemoryStatusEx buffer);
 
+    // --- Mesures en direct ---
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetSystemTimes(out ulong idle, out ulong kernel, out ulong user);
+
+    // --- Réseau local ---
+
+    /// <summary>Requête ARP : l'adresse MAC d'une adresse IPv4 du réseau local, 0 si trouvée.</summary>
+    [LibraryImport("iphlpapi.dll")]
+    public static partial int SendARP(uint destination, uint source, [Out] byte[] mac, ref uint length);
+
     // --- Alimentation ---
 
     [LibraryImport("powrprof.dll")]

@@ -12,7 +12,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AssemblyName>NexusAgent</AssemblyName>
     <RootNamespace>Nexus.Agent</RootNamespace>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <Product>Nexus Agent</Product>
   </PropertyGroup>
 
@@ -21,6 +21,14 @@
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.*" />
     <!-- Capture d'écran et encodage JPEG. -->
     <PackageReference Include="System.Drawing.Common" Version="10.0.*" />
+    <!-- Température (compteur « Thermal Zone Information ») pour live_stats. -->
+    <PackageReference Include="System.Diagnostics.PerformanceCounter" Version="10.0.*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Fabricants des cartes réseau (liste publique de l'IEEE), pour network_devices. -->
+    <EmbeddedResource Include="Resources/oui.txt.gz" LogicalName="Nexus.Agent.oui.txt.gz" />
+    <None Include="Resources/OUI-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

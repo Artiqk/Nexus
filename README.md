@@ -74,6 +74,7 @@ Tout est dans `%LOCALAPPDATA%\Nexus` :
 - Le jeton part dans l'en-tête `Authorization`, jamais dans l'URL.
 - Après une coupure, l'agent se reconnecte en doublant l'attente : 1 s, 2 s, 4 s, jusqu'à 30 s.
 - Un ping WebSocket toutes les 20 s détecte une connexion morte (Wi-Fi coupé, sortie de veille).
+- Il signale au serveur les ouvertures, verrouillages et déverrouillages de session (`SessionWatcher.cs`), pour l'alerte du téléphone. Son propre démarrage avec la session compte comme une ouverture. Un événement survenu hors connexion part au retour du serveur (20 au plus).
 - Il s'arrête sans insister si le serveur refuse le jeton (`401`), s'il est révoqué (`4001`, le jeton est alors effacé), remplacé par une autre connexion (`4000`), ou si le protocole ne correspond pas (`4002`, `4003`).
 
 ## Le code
@@ -87,6 +88,7 @@ Tout est dans `%LOCALAPPDATA%\Nexus` :
 | `AgentConnection.cs` | WebSocket : `hello`, réception des commandes, réponses, reconnexion |
 | `Commands/` | Une classe par commande (ou par famille : alimentation, audio, média), et `CommandRegistry`, la liste fermée annoncée au serveur |
 | `Native.cs` | Les fonctions Windows appelées directement |
+| `SessionWatcher.cs` | Événements de session Windows envoyés au serveur |
 | `Autostart.cs` | Démarrage avec la session, par la clé `Run` de l'utilisateur |
 
 Ajouter une commande : écrire une classe qui implémente `ICommand` dans `Commands/`, puis l'ajouter dans `CommandRegistry.Create()`. Ses paramètres se lisent avec `Parameters.Read(parameters, "nom1", …)`, qui refuse toute clé non déclarée.
@@ -105,6 +107,8 @@ Ajouter une commande : écrire une classe qui implémente `ICommand` dans `Comma
 | `mute`, `volume_up`, `volume_down` | `{ "volume", "muted" }` ; `mute` bascule, le volume change de 5 % |
 | `system_info` | `{ "hostname", "os", "cpu", "cores", "memory_gb", "memory_used_percent" }` |
 | `session_info` | `{ "user", "domain", "locked", "idle_seconds", "uptime_seconds" }` |
+| `live_stats` | `{ "cpu_percent", "ram_used_mb", "ram_total_mb", "net_rx_kbps", "net_tx_kbps", "cpu_temp_c" }` ; la température vaut `null` si Windows ne l'expose pas (compteur « Thermal Zone Information ») |
+| `network_devices` | `{ "subnet", "devices": [{ "ip", "mac", "name", "vendor", "self" }] }` : une requête ARP par adresse du /24 privé de la carte principale, aucun port sondé ; fabricant d'après la liste IEEE (`Resources/oui.txt.gz`), `NO_NETWORK` hors réseau privé |
 | `message_box` | `{ "shown": true, "text" }`, sans attendre qu'on ferme la fenêtre |
 | `lock` | `{ "locked": true }`, ou `LOCK_FAILED` |
 | `media_play_pause`, `media_previous`, `media_next` | `{ "pressed": true }` |
