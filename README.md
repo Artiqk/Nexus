@@ -108,7 +108,7 @@ Ajouter une commande : écrire une classe qui implémente `ICommand` dans `Comma
 | `system_info` | `{ "hostname", "os", "cpu", "cores", "memory_gb", "memory_used_percent" }` |
 | `session_info` | `{ "user", "domain", "locked", "idle_seconds", "uptime_seconds" }` |
 | `live_stats` | `{ "cpu_percent", "ram_used_mb", "ram_total_mb", "net_rx_kbps", "net_tx_kbps", "cpu_temp_c" }` ; la température vaut `null` si Windows ne l'expose pas (compteur « Thermal Zone Information ») |
-| `network_devices` | `{ "subnet", "devices": [{ "ip", "mac", "name", "vendor", "self" }] }` : une requête ARP par adresse du /24 privé de la carte principale, aucun port sondé ; fabricant d'après la liste IEEE (`Resources/oui.txt.gz`), `NO_NETWORK` hors réseau privé |
+| `network_devices` | `{ "subnet", "devices": [{ "ip", "mac", "name", "vendor", "self" }], "partial" }` : une requête ARP par adresse du /24 privé de la carte principale (une vraie carte Ethernet ou Wi-Fi passe avant un VPN ou une carte virtuelle), aucun port sondé ; 64 threads dédiés, 18 s au plus, `partial` si le temps a manqué ; fabricant d'après la liste IEEE (`Resources/oui.txt.gz`), `NO_NETWORK` hors réseau privé |
 | `message_box` | `{ "shown": true, "text" }`, sans attendre qu'on ferme la fenêtre |
 | `lock` | `{ "locked": true }`, ou `LOCK_FAILED` |
 | `media_play_pause`, `media_previous`, `media_next` | `{ "pressed": true }` |
