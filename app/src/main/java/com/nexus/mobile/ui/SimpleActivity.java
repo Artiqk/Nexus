@@ -25,6 +25,7 @@ import com.nexus.mobile.data.Api;
 import com.nexus.mobile.data.ApiException;
 import com.nexus.mobile.data.Catalogue;
 import com.nexus.mobile.data.Command;
+import com.nexus.mobile.data.Prefs;
 import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.BigIconView;
 import com.nexus.mobile.widget.CoinDrawable;
@@ -58,6 +59,8 @@ public class SimpleActivity extends NexusActivity {
     private static final long GRACE = 15_000;
     /** Appui maintenu avant que la roue s'ouvre. */
     private static final long HOLD = 200;
+    /** Favoris sur le premier anneau de la roue. */
+    private static final int FAVOURITES = 4;
 
     /** Le PC affiché, gardé quand on change d'écran. */
     private static String lastAgentId;
@@ -241,7 +244,7 @@ public class SimpleActivity extends NexusActivity {
 
         LinearLayout bottom = Ui.row(this);
         bottom.setPadding(Ui.dp(this, 6), Ui.dp(this, 4), side, Ui.dp(this, 10));
-        View wheelButton = iconButton("process", 0, "Command wheel", v -> openWheel(false, stage.getWidth() / 2f, stage.getHeight() / 2f));
+        View wheelButton = iconButton("wheel", 0, "Command wheel", v -> openWheel(false, stage.getWidth() / 2f, stage.getHeight() / 2f));
         bottom.addView(wheelButton);
         hint = Ui.mono(this, "hold: wheel · tap the icon", 13, Ui.BRUME);
         LinearLayout.LayoutParams hintParams = Ui.weight(1);
@@ -374,6 +377,8 @@ public class SimpleActivity extends NexusActivity {
         for (int i = 0; i < agents.size(); i++) if (agents.get(i).id.equals(agent.id)) at = i;
         pickAgent(agents.get((at + step + agents.size()) % agents.size()).id);
         pcName.glitch();
+        // Nouveau PC à l'écran : sa fiche profil
+        Profiler.show(this, root, agent);
     }
 
     /** Les commandes utilisables sur ce PC, dans l'ordre du catalogue. */
@@ -440,7 +445,7 @@ public class SimpleActivity extends NexusActivity {
         pcStatus.setTextColor(online ? Ui.BRUME : Ui.ALERTE_TEXTE);
 
         if (!online) {
-            stageEmpty("computer_red", "Offline", "commands come back when\nthe agent reconnects");
+            stageEmpty("computer_off_red", "Offline", "commands come back when\nthe agent reconnects");
             return;
         }
         if (cards.isEmpty()) {
@@ -516,6 +521,10 @@ public class SimpleActivity extends NexusActivity {
             }
             if (!value.isEmpty()) put(params, param.name, value);
         }
+        if (Screens.open(this, agent, card.def.id)) {
+            Prefs.used(this, card.key);
+            return;
+        }
         if (card.def.confirm && state != State.ARMED) {
             arm(card);
             return;
@@ -549,6 +558,8 @@ public class SimpleActivity extends NexusActivity {
     }
 
     private void send(final Card card, JSONObject params) {
+        Prefs.used(this, card.key);
+        Sfx.send(this);
         state = State.RUNNING;
         final int mine = ++run;
         blink.removeCallbacksAndMessages(null);
@@ -617,6 +628,7 @@ public class SimpleActivity extends NexusActivity {
     }
 
     private void succeeded(int mine, Command command) {
+        Sfx.success(this);
         blink.removeCallbacksAndMessages(null);
         state = State.RESULT;
         lastCommand = command;
@@ -641,6 +653,7 @@ public class SimpleActivity extends NexusActivity {
     }
 
     private void showFailure(int mine, String code, String message, Command command) {
+        Sfx.failure(this);
         blink.removeCallbacksAndMessages(null);
         state = State.RESULT;
         lastCommand = command;
@@ -785,6 +798,13 @@ public class SimpleActivity extends NexusActivity {
         if (state == State.RUNNING || cards.isEmpty() || agent == null || !agent.isOnline()) return false;
         hideKeyboard();
         List<WheelView.Group> groups = new ArrayList<>();
+        // Premier anneau : les 4 commandes les plus envoyées depuis ce téléphone
+        for (String key : Prefs.favourites(this, FAVOURITES)) {
+            for (int i = 0; i < cards.size(); i++) {
+                Card card = cards.get(i);
+                if (card.key.equals(key)) groups.add(WheelView.Group.favourite(new WheelView.Item(card.label, card.icon, i)));
+            }
+        }
         WheelView.Group open = null;
         String last = null;
         for (int i = 0; i < cards.size(); i++) {
@@ -810,6 +830,7 @@ public class SimpleActivity extends NexusActivity {
 
     @Override
     public void onBackPressed() {
+        if (Profiler.dismiss(root)) return;
         if (wheel != null && wheel.isOpen()) {
             wheel.close();
             return;

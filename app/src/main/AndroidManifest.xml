@@ -2,6 +2,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Alertes en arrière-plan (désactivées tant qu'on ne les active pas dans les réglages). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!--
         allowBackup="false" : le jeton ne doit pas partir dans une sauvegarde.
@@ -47,5 +52,31 @@
             android:name=".ui.AgentActivity"
             android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ui.HudActivity"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".ui.LanActivity"
+            android:screenOrientation="portrait" />
+
+        <!-- Requête longue vers le serveur pour les alertes : aucun type standard ne convient. -->
+        <service
+            android:name=".alerts.AlertService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Long-polling the user's own self-hosted Nexus server for PC online/offline and sign-in alerts" />
+        </service>
+
+        <receiver
+            android:name=".alerts.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

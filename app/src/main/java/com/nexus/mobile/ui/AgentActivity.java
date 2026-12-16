@@ -20,6 +20,7 @@ import com.nexus.mobile.data.Api;
 import com.nexus.mobile.data.ApiException;
 import com.nexus.mobile.data.Catalogue;
 import com.nexus.mobile.data.Command;
+import com.nexus.mobile.data.Prefs;
 import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.CoinDrawable;
 import com.nexus.mobile.widget.GlitchTextView;
@@ -116,6 +117,7 @@ public class AgentActivity extends NexusActivity {
 
         setPage(page);
         show(agent);
+        if (state == null) Profiler.show(this, root, agent);
     }
 
     /** La fiche du PC : panneau inversé, comme le panneau de sélection du tableau de bord. */
@@ -194,6 +196,10 @@ public class AgentActivity extends NexusActivity {
         Tile tile = tiles.get(def.id);
         if (tile != null && !tile.isUsable()) {
             toast(unavailable(def));
+            return;
+        }
+        if (Screens.open(this, agent, def.id)) {
+            Prefs.used(this, def.id);
             return;
         }
         sheet().ask(agent, def);

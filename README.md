@@ -20,7 +20,9 @@ Les animations se coupent si elles sont désactivées dans les réglages d'Andro
 
 **Simple** (par défaut) : une seule commande à l'écran, son icône en très grand.
 
-- **Roue** : maintenir le doigt 0,2 s n'importe où : la roue s'ouvre un peu au-dessus du pouce, et le doigt la pilote à distance, mouvement pour mouvement. Un grand aperçu en haut de l'écran (grosse icône, nom, catégorie) montre ce qui est visé, même caché sous le pouce ; chaque changement de case vibre. Les catégories se choisissent par la direction (comme des parts de tarte), sans zone morte. En sortant de l'anneau, la catégorie se verrouille et ses commandes se déplient en arc dans la même direction ; la case visée grossit et ressort de l'anneau. Cinq commandes au plus par arc : au-delà, une case « More » passe à la page suivante (rester dessus ou la relâcher). Relâcher sur une commande la choisit, revenir sur l'anneau change de catégorie, relâcher au centre referme. Le bouton roue en bas l'ouvre aussi, pour choisir en deux touchers.
+- **Roue** (plein écran) : maintenir le doigt 0,2 s n'importe où, ou toucher le bouton roue en bas. Elle occupe tout l'écran sous un grand aperçu (grosse icône, nom, catégorie) qui montre ce qui est visé, même sous le pouce. Icônes à ×4, ×6 sous le doigt ; chaque changement de case vibre. Le doigt la pilote à distance, mouvement pour mouvement, depuis l'endroit où il s'est posé.
+  - **Premier anneau** : les 4 **favoris** (les commandes les plus envoyées depuis ce téléphone, marqués d'un coin rouge ; relâcher dessus les lance), puis les catégories. À cette taille, l'anneau tient environ 7 cases : une case « More » montre les catégories suivantes.
+  - **Arc** : en sortant de l'anneau, la catégorie visée se verrouille et ses commandes se déplient dans la même direction, 4 au plus, plus « More » s'il y en a d'autres (rester dessus ou la relâcher tourne la page). Revenir sur l'anneau change de catégorie, relâcher au centre referme.
 - Glisser à gauche ou à droite passe à la commande voisine ; les flèches du haut (ou le nom) changent de PC.
 - **Paramètres** : un champ apparaît sous le nom de la commande (message, hôte du ping ou du traceroute, commande shell). On tape, puis on touche l'icône. Ce qui est tapé est gardé pour chaque commande.
 - Toucher l'icône envoie : l'écran s'inverse trois fois, l'icône bat pendant l'attente, un flash blanc marque la réussite, l'icône rouge clignote en cas d'échec. Toucher ailleurs ferme seulement le clavier.
@@ -30,19 +32,21 @@ Les animations se coupent si elles sont désactivées dans les réglages d'Andro
 
 **Advanced** : la carte du réseau, la fiche de chaque PC, toutes les commandes et les logs.
 
-On passe de l'un à l'autre avec l'icône en forme d'œil (vers Simple) ou l'icône de logs (vers Advanced). Le choix est retenu.
+## Fonctions
 
-## Icônes remplacées par l'application
+- **Profiler** : à l'ouverture d'un PC (fiche en mode avancé, changement de PC en mode simple), une barre de balayage passe sur l'icône pendant que `system_info`, `session_info` et `network_info` partent ensemble, puis la fiche s'affiche : nom, système, processeur, mémoire, temps allumé, IP, utilisateur, et un « threat level » pour rire (`ui/Profiler.java`). Un toucher ou Retour la referme. Désactivable.
+- **Live HUD** (`live_stats`, catégorie Profile) : jauges processeur, mémoire, réseau et température en direct, une mesure par seconde, l'une après l'autre et seulement écran visible (`ui/HudActivity.java`). La température n'est pas exposée par tous les PC : « N/A ».
+- **Home network** (`network_devices`, catégorie Network) : le PC liste les appareils de son propre sous-réseau privé (requêtes ARP, aucun port sondé), affichés en carte radiale autour de la box, puis en liste : nom, IP, MAC, fabricant (`ui/LanActivity.java`).
+- **Alertes** (réglages, désactivées par défaut) : notification quand un PC appairé passe en ligne ou hors ligne (coupures de moins de 20 s ignorées), et **alerte d'intrusion** quand quelqu'un ouvre une session, la déverrouille ou s'y connecte à distance. Un service au premier plan garde une requête longue vers `GET /api/v1/alerts`, avec une petite notification permanente, sans service extérieur (`alerts/AlertService.java`). Quand le téléphone dort profondément, Android peut retarder une alerte : le lien « Battery settings » permet d'exclure Nexus de l'optimisation de batterie.
+- **Sons** : bips carrés très courts, fabriqués à la volée (aucun fichier) : deux montants à l'envoi, trois notes au succès, deux graves à l'échec (`ui/Sfx.java`). Désactivables.
 
-`Pixels.ALIASES` remplace certaines icônes envoyées par le catalogue du serveur :
+Réglages : roue dentée en mode avancé (Sounds, Profiler, Alerts).
 
-| Catalogue | Affichée |
-|---|---|
-| `provisoires/port_scan` | `spying` (l'œil) |
-| `audio_down` / `audio_up` | `audio_low` / `audio_high` |
-| `provisoires/phone` / `provisoires/server` | `phone` / `server`, redessinées |
+On passe de l'un à l'autre avec l'icône écran (vers Simple) ou l'icône de logs (vers Advanced). Le choix est retenu.
 
-À reporter un jour dans `src/catalogue/definitions.js` du serveur pour que le tableau de bord affiche les mêmes. L'icône de l'application est l'éclair.
+## Icônes
+
+Le catalogue du serveur utilise maintenant les mêmes icônes que l'app (œil pour Port scan, vagues pour le volume, `phone`, `server`, `session`, `hud`, `router`). `Pixels.ALIASES` garde les anciens noms pour un serveur pas encore mis à jour. Nouvelles icônes dessinées : `wheel` (bouton de la roue), `computer_off` / `computer_off_red` (PC hors ligne), `session` (Session info), `hud` (Live HUD), `router` (Home network). L'icône de l'application est l'éclair.
 
 ## Écrans
 
@@ -54,6 +58,9 @@ On passe de l'un à l'autre avec l'icône en forme d'œil (vers Simple) ou l'ic�
 | `HomeActivity` | Onglet Network (carte) et Logs (50 dernières commandes de ce téléphone) ; roue dentée = réglages, oubli de l'appairage |
 | `AgentActivity` | Fiche du PC, commandes par catégorie, commandes récentes |
 | `CommandSheet` | Volet du bas : formulaire, confirmation, suivi en direct, résultat |
+| `HudActivity` | Live HUD : jauges en direct |
+| `LanActivity` | Carte et liste des appareils du réseau local |
+| `alerts/AlertService` | Écoute des alertes en arrière-plan, notifications |
 
 Une commande grisée reste touchable et dit pourquoi : PC hors ligne, `shell` non activé sur le PC, `live_feed` pas encore disponible.
 
@@ -99,4 +106,4 @@ Les résultats s'affichent comme sur le web (`ResultView`) : une commande ajout�
 
 ## Vérifié
 
-Compilé hors Gradle (aapt, javac, dx, apksigner) et parcouru de bout en bout avec Robolectric contre `npm run demo` : appairage, démarrage, carte, fiche, System info, Ping, Shut down (confirmation), Launch an app, Shell grisé, Port scan, Screenshot, Logs, réglages ; en mode simple : roue (aperçu, catégorie puis commande, pages « More »), armement de Shut down, System info, Screenshot, message saisi sous l'icône, application, échec de traceroute. **Pas encore testé sur un vrai téléphone**, ni avec Gradle et Android Studio.
+Compilé hors Gradle (aapt, javac, dx, apksigner) et parcouru de bout en bout avec Robolectric contre `npm run demo` : appairage, démarrage, carte, fiche, System info, Ping, Shut down (confirmation), Launch an app, Shell grisé, Port scan, Screenshot, Logs, réglages ; en mode simple : roue plein écran (favoris, catégorie puis commande, pages « More » de l'anneau et de l'arc), fiche profil, Live HUD, carte du réseau local, alertes (une vraie alerte d'intrusion reçue du serveur de démo), armement de Shut down, System info, Screenshot, message saisi sous l'icône, application, échec de traceroute. **Pas encore testé sur un vrai téléphone**, ni avec Gradle et Android Studio.

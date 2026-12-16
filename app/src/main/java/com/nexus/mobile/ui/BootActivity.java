@@ -70,6 +70,7 @@ public class BootActivity extends NexusActivity {
         brand.post(brand::glitch);
 
         terminal.type("NEXUS MOBILE " + versionName(), Ui.CRAIE);
+        if (Session.open(this)) com.nexus.mobile.alerts.AlertService.sync(this);
         if (!Session.open(this)) {
             terminal.type("> no pairing found on this phone", Ui.BRUME);
             terminal.pause(450);

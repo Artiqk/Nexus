@@ -149,7 +149,7 @@ public class NetworkMapView extends ViewGroup {
                 if (listener != null && current != null) listener.onAgent(current);
             });
             boolean offline = !agent.isOnline() || !reachable;
-            node.show(offline ? "computer_red" : "computer", agent.name, detail(agent), offline);
+            node.show(offline ? "computer_off_red" : "computer", agent.name, detail(agent), offline);
         }
         List<String> gone = new ArrayList<>();
         for (String id : nodes.keySet()) if (!id.equals(PHONE) && !id.equals(SERVER) && !seen.contains(id)) gone.add(id);

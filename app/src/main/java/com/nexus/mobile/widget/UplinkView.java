@@ -108,7 +108,7 @@ public class UplinkView extends View {
         if (phone != null) {
             icon(canvas, "provisoires/phone", phone, "This phone");
             icon(canvas, "provisoires/server", server, "Server");
-            icon(canvas, agentOffline ? "computer_red" : "computer", agent, agentName);
+            icon(canvas, agentOffline ? "computer_off_red" : "computer", agent, agentName);
         }
         if (again) postInvalidateOnAnimation();
     }

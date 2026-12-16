@@ -25,6 +25,7 @@ import com.nexus.mobile.data.ApiException;
 import com.nexus.mobile.data.Api;
 import com.nexus.mobile.data.Catalogue;
 import com.nexus.mobile.data.Command;
+import com.nexus.mobile.data.Prefs;
 import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.CoinDrawable;
 import com.nexus.mobile.widget.GlitchTextView;
@@ -341,6 +342,9 @@ final class CommandSheet {
         open(def.icon, def.label);
         final Run run = new Run(agent, def, params, true, "> " + def.id + describe(params) + "  @" + agent.name);
         run.uplink.post(run.uplink::sent);
+        // Pour les favoris de la roue : même clé que l'affichage simple
+        Prefs.used(activity, "launch_app".equals(def.id) && params.has("app_id") ? "app:" + params.optString("app_id") : def.id);
+        Sfx.send(activity);
 
         JSONObject request = new JSONObject();
         put(request, "agent_id", agent.id);
@@ -361,6 +365,7 @@ final class CommandSheet {
                 if (run.stale() || activity.handleRevoked(error)) return;
                 // Refusée par le serveur (PC hors ligne, commande non acceptée…) : la réponse
                 // revient du serveur seulement. Réseau coupé : rien n'est revenu du tout.
+                Sfx.failure(activity);
                 if (error.http > 0) run.uplink.finished(true, true);
                 run.status.setText("  refused · " + error.code);
                 run.status.setTextColor(Ui.ALERTE_TEXTE);
@@ -427,7 +432,11 @@ final class CommandSheet {
             return;
         }
 
-        if (live) run.uplink.finished(command.isFailed(), command.endedOnServer());
+        if (live) {
+            run.uplink.finished(command.isFailed(), command.endedOnServer());
+            if (command.isFailed()) Sfx.failure(activity);
+            else Sfx.success(activity);
+        }
         headTitle.glitch();
         String took = command.took() > 0 ? " · " + Format.duration(command.took()) : "";
         if (command.isFailed()) {

@@ -94,6 +94,7 @@ public abstract class NexusActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (Profiler.dismiss(root)) return;
         if (sheet != null && sheet.isOpen()) {
             sheet.close();
             return;
