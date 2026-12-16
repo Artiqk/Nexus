@@ -38,8 +38,8 @@ public class HexLoader extends View {
         r = Hex.tile(context);
         calm = Pixels.calm(context);
         stroke.setStyle(Paint.Style.STROKE);
-        stroke.setStrokeWidth(Hex.line(context));
-        stroke.setColor(Hex.ACIER);
+        stroke.setStrokeWidth(Hex.mainLine(context));
+        stroke.setColor(Hex.TRAIT);
         stroke.setStrokeJoin(Paint.Join.MITER);
         fill.setColor(WHITE);
     }

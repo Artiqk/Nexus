@@ -17,6 +17,10 @@ public final class Hex {
     public static final int ACIER = 0xFF343A3F;
     /** Presque noir : le pavage du fond. */
     public static final int FOND = 0xFF181B1E;
+    /** Épaisseur du trait de l'hexagone principal (icône de commande, chargeur, HACK). */
+    public static final float MAIN_DP = 4;
+    /** Gris du trait de l'hexagone principal, un peu plus clair que l'acier pour ressortir. */
+    public static final int TRAIT = 0xFF545C62;
 
     private Hex() {
     }
@@ -27,6 +31,10 @@ public final class Hex {
 
     public static float line(Context context) {
         return Math.max(2, Pixels.dp(context, LINE_DP));
+    }
+
+    public static float mainLine(Context context) {
+        return Math.max(3, Pixels.dp(context, MAIN_DP));
     }
 
     /** Sommet k (0 = en haut, puis dans le sens des aiguilles d'une montre). */

@@ -441,6 +441,11 @@ final class CommandSheet {
                 "> " + command.cmdId + describe(command.parameters) + "  @" + Session.agentName(command.agentId));
         run.requestId = command.requestId;
         run.deadline = SystemClock.elapsedRealtime() + (def == null ? 10_000 : def.timeout) + GRACE;
+        // Déjà finie : le résultat est là, on l'affiche tout de suite sans le redemander
+        if (command.isFinished()) {
+            follow(run, command);
+            return;
+        }
         run.status.setText("  loading " + shortId(command.requestId) + "…");
         poll(run);
     }
@@ -491,6 +496,13 @@ final class CommandSheet {
             run.uplink.finished(command.isFailed(), command.endedOnServer());
             if (command.isFailed()) Sfx.failure(activity);
             else Sfx.success(activity);
+        }
+        // PROFILER, NETWORK SCAN : le volet a servi d'attente, leur écran s'ouvre déjà rempli
+        if (live && !command.isFailed() && run.agent != null && Screens.has(command.cmdId)) {
+            close();
+            Screens.open(activity, run.agent, command);
+            activity.onCommandFinished(command);
+            return;
         }
         headTitle.glitch();
         String took = command.took() > 0 ? " · " + Format.duration(command.took()) : "";

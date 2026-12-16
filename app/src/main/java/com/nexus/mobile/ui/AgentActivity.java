@@ -7,6 +7,7 @@ import android.os.Looper;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TableLayout;
@@ -50,6 +51,8 @@ public class AgentActivity extends NexusActivity {
     private GlitchTextView menuTitle;
     private TextView menuPage;
     private TabBar tabs;
+    /** L'onglet SETTINGS, par-dessus la page vide de la grille. */
+    private View settings;
     private ScrollView scroll;
     private View commandsAt;
     private ModeButton mode;
@@ -124,7 +127,16 @@ public class AgentActivity extends NexusActivity {
         menu = new HexMenuView(this, Ui.pixel(this), Ui.mono(this));
         menu.setListener(i -> pick(menuItems.get(i)));
         menu.setPageListener(this::pageShown);
-        content.addView(menu, Ui.fill());
+        // La grille, et par-dessus, sur la dernière page, l'onglet SETTINGS
+        FrameLayout menuBox = new FrameLayout(this);
+        menuBox.addView(menu, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
+        settings = Options.tab(this, 0, () -> {
+            Sfx.select(this);
+            menu.showPage(menu.page() - 1, true);
+        });
+        settings.setVisibility(View.GONE);
+        menuBox.addView(settings, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
+        content.addView(menuBox, Ui.fill());
 
         content.addView(Ui.title(this, "Recent from this phone", 28, Ui.CRAIE), Ui.margins(Ui.fill(), this, 24, 8));
         recent = Ui.column(this);
@@ -152,7 +164,9 @@ public class AgentActivity extends NexusActivity {
     private void pageShown(int page, int pages) {
         if (menuTitle == null) return;
         Catalogue catalogue = Session.catalogue();
-        String title = page < catalogue.categories.size() ? catalogue.categories.get(page).label.toUpperCase(java.util.Locale.ROOT) : "";
+        boolean onSettings = page >= catalogue.categories.size();
+        if (settings != null) settings.setVisibility(onSettings ? View.VISIBLE : View.GONE);
+        String title = (onSettings ? Options.TAB_LABEL : catalogue.categories.get(page).label).toUpperCase(java.util.Locale.ROOT);
         if (!title.equals(menuTitle.getText().toString())) {
             menuTitle.setText(title);
             menuTitle.glitch();
@@ -218,6 +232,11 @@ public class AgentActivity extends NexusActivity {
         }
         if (shown.toString().equals(menuShown)) return;
         menuShown = shown.toString();
+        // Dernier onglet : SETTINGS, une page vide de la grille recouverte par les options
+        pages.add(new ArrayList<>());
+        tabLabels.add(Options.TAB_LABEL);
+        tabIcons.add(Options.TAB_ICON);
+        menu.setBlankPage(pages.size() - 1);
         tabs.set(tabLabels, tabIcons);
         int page = menu.page();
         menu.set(pages, -1);
@@ -231,11 +250,7 @@ public class AgentActivity extends NexusActivity {
             toast(why);
             return;
         }
-        if (Screens.has(def.id)) {
-            // Son propre écran : l'écran clignote trois fois, puis il s'ouvre
-            Chrome.flash(this, () -> Screens.open(this, agent, def.id));
-            return;
-        }
+        // PROFILER, NETWORK SCAN compris : la commande tourne ici, leur écran s'ouvre ensuite
         sheet().ask(agent, def);
     }
 

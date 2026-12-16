@@ -123,7 +123,15 @@ public class ProfileActivity extends NexusActivity {
 
         new HexBackdrop(this).follow(page, loader);
         setPage(page);
-        load();
+        // Lancé depuis la page de la commande : le profil est déjà là, pas de chargeur
+        Command ready = Screens.ready(Profiler.COMMAND, agent.id);
+        if (ready != null && !ready.isFailed() && ready.result instanceof JSONObject) {
+            waiting.setVisibility(View.GONE);
+            show((JSONObject) ready.result);
+            Ui.gone(status, true);
+        } else {
+            load();
+        }
     }
 
     private void load() {

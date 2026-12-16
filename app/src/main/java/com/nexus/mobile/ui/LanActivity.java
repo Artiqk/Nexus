@@ -86,7 +86,15 @@ public class LanActivity extends NexusActivity {
         backdrop = new HexBackdrop(this);
         backdrop.follow(page, loader);
         setPage(page);
-        scan();
+        // Lancé depuis la page de la commande : la liste est déjà là, pas de chargeur
+        Command ready = Screens.ready("network_devices", agent.id);
+        if (ready != null && !ready.isFailed() && ready.result instanceof JSONObject) {
+            waiting.setVisibility(View.GONE);
+            results.setVisibility(View.VISIBLE);
+            show((JSONObject) ready.result, ready.took());
+        } else {
+            scan();
+        }
     }
 
     private void scan() {

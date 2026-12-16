@@ -285,12 +285,7 @@ public class HomeActivity extends NexusActivity {
         box.addView(facts, Ui.fill());
 
         box.addView(Ui.title(this, "Options", 24, Ui.CRAIE), Ui.margins(Ui.fill(), this, 22, 4));
-        box.addView(toggle("Sounds", "Short beeps on send, success and failure", Prefs.sounds(this), on -> Prefs.setSounds(this, on)), Ui.fill());
-        // FLASH (blanc) : l'écran s'inverse trois fois ; BLINK (gris) : seule l'icône clignote
-        box.addView(toggle("Send effect", "FLASH: the screen inverts 3 times when sending. BLINK: only the icon blinks once.",
-                !Prefs.blink(this), "FLASH", "BLINK", on -> Prefs.setBlink(this, !on)), Ui.fill());
-        box.addView(toggle("Alerts", "Notify when a PC goes online or offline, or someone signs in or unlocks it. Keeps a small notification while listening.",
-                Prefs.alerts(this), this::setAlerts), Ui.fill());
+        box.addView(Options.panel(this), Ui.fill());
         TextView battery = Ui.button(this, "Battery settings (for reliable alerts)", Ui.Kind.LINK);
         battery.setOnClickListener(v -> {
             try {
@@ -305,56 +300,6 @@ public class HomeActivity extends NexusActivity {
         forget.setOnClickListener(v -> confirmForget());
         LinearLayout.LayoutParams params = Ui.margins(Ui.wrap(), this, 22, 0);
         box.addView(forget, params);
-    }
-
-    private interface Switch {
-        void set(boolean on);
-    }
-
-    /** Une option : libellé, explication, et un interrupteur ON / OFF inversé quand actif. */
-    private View toggle(String name, String description, boolean initial, final Switch onChange) {
-        return toggle(name, description, initial, "ON ", "OFF", onChange);
-    }
-
-    /** Une option à deux états ; onText s'affiche en blanc, offText en gris. */
-    private View toggle(String name, String description, boolean initial, final String onText, final String offText, final Switch onChange) {
-        LinearLayout row = Ui.row(this);
-        row.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
-        LinearLayout texts = Ui.column(this);
-        TextView title = Ui.text(this, name, 16, Ui.CRAIE);
-        title.setTypeface(Ui.bold(this));
-        texts.addView(title, Ui.fill());
-        texts.addView(Ui.text(this, description, 13, Ui.BRUME), Ui.fill());
-        row.addView(texts, Ui.weight(1));
-        final TextView state = Ui.mono(this, "", 14, Ui.NOIR);
-        state.setGravity(android.view.Gravity.CENTER);
-        state.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
-        final boolean[] on = {initial};
-        final Runnable paint = () -> {
-            state.setText(on[0] ? onText : offText);
-            state.setTextColor(on[0] ? Ui.NOIR : Ui.BRUME);
-            state.setBackground(new CoinDrawable(on[0] ? Ui.CRAIE : Ui.ACIER, Ui.dp(this, 3)));
-        };
-        paint.run();
-        row.setOnClickListener(v -> {
-            on[0] = !on[0];
-            paint.run();
-            onChange.set(on[0]);
-        });
-        LinearLayout.LayoutParams params = Ui.wrap();
-        params.leftMargin = Ui.dp(this, 12);
-        row.addView(state, params);
-        return row;
-    }
-
-    private void setAlerts(boolean on) {
-        Prefs.setAlerts(this, on);
-        if (on && android.os.Build.VERSION.SDK_INT >= 33
-                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 1);
-        }
-        AlertService.sync(this);
-        toast(on ? "Listening for alerts" : "Alerts off");
     }
 
     private void confirmForget() {

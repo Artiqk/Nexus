@@ -39,7 +39,8 @@ import java.util.Locale;
 /**
  * L'écran cible, entre la carte et les commandes : le chargeur pendant que le profil du PC
  * arrive, puis sa fiche, et le bouton HACK à maintenir un instant. Relâcher trop tôt
- * annule. Puis « ACCESS GRANTED » et la page des commandes, simple ou avancée.
+ * annule. Puis « ACCESS GRANTED » (en simple : l'hexagone cyan coché) et la page des
+ * commandes, simple ou avancée.
  *
  * En affichage simple, tout tient dans la case principale du fond (BreachView) : trois
  * lignes discrètes, l'hexagone qui se remplit pendant l'appui, et le bouton HACK fait des
@@ -51,6 +52,9 @@ public class TargetActivity extends NexusActivity {
     /** Durée d'appui du HACK. */
     static final long HOLD_MS = 500;
     private static final long GRANTED_MS = 900;
+    /** Affichage simple : la sixième part reste un instant, puis l'hexagone passe au cyan. */
+    private static final long FULL_MS = 180;
+    private static final long CHECKED_MS = 750;
     private static final long REFRESH = 4000;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -101,7 +105,8 @@ public class TargetActivity extends NexusActivity {
             return;
         }
         LinearLayout page = Ui.column(this);
-        LinearLayout top = Chrome.header(this, agent.name, "");
+        // SIMPLE / ADV : l'écran se reconstruit dans l'autre affichage, sur place
+        LinearLayout top = Chrome.header(this, agent.name, "", this::recreate);
         subtitle = Chrome.subtitle(top);
         page.addView(top, Ui.fill());
 
@@ -349,11 +354,21 @@ public class TargetActivity extends NexusActivity {
         }
     }
 
-    /** Accès accordé : flash « ACCESS GRANTED » puis la page des commandes. */
+    /** Accès accordé : « ACCESS GRANTED » (ou, en simple, l'hexagone cyan) puis la page des commandes. */
     private void grant() {
         granted = true;
         (breachView != null ? breachView : hack).performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-        if (breachView != null) breachView.setStatus("> access granted", true);
+        if (breachView != null) {
+            // Affichage simple : pas d'écran ACCESS GRANTED, l'hexagone plein passe au cyan
+            handler.postDelayed(() -> {
+                if (isFinishing()) return;
+                Sfx.granted(this);
+                breachView.setGranted(true);
+                breachView.setStatus("> access granted", false);
+                handler.postDelayed(this::enter, CHECKED_MS);
+            }, FULL_MS);
+            return;
+        }
         Sfx.granted(this);
         FrameLayout flash = new FrameLayout(this);
         flash.setBackgroundColor(Ui.NOIR);

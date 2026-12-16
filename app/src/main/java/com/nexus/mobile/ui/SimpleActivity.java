@@ -1,7 +1,6 @@
 package com.nexus.mobile.ui;
 
 import android.content.Intent;
-import android.graphics.Bitmap;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -12,11 +11,11 @@ import android.view.GestureDetector;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -129,7 +128,6 @@ public class SimpleActivity extends NexusActivity {
     private TextView pcStatus;
     private TextView category;
     private BigIconView icon;
-    private ImageView capture;
     private GlitchTextView label;
     private TextView output;
     private TextView details;
@@ -145,12 +143,13 @@ public class SimpleActivity extends NexusActivity {
     private String uploading;
     private ModeButton mode;
     private HexLoader loader;
-    /** Le type de la capture affichée, pour l'enregistrer. */
-    private String captureMime;
-    private Bitmap captureImage;
     private View center;
     private EditText input;
     private HexBackdrop backdrop;
+    /** BLINK : l'écran est inversé sous le doigt. */
+    private boolean pressed;
+    private float pressX;
+    private float pressY;
     /** Le menu en hexagones, par-dessus l'écran ; null tant qu'il n'a pas servi. */
     private FrameLayout menu;
     private HexMenuView menuGrid;
@@ -159,6 +158,8 @@ public class SimpleActivity extends NexusActivity {
     private TextView menuStatus;
     private ModeButton menuMode;
     private TabBar tabs;
+    /** L'onglet SETTINGS du menu. */
+    private View menuSettings;
     private final List<Catalogue.Category> menuCategories = new ArrayList<>();
     /** Une commande a déjà été choisie : le menu la montre sélectionnée en revenant. */
     private boolean chosen;
@@ -217,15 +218,7 @@ public class SimpleActivity extends NexusActivity {
         loader = new HexLoader(this);
         loader.setVisibility(View.GONE);
         center.addView(loader, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
-        capture = new ImageView(this);
-        capture.setAdjustViewBounds(true);
-        capture.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        capture.setVisibility(View.GONE);
         int side = Ui.dp(this, 20);
-        FrameLayout.LayoutParams captureParams = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
-        captureParams.leftMargin = side;
-        captureParams.rightMargin = side;
-        center.addView(capture, captureParams);
         column.addView(center, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
         // Une ligne discrète de barres obliques au-dessus du nom
@@ -346,12 +339,6 @@ public class SimpleActivity extends NexusActivity {
 
             @Override
             public boolean onSingleTapUp(MotionEvent e) {
-                // Une capture affichée : la toucher l'ouvre en grand, sans la reprendre
-                if (capture.getVisibility() == View.VISIBLE) {
-                    hideKeyboard();
-                    if (e.getY() >= center.getTop() && e.getY() <= center.getBottom()) openCapture();
-                    return true;
-                }
                 // Seule l'icône (et son nom) envoie : toucher ailleurs ferme juste le clavier
                 if (e.getY() >= center.getTop() && e.getY() <= label.getBottom()) {
                     hideKeyboard();
@@ -372,7 +359,10 @@ public class SimpleActivity extends NexusActivity {
             }
         });
         gestures.setIsLongpressEnabled(false);
-        stage.setOnTouchListener((v, event) -> gestures.onTouchEvent(event));
+        stage.setOnTouchListener((v, event) -> {
+            pressInvert(event);
+            return gestures.onTouchEvent(event);
+        });
         stage.setClickable(true);
         stage.setContentDescription("Tap the icon to run, swipe to change command");
 
@@ -432,8 +422,6 @@ public class SimpleActivity extends NexusActivity {
         icon.setTone(BigIconView.WHITE);
         icon.setAlpha(1f);
         paint(false);
-        capture.setVisibility(View.GONE);
-        captureImage = null;
         loader.setVisibility(View.GONE);
         icon.setVisibility(View.VISIBLE);
         details.setVisibility(View.INVISIBLE);
@@ -549,15 +537,6 @@ public class SimpleActivity extends NexusActivity {
             }
             if (!value.isEmpty()) put(params, param.name, value);
         }
-        if (Screens.has(card.def.id)) {
-            // Son propre écran : l'écran clignote trois fois, puis il s'ouvre
-            Sfx.send(this);
-            final int mine = ++run;
-            flash(3, mine, () -> {
-                if (mine == run) Screens.open(this, agent, card.def.id);
-            });
-            return;
-        }
         if (card.def.confirm && state != State.ARMED) {
             arm(card);
             return;
@@ -605,8 +584,6 @@ public class SimpleActivity extends NexusActivity {
         blink.removeCallbacksAndMessages(null);
         icon.setTone(BigIconView.WHITE);
         label.setTextColor(Ui.CRAIE);
-        capture.setVisibility(View.GONE);
-        captureImage = null;
         icon.setVisibility(View.VISIBLE);
         details.setVisibility(View.INVISIBLE);
         outputColor = Ui.BRUME;
@@ -755,16 +732,7 @@ public class SimpleActivity extends NexusActivity {
         icon.setAlpha(1f);
         loader.setVisibility(View.GONE);
         icon.setVisibility(View.VISIBLE);
-        ResultView.Built built = ResultView.build(this, command.result, command.resultExpired);
-        Bitmap image = built.image;
-        if (image != null) {
-            capture.setImageBitmap(image);
-            capture.setContentDescription("Screenshot, tap to open it full screen");
-            capture.setVisibility(View.VISIBLE);
-            icon.setVisibility(View.INVISIBLE);
-            captureImage = image;
-            captureMime = built.mime;
-        }
+        // Une capture d'écran reste dans les détails : l'icône reste, la toucher en reprend une
         // VOLUME : le repère suit le nouveau niveau du PC
         if (level.getVisibility() == View.VISIBLE && command.result instanceof JSONObject) {
             int now = ((JSONObject) command.result).optInt("volume", -1);
@@ -775,9 +743,14 @@ public class SimpleActivity extends NexusActivity {
         output.setText(Summary.of(command.result, command.resultExpired) + (command.took() > 0 ? "\n" + Format.duration(command.took()) : ""));
         details.setVisibility(View.VISIBLE);
         hint.setVisibility(View.VISIBLE);
-        flash(1, mine, null);
         label.glitch();
-        autoOpen(mine, command);
+        // PROFILER, NETWORK SCAN : le chargeur a tourné ici, leur écran s'ouvre déjà rempli
+        if (Screens.has(command.cmdId)) {
+            Screens.open(this, agent, command);
+        } else {
+            flash(1, mine, null);
+            autoOpen(mine, command);
+        }
         handler.postDelayed(this::refreshAgents, 300);
     }
 
@@ -820,13 +793,8 @@ public class SimpleActivity extends NexusActivity {
             return;
         }
         if (Prefs.blink(this)) {
-            // Réglage BLINK : seule l'icône clignote, une fois
-            icon.setVisibility(View.INVISIBLE);
-            blink.postDelayed(() -> {
-                if (mine != run) return;
-                if (loader.getVisibility() != View.VISIBLE && capture.getVisibility() != View.VISIBLE) icon.setVisibility(View.VISIBLE);
-                if (then != null) then.run();
-            }, 90);
+            // Réglage BLINK : l'écran s'est déjà inversé sous le doigt (pressInvert), rien de plus
+            if (then != null) then.run();
             return;
         }
         final int[] step = {0};
@@ -843,6 +811,41 @@ public class SimpleActivity extends NexusActivity {
                 }
             }
         });
+    }
+
+    /**
+     * Réglage BLINK : tout l'écran s'inverse tant que le doigt est posé sur l'icône (ou son nom),
+     * et revient à la normale quand il se lève ; le toucher envoie ensuite la commande. Un
+     * glissement (changer de commande) annule l'inversion tout de suite.
+     */
+    private void pressInvert(MotionEvent event) {
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                pressX = event.getX();
+                pressY = event.getY();
+                if (Prefs.blink(this) && !Pixels.calm(this) && state != State.RUNNING && !cards.isEmpty()
+                        && agent != null && agent.isOnline()
+                        && event.getY() >= center.getTop() && event.getY() <= label.getBottom()) {
+                    pressed = true;
+                    paint(true);
+                }
+                break;
+            case MotionEvent.ACTION_MOVE:
+                if (pressed && Math.hypot(event.getX() - pressX, event.getY() - pressY) > ViewConfiguration.get(this).getScaledTouchSlop()) {
+                    pressed = false;
+                    paint(false);
+                }
+                break;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                if (pressed) {
+                    pressed = false;
+                    paint(false);
+                }
+                break;
+            default:
+                break;
+        }
     }
 
     /** Pendant l'attente, l'icône bat comme un voyant. */
@@ -866,8 +869,9 @@ public class SimpleActivity extends NexusActivity {
 
     /** Écran normal (blanc sur noir) ou inversé (noir sur blanc). */
     private void paint(boolean inverted) {
-        if (inverted) stage.setBackgroundColor(Ui.CRAIE);
-        else stage.setBackground(backdrop);
+        // Le fond s'inverse sur place : le pavage ne bouge pas
+        backdrop.setInverted(inverted);
+        if (stage.getBackground() != backdrop) stage.setBackground(backdrop);
         int main = inverted ? Ui.NOIR : Ui.CRAIE;
         int soft = inverted ? Ui.ENCRE_DOUCE : Ui.BRUME;
         if (icon.tone() != BigIconView.RED || inverted) icon.setTone(inverted ? BigIconView.BLACK : BigIconView.WHITE);
@@ -1011,11 +1015,21 @@ public class SimpleActivity extends NexusActivity {
             });
             menuGrid.setPageListener(this::menuPageShown);
             int pad = Ui.dp(this, 8);
+            // La grille, et par-dessus, sur la dernière page, l'onglet SETTINGS
+            FrameLayout gridBox = new FrameLayout(this);
+            FrameLayout.LayoutParams inGrid = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
+            inGrid.leftMargin = pad;
+            inGrid.rightMargin = pad;
+            gridBox.addView(menuGrid, inGrid);
+            menuSettings = Options.tab(this, 20, () -> {
+                Sfx.select(this);
+                menuGrid.showPage(menuGrid.page() - 1, true);
+            });
+            menuSettings.setVisibility(View.GONE);
+            gridBox.addView(menuSettings, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
             LinearLayout.LayoutParams gridParams = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1);
             gridParams.topMargin = Ui.dp(this, 10);
-            gridParams.leftMargin = pad;
-            gridParams.rightMargin = pad;
-            column.addView(menuGrid, gridParams);
+            column.addView(gridBox, gridParams);
 
             tabs = new TabBar(this, Ui.pixel(this));
             tabs.setListener(tab -> {
@@ -1043,6 +1057,11 @@ public class SimpleActivity extends NexusActivity {
             tabLabels.add(cat.label);
             tabIcons.add(cat.icon);
         }
+        // Dernier onglet : SETTINGS, une page vide de la grille recouverte par les options
+        pages.add(new ArrayList<>());
+        tabLabels.add(Options.TAB_LABEL);
+        tabIcons.add(Options.TAB_ICON);
+        menuGrid.setBlankPage(pages.size() - 1);
         tabs.set(tabLabels, tabIcons);
         menuGrid.set(pages, chosen ? index : -1);
         menuMode.setMode(true);
@@ -1055,18 +1074,15 @@ public class SimpleActivity extends NexusActivity {
     /** La page du menu a changé : titre, compteur et onglet suivent. */
     private void menuPageShown(int page, int pages) {
         if (menuTitle == null) return;
-        String title = page < menuCategories.size() ? menuCategories.get(page).label.toUpperCase(Locale.ROOT) : "";
+        boolean settings = page >= menuCategories.size();
+        if (menuSettings != null) menuSettings.setVisibility(settings ? View.VISIBLE : View.GONE);
+        String title = (settings ? Options.TAB_LABEL : menuCategories.get(page).label).toUpperCase(Locale.ROOT);
         if (!title.equals(menuTitle.getText().toString())) {
             menuTitle.setText(title);
             menuTitle.glitch();
         }
         menuPage.setText(String.format(Locale.ROOT, "%d/%d", page + 1, pages));
         if (tabs != null) tabs.setSelected(page);
-    }
-
-    /** La capture affichée, en plein écran (zoom, enregistrer). */
-    private void openCapture() {
-        if (captureImage != null) showImage(captureImage, captureMime);
     }
 
     private void closeMenu() {

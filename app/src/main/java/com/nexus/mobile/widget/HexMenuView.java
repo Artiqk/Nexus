@@ -84,6 +84,8 @@ public class HexMenuView extends View {
     private boolean jumping;
     private float fling;
     private String empty = "nothing here on this PC";
+    /** Une page laissée vide, sans texte : une autre vue s'affiche par-dessus (SETTINGS). */
+    private int blank = -1;
 
     public HexMenuView(Context context, Typeface pixel, Typeface mono) {
         super(context);
@@ -117,6 +119,11 @@ public class HexMenuView extends View {
     }
 
     /** Le texte d'une page sans case. */
+    public void setBlankPage(int p) {
+        blank = p;
+        invalidate();
+    }
+
     public void setEmptyText(String value) {
         empty = value;
         invalidate();
@@ -257,6 +264,7 @@ public class HexMenuView extends View {
         List<Entry> entries = pages.get(p);
         float dy = p < scroll.length ? -scroll[p] : 0;
         if (entries.isEmpty()) {
+            if (p == blank) return;
             canvas.drawText(empty, dx + getWidth() / 2f, gridTop() + Pixels.dp(getContext(), 60), small);
             return;
         }

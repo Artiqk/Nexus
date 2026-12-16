@@ -4,14 +4,36 @@ import android.app.Activity;
 import android.content.Intent;
 
 import com.nexus.mobile.data.Agent;
+import com.nexus.mobile.data.Command;
 
 /**
  * Commandes qui ont leur propre écran au lieu d'un résultat en une fois : le scan du
  * réseau (network_devices) et le PROFILER (profile, avec ses jauges en direct).
+ * La commande tourne sur la page où on l'a touchée (avec son chargeur) ; son écran ne
+ * s'ouvre qu'une fois le résultat arrivé, déjà rempli (voir ready()).
  */
 final class Screens {
 
+    /** Le résultat confié à l'écran qui s'ouvre, repris une seule fois par ready(). */
+    private static Command handed;
+
     private Screens() {
+    }
+
+    /** Ouvre l'écran avec un résultat déjà reçu : il s'affiche tout de suite, sans chargeur. */
+    static boolean open(Activity activity, Agent agent, Command result) {
+        handed = result;
+        boolean opened = open(activity, agent, result.cmdId);
+        if (!opened) handed = null;
+        return opened;
+    }
+
+    /** Le résultat confié pour cette commande et ce PC, ou null (l'écran lance alors la commande). */
+    static Command ready(String cmdId, String agentId) {
+        Command result = handed;
+        handed = null;
+        if (result == null || !cmdId.equals(result.cmdId) || !agentId.equals(result.agentId)) return null;
+        return result;
     }
 
     /** Vrai si la commande ouvre son propre écran. */

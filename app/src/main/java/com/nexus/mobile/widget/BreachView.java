@@ -19,10 +19,11 @@ public class BreachView extends View {
 
     private static final int CRAIE = 0xFFF1F3F4;
     private static final int BRUME = 0xFFA3ACB2;
-    private static final int CLAIR = 0xFFC8CDD0;
-    private static final int TRAIT = 0xFF545C62;
+    private static final int TRAIT = Hex.TRAIT;
     private static final int NOIR = 0xFF000000;
     private static final int ALERTE_TEXTE = 0xFFFF7A70;
+    /** Accès accordé : l'hexagone se remplit de cyan, avec une coche noire. */
+    public static final int CYAN = 0xFF00E5FF;
     private static final long STEP_MS = 80;
 
     private final float r;
@@ -32,6 +33,9 @@ public class BreachView extends View {
     private final TextPaint small = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint word = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final Path diamond = new Path();
+    private final Path check = new Path();
+    private final Paint checkLine = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private boolean granted;
     private final String[] lines = new String[3];
     private String status = "";
     private boolean statusAlert;
@@ -53,13 +57,18 @@ public class BreachView extends View {
         super(context);
         r = Hex.tile(context);
         outline.setStyle(Paint.Style.STROKE);
-        outline.setStrokeWidth(Pixels.dp(context, 4));
+        outline.setStrokeWidth(Hex.mainLine(context));
         outline.setStrokeJoin(Paint.Join.MITER);
         outline.setColor(TRAIT);
         fill.setColor(CRAIE);
         diamondLine.setStyle(Paint.Style.STROKE);
         diamondLine.setStrokeWidth(Pixels.dp(context, 2));
         diamondLine.setColor(CRAIE);
+        checkLine.setStyle(Paint.Style.STROKE);
+        checkLine.setStrokeWidth(Pixels.dp(context, 14));
+        checkLine.setStrokeCap(Paint.Cap.SQUARE);
+        checkLine.setStrokeJoin(Paint.Join.MITER);
+        checkLine.setColor(NOIR);
         small.setTypeface(mono);
         small.setTextSize(Pixels.dp(context, 12));
         word.setTypeface(pixel);
@@ -102,6 +111,12 @@ public class BreachView extends View {
     /** De 0 à 1 : la part de l'hexagone remplie. */
     public void setProgress(float value) {
         progress = Math.max(0, Math.min(1, value));
+        invalidate();
+    }
+
+    /** Accès accordé : hexagone cyan et coche noire à la place de la croix. */
+    public void setGranted(boolean value) {
+        granted = value;
         invalidate();
     }
 
@@ -160,12 +175,13 @@ public class BreachView extends View {
         float cy = hexY();
         float w = r * (float) Math.sqrt(3) / 2;
 
-        // Les lignes discrètes, alignées à mi-chemin entre le bord et l'hexagone
+        // Les lignes discrètes : à mi-chemin entre le bord et l'hexagone, et centrées en hauteur
+        // entre la barre du haut et le sommet de l'hexagone. Hôte et IP en blanc.
         float textX = (cx - w) / 2;
-        float y = cy - r - Pixels.dp(getContext(), 22) - 3 * lineHeight() + small.getTextSize();
+        float y = (cy - r - 3 * lineHeight()) / 2 + small.getTextSize();
         for (int i = 0; i < 3; i++) {
             if (lines[i] != null && !lines[i].isEmpty()) {
-                small.setColor(i < 2 ? CLAIR : BRUME);
+                small.setColor(i < 2 ? CRAIE : BRUME);
                 canvas.drawText(lines[i], textX, y, small);
             }
             y += lineHeight();
@@ -175,17 +191,33 @@ public class BreachView extends View {
         int filled = (int) Math.floor(progress * 6 + 0.0001f);
         if (loading) canvas.drawPath(Hex.slice(cx, cy, r, step), fill);
         for (int k = 0; k < filled; k++) canvas.drawPath(Hex.slice(cx, cy, r, k), fill);
-        canvas.drawPath(Hex.outline(cx, cy, r), outline);
-        boolean full = filled >= 6;
-        int crossColor = outline.getColor();
-        outline.setColor(full ? NOIR : TRAIT);
-        float c = r * 0.42f;
-        for (int angle : new int[]{-30, 30}) {
-            float dx = c * (float) Math.cos(Math.toRadians(angle));
-            float dy = c * (float) Math.sin(Math.toRadians(angle));
-            canvas.drawLine(cx - dx, cy - dy, cx + dx, cy + dy, outline);
+        if (granted) {
+            fill.setColor(CYAN);
+            canvas.drawPath(Hex.outline(cx, cy, r), fill);
+            fill.setColor(CRAIE);
+            outline.setColor(CYAN);
         }
-        outline.setColor(crossColor);
+        canvas.drawPath(Hex.outline(cx, cy, r), outline);
+        outline.setColor(TRAIT);
+        boolean full = filled >= 6 || granted;
+        if (granted) {
+            // La coche, à la place de la croix
+            float u = r * 0.36f;
+            check.reset();
+            check.moveTo(cx - u, cy + u * 0.05f);
+            check.lineTo(cx - u * 0.3f, cy + u * 0.72f);
+            check.lineTo(cx + u, cy - u * 0.6f);
+            canvas.drawPath(check, checkLine);
+        } else {
+            outline.setColor(full ? NOIR : TRAIT);
+            float c = r * 0.42f;
+            for (int angle : new int[]{-30, 30}) {
+                float dx = c * (float) Math.cos(Math.toRadians(angle));
+                float dy = c * (float) Math.sin(Math.toRadians(angle));
+                canvas.drawLine(cx - dx, cy - dy, cx + dx, cy + dy, outline);
+            }
+            outline.setColor(TRAIT);
+        }
 
         // Le bouton : les deux triangles du fond sous le sommet du bas, d'un seul tenant
         float by = cy + r;
@@ -213,7 +245,7 @@ public class BreachView extends View {
         canvas.drawText("HACK", cx, textY, word);
 
         // La ligne d'état, centrée sous le bouton
-        small.setColor(statusAlert ? ALERTE_TEXTE : BRUME);
+        small.setColor(granted ? CYAN : statusAlert ? ALERTE_TEXTE : BRUME);
         float sw = small.measureText(status);
         canvas.drawText(status, cx - sw / 2, by + r + Pixels.dp(getContext(), 26), small);
     }
