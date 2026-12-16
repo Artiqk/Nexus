@@ -204,6 +204,6 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 
 `live_stats` répond des mesures instantanées, interrogées environ toutes les secondes par l'application : `{ "cpu_percent": 12.5, "ram_used_mb": 9120, "ram_total_mb": 32768, "net_rx_kbps": 140.2, "net_tx_kbps": 12.0, "cpu_temp_c": 48 }`. `cpu_temp_c` vaut `null` si Windows ne la donne pas.
 
-`network_devices` liste les appareils du réseau local du PC : `{ "subnet": "192.168.1.0/24", "devices": [{ "ip": "192.168.1.1", "mac": "AA:BB:CC:DD:EE:FF", "name": "router.lan", "vendor": null }] }`. L'agent ne regarde que son propre sous-réseau privé (/24 au plus) et rien d'autre.
+`network_devices` liste les appareils du réseau local du PC : `{ "subnet": "192.168.1.0/24", "devices": [{ "ip": "192.168.1.1", "mac": "AA:BB:CC:DD:EE:FF", "name": "router.lan", "vendor": null, "self": false }], "partial": false }`. L'agent ne regarde que son propre sous-réseau privé (/24 au plus) et rien d'autre. Le balayage dure au plus 18 s environ ; `partial` vaut `true` si le temps a manqué et que des appareils peuvent manquer.
 
 `message_box` doit répondre dès que la fenêtre est affichée, sans attendre que quelqu'un la ferme.

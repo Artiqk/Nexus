@@ -89,13 +89,14 @@ function createFakeCommands(agent) {
         simulated: true,
         subnet: '192.168.1.0/24',
         devices: [
-          { ip: '192.168.1.1', mac: '3C:A6:2F:10:22:01', name: 'router.lan', vendor: 'AVM' },
-          { ip: agent.ip, mac: '00:D8:61:4A:7B:12', name: agent.hostname.toLowerCase(), vendor: 'Micro-Star' },
-          { ip: '192.168.1.52', mac: 'F0:99:B6:31:0C:9E', name: 'iphone-de-marie', vendor: 'Apple' },
-          { ip: '192.168.1.60', mac: 'B8:27:EB:55:12:AA', name: 'raspberrypi', vendor: 'Raspberry Pi' },
-          { ip: '192.168.1.77', mac: '18:B4:30:2E:91:03', name: null, vendor: 'Nest Labs' },
-          { ip: '192.168.1.88', mac: 'A4:77:33:0F:EE:21', name: 'chromecast', vendor: 'Google' },
+          { ip: '192.168.1.1', mac: '3C:A6:2F:10:22:01', name: 'router.lan', vendor: 'AVM', self: false },
+          { ip: agent.ip, mac: '00:D8:61:4A:7B:12', name: agent.hostname.toLowerCase(), vendor: 'Micro-Star', self: true },
+          { ip: '192.168.1.52', mac: 'F0:99:B6:31:0C:9E', name: 'iphone-de-marie', vendor: 'Apple', self: false },
+          { ip: '192.168.1.60', mac: 'B8:27:EB:55:12:AA', name: 'raspberrypi', vendor: 'Raspberry Pi', self: false },
+          { ip: '192.168.1.77', mac: '18:B4:30:2E:91:03', name: null, vendor: 'Nest Labs', self: false },
+          { ip: '192.168.1.88', mac: 'A4:77:33:0F:EE:21', name: 'chromecast', vendor: 'Google', self: false },
         ],
+        partial: false,
       }
     },
     async session_info() {
