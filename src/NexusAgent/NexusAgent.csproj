@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Programme console : sa fenêtre affiche le journal en direct, et la fermer arrête l'agent. -->
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- Permet de compiler depuis Linux ou macOS ; l'exécution reste réservée à Windows. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AssemblyName>NexusAgent</AssemblyName>
+    <RootNamespace>Nexus.Agent</RootNamespace>
+    <Version>0.2.0</Version>
+    <Product>Nexus Agent</Product>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- DPAPI : chiffre le jeton avec la session Windows de l'utilisateur. -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.*" />
+    <!-- Capture d'écran et encodage JPEG. -->
+    <PackageReference Include="System.Drawing.Common" Version="10.0.*" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,21 @@
+namespace Nexus.Agent;
+
+/// <summary>
+/// Emplacements des fichiers de l'agent. Tout est dans le profil de l'utilisateur
+/// (%LOCALAPPDATA%\Nexus) : l'agent tourne dans sa session, sans droits administrateur.
+/// </summary>
+internal static class AgentPaths
+{
+    public static string Folder { get; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Nexus");
+
+    /// <summary>Adresse du serveur et identité de l'appareil, en clair.</summary>
+    public static string Config => Path.Combine(Folder, "config.json");
+
+    /// <summary>Le jeton, chiffré avec DPAPI.</summary>
+    public static string Token => Path.Combine(Folder, "token.bin");
+
+    public static string Log => Path.Combine(Folder, "agent.log");
+
+    public static void EnsureFolder() => Directory.CreateDirectory(Folder);
+}

@@ -1,0 +1,282 @@
+using System.Net;
+using System.Net.WebSockets;
+using System.Reflection;
+using System.Text;
+using System.Text.Json;
+using Nexus.Agent.Commands;
+
+namespace Nexus.Agent;
+
+/// <summary>
+/// Garde le WebSocket ouvert vers le serveur (PROTOCOLE.md, section 3) :
+/// se présente avec « hello », exécute les commandes reçues, et se reconnecte après une coupure.
+/// </summary>
+internal sealed class AgentConnection(AgentConfig config, string token, CommandRegistry commands)
+{
+    private const int ProtocolVersion = 1;
+    private const int MaxMessageBytes = 8 * 1024 * 1024; // Au-delà, le serveur coupe la connexion.
+
+    // Codes de fermeture envoyés par le serveur.
+    private const int CloseReplaced = 4000;
+    private const int CloseRevoked = 4001;
+    private const int CloseNoHello = 4002;
+    private const int CloseBadVersion = 4003;
+
+    private static readonly TimeSpan FirstRetry = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan MaxRetry = TimeSpan.FromSeconds(30);
+
+    private static readonly string AgentVersion =
+        Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0";
+
+    // Plusieurs commandes peuvent finir en même temps : un seul envoi à la fois sur le socket.
+    private readonly SemaphoreSlim _sendLock = new(1, 1);
+
+    /// <summary>Tourne jusqu'à un arrêt demandé par le serveur, ou jusqu'à <paramref name="stop"/>.</summary>
+    public async Task RunAsync(CancellationToken stop)
+    {
+        var retry = FirstRetry;
+        while (!stop.IsCancellationRequested)
+        {
+            var outcome = await ConnectOnceAsync(stop);
+            switch (outcome)
+            {
+                case Outcome.Stop:
+                    return;
+                case Outcome.Connected:
+                    retry = FirstRetry; // La connexion a tenu : on repart de 1 s.
+                    break;
+            }
+
+            Log.Info($"Disconnected, retrying in {retry.TotalSeconds:0} s.");
+            try
+            {
+                await Task.Delay(retry, stop);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            // Attente doublée à chaque échec, jusqu'à 30 s, pour ne pas harceler un serveur en panne.
+            retry = TimeSpan.FromTicks(Math.Min(retry.Ticks * 2, MaxRetry.Ticks));
+        }
+    }
+
+    private enum Outcome { Failed, Connected, Stop }
+
+    private async Task<Outcome> ConnectOnceAsync(CancellationToken stop)
+    {
+        using var socket = new ClientWebSocket();
+        // Le jeton voyage dans l'en-tête, jamais dans l'URL : les URL finissent dans les logs.
+        socket.Options.SetRequestHeader("Authorization", $"Bearer {token}");
+        socket.Options.CollectHttpResponseDetails = true; // Pour distinguer un refus 401.
+        // Ping toutes les 20 s, sans réponse en 20 s la connexion est considérée morte
+        // (Wi-Fi coupé, sortie de veille) et l'agent se reconnecte.
+        socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(20);
+        socket.Options.KeepAliveTimeout = TimeSpan.FromSeconds(20);
+
+        try
+        {
+            await socket.ConnectAsync(config.WebSocketUri(), stop);
+        }
+        catch (WebSocketException error)
+        {
+            if (socket.HttpStatusCode == HttpStatusCode.Unauthorized)
+            {
+                Log.Error("Token rejected: this device was revoked or no longer exists on the server. Pair it again.");
+                return Outcome.Stop;
+            }
+            Log.Error($"Cannot connect to {config.Server}: {error.Message}");
+            return Outcome.Failed;
+        }
+        catch (OperationCanceledException)
+        {
+            return Outcome.Stop;
+        }
+
+        Log.Info($"Connected to {config.Server} as {config.DeviceId}.");
+        try
+        {
+            await SendAsync(socket, new
+            {
+                type = "hello",
+                protocol_version = ProtocolVersion,
+                agent_version = AgentVersion,
+                hostname = Environment.MachineName,
+                os = SystemDescription.WindowsVersion(),
+                commands = commands.Ids,
+                apps = config.Apps.Select(app => new { id = app.Id, name = app.Name }),
+            });
+            await ReceiveLoopAsync(socket, stop);
+        }
+        catch (OperationCanceledException)
+        {
+            return Outcome.Stop;
+        }
+        catch (WebSocketException error)
+        {
+            Log.Error($"Connection lost: {error.Message}");
+            return Outcome.Connected;
+        }
+
+        return HandleClose(socket.CloseStatus, socket.CloseStatusDescription);
+    }
+
+    private static Outcome HandleClose(WebSocketCloseStatus? status, string? reason)
+    {
+        switch ((int?)status)
+        {
+            case CloseReplaced:
+                Log.Error("Another connection of this same agent took over. Stopping.");
+                return Outcome.Stop;
+            case CloseRevoked:
+                Log.Error("This device was revoked on the server. Deleting the token and stopping.");
+                TokenStore.Delete();
+                return Outcome.Stop;
+            case CloseNoHello:
+                Log.Error("The server did not receive hello in time. Stopping: the agent needs fixing.");
+                return Outcome.Stop;
+            case CloseBadVersion:
+                Log.Error("The server does not support this protocol version. Stopping: update the agent.");
+                return Outcome.Stop;
+            default:
+                Log.Info($"Connection closed by the server ({(int?)status} {reason}).");
+                return Outcome.Connected;
+        }
+    }
+
+    private async Task ReceiveLoopAsync(ClientWebSocket socket, CancellationToken stop)
+    {
+        var buffer = new byte[16 * 1024];
+        using var message = new MemoryStream();
+        while (socket.State == WebSocketState.Open)
+        {
+            var part = await socket.ReceiveAsync(buffer, stop);
+            if (part.MessageType == WebSocketMessageType.Close)
+            {
+                // Répondre à la fermeture pour la terminer proprement.
+                if (socket.State == WebSocketState.CloseReceived)
+                    await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, null, CancellationToken.None);
+                return;
+            }
+
+            message.Write(buffer, 0, part.Count);
+            if (message.Length > MaxMessageBytes)
+            {
+                await socket.CloseAsync(WebSocketCloseStatus.MessageTooBig, "message too big", CancellationToken.None);
+                return;
+            }
+            if (!part.EndOfMessage) continue;
+
+            var bytes = message.ToArray();
+            message.SetLength(0);
+            if (part.MessageType == WebSocketMessageType.Text) Dispatch(socket, bytes, stop);
+        }
+    }
+
+    /// <summary>Lance la commande sans attendre sa fin : d'autres peuvent arriver pendant ce temps.</summary>
+    private void Dispatch(ClientWebSocket socket, byte[] bytes, CancellationToken stop)
+    {
+        string? requestId, cmdId;
+        JsonElement? parameters;
+        try
+        {
+            using var document = JsonDocument.Parse(bytes);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || Text(root, "type") != "command") return; // Rien d'autre n'est attendu.
+            requestId = Text(root, "request_id");
+            cmdId = Text(root, "cmd_id");
+            parameters = root.TryGetProperty("parameters", out var value) ? value.Clone() : null;
+        }
+        catch (JsonException)
+        {
+            Log.Error("Ignored a message that is not valid JSON.");
+            return;
+        }
+        if (requestId is null || cmdId is null) return;
+
+        _ = Task.Run(() => ExecuteAsync(socket, requestId, cmdId, parameters, stop), stop);
+    }
+
+    private async Task ExecuteAsync(ClientWebSocket socket, string requestId, string cmdId, JsonElement? parameters, CancellationToken stop)
+    {
+        // L'agent garde sa propre liste : même un serveur compromis ne peut pas la contourner.
+        var command = commands.Find(cmdId);
+        if (command is null)
+        {
+            Log.Info($"Refused {cmdId}: not accepted by this agent.");
+            await TrySendAsync(socket, Failed(requestId, "NOT_ALLOWED", "Command refused by the agent."));
+            return;
+        }
+
+        Log.Info($"Received {cmdId} ({requestId}).");
+        await TrySendAsync(socket, new { type = "running", request_id = requestId });
+        try
+        {
+            var outcome = await command.RunAsync(parameters, stop);
+            var result = outcome is AfterReply deferred ? deferred.Result : outcome;
+            await TrySendAsync(socket, new { type = "result", request_id = requestId, status = "done", result });
+            Log.Info($"Done {cmdId}.");
+            if (outcome is AfterReply after)
+            {
+                await Task.Delay(500, CancellationToken.None); // Le temps que la réponse quitte le PC.
+                try
+                {
+                    after.Then();
+                }
+                catch (Exception error)
+                {
+                    // « done » est déjà parti : on ne peut plus que le noter dans le journal.
+                    Log.Error($"{cmdId} answered done but then failed: {error.Message}");
+                }
+            }
+        }
+        catch (CommandError error)
+        {
+            await TrySendAsync(socket, Failed(requestId, error.Code, error.Message));
+            Log.Info($"Failed {cmdId}: {error.Code} {error.Message}");
+        }
+        catch (OperationCanceledException)
+        {
+            // L'agent s'arrête : le serveur marquera la commande AGENT_DISCONNECTED.
+        }
+        catch (Exception error)
+        {
+            // Une erreur imprévue ne doit jamais faire tomber l'agent.
+            await TrySendAsync(socket, Failed(requestId, "AGENT_ERROR", "Unexpected error in the agent."));
+            Log.Error($"Unexpected error in {cmdId}: {error}");
+        }
+    }
+
+    private static object Failed(string requestId, string code, string message) =>
+        new { type = "result", request_id = requestId, status = "failed", error = new { code, message } };
+
+    private static string? Text(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    /// <summary>Si la connexion est tombée entre-temps, le résultat est perdu : le serveur le sait déjà.</summary>
+    private async Task TrySendAsync(ClientWebSocket socket, object message)
+    {
+        try
+        {
+            await SendAsync(socket, message);
+        }
+        catch (Exception error) when (error is WebSocketException or ObjectDisposedException or InvalidOperationException)
+        {
+            Log.Error($"Could not send a message: {error.Message}");
+        }
+    }
+
+    private async Task SendAsync(ClientWebSocket socket, object message)
+    {
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(message);
+        await _sendLock.WaitAsync();
+        try
+        {
+            await socket.SendAsync(bytes, WebSocketMessageType.Text, endOfMessage: true, CancellationToken.None);
+        }
+        finally
+        {
+            _sendLock.Release();
+        }
+    }
+}
