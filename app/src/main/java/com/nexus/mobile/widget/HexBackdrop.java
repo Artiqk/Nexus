@@ -125,17 +125,16 @@ public class HexBackdrop extends Drawable {
             float shift = (row & 1) != 0 ? w / 2 : 0;
             for (int col = firstCol; col < firstCol + cols; col++) {
                 float cx = ox + col * w + shift;
-                boolean isMain = hasMain && row == 0 && col == 0;
-                if (isMain) {
-                    canvas.drawPath(Hex.outline(cx, cy, r), main);
-                    continue;
-                }
+                if (hasMain && row == 0 && col == 0) continue;
                 canvas.drawPath(Hex.outline(cx, cy, r), line);
                 for (int k = 0; k < 3; k++) {
                     canvas.drawLine(Hex.x(cx, r, k), Hex.y(cy, r, k), Hex.x(cx, r, k + 3), Hex.y(cy, r, k + 3), line);
                 }
             }
         }
+        // La case principale en dernier : les bords fins de ses voisines passeraient sinon
+        // au milieu de son trait épais, qui paraîtrait creux par endroits
+        if (hasMain) canvas.drawPath(Hex.outline(ox, oy, r), main);
     }
 
     @Override

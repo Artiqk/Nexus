@@ -45,6 +45,8 @@ import java.util.Map;
  */
 final class CommandSheet {
 
+    /** Durée de la montée du volet. */
+    private static final long SLIDE_MS = 160;
     /** Intervalle d'interrogation conseillé par le protocole : 300 à 500 ms. */
     private static final long POLL = 400;
     /** Marge au-delà du délai de la commande avant d'abandonner le suivi. */
@@ -94,7 +96,7 @@ final class CommandSheet {
                 View panel = overlay.getChildAt(0);
                 panel.setTranslationY(Ui.dp(activity, 60));
                 panel.setAlpha(0f);
-                panel.animate().translationY(0).alpha(1f).setDuration(160).start();
+                panel.animate().translationY(0).alpha(1f).setDuration(SLIDE_MS).start();
             }
         }
         headTitle.glitch();
@@ -455,14 +457,19 @@ final class CommandSheet {
         Catalogue.Command def = catalogue == null ? null : catalogue.commands.get(command.cmdId);
         String icon = def == null ? "info_circled" : def.icon;
         String label = def == null ? command.cmdId : def.label;
+        boolean sliding = !Pixels.calm(activity) && (overlay == null || overlay.getVisibility() != View.VISIBLE);
         open(icon, label);
         final Run run = new Run(Session.agent(command.agentId), def, command.parameters, false,
                 "> " + command.cmdId + describe(command.parameters) + "  @" + Session.agentName(command.agentId));
         run.requestId = command.requestId;
         run.deadline = SystemClock.elapsedRealtime() + (def == null ? 10_000 : def.timeout) + GRACE;
-        // Déjà finie : le résultat est là, on l'affiche tout de suite sans le redemander
+        // Déjà finie : le résultat est là, sans le redemander. Il se construit une fois le volet
+        // monté : une longue liste (port scan) prendrait sinon le temps de l'animation.
         if (command.isFinished()) {
-            follow(run, command);
+            if (sliding) handler.postDelayed(() -> {
+                if (!run.stale()) follow(run, command);
+            }, SLIDE_MS + 20);
+            else follow(run, command);
             return;
         }
         run.status.setText("  loading " + shortId(command.requestId) + "…");

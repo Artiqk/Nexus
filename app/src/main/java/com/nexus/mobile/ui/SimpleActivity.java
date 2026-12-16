@@ -152,6 +152,8 @@ public class SimpleActivity extends NexusActivity {
     private boolean pressed;
     private float pressX;
     private float pressY;
+    /** BLINK : le doigt a bougé pendant l'appui (Android n'y voit plus un simple toucher). */
+    private boolean pressMoved;
     /** Le menu en hexagones, par-dessus l'écran ; null tant qu'il n'a pas servi. */
     private FrameLayout menu;
     private HexMenuView menuGrid;
@@ -367,8 +369,20 @@ public class SimpleActivity extends NexusActivity {
         });
         gestures.setIsLongpressEnabled(false);
         stage.setOnTouchListener((v, event) -> {
+            // BLINK : un appui qui a un peu bougé n'est plus un « toucher » pour Android ;
+            // relâché sur l'icône sans avoir glissé de côté, il envoie quand même
+            boolean heldUp = pressed && event.getActionMasked() == MotionEvent.ACTION_UP;
+            boolean moved = pressMoved;
+            int before = index;
             pressInvert(event);
-            return gestures.onTouchEvent(event);
+            boolean handled = gestures.onTouchEvent(event);
+            if (heldUp && moved && index == before && state != State.RUNNING
+                    && Math.abs(event.getX() - pressX) < Ui.dp(this, 48)
+                    && event.getY() >= center.getTop() && event.getY() <= label.getBottom()) {
+                hideKeyboard();
+                tap();
+            }
+            return handled;
         });
         stage.setClickable(true);
         stage.setContentDescription("Tap the icon to run, swipe to change command");
@@ -845,14 +859,15 @@ public class SimpleActivity extends NexusActivity {
 
     /**
      * Réglage BLINK : tout l'écran s'inverse tant que le doigt est posé sur l'icône (ou son nom),
-     * et revient à la normale quand il se lève ; le toucher envoie ensuite la commande. Un
-     * glissement (changer de commande) annule l'inversion tout de suite.
+     * même s'il bouge, et revient à la normale quand il se lève ; la commande part ensuite si
+     * le doigt est relâché sur l'icône. Un glissement de côté change de commande sans envoyer.
      */
     private void pressInvert(MotionEvent event) {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 pressX = event.getX();
                 pressY = event.getY();
+                pressMoved = false;
                 if (Prefs.blink(this) && !Pixels.calm(this) && state != State.RUNNING && !cards.isEmpty()
                         && agent != null && agent.isOnline()
                         && event.getY() >= center.getTop() && event.getY() <= label.getBottom()) {
@@ -862,8 +877,7 @@ public class SimpleActivity extends NexusActivity {
                 break;
             case MotionEvent.ACTION_MOVE:
                 if (pressed && Math.hypot(event.getX() - pressX, event.getY() - pressY) > ViewConfiguration.get(this).getScaledTouchSlop()) {
-                    pressed = false;
-                    paint(false);
+                    pressMoved = true;
                 }
                 break;
             case MotionEvent.ACTION_UP:
