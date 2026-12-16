@@ -38,10 +38,12 @@ function tile(agent, definition) {
 }
 
 function group(agent, category) {
-  const items = state.catalogue.commands.filter((item) => item.category === category.id)
-  return h('section', { class: `group w${items.length}` },
+  const items = state.catalogue.commands.filter((item) => item.category === category.id && !item.hidden)
+  if (items.length === 0) return null
+  const columns = Math.min(items.length, 4) // au-delà de 4, les tuiles passent à la ligne
+  return h('section', { class: `group w${columns}` },
     h('h2', {}, category.label),
-    h('div', {}, items.map((item) => tile(agent, item))))
+    h('div', { style: { '--columns': String(columns) } }, items.map((item) => tile(agent, item))))
 }
 
 function status(agent) {

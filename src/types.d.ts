@@ -86,6 +86,8 @@ export interface CommandDefinition {
   volatile: boolean
   /** Affichée, mais pas encore utilisable. */
   planned: boolean
+  /** Utilisable, mais jamais montrée comme une commande dans les menus. */
+  hidden: boolean
 }
 
 export interface Category {

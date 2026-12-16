@@ -21,8 +21,9 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .group { min-width: 0; }
 .group.w2 { grid-column: span 2; }
 .group.w3 { grid-column: span 3; }
+.group.w4 { grid-column: span 4; }
 .group h2 { font-size: 20px; padding-left: 8px; white-space: nowrap; }
-.group > div { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.group > div { display: grid; grid-template-columns: repeat(var(--columns, 1), 1fr); }
 .tile { display: grid; justify-items: center; align-content: start; gap: 6px; padding: 10px 4px 8px; text-align: center; font-size: 14px; line-height: 1.1; min-height: 84px; clip-path: var(--coin); }
 .tile:hover:not(:disabled), .tile.on { background: var(--noir); color: var(--craie); }
 .inspector .content .tile:hover:not(:disabled) .icon, .inspector .content .tile.on .icon { filter: none; }

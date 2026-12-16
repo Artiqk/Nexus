@@ -31,7 +31,7 @@ test('serveur, agent et application simulés dialoguent de bout en bout', async 
   const [, adminUrl, apiUrl] = await until(() => server.output.match(/Dashboard\s+(\S+)\s+API\s+(\S+)\/api\/v1/), server.output)
   env.NEXUS_URL = apiUrl
   assert.equal((await fetch(`${apiUrl}/health`)).status, 200)
-  assert.match(await (await fetch(adminUrl)).text(), /<title>Nexus<\/title>/)
+  assert.match(await (await fetch(adminUrl)).text(), /<title>\\\\NEXUS<\/title>/)
 
   const code = async (type) => (await (await fetch(`${adminUrl}/api/pairing-codes`, {
     method: 'POST', headers: { 'content-type': 'application/json', 'x-nexus-admin': '1' }, body: JSON.stringify({ type, name: 'Essai' }),

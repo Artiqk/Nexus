@@ -33,7 +33,7 @@ Jamais le jeton dans l'URL : les URL finissent dans les logs.
 | Route | Effet |
 |---|---|
 | `GET /api/v1/me` | L'appareil connecté (aussi ouverte aux agents) |
-| `GET /api/v1/catalogue` | Catégories et commandes : libellés, icônes, paramètres, `confirm`, `planned` |
+| `GET /api/v1/catalogue` | Catégories et commandes : libellés, icônes, paramètres, `confirm`, `planned`, `hidden` |
 | `GET /api/v1/agents` | Les agents, leur état, les commandes et applications de chacun |
 | `GET /api/v1/agents/:id` | Un agent |
 | `POST /api/v1/commands` | Envoie une commande, répond `202` tout de suite |
@@ -202,7 +202,7 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 
 `port_scan` liste les ports ouverts du PC lui-même, sans sonder d'autre machine : `{ "open": [{ "port": 445, "protocol": "tcp", "process": "System" }] }`.
 
-`live_stats` répond des mesures instantanées, interrogées environ toutes les secondes par l'application : `{ "cpu_percent": 12.5, "ram_used_mb": 9120, "ram_total_mb": 32768, "net_rx_kbps": 140.2, "net_tx_kbps": 12.0, "cpu_temp_c": 48 }`. `cpu_temp_c` vaut `null` si Windows ne la donne pas.
+`live_stats` est cachée (`hidden`) : elle n'apparaît pas dans les menus, mais alimente les jauges en direct de l'écran Profiler. Elle répond des mesures instantanées, interrogées environ toutes les secondes par l'application : `{ "cpu_percent": 12.5, "ram_used_mb": 9120, "ram_total_mb": 32768, "net_rx_kbps": 140.2, "net_tx_kbps": 12.0, "cpu_temp_c": 48 }`. `cpu_temp_c` vaut `null` si Windows ne la donne pas.
 
 `network_devices` liste les appareils du réseau local du PC : `{ "subnet": "192.168.1.0/24", "devices": [{ "ip": "192.168.1.1", "mac": "AA:BB:CC:DD:EE:FF", "name": "router.lan", "vendor": null, "self": false }], "partial": false }`. L'agent ne regarde que son propre sous-réseau privé (/24 au plus) et rien d'autre. Le balayage dure au plus 18 s environ ; `partial` vaut `true` si le temps a manqué et que des appareils peuvent manquer.
 

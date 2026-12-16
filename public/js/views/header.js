@@ -18,7 +18,7 @@ function headline() {
 export function renderHeader() {
   const lost = state.ready && !state.connected
   patch(root, [
-    h('p', { class: 'brand' }, 'Nexus'),
+    h('p', { class: 'brand' }, '\\\\NEXUS'),
     h('p', { class: lost ? 'summary alert' : 'summary' }, headline()),
     h('button', { class: 'add', onclick: openPairing, disabled: !state.connected }, icon('plus_circled'), 'Add a device'),
   ])
