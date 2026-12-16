@@ -1,0 +1,34 @@
+{
+  "name": "nexus-server",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Serveur central de Nexus : API REST, WebSocket des agents et tableau de bord d'administration.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.js",
+    "dev": "node --disable-warning=ExperimentalWarning --watch-path=src src/server.js",
+    "demo": "node --disable-warning=ExperimentalWarning simulator/demo.js",
+    "agent": "node simulator/agent.js",
+    "app": "node simulator/app.js",
+    "test": "node --disable-warning=ExperimentalWarning --test \"tests/**/*.test.js\"",
+    "lint": "eslint .",
+    "typecheck": "tsc -p .",
+    "check": "npm run lint && npm run typecheck && npm test"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.20.8",
+    "@types/ws": "^8.18.2",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "typescript": "^7.0.2"
+  }
+}

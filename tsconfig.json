@@ -1,0 +1,17 @@
+{
+  // Pas de TypeScript dans le projet : ce fichier sert seulement à vérifier que le code
+  // JavaScript respecte les types décrits en commentaire et dans src/types.d.ts.
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": true,
+    "target": "es2023",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "types": ["node"]
+  },
+  "include": ["src"]
+}

@@ -1,0 +1,22 @@
+/* Fenêtre d'ajout d'un appareil */
+
+dialog { margin: auto; width: min(460px, calc(100vw - 24px)); border: 0; padding: 24px 28px 28px; background: var(--noir); color: var(--craie); clip-path: var(--coin); }
+dialog::backdrop { background: rgb(20 23 25 / .8); }
+dialog header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+dialog h2 { font-size: 30px; }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+.choice { display: grid; justify-items: center; text-align: center; gap: 8px; padding: 16px 8px; background: var(--acier); clip-path: var(--coin); cursor: pointer; font-size: 14px; }
+.choice input { position: absolute; opacity: 0; }
+.choice strong { display: block; font: 400 24px/1 var(--pixel); }
+.choice:has(:checked) { background: var(--craie); color: var(--noir); }
+.choice:has(:checked) .icon { filter: invert(1) hue-rotate(180deg); }
+.choice:has(:focus-visible) { outline: 2px solid currentColor; outline-offset: -6px; }
+.code { font: 400 80px/1 var(--pixel); text-align: center; padding: 12px 0 20px; user-select: all; }
+.hint { color: var(--brume); margin-top: 16px; font-size: 14px; }
+.hint code { display: block; color: var(--craie); background: var(--acier); padding: 10px 12px; margin-top: 6px; font-size: 16px; user-select: all; }
+.joined { display: flex; gap: 16px; align-items: center; }
+
+
+@media (max-width: 640px) {
+  .code { font-size: 64px; }
+}

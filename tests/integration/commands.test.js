@@ -1,0 +1,67 @@
+const assert = require('node:assert/strict')
+const test = require('node:test')
+const { scene, until, pause } = require('../helpers/scene')
+
+test('commande : waiting → running → done', async (t) => {
+  const { command, read, agent, status } = await scene(t)
+  const created = await command('ping', { host: '1.1.1.1' })
+  assert.equal(created.status, 202)
+  assert.equal(created.body.status, 'waiting')
+  const id = created.body.request_id
+
+  const received = await until(() => agent.inbox[0])
+  assert.deepEqual(received, { protocol_version: 1, type: 'command', request_id: id, cmd_id: 'ping', parameters: { host: '1.1.1.1' } })
+  assert.equal(await status(), 'busy')
+
+  agent.send({ type: 'running', request_id: id })
+  await until(async () => (await read(id)).status === 'running')
+  agent.send({ type: 'result', request_id: id, status: 'done', result: { reply: 'pong' } })
+  const done = await until(async () => { const c = await read(id); return c.status === 'done' && c })
+  assert.deepEqual(done.result, { reply: 'pong' })
+  assert.equal(await status(), 'online')
+})
+
+test('commandes simultanées : chaque réponse retrouve sa demande, même dans le désordre', async (t) => {
+  const { command, read, agent } = await scene(t)
+  const ids = await Promise.all([1, 2, 3].map(async () => (await command('ping')).body.request_id))
+  await until(() => agent.inbox.length === 3)
+  for (const id of [...ids].reverse()) agent.send({ type: 'result', request_id: id, status: 'done', result: { id } })
+  for (const id of ids) await until(async () => (await read(id)).result?.id === id)
+})
+
+test('commande refusée : inconnue, non acceptée par l’agent, prévue, paramètre invalide', async (t) => {
+  const { command } = await scene(t)
+  const code = async (...args) => (await command(...args)).body.error?.code
+  assert.equal(await code('format_disk'), 'UNKNOWN_COMMAND')
+  assert.equal(await code('shell', { command: 'dir' }), 'COMMAND_NOT_ALLOWED')
+  assert.equal(await code('live_feed'), 'NOT_IMPLEMENTED')
+  assert.equal(await code('ping', { host: '-n 1000' }), 'INVALID_PARAMETER')
+  assert.equal(await code('ping', { host: '1.1.1.1 & calc' }), 'INVALID_PARAMETER')
+  assert.equal(await code('ping', { autre: 'x' }), 'INVALID_PARAMETER')
+  assert.equal(await code('launch_app', { app_id: 'inconnue' }), 'INVALID_PARAMETER')
+  assert.equal((await command('launch_app', { app_id: 'firefox' })).status, 202)
+})
+
+test('délai dépassé : failed, et la réponse tardive est ignorée', async (t) => {
+  const { command, read, agent } = await scene(t)
+  const realNow = Date.now
+  t.after(() => { Date.now = realNow })
+  const id = (await command('ping')).body.request_id
+  Date.now = () => realNow() + 60_000 // on avance l'horloge au lieu d'attendre
+  const failed = await until(async () => { const c = await read(id); return c.status === 'failed' && c })
+  assert.equal(failed.error.code, 'TIMEOUT')
+  agent.send({ type: 'result', request_id: id, status: 'done', result: {} })
+  await pause()
+  assert.equal((await read(id)).status, 'failed')
+})
+
+test('capture d’écran : lisible, mais jamais écrite en base', async (t) => {
+  const { command, read, agent } = await scene(t, { volatileTtl: 1 })
+  const id = (await command('screenshot')).body.request_id
+  await until(() => agent.inbox.length)
+  agent.send({ type: 'result', request_id: id, status: 'done', result: { mime: 'image/png', data: 'AAAA' } })
+  const done = await until(async () => { const c = await read(id); return c.status === 'done' && c })
+  assert.equal(done.result.data, 'AAAA')
+  const later = await until(async () => { const c = await read(id); return c.result_expired && c })
+  assert.equal(later.result, null)
+})

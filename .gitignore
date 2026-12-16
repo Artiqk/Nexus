@@ -1,0 +1,10 @@
+node_modules/
+# Base de données locale (contient les hash des jetons et l'historique)
+data/
+# Jetons des appareils simulés
+.sim/
+# Configuration locale
+.env
+*.log
+node_modules
+data

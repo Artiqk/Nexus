@@ -1,0 +1,176 @@
+# Protocole Nexus, version 1
+
+Ce document est la référence pour écrire l'agent C# et l'application Android. Un test vérifie que les commandes et les codes d'erreur listés ici sont bien ceux du code.
+
+Tout est en JSON, encodé en UTF-8. Les dates sont des millisecondes depuis 1970.
+
+## 1. Appairage (agent et application)
+
+L'administrateur crée un code dans le tableau de bord. L'appareil l'échange une seule fois :
+
+```
+POST /api/v1/pairing
+{ "code": "K7QF-2M9X" }
+```
+
+```
+201
+{ "device_id": "AGENT-001", "type": "agent", "name": "PC Bureau", "token": "nxs_..." }
+```
+
+Le jeton n'est donné qu'à ce moment-là. À stocker chiffré : DPAPI (`ProtectedData`) sous Windows, une clé du Keystore sous Android.
+
+Toutes les requêtes suivantes portent l'en-tête :
+
+```
+Authorization: Bearer nxs_...
+```
+
+Jamais le jeton dans l'URL : les URL finissent dans les logs.
+
+## 2. API REST (application)
+
+| Route | Effet |
+|---|---|
+| `GET /api/v1/me` | L'appareil connecté (aussi ouverte aux agents) |
+| `GET /api/v1/catalogue` | Catégories et commandes : libellés, icônes, paramètres, `confirm`, `planned` |
+| `GET /api/v1/agents` | Les agents, leur état, les commandes et applications de chacun |
+| `GET /api/v1/agents/:id` | Un agent |
+| `POST /api/v1/commands` | Envoie une commande, répond `202` tout de suite |
+| `GET /api/v1/commands/:request_id` | Son état, et son résultat une fois finie |
+| `GET /api/v1/commands` | Les 50 dernières commandes de cette application |
+
+Envoyer une commande :
+
+```
+POST /api/v1/commands
+{ "agent_id": "AGENT-001", "cmd_id": "ping", "parameters": { "host": "1.1.1.1" } }
+```
+
+```
+202
+{ "request_id": "f55fe7e1-...", "status": "waiting", ... }
+```
+
+Puis interroger `GET /api/v1/commands/:request_id` (toutes les 300 à 500 ms) jusqu'à `done` ou `failed`.
+
+`cmd_id` désigne le type de commande, `request_id` un envoi précis.
+
+### États
+
+| État | Sens |
+|---|---|
+| `waiting` | Envoyée à l'agent, qui n'a pas encore réagi |
+| `running` | L'agent a commencé |
+| `done` | Réussie, `result` est rempli |
+| `failed` | Échouée, `error` contient `code` et `message` |
+
+Un agent est `offline`, `online` ou `busy`. `busy` signifie « au moins une commande en cours ». Ce n'est pas un verrou : un agent peut en exécuter plusieurs à la fois.
+
+### Erreurs
+
+```
+{ "error": { "code": "AGENT_OFFLINE", "message": "Desktop PC is offline." } }
+```
+
+Se fier à `code`, le texte peut changer.
+
+| HTTP | Codes |
+|---|---|
+| 400 | `INVALID_JSON`, `INVALID_PARAMETER`, `UNKNOWN_COMMAND`, `INVALID_NAME`, `INVALID_TYPE` |
+| 401 | `UNAUTHORIZED`, `INVALID_CODE` |
+| 403 | `FORBIDDEN` |
+| 404 | `NOT_FOUND`, `AGENT_NOT_FOUND`, `COMMAND_NOT_FOUND`, `DEVICE_NOT_FOUND` |
+| 409 | `AGENT_OFFLINE`, `COMMAND_NOT_ALLOWED` |
+| 413 | `BODY_TOO_LARGE` |
+| 429 | `TOO_MANY_ATTEMPTS` |
+| 500 | `INTERNAL_ERROR` |
+| 501 | `NOT_IMPLEMENTED` |
+
+`INVALID_NAME`, `INVALID_TYPE` et `DEVICE_NOT_FOUND` ne concernent que l'API du tableau de bord.
+
+Une commande acceptée peut ensuite passer à `failed` avec : `TIMEOUT`, `AGENT_DISCONNECTED`, `SERVER_RESTARTED`, `SEND_FAILED`, ou un code choisi par l'agent.
+
+## 3. WebSocket (agent)
+
+Connexion à `/ws/agent`, avec l'en-tête `Authorization`. En C# : `ClientWebSocket.Options.SetRequestHeader`.
+
+### L'agent se présente, dans les 5 secondes
+
+```
+{
+  "type": "hello",
+  "protocol_version": 1,
+  "agent_version": "0.1.0",
+  "hostname": "PC-BUREAU",
+  "os": "Windows 11",
+  "commands": ["ping", "lock", "launch_app"],
+  "apps": [{ "id": "firefox", "name": "Firefox" }]
+}
+```
+
+`commands` est la liste de ce que **ce PC** accepte. `apps` est la liste des applications lançables, définie dans la configuration locale de l'agent : le serveur ne transmet qu'un identifiant, jamais un chemin.
+
+### Le serveur envoie une commande
+
+```
+{ "protocol_version": 1, "type": "command", "request_id": "f55fe7e1-...", "cmd_id": "ping", "parameters": {} }
+```
+
+### L'agent répond
+
+```
+{ "type": "running", "request_id": "f55fe7e1-..." }
+{ "type": "result", "request_id": "f55fe7e1-...", "status": "done", "result": { "reply": "pong" } }
+```
+
+En cas d'échec :
+
+```
+{ "type": "result", "request_id": "f55fe7e1-...", "status": "failed", "error": { "code": "HOST_UNREACHABLE", "message": "..." } }
+```
+
+Au-delà de 8 Mo par message, la connexion est coupée. Compresser les captures d'écran en JPEG.
+
+### Codes de fermeture
+
+| Code | Raison | Que faire |
+|---|---|---|
+| 1001 | Le serveur s'arrête | Se reconnecter |
+| 4000 | Une autre connexion du même agent a pris la place | S'arrêter |
+| 4001 | Appareil révoqué | S'arrêter, effacer le jeton |
+| 4002 | Pas de `hello` à temps | Corriger l'agent |
+| 4003 | `protocol_version` non gérée | Mettre l'agent à jour |
+
+Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutile d'insister. Dans les autres cas, se reconnecter en doublant l'attente (1 s, 2 s, 4 s, jusqu'à 30 s).
+
+### Règles pour l'agent
+
+1. Vérifier `cmd_id` et les paramètres lui-même, sans faire confiance au serveur.
+2. Ne jamais construire une ligne de commande par concaténation : passer les arguments un par un (`ProcessStartInfo.ArgumentList`).
+3. Pour `shutdown`, `restart` et `sleep`, envoyer `done` **avant** d'agir. Sinon la commande finit en `AGENT_DISCONNECTED`.
+4. `shell` : absent de `commands` tant qu'il n'a pas été activé à la main sur le PC.
+
+## 4. Commandes
+
+| `cmd_id` | Paramètres | Délai max |
+|---|---|---|
+| `shutdown`, `restart`, `sleep` | | 10 s |
+| `screenshot` | | 20 s |
+| `network_info`, `system_info`, `session_info` | | 10 s |
+| `ping` | `host` facultatif | 15 s |
+| `traceroute` | `host` | 90 s |
+| `port_scan` | | 20 s |
+| `mute`, `volume_up`, `volume_down` | | 10 s |
+| `message_box` | `text`, 500 caractères max | 10 s |
+| `shell` | `command`, 2000 caractères max | 60 s |
+| `lock` | | 10 s |
+| `media_play_pause`, `media_previous`, `media_next` | | 10 s |
+| `launch_app` | `app_id` | 20 s |
+| `live_feed` | pas encore disponible | |
+
+`screenshot` répond `{ "mime": "image/jpeg", "data": "<Base64>" }` (PNG accepté). Les autres résultats sont des objets libres : le tableau de bord affiche leurs champs.
+
+`port_scan` liste les ports ouverts du PC lui-même, sans sonder d'autre machine : `{ "open": [{ "port": 445, "protocol": "tcp", "process": "System" }] }`.
+
+`message_box` doit répondre dès que la fenêtre est affichée, sans attendre que quelqu'un la ferme.

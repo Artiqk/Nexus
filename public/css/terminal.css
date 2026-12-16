@@ -1,0 +1,70 @@
+/*
+ * Logs. Tout y est en chasse fixe et les colonnes se mesurent en « ch » : une unité vaut
+ * exactement un caractère, comme dans un vrai terminal.
+ */
+
+.terminal { display: flex; flex-direction: column; padding: 14px 32px 20px; min-height: 290px; }
+
+.tabs { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 10px; }
+.tabs [role='tablist'] { display: flex; gap: 24px; }
+.tabs [role='tab'] { font: 400 24px/1 var(--pixel); color: var(--brume); padding: 6px 0 8px; display: flex; gap: 8px; align-items: baseline; }
+.tabs [role='tab']:hover, .tabs [aria-selected='true'] { color: var(--craie); }
+.tabs [aria-selected='true'] { box-shadow: inset 0 -4px var(--craie); }
+.tabs button:focus-visible { outline-offset: 2px; }
+.tabs b { font: inherit; color: var(--alerte-texte); }
+.resize { color: var(--brume); text-decoration: underline; text-underline-offset: 3px; }
+.resize:hover { color: var(--craie); }
+
+.screen { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; background: var(--noir); clip-path: var(--coin); font: 400 13px/20px var(--mono); font-variant-ligatures: none; }
+.lines { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 0 4px; scrollbar-color: var(--acier) var(--noir); }
+
+.line { display: grid; grid-template-columns: 14ch 9ch 16px minmax(0, 1fr) 34ch 8ch; column-gap: 1.5ch; padding: 0 16px; }
+.line .icon { align-self: start; margin-top: 2px; }
+.line time, .line .level { white-space: nowrap; }
+.line time, .line .path, .line .took, .line .parameter { color: var(--brume); }
+.line .level { color: var(--brume); }
+.line .text { overflow-wrap: anywhere; }
+.line .text button { font-weight: 700; }
+.line .path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.line .took { text-align: right; white-space: nowrap; }
+.line.event { grid-template-columns: 14ch 9ch 16px minmax(0, 1fr) 10ch; }
+.line.event .path { text-align: right; }
+.line:not(.event) { cursor: pointer; }
+.line:not(.event):hover { background: var(--graphite); }
+
+.line.waiting .level, .line.running .level { color: var(--craie); }
+.line.failed .level, .line.error .level { color: var(--noir); background: var(--alerte); justify-self: start; height: 16px; line-height: 16px; margin-top: 2px; padding: 0 .5ch; margin-left: -.5ch; }
+.line.warning .level { color: var(--craie); font-weight: 700; }
+.line .problem { grid-column: 4 / -1; color: var(--alerte-texte); overflow-wrap: anywhere; }
+
+.empty { color: var(--brume); padding: 0 16px; }
+.prompt { padding: 4px 16px 8px; color: var(--brume); display: flex; align-items: center; gap: 1ch; }
+.prompt.alert { color: var(--alerte-texte); }
+.prompt button { color: var(--craie); text-decoration: underline; text-underline-offset: 3px; }
+.cursor { width: 1ch; height: 16px; background: var(--craie); animation: blink 1.2s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cursor { animation: none; } }
+
+@media (max-width: 1400px) {
+  .line { grid-template-columns: 8ch 9ch 16px minmax(0, 1fr) 32ch 7ch; }
+  .line.event { grid-template-columns: 8ch 9ch 16px minmax(0, 1fr) 10ch; }
+  .line .day { display: none; }
+}
+@media (max-width: 1099px) {
+  .terminal { padding: 20px 20px 32px; height: 70vh; }
+  .logs-expanded .terminal { height: calc(100vh - 72px); }
+}
+/* Téléphone : le trajet passe sous la commande, aligné avec elle. */
+@media (max-width: 760px) {
+  .terminal { padding: 20px 0 0; }
+  .tabs { padding: 0 20px; gap: 12px; }
+  .tabs [role='tablist'] { gap: 16px; }
+  .screen { clip-path: none; font-size: 12px; line-height: 20px; }
+  .line, .line.event { grid-template-columns: 8ch 6ch 16px minmax(0, 1fr) auto; column-gap: 1ch; padding: 3px 12px; }
+  .running .word, .waiting .word { display: none; }
+  .line .icon { margin-top: 2px; }
+  .line .path { grid-column: 4 / -1; grid-row: 2; }
+  .line .took { grid-column: 5; grid-row: 1; }
+  .line.event .path { display: none; }
+  .line.event .text { grid-column: 4 / -1; }
+}

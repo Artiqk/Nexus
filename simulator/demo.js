@@ -1,0 +1,72 @@
+/**
+ * npm run demo : le serveur, trois agents et deux apps simulés qui vivent tout seuls.
+ * Utilise une base temporaire, la vraie n'est pas touchée.
+ */
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const { createNexus } = require('../src/nexus')
+const { startFakeAgent } = require('./lib/fake-agent')
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const pick = (list) => list[Math.floor(Math.random() * list.length)]
+
+async function main() {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-demo-'))
+  const nexus = createNexus({ dbPath: path.join(folder, 'demo.db'), heartbeatInterval: 3000 })
+  const { apiUrl, adminUrl } = await nexus.start()
+
+  const request = async (url, body, headers = {}) => {
+    const response = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) })
+    return response.json()
+  }
+  // Même parcours qu'un vrai appareil : un code, puis un jeton.
+  const pair = async (type, name) => {
+    const { code } = await request(`${adminUrl}/api/pairing-codes`, { type, name }, { 'x-nexus-admin': '1' })
+    return request(`${apiUrl}/api/v1/pairing`, { code })
+  }
+
+  const agents = []
+  for (const [name, ip] of [['Desktop PC', '192.168.1.24'], ['Laptop', '192.168.1.31'], ['Living Room PC', '192.168.1.40']]) {
+    const device = await pair('agent', name)
+    agents.push({ ...device, link: startFakeAgent({ url: apiUrl, token: device.token, hostname: name.toUpperCase().replaceAll(' ', '-'), ip }) })
+  }
+  const apps = [await pair('application', 'Phone'), await pair('application', 'Tablet')]
+
+  console.log(`
+  Demo running, Ctrl+C to stop
+
+  Open ${adminUrl}
+`)
+
+  const scenarios = [
+    ['ping'], ['ping'], ['ping', { host: '1.1.1.1' }], ['system_info'], ['network_info'], ['session_info'],
+    ['volume_up'], ['volume_down'], ['mute'], ['media_play_pause'], ['media_next'], ['lock'], ['screenshot'],
+    ['launch_app', { app_id: 'spotify' }], ['message_box', { text: 'Dinner is ready' }],
+    ['traceroute', { host: 'example.com' }], ['traceroute', { host: '10.0.0.9' }], ['port_scan'],
+  ]
+
+  let running = true
+  process.once('SIGINT', async () => {
+    running = false
+    for (const agent of agents) agent.link.stop()
+    await nexus.stop()
+    fs.rmSync(folder, { recursive: true, force: true })
+    process.exit(0)
+  })
+
+  // Une coupure réseau de temps en temps, sur le PC du salon.
+  setInterval(() => agents[2].link.drop(), 55_000)
+
+  while (running) {
+    await wait(700 + Math.random() * 2600)
+    const [cmd_id, parameters] = pick(scenarios)
+    const body = { cmd_id, parameters, agent_id: pick(agents).device_id }
+    await request(`${apiUrl}/api/v1/commands`, body, { authorization: `Bearer ${pick(apps).token}` }).catch(() => {})
+  }
+}
+
+main().catch((error) => {
+  console.error(error.code === 'EADDRINUSE' ? `Port ${error.port} is already in use. Stop “npm start” first.` : error)
+  process.exit(1)
+})
