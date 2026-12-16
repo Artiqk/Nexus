@@ -25,7 +25,6 @@ import com.nexus.mobile.data.ApiException;
 import com.nexus.mobile.data.Api;
 import com.nexus.mobile.data.Catalogue;
 import com.nexus.mobile.data.Command;
-import com.nexus.mobile.data.Prefs;
 import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.CoinDrawable;
 import com.nexus.mobile.widget.GlitchTextView;
@@ -342,8 +341,6 @@ final class CommandSheet {
         open(def.icon, def.label);
         final Run run = new Run(agent, def, params, true, "> " + def.id + describe(params) + "  @" + agent.name);
         run.uplink.post(run.uplink::sent);
-        // Pour les favoris de la roue : même clé que l'affichage simple
-        Prefs.used(activity, "launch_app".equals(def.id) && params.has("app_id") ? "app:" + params.optString("app_id") : def.id);
         Sfx.send(activity);
 
         JSONObject request = new JSONObject();

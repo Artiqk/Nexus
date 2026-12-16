@@ -29,14 +29,12 @@ public class HexMenuView extends View {
         final String label;
         final String icon;
         final int index;
-        final boolean favourite;
         final boolean enabled;
 
-        public Entry(String label, String icon, int index, boolean favourite, boolean enabled) {
+        public Entry(String label, String icon, int index, boolean enabled) {
             this.label = label;
             this.icon = icon;
             this.index = index;
-            this.favourite = favourite;
             this.enabled = enabled;
         }
     }
@@ -54,7 +52,6 @@ public class HexMenuView extends View {
     public static final int PER_PAGE = COLUMNS * ROWS;
     private static final int CRAIE = 0xFFF1F3F4;
     private static final int BRUME = 0xFFA3ACB2;
-    private static final int ALERTE = 0xFFFF0000;
     private static final int SLASH = 0xFF3A4046;
 
     private final List<Entry> entries = new ArrayList<>();
@@ -237,13 +234,6 @@ public class HexMenuView extends View {
             pixels.setAlpha(e.enabled ? 255 : 80);
             canvas.drawBitmap(Pixels.bitmap(getContext(), e.icon), null, box, pixels);
             pixels.setAlpha(255);
-            if (e.favourite) {
-                block.setColor(ALERTE);
-                float vx = Hex.x(cx, r, 1);
-                float vy = Hex.y(cy, r, 1);
-                int t = Pixels.dp(getContext(), 3);
-                canvas.drawRect(vx - t, vy - t, vx + t, vy + t, block);
-            }
 
             String text = e.label.toUpperCase(Locale.ROOT);
             CharSequence fitted = TextUtils.ellipsize(text, label, col - Pixels.dp(getContext(), 6), TextUtils.TruncateAt.END);

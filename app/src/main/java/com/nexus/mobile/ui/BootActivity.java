@@ -11,6 +11,7 @@ import com.nexus.mobile.data.Agent;
 import com.nexus.mobile.data.Api;
 import com.nexus.mobile.data.ApiException;
 import com.nexus.mobile.data.Catalogue;
+import com.nexus.mobile.data.Prefs;
 import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.GlitchTextView;
 import com.nexus.mobile.widget.Terminal;
@@ -31,6 +32,7 @@ public class BootActivity extends NexusActivity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        Prefs.dropUsage(this);
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         LinearLayout page = Ui.column(this);

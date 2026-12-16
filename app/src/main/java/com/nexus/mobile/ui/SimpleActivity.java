@@ -25,7 +25,6 @@ import com.nexus.mobile.data.Api;
 import com.nexus.mobile.data.ApiException;
 import com.nexus.mobile.data.Catalogue;
 import com.nexus.mobile.data.Command;
-import com.nexus.mobile.data.Prefs;
 import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.BigIconView;
 import com.nexus.mobile.widget.CoinDrawable;
@@ -44,13 +43,14 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Mode simple : une seule commande à l'écran, son icône en très grand dans la case
- * principale du fond. On la choisit dans le menu en hexagones (bouton en bas) ou en
- * glissant, on saisit son paramètre s'il en a un, puis on touche l'icône pour l'envoyer :
- * l'écran clignote, l'icône bat pendant l'attente, puis le résultat s'affiche.
+ * Mode simple. On arrive sur le menu des commandes en hexagones ; toucher une case la
+ * sélectionne et ouvre sa page : son icône en très grand dans la case principale du fond.
+ * On saisit son paramètre s'il en a un, puis on touche l'icône pour l'envoyer : l'écran
+ * clignote, l'icône bat pendant l'attente, puis le résultat s'affiche. La flèche ramène
+ * au menu, et la flèche du menu à la carte. Glisser passe à la commande voisine.
  *
  * Seules les commandes que ce PC accepte sont proposées, et chaque application déclarée
- * par l'agent devient sa propre commande : aucun menu, aucune liste.
+ * par l'agent devient sa propre commande.
  */
 public class SimpleActivity extends NexusActivity {
 
@@ -58,8 +58,6 @@ public class SimpleActivity extends NexusActivity {
     private static final long POLL = 400;
     private static final long ARMED = 3000;
     private static final long GRACE = 15_000;
-    /** Favoris en tête du menu (et de la liste). */
-    private static final int FAVOURITES = 4;
     private static final int SLASHES = 0xFF3A4046;
 
     public static final String EXTRA_ID = "agent_id";
@@ -73,7 +71,6 @@ public class SimpleActivity extends NexusActivity {
         final String categoryIcon;
         final JSONObject preset;
         final String key;
-        boolean favourite;
 
         Card(Catalogue.Command def, String icon, String label, Catalogue.Category category, JSONObject preset, String key) {
             this.def = def;
@@ -125,6 +122,8 @@ public class SimpleActivity extends NexusActivity {
     private FrameLayout menu;
     private HexMenuView menuGrid;
     private TextView menuPage;
+    /** Une commande a déjà été choisie : le menu la montre sélectionnée en revenant. */
+    private boolean chosen;
     /** Ce qui a été tapé pour chaque commande, gardé quand on change de commande. */
     private final Map<String, String> drafts = new HashMap<>();
     private final List<View> chrome = new ArrayList<>();
@@ -148,7 +147,7 @@ public class SimpleActivity extends NexusActivity {
         LinearLayout top = Ui.row(this);
         top.setPadding(Ui.dp(this, 4), Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 4));
         top.setBackgroundColor(Ui.NOIR); // reste noir quand l'écran clignote
-        top.addView(iconButton("arrow", 90, "Back to the map", v -> finish()));
+        top.addView(iconButton("arrow", 90, "Back to the commands", v -> openMenu()));
         LinearLayout who = Ui.column(this);
         who.setGravity(Gravity.CENTER_HORIZONTAL);
         pcName = new GlitchTextView(this);
@@ -250,11 +249,9 @@ public class SimpleActivity extends NexusActivity {
         column.addView(details, Ui.wrap());
 
         LinearLayout bottom = Ui.row(this);
-        bottom.setPadding(Ui.dp(this, 6), Ui.dp(this, 4), side, Ui.dp(this, 10));
-        bottom.addView(iconButton("hexmenu", 0, "Commands menu", v -> openMenu()));
-        hint = Ui.mono(this, "menu · tap the icon to run", 13, Ui.BRUME);
+        bottom.setPadding(side, Ui.dp(this, 14), side, Ui.dp(this, 14));
+        hint = Ui.mono(this, "tap the icon to run · swipe for next", 13, Ui.BRUME);
         LinearLayout.LayoutParams hintParams = Ui.weight(1);
-        hintParams.leftMargin = Ui.dp(this, 8);
         bottom.addView(hint, hintParams);
         counter = Ui.mono(this, "", 13, Ui.BRUME);
         bottom.addView(counter, Ui.wrap());
@@ -299,6 +296,8 @@ public class SimpleActivity extends NexusActivity {
         agent = Session.agent(agentId);
         buildCards();
         show(true);
+        // On arrive sur le menu des commandes ; une commande choisie ouvre sa page
+        openMenu();
     }
 
     private View iconButton(String name, float rotation, String description, View.OnClickListener listener) {
@@ -316,7 +315,7 @@ public class SimpleActivity extends NexusActivity {
 
     // --- Choix du PC et des commandes ------------------------------------------------------
 
-    /** Les commandes utilisables sur ce PC : les favoris d'abord, puis l'ordre du catalogue. */
+    /** Les commandes utilisables sur ce PC, dans l'ordre du catalogue. */
     private void buildCards() {
         String keep = cards.isEmpty() || index >= cards.size() ? null : cards.get(index).key;
         cards.clear();
@@ -336,16 +335,6 @@ public class SimpleActivity extends NexusActivity {
                 }
             }
         }
-        // Les plus envoyées depuis ce téléphone passent en tête, marquées d'un point rouge
-        List<Card> top = new ArrayList<>();
-        for (String key : Prefs.favourites(this, FAVOURITES)) {
-            for (Card card : cards) if (card.key.equals(key) && !card.favourite) {
-                card.favourite = true;
-                top.add(card);
-            }
-        }
-        cards.removeAll(top);
-        cards.addAll(0, top);
         index = 0;
         for (int i = 0; i < cards.size(); i++) if (cards.get(i).key.equals(keep)) index = i;
     }
@@ -459,10 +448,7 @@ public class SimpleActivity extends NexusActivity {
             }
             if (!value.isEmpty()) put(params, param.name, value);
         }
-        if (Screens.open(this, agent, card.def.id)) {
-            Prefs.used(this, card.key);
-            return;
-        }
+        if (Screens.open(this, agent, card.def.id)) return;
         if (card.def.confirm && state != State.ARMED) {
             arm(card);
             return;
@@ -496,7 +482,6 @@ public class SimpleActivity extends NexusActivity {
     }
 
     private void send(final Card card, JSONObject params) {
-        Prefs.used(this, card.key);
         Sfx.send(this);
         state = State.RUNNING;
         final int mine = ++run;
@@ -740,7 +725,9 @@ public class SimpleActivity extends NexusActivity {
      * l'icône, comme toujours.
      */
     void openMenu() {
-        if (state == State.RUNNING || cards.isEmpty() || !agent.isOnline()) {
+        if (cards.isEmpty() || !agent.isOnline()) {
+            // Rien à choisir : l'écran de la commande dit pourquoi (hors ligne, aucune commande)
+            closeMenu();
             icon.glitch();
             return;
         }
@@ -752,7 +739,7 @@ public class SimpleActivity extends NexusActivity {
             LinearLayout column = Ui.column(this);
             LinearLayout top = Ui.row(this);
             top.setPadding(Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 20), Ui.dp(this, 8));
-            top.addView(iconButton("arrow", 90, "Close the menu", v -> closeMenu()));
+            top.addView(iconButton("arrow", 90, "Back to the map", v -> finish()));
             LinearLayout names = Ui.column(this);
             names.addView(Ui.title(this, agent.name, 34, Ui.CRAIE), Ui.fill());
             menuPage = Ui.mono(this, "", 12, Ui.ALERTE_TEXTE);
@@ -760,9 +747,11 @@ public class SimpleActivity extends NexusActivity {
             LinearLayout.LayoutParams namesParams = Ui.weight(1);
             namesParams.leftMargin = Ui.dp(this, 8);
             top.addView(names, namesParams);
+            top.addView(iconButton("logs", 0, "Advanced display", v -> toAdvanced()));
             column.addView(top, Ui.fill());
             menuGrid = new HexMenuView(this, Ui.pixel(this), Ui.mono(this));
             menuGrid.setListener(picked -> {
+                chosen = true;
                 index = picked;
                 show(true);
                 // Laisse voir la case remplie un instant, puis revient à la commande
@@ -780,9 +769,9 @@ public class SimpleActivity extends NexusActivity {
         List<HexMenuView.Entry> entries = new ArrayList<>();
         for (int i = 0; i < cards.size(); i++) {
             Card card = cards.get(i);
-            entries.add(new HexMenuView.Entry(card.label, card.icon, i, card.favourite, true));
+            entries.add(new HexMenuView.Entry(card.label, card.icon, i, true));
         }
-        menuGrid.set(entries, index);
+        menuGrid.set(entries, chosen ? index : -1);
         menu.setVisibility(View.VISIBLE);
         menu.bringToFront();
         menuGrid.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK);
@@ -804,8 +793,9 @@ public class SimpleActivity extends NexusActivity {
 
     @Override
     public void onBackPressed() {
-        if (menuOpen()) {
-            closeMenu();
+        // Commande → menu des commandes → carte
+        if (!menuOpen() && !cards.isEmpty() && agent.isOnline()) {
+            openMenu();
             return;
         }
         super.onBackPressed();

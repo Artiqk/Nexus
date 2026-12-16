@@ -20,16 +20,17 @@ Les animations se coupent si elles sont désactivées dans les réglages d'Andro
 
 1. **Carte** (`HomeActivity`) : le réseau (ce téléphone, le serveur, les PC) et l'onglet Logs. C'est l'écran parent.
 2. **Cible** (`TargetActivity`) : toucher un PC ouvre le chargeur pendant que `system_info`, `session_info` et `network_info` partent ensemble, puis sa fiche : nom, système, processeur, mémoire, temps allumé, IP, utilisateur, et un « threat level » pour rire (`ui/Profiler.java`).
-3. **HACK** : maintenir le bouton rouge 0,8 s. La barre en segments se remplit (« BREACHING… xx % ») ; relâcher avant annule. Grisé si le PC est hors ligne.
+3. **HACK** : maintenir le bouton rouge 0,5 s. La barre en segments se remplit (« BREACHING… xx % ») ; relâcher avant annule. Grisé si le PC est hors ligne.
 4. **ACCESS GRANTED** : un flash glitché d'environ 0,9 s, puis la page des commandes, en affichage simple ou avancé (le dernier choisi). Retour ramène à la carte.
 
 ## Deux affichages des commandes
 
-**Simple** (par défaut) : une seule commande à l'écran, son icône en très grand dans la case principale du fond.
+**Simple** (par défaut) : carte → cible → **menu des commandes** → commande.
 
-- **Menu** : le bouton hexagone en bas ouvre toutes les commandes, chaque icône dans un hexagone, 3 par ligne et 4 lignes par page. On glisse pour changer de page (points en bas). Les noms sont en capitales sous une ligne discrète de « //// ». Les 4 **favoris** (les commandes les plus envoyées depuis ce téléphone) viennent en premier, marqués d'un point rouge.
-- Toucher une case la **sélectionne seulement** : elle se remplit de blanc et l'écran de la commande revient. Rien n'est envoyé tant qu'on ne touche pas la grande icône.
-- Glisser à gauche ou à droite sur l'écran passe aussi à la commande voisine.
+- **Menu** (l'écran d'arrivée) : toutes les commandes, chaque icône dans un hexagone, 3 par ligne et 4 lignes par page, dans l'ordre du catalogue. On glisse pour changer de page (points en bas). Les noms sont en capitales sous une ligne discrète de « //// ». L'icône de logs en haut à droite passe à l'affichage avancé.
+- Toucher une case la **sélectionne seulement** : elle se remplit de blanc et la page de la commande s'ouvre, son icône en très grand dans la case principale du fond. Rien n'est envoyé tant qu'on ne touche pas la grande icône.
+- La flèche (ou Retour) d'une commande ramène au menu ; celle du menu ramène à la carte.
+- Glisser à gauche ou à droite sur la page d'une commande passe à la commande voisine.
 - **Paramètres** : un champ apparaît sous le nom de la commande (message, hôte du ping ou du traceroute, commande shell). On tape, puis on touche l'icône. Ce qui est tapé est gardé pour chaque commande.
 - Toucher l'icône envoie : l'écran s'inverse trois fois, l'icône bat pendant l'attente, un flash blanc marque la réussite, l'icône rouge clignote en cas d'échec. Toucher ailleurs ferme seulement le clavier.
 - Le résultat tient en une ou deux lignes (`Summary`), la capture d'écran prend la place de l'icône. « Details » ouvre le résultat complet.
@@ -43,7 +44,7 @@ On passe de l'un à l'autre avec l'icône de logs (vers Advanced) ou l'icône é
 ## Fond et chargeur
 
 - **Fond** (`widget/HexBackdrop.java`) : un pavage sans espace de grands hexagones (environ 225 dp de large) très sombres, chacun coupé par ses diagonales. La case principale (le chargeur, ou l'icône de la commande) est alignée dans le pavage, reste vide et a un contour acier un peu plus clair.
-- **Chargeur** (`widget/HexLoader.java`) : un hexagone de la taille d'une case, trait acier fin, petite croix au centre, et un triangle blanc qui avance d'une part dans le sens des aiguilles d'une montre toutes les 120 ms. Utilisé pour toutes les attentes (fiche, réseau domestique).
+- **Chargeur** (`widget/HexLoader.java`) : un hexagone de la taille d'une case, trait acier fin, petite croix au centre, et un triangle blanc qui avance d'une part dans le sens des aiguilles d'une montre toutes les 80 ms, un pas à la fois ; un nouveau chargeur reprend là où le précédent s'est arrêté. Utilisé pour toutes les attentes (fiche, réseau domestique).
 
 ## Fonctions
 
@@ -56,7 +57,7 @@ Réglages : roue dentée sur la carte (Sounds, Alerts).
 
 ## Icônes
 
-Le catalogue du serveur utilise maintenant les mêmes icônes que l'app (œil pour Port scan, vagues pour le volume, `phone`, `server`, `session`, `hud`, `router`). `Pixels.ALIASES` garde les anciens noms pour un serveur pas encore mis à jour. Nouvelles icônes dessinées : `hexmenu` (bouton du menu : un hexagone et six points), `computer_off` / `computer_off_red` (PC hors ligne), `session` (Session info), `hud` (Live HUD), `router` (Home network). L'icône de l'application est l'éclair.
+Le catalogue du serveur utilise maintenant les mêmes icônes que l'app (œil pour Port scan, vagues pour le volume, `phone`, `server`, `session`, `hud`, `router`). `Pixels.ALIASES` garde les anciens noms pour un serveur pas encore mis à jour. Nouvelles icônes dessinées : `screenshot` (un viseur, remplace le carré pointillé), `hexmenu` (un hexagone et six points), `computer_off` / `computer_off_red` (PC hors ligne), `session` (Session info), `hud` (Live HUD), `router` (Home network). L'icône de l'application est l'éclair.
 
 ## Écrans
 
@@ -117,4 +118,4 @@ Les résultats s'affichent comme sur le web (`ResultView`) : une commande ajout�
 
 ## Vérifié
 
-Compilé hors Gradle (aapt, javac, dx, apksigner) et parcouru de bout en bout avec Robolectric contre `npm run demo` : appairage, démarrage, carte, cible (chargeur, fiche, HACK relâché trop tôt puis maintenu, ACCESS GRANTED), affichage avancé (menu, System info, Ping, Shut down, Shell grisé, Screenshot), passage en simple, Logs, réglages ; en simple : armement de Shut down, System info, Screenshot, message saisi sous l'icône, échec de traceroute, menu en hexagones (favoris, sélection, page 2 en glissant), Live HUD, réseau domestique, alertes (une vraie alerte d'intrusion reçue du serveur de démo). **Pas encore testé sur un vrai téléphone**, ni avec Gradle et Android Studio.
+Compilé hors Gradle (aapt, javac, dx, apksigner) et parcouru de bout en bout avec Robolectric contre `npm run demo` : appairage, démarrage, carte, cible (chargeur, fiche, HACK relâché trop tôt puis maintenu, ACCESS GRANTED), affichage avancé (menu, System info, Ping, Shut down, Shell grisé, Screenshot), passage en simple, Logs, réglages ; en simple : armement de Shut down, System info, Screenshot, message saisi sous l'icône, échec de traceroute, menu en hexagones à l'arrivée (sélection, page 2 en glissant, retour commande → menu → carte), Live HUD, réseau domestique, alertes (une vraie alerte d'intrusion reçue du serveur de démo). **Pas encore testé sur un vrai téléphone**, ni avec Gradle et Android Studio.

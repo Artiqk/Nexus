@@ -60,32 +60,9 @@ public final class Prefs {
         prefs(context).edit().putLong("alert_cursor", cursor).apply();
     }
 
-    // --- Favoris ------------------------------------------------------------------------
-
-    /** Compte un envoi de la commande « key » (cmd_id, ou app:<id> pour une application). */
-    public static void used(Context context, String key) {
-        SharedPreferences usage = context.getSharedPreferences(USAGE, Context.MODE_PRIVATE);
-        String[] parts = usage.getString(key, "0;0").split(";");
-        int count = parse(parts[0]) + 1;
-        usage.edit().putString(key, count + ";" + System.currentTimeMillis()).apply();
-    }
-
-    /** Les « limit » commandes les plus envoyées, puis les plus récentes à égalité. */
-    public static List<String> favourites(Context context, int limit) {
-        Map<String, ?> all = context.getSharedPreferences(USAGE, Context.MODE_PRIVATE).getAll();
-        List<String[]> entries = new ArrayList<>();
-        for (Map.Entry<String, ?> entry : all.entrySet()) {
-            if (!(entry.getValue() instanceof String)) continue;
-            String[] parts = ((String) entry.getValue()).split(";");
-            if (parts.length == 2) entries.add(new String[]{entry.getKey(), parts[0], parts[1]});
-        }
-        Collections.sort(entries, (a, b) -> {
-            int byCount = Integer.compare(parse(b[1]), parse(a[1]));
-            return byCount != 0 ? byCount : Long.compare(parseLong(b[2]), parseLong(a[2]));
-        });
-        List<String> keys = new ArrayList<>();
-        for (int i = 0; i < entries.size() && keys.size() < limit; i++) keys.add(entries.get(i)[0]);
-        return keys;
+    /** Les favoris ont disparu (v0.7.1) : efface les compteurs d'usage laissés par les versions précédentes. */
+    public static void dropUsage(Context context) {
+        context.getSharedPreferences(USAGE, Context.MODE_PRIVATE).edit().clear().apply();
     }
 
     private static int parse(String value) {

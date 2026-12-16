@@ -44,7 +44,7 @@ public class TargetActivity extends NexusActivity {
 
     public static final String EXTRA_ID = "agent_id";
     /** Durée d'appui du HACK. */
-    static final long HOLD_MS = 800;
+    static final long HOLD_MS = 500;
     private static final long GRANTED_MS = 900;
     private static final long REFRESH = 4000;
 

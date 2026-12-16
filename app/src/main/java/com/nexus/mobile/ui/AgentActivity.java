@@ -20,7 +20,6 @@ import com.nexus.mobile.data.Api;
 import com.nexus.mobile.data.ApiException;
 import com.nexus.mobile.data.Catalogue;
 import com.nexus.mobile.data.Command;
-import com.nexus.mobile.data.Prefs;
 import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.CoinDrawable;
 import com.nexus.mobile.widget.GlitchTextView;
@@ -42,7 +41,6 @@ public class AgentActivity extends NexusActivity {
 
     public static final String EXTRA_ID = "agent_id";
     private static final long REFRESH = 3000;
-    private static final int FAVOURITES = 4;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable refresh = this::refresh;
@@ -167,28 +165,18 @@ public class AgentActivity extends NexusActivity {
         return panel;
     }
 
-    /** Les commandes du catalogue : les favoris d'abord, puis l'ordre du catalogue. */
+    /** Toutes les commandes du catalogue, dans son ordre. */
     private void buildMenu() {
         Catalogue catalogue = Session.catalogue();
-        List<Catalogue.Command> all = new ArrayList<>();
-        for (Catalogue.Category category : catalogue.categories) all.addAll(catalogue.in(category.id));
-        List<Catalogue.Command> favourites = new ArrayList<>();
-        for (String key : Prefs.favourites(this, FAVOURITES + 4)) {
-            if (favourites.size() == FAVOURITES) break;
-            // Les applications (app:…) sont toutes derrière « Launch app » ici
-            String id = key.startsWith("app:") ? "launch_app" : key;
-            for (Catalogue.Command def : all) if (def.id.equals(id) && !favourites.contains(def)) favourites.add(def);
-        }
         menuItems.clear();
-        menuItems.addAll(favourites);
-        for (Catalogue.Command def : all) if (!favourites.contains(def)) menuItems.add(def);
+        for (Catalogue.Category category : catalogue.categories) menuItems.addAll(catalogue.in(category.id));
         List<HexMenuView.Entry> entries = new ArrayList<>();
         StringBuilder shown = new StringBuilder();
         for (int i = 0; i < menuItems.size(); i++) {
             Catalogue.Command def = menuItems.get(i);
             boolean usable = unavailable(def) == null;
-            entries.add(new HexMenuView.Entry(def.label, def.icon, i, i < favourites.size(), usable));
-            shown.append(def.id).append(usable ? '+' : '-').append(i < favourites.size() ? '*' : ' ');
+            entries.add(new HexMenuView.Entry(def.label, def.icon, i, usable));
+            shown.append(def.id).append(usable ? '+' : '-');
         }
         if (shown.toString().equals(menuShown)) return;
         menuShown = shown.toString();
@@ -203,10 +191,7 @@ public class AgentActivity extends NexusActivity {
             toast(why);
             return;
         }
-        if (Screens.open(this, agent, def.id)) {
-            Prefs.used(this, def.id);
-            return;
-        }
+        if (Screens.open(this, agent, def.id)) return;
         sheet().ask(agent, def);
     }
 
