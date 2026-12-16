@@ -60,7 +60,6 @@ public final class Prefs {
         prefs(context).edit().putLong("alert_cursor", cursor).apply();
     }
 
-    /** Les favoris ont disparu (v0.7.1) : efface les compteurs d'usage laissés par les versions précédentes. */
     /** Ouvrir le résultat complet tout seul à la fin de cette commande (AUTO DETAILS). */
     public static boolean autoDetails(Context context, String key) {
         return prefs(context).getBoolean("auto_details." + key, false);
@@ -70,7 +69,25 @@ public final class Prefs {
         prefs(context).edit().putBoolean("auto_details." + key, on).apply();
     }
 
-    /** Effet d'envoi : vrai pour BLINK (l'icône clignote une fois), faux pour FLASH (l'écran s'inverse trois fois). */
+    /** SCREENSHOT : les écrans choisis pour ce PC (« 1,2 ») ; vide pour tous. */
+    public static String screens(Context context, String agentId) {
+        return prefs(context).getString("screens." + agentId, "");
+    }
+
+    public static void setScreens(Context context, String agentId, String screens) {
+        prefs(context).edit().putString("screens." + agentId, screens).apply();
+    }
+
+    /** Combien d'écrans a ce PC, d'après sa dernière réponse (0 : inconnu). */
+    public static int screenCount(Context context, String agentId) {
+        return prefs(context).getInt("screen_count." + agentId, 0);
+    }
+
+    public static void setScreenCount(Context context, String agentId, int count) {
+        prefs(context).edit().putInt("screen_count." + agentId, count).apply();
+    }
+
+    /** Effet d'envoi : vrai pour BLINK (l'écran s'inverse sous le doigt), faux pour FLASH (l'écran s'inverse trois fois). */
     public static boolean blink(Context context) {
         return prefs(context).getBoolean("send_blink", false);
     }
@@ -79,6 +96,7 @@ public final class Prefs {
         prefs(context).edit().putBoolean("send_blink", on).apply();
     }
 
+    /** Les favoris ont disparu (v0.7.1) : efface les compteurs d'usage laissés par les versions précédentes. */
     public static void dropUsage(Context context) {
         context.getSharedPreferences(USAGE, Context.MODE_PRIVATE).edit().clear().apply();
     }

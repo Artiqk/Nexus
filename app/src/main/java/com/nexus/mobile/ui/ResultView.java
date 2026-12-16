@@ -43,6 +43,7 @@ public final class ResultView {
                 "gateway", "Gateway", "dns", "DNS", "hostname", "Hostname", "os", "System", "cpu", "Processor",
                 "memory_gb", "Memory (GB)", "memory_used_percent", "Memory used (%)", "user", "User", "locked", "Locked",
                 "idle_seconds", "Idle (s)", "muted", "Muted", "volume", "Volume", "text", "Message", "app_id", "Application",
+                "screens", "Screens", "width", "Width (px)", "height", "Height (px)",
         };
         for (int i = 0; i < pairs.length; i += 2) LABELS.put(pairs[i], pairs[i + 1]);
     }

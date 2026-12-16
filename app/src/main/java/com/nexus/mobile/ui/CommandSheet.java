@@ -20,9 +20,11 @@ import com.nexus.mobile.data.ApiException;
 import com.nexus.mobile.data.Api;
 import com.nexus.mobile.data.Catalogue;
 import com.nexus.mobile.data.Command;
+import com.nexus.mobile.data.Prefs;
 import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.CoinDrawable;
 import com.nexus.mobile.widget.LevelSlider;
+import com.nexus.mobile.widget.ScreenPicker;
 import com.nexus.mobile.widget.GlitchTextView;
 import com.nexus.mobile.widget.Pixels;
 import com.nexus.mobile.widget.Terminal;
@@ -169,7 +171,10 @@ final class CommandSheet {
 
     /** Point d'entrée d'une tuile : formulaire, confirmation, ou envoi direct. */
     void ask(Agent agent, Catalogue.Command def) {
-        if (!def.parameters.isEmpty()) form(agent, def);
+        // SCREENSHOT sur un PC à un seul écran : rien à choisir, la capture part tout de suite
+        boolean onlyScreens = def.parameters.size() == 1 && ScreenChoice.TYPE.equals(def.parameters.get(0).type);
+        if (onlyScreens && Prefs.screenCount(activity, agent.id) == 1) run(agent, def, new JSONObject());
+        else if (!def.parameters.isEmpty()) form(agent, def);
         else if (def.confirm) confirm(agent, def);
         else run(agent, def, new JSONObject());
     }
@@ -196,6 +201,7 @@ final class CommandSheet {
         final String[] chosenApp = {null};
         final Upload.Picked[] chosenFile = {null};
         final LevelSlider[] slider = {null};
+        final ScreenPicker[] picker = {null};
         boolean sendsFile = false;
         for (Catalogue.Parameter param : def.parameters) if ("file".equals(param.type)) sendsFile = true;
         EditText first = null;
@@ -203,8 +209,20 @@ final class CommandSheet {
         for (Catalogue.Parameter param : def.parameters) {
             // DROP : le nom vient du fichier choisi, il ne se tape pas
             if (sendsFile && !"file".equals(param.type)) continue;
-            box.addView(Ui.text(activity, param.label + (param.required ? "" : " (optional)"), 14, Ui.BRUME), Ui.margins(Ui.fill(), activity, 16, 4));
-            if ("app".equals(param.type)) {
+            // Les écrans ont leur propre légende (SCREENS) sous les hexagones
+            if (!ScreenChoice.TYPE.equals(param.type)) {
+                box.addView(Ui.text(activity, param.label + (param.required ? "" : " (optional)"), 14, Ui.BRUME), Ui.margins(Ui.fill(), activity, 16, 4));
+            }
+            if (ScreenChoice.TYPE.equals(param.type)) {
+                picker[0] = new ScreenPicker(activity, Ui.pixel(activity));
+                final Catalogue.Parameter screensParam = param;
+                ScreenChoice.attach(activity, agent, picker[0], () -> {
+                    TextView error = errors.get(screensParam);
+                    error.setText("At least one screen.");
+                    error.setVisibility(View.VISIBLE);
+                });
+                box.addView(picker[0], Ui.margins(Ui.fill(), activity, 16, 0));
+            } else if ("app".equals(param.type)) {
                 box.addView(appPicker(agent, chosenApp));
             } else if ("percent".equals(param.type)) {
                 slider[0] = new LevelSlider(activity, Ui.pixel(activity), Ui.mono(activity));
@@ -270,6 +288,7 @@ final class CommandSheet {
                 String value;
                 if ("app".equals(param.type)) value = chosenApp[0] == null ? "" : chosenApp[0];
                 else if ("percent".equals(param.type)) value = String.valueOf(slider[0].level());
+                else if (ScreenChoice.TYPE.equals(param.type)) value = ScreenChoice.value(picker[0]);
                 else value = fields.get(param).getText().toString().trim();
                 TextView error = errors.get(param);
                 if (param.required && value.isEmpty()) {

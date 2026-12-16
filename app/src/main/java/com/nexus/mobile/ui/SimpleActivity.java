@@ -135,6 +135,8 @@ public class SimpleActivity extends NexusActivity {
     private TextView hint;
     private HexCheck autoDetails;
     private LevelSlider level;
+    /** SCREENSHOT : les écrans à capturer. */
+    private com.nexus.mobile.widget.ScreenPicker screens;
     private TextView fileRow;
     private SegmentBar uploadBar;
     /** Le fichier choisi pour chaque commande DROP. */
@@ -278,6 +280,11 @@ public class SimpleActivity extends NexusActivity {
         levelParams.leftMargin = side;
         levelParams.rightMargin = side;
         column.addView(level, levelParams);
+
+        // SCREENSHOT : un hexagone numéroté par écran (caché s'il n'y en a qu'un)
+        screens = new com.nexus.mobile.widget.ScreenPicker(this, Ui.pixel(this));
+        screens.setVisibility(View.GONE);
+        column.addView(screens, Ui.margins(Ui.fill(), this, 12, 0));
 
         // DROP : le fichier choisi ; le toucher ouvre le sélecteur d'Android
         fileRow = Ui.mono(this, "", 16, Ui.CRAIE);
@@ -466,7 +473,10 @@ public class SimpleActivity extends NexusActivity {
         autoDetails.setVisibility(View.VISIBLE);
         autoDetails.setChecked(Prefs.autoDetails(this, card.key), false);
         boolean percent = param != null && "percent".equals(param.type);
-        if (percent) input.setVisibility(View.GONE);
+        boolean pickScreens = param != null && ScreenChoice.TYPE.equals(param.type);
+        if (percent || pickScreens) input.setVisibility(View.GONE);
+        if (pickScreens) ScreenChoice.attach(this, agent, screens, this::needOneScreen);
+        else screens.setVisibility(View.GONE);
         level.setVisibility(percent ? View.VISIBLE : View.GONE);
         if (percent) showLevel(card);
         fileRow.setVisibility(card.sendsFile() ? View.VISIBLE : View.GONE);
@@ -474,6 +484,7 @@ public class SimpleActivity extends NexusActivity {
         fileRow.setText(picked == null ? "tap to choose a file" : picked.describe());
         fileRow.setTextColor(picked == null ? Ui.BRUME : Ui.CRAIE);
         String what = percent ? "drag to choose, then tap the icon"
+                : pickScreens ? "tap the icon to run"
                 : card.sendsFile() ? (picked == null ? "choose a file, up to 25 MB" : "tap the file to change it, then tap the icon")
                 : param == null ? "tap the icon to run"
                 : !param.required && !param.hint.isEmpty() ? param.hint.toLowerCase(Locale.ROOT).replace(".", "") + "\nor type " + param.label.toLowerCase(Locale.ROOT) + ", then tap the icon"
@@ -491,6 +502,7 @@ public class SimpleActivity extends NexusActivity {
         category.setText("");
         input.setVisibility(View.GONE);
         level.setVisibility(View.GONE);
+        screens.setVisibility(View.GONE);
         fileRow.setVisibility(View.GONE);
         autoDetails.setVisibility(View.INVISIBLE);
         icon.setIcon(iconName);
@@ -518,6 +530,9 @@ public class SimpleActivity extends NexusActivity {
         Catalogue.Parameter param = card.input();
         if (param != null && "percent".equals(param.type)) {
             put(params, param.name, String.valueOf(level.level()));
+        } else if (param != null && ScreenChoice.TYPE.equals(param.type)) {
+            String chosen = ScreenChoice.value(screens);
+            if (!chosen.isEmpty()) put(params, param.name, chosen);
         } else if (card.sendsFile() && files.get(card.key) == null) {
             // Pas encore de fichier : on ouvre le sélecteur
             chooseFile();
@@ -666,6 +681,21 @@ public class SimpleActivity extends NexusActivity {
             files.put(key, file);
             if (!cards.isEmpty() && cards.get(index).key.equals(key) && state != State.RUNNING) show(false);
         });
+    }
+
+    /** SCREENSHOT : on a voulu retirer le dernier écran. Le message reste un instant. */
+    private void needOneScreen() {
+        if (state == State.RUNNING) return;
+        final int mine = run;
+        output.setTextColor(Ui.ALERTE_TEXTE);
+        output.setText("at least one screen");
+        icon.glitch();
+        handler.postDelayed(() -> {
+            if (mine != run || state == State.RUNNING) return;
+            output.setTextColor(outputColor);
+            output.setText(state == State.RESULT && lastCommand != null
+                    ? Summary.of(lastCommand.result, lastCommand.resultExpired) : "tap the icon to run");
+        }, 1500);
     }
 
     /** VOLUME : le curseur se place sur le dernier choix, puis le niveau actuel du PC est lu. */
@@ -882,6 +912,7 @@ public class SimpleActivity extends NexusActivity {
         mode.setInverted(inverted);
         autoDetails.setInverted(inverted);
         level.setInverted(inverted);
+        screens.setInverted(inverted);
         output.setTextColor(inverted ? Ui.NOIR : outputColor);
     }
 
