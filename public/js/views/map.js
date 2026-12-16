@@ -99,7 +99,7 @@ export function renderMap() {
   patch(layer, [
     node('SERVER', 'server', 'Server', state.connected ? 'Running' : 'Unreachable', !state.connected),
     ...applications().map((app) => node(app.device_id, 'phone', app.name, now() - app.last_seen < 60_000 ? 'Active' : 'Idle')),
-    ...agents().map((agent) => node(agent.device_id, agent.status === 'offline' ? 'computer_off' : 'computer', agent.name, agentDetail(agent), agent.status === 'offline')),
+    ...agents().map((agent) => node(agent.device_id, agent.status === 'offline' ? 'computer_off_red' : 'computer', agent.name, agentDetail(agent), agent.status === 'offline')),
     state.devices.size ? null : h('p', { class: 'map-empty', 'data-key': 'empty' },
       'No devices yet. Add your first agent: it will show up here as soon as it connects.'),
   ])

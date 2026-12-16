@@ -100,7 +100,7 @@ function createFakeCommands(agent) {
     },
     async session_info() {
       await wait(between(80, 200))
-      return { simulated: true, user: 'user', locked: false, idle_seconds: Math.round(between(0, 600)) }
+      return { simulated: true, user: 'user', domain: 'HOME', locked: false, idle_seconds: Math.round(between(0, 600)), uptime_seconds: Math.round(between(3600, 5 * 86400)) }
     },
   }
 }
