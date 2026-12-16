@@ -7,6 +7,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Enregistrer une capture avant Android 10 seulement -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
 
     <!--
         allowBackup="false" : le jeton ne doit pas partir dans une sauvegarde.
@@ -56,10 +60,6 @@
             android:name=".ui.AgentActivity"
             android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".ui.HudActivity"
-            android:screenOrientation="portrait" />
 
         <activity
             android:name=".ui.ProfileActivity"

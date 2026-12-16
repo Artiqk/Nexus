@@ -53,8 +53,8 @@ public class LanActivity extends NexusActivity {
             return;
         }
         LinearLayout page = Ui.column(this);
-        LinearLayout top = HudActivity.header(this, "Network scan", "SEEN FROM " + agent.name.toUpperCase(Locale.ROOT));
-        subtitle = (TextView) ((LinearLayout) top.getChildAt(1)).getChildAt(1);
+        LinearLayout top = Chrome.header(this, "Network scan", "SEEN FROM " + agent.name.toUpperCase(Locale.ROOT));
+        subtitle = Chrome.subtitle(top);
         page.addView(top, Ui.fill());
 
         FrameLayout body = new FrameLayout(this);

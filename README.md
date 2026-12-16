@@ -1,4 +1,4 @@
-# Application Android Nexus
+# Application Android \\NEXUS
 
 Le client mobile du serveur Nexus : appairage, carte du réseau, fiche de chaque PC, toutes les commandes du catalogue, et les logs. Java uniquement, **aucune dépendance** : seulement le SDK Android (minSdk 26, Android 8 ; targetSdk 35).
 
@@ -27,19 +27,23 @@ Les animations se coupent si elles sont désactivées dans les réglages d'Andro
 
 **Simple** (par défaut) : carte → cible → **menu des commandes** → commande.
 
-- **Menu** (l'écran d'arrivée) : toutes les commandes, chaque icône dans un hexagone, 3 par ligne et 4 lignes par page, dans l'ordre du catalogue. On glisse pour changer de page (points en bas). Les noms sont en capitales sous une ligne discrète de « //// ». L'icône de logs en haut à droite passe à l'affichage avancé.
+- **Menu** (l'écran d'arrivée) : **une page par catégorie** du catalogue (POWER, SCREEN, NETWORK, INTEL, MEDIA), chaque icône dans un hexagone, 3 par ligne. On glisse à gauche ou à droite pour changer de catégorie ; une page trop longue défile de haut en bas. Le nom de la catégorie est en grand avec « 1/5 » à droite, les noms des commandes en capitales sous une ligne discrète de « //// ».
+- **Barre de navigation du bas** (`widget/TabBar.java`) : 5 onglets (icône et nom). L'onglet actif est rempli de blanc, icône inversée ; toucher un onglet va directement à sa page.
 - Toucher une case la **sélectionne seulement** : elle se remplit de blanc et la page de la commande s'ouvre, son icône en très grand dans la case principale du fond. Rien n'est envoyé tant qu'on ne touche pas la grande icône.
-- La flèche (ou Retour) d'une commande ramène au menu ; celle du menu ramène à la carte.
+- Plus de flèche : le geste retour d'Android ramène de la commande au menu, puis du menu à la carte. La barre du haut d'une commande n'a pas de fond : elle s'inverse avec l'écran pendant les flashs.
 - Glisser à gauche ou à droite sur la page d'une commande passe à la commande voisine.
 - **Paramètres** : un champ apparaît sous le nom de la commande (message, hôte du ping ou du traceroute, commande shell). On tape, puis on touche l'icône. Ce qui est tapé est gardé pour chaque commande.
 - Toucher l'icône envoie : l'écran s'inverse trois fois, l'icône bat pendant l'attente, un flash blanc marque la réussite, l'icône rouge clignote en cas d'échec. Toucher ailleurs ferme seulement le clavier.
-- Le résultat tient en une ou deux lignes (`Summary`), la capture d'écran prend la place de l'icône. « Details » ouvre le résultat complet.
+- **Règle du chargeur** : sans réponse après 0,4 s, l'icône laisse sa place au chargeur en hexagone, dans la même case principale, avec « > running x.x s » dessous. Les commandes instantanées gardent seulement le flash.
+- Profiler et Network scan ont leur propre écran : l'écran s'inverse trois fois (avec le son d'envoi) avant qu'il s'ouvre, dans les deux affichages.
+- Le résultat tient en une ou deux lignes (`Summary`). « Details » ouvre le résultat complet.
+- **Capture d'écran** : l'image prend la place de l'icône. La toucher l'ouvre en plein écran (`ui/Viewer.java`, `widget/ZoomImageView.java`) : pincer ou toucher deux fois pour agrandir, glisser pour se déplacer, « Save » l'enregistre dans Images/NEXUS du téléphone (sans permission depuis Android 10, permission de stockage demandée une fois avant). Toucher l'image ne reprend plus de capture : c'est le bouton « Capture again » dessous.
 - Actions dangereuses (Shut down, Restart, Sleep, Shell) : un premier toucher les arme en rouge, un second dans les 3 secondes les envoie.
 - Chaque application déclarée par l'agent devient sa propre commande (Firefox, Spotify…). Seules les commandes que ce PC accepte sont proposées.
 
-**Advanced** : la fiche du PC, le même menu en hexagones (toutes les commandes du catalogue, celles que ce PC refuse en grisé ; toucher ouvre le volet de la commande) et les commandes récentes.
+**Advanced** : la fiche du PC, le même menu en hexagones, une page par catégorie (toutes les commandes du catalogue, celles que ce PC refuse en grisé ; toucher ouvre le volet de la commande), les commandes récentes, et la même barre d'onglets en bas.
 
-On passe de l'un à l'autre avec l'icône de logs (vers Advanced) ou l'icône écran (vers Simple), pour le même PC. Le choix est retenu.
+Un **bouton unique SIMPLE / ADV** en haut à droite de chaque écran d'un PC (`widget/ModeButton.java`) montre l'affichage en cours ; un toucher passe à l'autre avec un glitch, pour le même PC. Le choix est retenu ; depuis le Profiler ou le Network scan, le retour arrive dans le nouvel affichage.
 
 ## Fond et chargeur
 
@@ -48,8 +52,9 @@ On passe de l'un à l'autre avec l'icône de logs (vers Advanced) ou l'icône é
 
 ## Fonctions
 
-- **PROFILER** (`profile`, catégorie Profile) : tout le profil du PC d'une seule commande, en trois blocs : système (hôte, OS, processeur, cœurs, mémoire, version de l'agent), session (utilisateur, verrouillée ou non, inactivité, temps allumé, threat level), réseau (IP, MAC, passerelle, DNS, carte) (`ui/ProfileActivity.java`). Remplace System info, Session info et Network info.
-- **Live HUD** (`live_stats`, catégorie Profile) : jauges processeur, mémoire, réseau et température en direct, une mesure par seconde, l'une après l'autre et seulement écran visible (`ui/HudActivity.java`). La température n'est pas exposée par tous les PC : « N/A ».
+- **PROFILER** (`profile`, catégorie Intel) : en haut, **LIVE** : processeur, mémoire, réseau et température en direct (`live_stats`, une mesure par seconde, l'une après l'autre et seulement écran visible) ; chaque jauge a sa valeur en grand, une barre en segments et l'historique des 20 dernières mesures (`widget/LiveMeter.java`). La température n'est pas exposée par tous les PC : « N/A ». Dessous, tout le profil du PC d'une seule commande, en trois blocs : système (hôte, OS, processeur, cœurs, mémoire, version de l'agent), session (utilisateur, verrouillée ou non, inactivité, temps allumé, threat level), réseau (IP, MAC, passerelle, DNS, carte) (`ui/ProfileActivity.java`). Remplace System info, Session info et Network info.
+- **Live HUD** n'est plus une commande à part : fondu dans le PROFILER. `live_stats` reste au catalogue, marquée `hidden` (jamais montrée dans les menus).
+- **WHISPER** (`message_box`, catégorie Intel) : l'ancien « Show a message ».
 - **Network scan** (`network_devices`, catégorie Network, icône araignée) : le chargeur pendant que le PC balaie son propre sous-réseau privé (requêtes ARP, aucun port sondé), puis une liste simple : nom, IP, fabricant, et « Scan again » (`ui/LanActivity.java`). Le balayage dure au plus ~18 s ; si le temps manque, la liste le dit.
 - **Alertes** (réglages, désactivées par défaut) : notification quand un PC appairé passe en ligne ou hors ligne (coupures de moins de 20 s ignorées), et **alerte d'intrusion** quand quelqu'un ouvre une session, la déverrouille ou s'y connecte à distance. Un service au premier plan garde une requête longue vers `GET /api/v1/alerts`, avec une petite notification permanente, sans service extérieur (`alerts/AlertService.java`). Quand le téléphone dort profondément, Android peut retarder une alerte : le lien « Battery settings » permet d'exclure Nexus de l'optimisation de batterie.
 - **Traceroute** : champ vide, la route part du PC vers ce téléphone (le serveur remplace l'hôte vide par l'adresse de l'appareil qui envoie la commande).
@@ -72,8 +77,7 @@ Le catalogue du serveur utilise maintenant les mêmes icônes que l'app (œil po
 | `HomeActivity` | Onglet Network (carte) et Logs (50 dernières commandes de ce téléphone) ; roue dentée = réglages, oubli de l'appairage |
 | `AgentActivity` | Affichage avancé : fiche du PC, menu en hexagones, commandes récentes |
 | `CommandSheet` | Volet du bas : formulaire, confirmation, suivi en direct, résultat |
-| `HudActivity` | Live HUD : jauges en direct |
-| `ProfileActivity` | PROFILER : chargeur, puis le profil en trois blocs |
+| `ProfileActivity` | PROFILER : jauges en direct, puis chargeur et profil en trois blocs |
 | `LanActivity` | Network scan : chargeur, puis liste des appareils du réseau local |
 | `alerts/AlertService` | Écoute des alertes en arrière-plan, notifications |
 
@@ -121,4 +125,4 @@ Les résultats s'affichent comme sur le web (`ResultView`) : une commande ajout�
 
 ## Vérifié
 
-Compilé hors Gradle (aapt, javac, dx, apksigner) et parcouru de bout en bout avec Robolectric contre `npm run demo` : appairage, démarrage, carte, cible (chargeur, fiche, HACK relâché trop tôt puis maintenu, ACCESS GRANTED), affichage avancé (menu, System info, Ping, Shut down, Shell grisé, Screenshot), passage en simple, Logs, réglages ; en simple : armement de Shut down, System info, Screenshot, message saisi sous l'icône, échec de traceroute, menu en hexagones à l'arrivée (sélection, page 2 en glissant, retour commande → menu → carte), Live HUD, réseau domestique, alertes (une vraie alerte d'intrusion reçue du serveur de démo). **Pas encore testé sur un vrai téléphone**, ni avec Gradle et Android Studio.
+Compilé hors Gradle (aapt, javac, dx, apksigner) et parcouru de bout en bout avec Robolectric contre `npm run demo` : appairage, démarrage, carte, cible (chargeur, fiche, HACK relâché trop tôt puis maintenu, ACCESS GRANTED), affichage avancé (menu par catégorie, onglet NETWORK, flash puis Profiler, Ping, Shut down, Shell grisé, Screenshot), bouton SIMPLE / ADV dans les deux sens, Logs, réglages ; en simple : menu à l'arrivée (page POWER, sélection, SCREEN en glissant, MEDIA par l'onglet, retour commande → menu → carte), armement de Shut down, Port scan, chargeur après 0,4 s (traceroute), Screenshot (plein écran puis retour, « Capture again »), flash puis Profiler, WHISPER saisi sous l'icône, échec de traceroute ; PROFILER avec jauges en direct ; Network scan ; alertes (une vraie alerte d'intrusion reçue du serveur de démo). **Pas encore testé sur un vrai téléphone**, ni avec Gradle et Android Studio : le pincement pour zoomer et l'enregistrement dans la galerie sont à essayer sur le téléphone.

@@ -27,6 +27,9 @@ public abstract class NexusActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TextView toast;
     private CommandSheet sheet;
+    private Viewer viewer;
+    /** À faire une fois la permission accordée (enregistrer une capture avant Android 10). */
+    private Runnable pendingPermission;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -52,6 +55,34 @@ public abstract class NexusActivity extends Activity {
     protected CommandSheet sheet() {
         if (sheet == null) sheet = new CommandSheet(this, root);
         return sheet;
+    }
+
+    /** La capture en plein écran (zoom, enregistrer), par-dessus tout le reste. */
+    void showImage(android.graphics.Bitmap image, String mime) {
+        if (viewer == null) viewer = new Viewer(this, root);
+        viewer.show(image, mime);
+    }
+
+    public boolean imageOpen() {
+        return viewer != null && viewer.isOpen();
+    }
+
+    /** Vrai si la capture en grand ou le volet du bas est ouvert : retour les ferme d'abord. */
+    boolean overlayOpen() {
+        return imageOpen() || (sheet != null && sheet.isOpen());
+    }
+
+    void afterPermission(Runnable action) {
+        pendingPermission = action;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        Runnable action = pendingPermission;
+        pendingPermission = null;
+        if (action == null) return;
+        if (results.length > 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) action.run();
+        else toast("Saving needs access to your pictures.");
     }
 
     /** Un message court, inversé, en bas de l'écran. */
@@ -94,6 +125,10 @@ public abstract class NexusActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (imageOpen()) {
+            viewer.close();
+            return;
+        }
         if (sheet != null && sheet.isOpen()) {
             sheet.close();
             return;

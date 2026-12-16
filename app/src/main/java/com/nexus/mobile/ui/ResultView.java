@@ -29,6 +29,10 @@ import java.util.Set;
  */
 public final class ResultView {
 
+    /** Le repère de l'image d'une capture dans la vue construite (pour l'ouvrir en grand). */
+    static final String PICTURE = "picture";
+
+
     private static final Map<String, String> LABELS = new HashMap<>();
 
     static {
@@ -101,6 +105,7 @@ public final class ResultView {
                 picture.setImageBitmap(image);
                 picture.setAdjustViewBounds(true);
                 picture.setContentDescription("Screenshot of the PC's screen");
+                picture.setTag(PICTURE);
                 box.addView(picture, Ui.margins(Ui.fill(), c, 0, 12));
             }
         }

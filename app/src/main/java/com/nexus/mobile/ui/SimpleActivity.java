@@ -27,10 +27,12 @@ import com.nexus.mobile.data.Catalogue;
 import com.nexus.mobile.data.Command;
 import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.BigIconView;
-import com.nexus.mobile.widget.CoinDrawable;
 import com.nexus.mobile.widget.GlitchTextView;
 import com.nexus.mobile.widget.HexBackdrop;
+import com.nexus.mobile.widget.HexLoader;
 import com.nexus.mobile.widget.HexMenuView;
+import com.nexus.mobile.widget.ModeButton;
+import com.nexus.mobile.widget.TabBar;
 import com.nexus.mobile.widget.Pixels;
 
 import org.json.JSONException;
@@ -43,11 +45,13 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Mode simple. On arrive sur le menu des commandes en hexagones ; toucher une case la
- * sélectionne et ouvre sa page : son icône en très grand dans la case principale du fond.
- * On saisit son paramètre s'il en a un, puis on touche l'icône pour l'envoyer : l'écran
- * clignote, l'icône bat pendant l'attente, puis le résultat s'affiche. La flèche ramène
- * au menu, et la flèche du menu à la carte. Glisser passe à la commande voisine.
+ * Mode simple. On arrive sur le menu des commandes en hexagones, une page par catégorie
+ * (glisser de côté, ou la barre d'onglets du bas) ; toucher une case la sélectionne et
+ * ouvre sa page : son icône en très grand dans la case principale du fond. On saisit son
+ * paramètre s'il en a un, puis on touche l'icône pour l'envoyer : l'écran clignote, et si
+ * la réponse tarde plus de 0,4 s, le chargeur en hexagone prend la place de l'icône avec
+ * le temps écoulé. Le geste retour d'Android ramène au menu, puis à la carte. Glisser
+ * passe à la commande voisine. Le bouton SIMPLE / ADV passe à l'affichage avancé.
  *
  * Seules les commandes que ce PC accepte sont proposées, et chaque application déclarée
  * par l'agent devient sa propre commande.
@@ -58,6 +62,8 @@ public class SimpleActivity extends NexusActivity {
     private static final long POLL = 400;
     private static final long ARMED = 3000;
     private static final long GRACE = 15_000;
+    /** Au-delà, l'attente se voit : le chargeur remplace l'icône. */
+    private static final long LOADER_AFTER = 400;
     private static final int SLASHES = 0xFF3A4046;
 
     public static final String EXTRA_ID = "agent_id";
@@ -68,7 +74,7 @@ public class SimpleActivity extends NexusActivity {
         final String icon;
         final String label;
         final String category;
-        final String categoryIcon;
+        final String categoryId;
         final JSONObject preset;
         final String key;
 
@@ -77,7 +83,7 @@ public class SimpleActivity extends NexusActivity {
             this.icon = icon;
             this.label = label;
             this.category = category.label;
-            this.categoryIcon = category.icon;
+            this.categoryId = category.id;
             this.preset = preset;
             this.key = key;
         }
@@ -103,6 +109,8 @@ public class SimpleActivity extends NexusActivity {
     private boolean resumed;
     private Command lastCommand;
     private int outputColor = Ui.BRUME;
+    /** L'état de la commande en attente, montré sous le chargeur. */
+    private String waitStatus = "running";
 
     private FrameLayout stage;
     private GlitchTextView pcName;
@@ -115,6 +123,12 @@ public class SimpleActivity extends NexusActivity {
     private TextView details;
     private TextView counter;
     private TextView hint;
+    private TextView again;
+    private ModeButton mode;
+    private HexLoader loader;
+    /** Le type de la capture affichée, pour l'enregistrer. */
+    private String captureMime;
+    private Bitmap captureImage;
     private View center;
     private EditText input;
     private HexBackdrop backdrop;
@@ -122,6 +136,11 @@ public class SimpleActivity extends NexusActivity {
     private FrameLayout menu;
     private HexMenuView menuGrid;
     private TextView menuPage;
+    private GlitchTextView menuTitle;
+    private TextView menuStatus;
+    private ModeButton menuMode;
+    private TabBar tabs;
+    private final List<Catalogue.Category> menuCategories = new ArrayList<>();
     /** Une commande a déjà été choisie : le menu la montre sélectionnée en revenant. */
     private boolean chosen;
     /** Ce qui a été tapé pour chaque commande, gardé quand on change de commande. */
@@ -143,13 +162,11 @@ public class SimpleActivity extends NexusActivity {
         column.setGravity(Gravity.CENTER_HORIZONTAL);
         stage.addView(column, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
-        // En haut : retour à la carte, le PC visé, et le passage à l'affichage avancé
+        // En haut, sans fond (il s'inverse avec l'écran) : le PC visé et le bouton SIMPLE / ADV.
+        // Pas de flèche : le geste retour d'Android ramène au menu.
         LinearLayout top = Ui.row(this);
-        top.setPadding(Ui.dp(this, 4), Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 4));
-        top.setBackgroundColor(Ui.NOIR); // reste noir quand l'écran clignote
-        top.addView(iconButton("arrow", 90, "Back to the commands", v -> openMenu()));
+        top.setPadding(Ui.dp(this, 20), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 4));
         LinearLayout who = Ui.column(this);
-        who.setGravity(Gravity.CENTER_HORIZONTAL);
         pcName = new GlitchTextView(this);
         pcName.setTypeface(Ui.pixel(this));
         pcName.setTextSize(30);
@@ -162,7 +179,8 @@ public class SimpleActivity extends NexusActivity {
         pcStatus = Ui.text(this, "", 14, Ui.BRUME);
         who.addView(pcStatus, Ui.wrap());
         top.addView(who, Ui.weight(1));
-        top.addView(iconButton("logs", 0, "Advanced display", v -> toAdvanced()));
+        mode = Chrome.mode(this, this::toAdvanced);
+        top.addView(mode, Ui.wrap());
         column.addView(top, Ui.fill());
         chrome.add(pcName);
 
@@ -176,6 +194,10 @@ public class SimpleActivity extends NexusActivity {
         icon.setFill(1f);
         int iconSide = Ui.dp(this, 176);
         center.addView(icon, new FrameLayout.LayoutParams(iconSide, iconSide, Gravity.CENTER));
+        // Le chargeur, dans la même case principale, quand la réponse tarde
+        loader = new HexLoader(this);
+        loader.setVisibility(View.GONE);
+        center.addView(loader, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         capture = new ImageView(this);
         capture.setAdjustViewBounds(true);
         capture.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -246,7 +268,20 @@ public class SimpleActivity extends NexusActivity {
         details.setOnClickListener(v -> {
             if (lastCommand != null) sheet().show(lastCommand);
         });
-        column.addView(details, Ui.wrap());
+        // Sous une capture : la reprendre (toucher l'image l'ouvre en grand)
+        again = Ui.button(this, "Capture again", Ui.Kind.PRIMARY);
+        again.setVisibility(View.GONE);
+        again.setOnClickListener(v -> {
+            hideKeyboard();
+            tap();
+        });
+        LinearLayout actions = Ui.row(this);
+        actions.setGravity(Gravity.CENTER);
+        actions.addView(again, Ui.wrap());
+        LinearLayout.LayoutParams detailsParams = Ui.wrap();
+        detailsParams.leftMargin = Ui.dp(this, 18);
+        actions.addView(details, detailsParams);
+        column.addView(actions, Ui.fill());
 
         LinearLayout bottom = Ui.row(this);
         bottom.setPadding(side, Ui.dp(this, 14), side, Ui.dp(this, 14));
@@ -266,6 +301,12 @@ public class SimpleActivity extends NexusActivity {
 
             @Override
             public boolean onSingleTapUp(MotionEvent e) {
+                // Une capture affichée : la toucher l'ouvre en grand, sans la reprendre
+                if (capture.getVisibility() == View.VISIBLE) {
+                    hideKeyboard();
+                    if (e.getY() >= center.getTop() && e.getY() <= center.getBottom()) openCapture();
+                    return true;
+                }
                 // Seule l'icône (et son nom) envoie : toucher ailleurs ferme juste le clavier
                 if (e.getY() >= center.getTop() && e.getY() <= label.getBottom()) {
                     hideKeyboard();
@@ -298,19 +339,6 @@ public class SimpleActivity extends NexusActivity {
         show(true);
         // On arrive sur le menu des commandes ; une commande choisie ouvre sa page
         openMenu();
-    }
-
-    private View iconButton(String name, float rotation, String description, View.OnClickListener listener) {
-        FrameLayout box = new FrameLayout(this);
-        ImageView image = Pixels.icon(this, name, 24);
-        image.setRotation(rotation);
-        box.addView(image, new FrameLayout.LayoutParams(image.getLayoutParams().width, image.getLayoutParams().height, Gravity.CENTER));
-        box.setBackground(CoinDrawable.pressable(0, Ui.ACIER, Ui.dp(this, 3)));
-        box.setContentDescription(description);
-        box.setOnClickListener(listener);
-        int size = Ui.dp(this, 48);
-        box.setLayoutParams(new LinearLayout.LayoutParams(size, size));
-        return box;
     }
 
     // --- Choix du PC et des commandes ------------------------------------------------------
@@ -360,8 +388,11 @@ public class SimpleActivity extends NexusActivity {
         icon.setAlpha(1f);
         paint(false);
         capture.setVisibility(View.GONE);
+        captureImage = null;
+        loader.setVisibility(View.GONE);
         icon.setVisibility(View.VISIBLE);
         details.setVisibility(View.INVISIBLE);
+        again.setVisibility(View.GONE);
         outputColor = Ui.BRUME;
         output.setTextColor(outputColor);
 
@@ -370,6 +401,7 @@ public class SimpleActivity extends NexusActivity {
         pcStatus.setText(!online ? "offline · seen " + Format.ago(agent.lastSeen)
                 : agent.latencyMs >= 0 ? "online · " + Format.latency(agent.latencyMs) + " ms" : "online");
         pcStatus.setTextColor(online ? Ui.BRUME : Ui.ALERTE_TEXTE);
+        if (menuStatus != null) menuStatus.setText(pcStatus.getText().toString().toUpperCase(Locale.ROOT));
 
         if (!online) {
             stageEmpty("computer_off_red", "Offline", "commands come back when\nthe agent reconnects");
@@ -450,7 +482,15 @@ public class SimpleActivity extends NexusActivity {
             }
             if (!value.isEmpty()) put(params, param.name, value);
         }
-        if (Screens.open(this, agent, card.def.id)) return;
+        if (Screens.has(card.def.id)) {
+            // Son propre écran : l'écran clignote trois fois, puis il s'ouvre
+            Sfx.send(this);
+            final int mine = ++run;
+            flash(3, mine, () -> {
+                if (mine == run) Screens.open(this, agent, card.def.id);
+            });
+            return;
+        }
         if (card.def.confirm && state != State.ARMED) {
             arm(card);
             return;
@@ -491,8 +531,10 @@ public class SimpleActivity extends NexusActivity {
         icon.setTone(BigIconView.WHITE);
         label.setTextColor(Ui.CRAIE);
         capture.setVisibility(View.GONE);
+        captureImage = null;
         icon.setVisibility(View.VISIBLE);
         details.setVisibility(View.INVISIBLE);
+        again.setVisibility(View.GONE);
         outputColor = Ui.BRUME;
         output.setTextColor(outputColor);
         output.setText("> sending");
@@ -500,6 +542,20 @@ public class SimpleActivity extends NexusActivity {
         flash(3, mine, () -> pulse(mine));
 
         final long started = SystemClock.elapsedRealtime();
+        waitStatus = "running";
+        // Pas de réponse après 0,4 s : le chargeur prend la place de l'icône, avec le temps écoulé
+        handler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (mine != run || state != State.RUNNING) return;
+                if (loader.getVisibility() != View.VISIBLE) {
+                    icon.setVisibility(View.INVISIBLE);
+                    loader.setVisibility(View.VISIBLE);
+                }
+                output.setText(String.format(Locale.ROOT, "> %s %.1f s", waitStatus, (SystemClock.elapsedRealtime() - started) / 1000f));
+                handler.postDelayed(this, 100);
+            }
+        }, LOADER_AFTER);
         JSONObject body = new JSONObject();
         put(body, "agent_id", agent.id);
         put(body, "cmd_id", card.def.id);
@@ -535,7 +591,7 @@ public class SimpleActivity extends NexusActivity {
                     showFailure(mine, "NO_ANSWER", "No final answer yet. See Logs later.", command);
                     return;
                 }
-                output.setText(String.format(Locale.ROOT, "> %s %.1f s", command.status, (SystemClock.elapsedRealtime() - started) / 1000f));
+                waitStatus = command.status;
                 handler.postDelayed(() -> poll(requestId, card, mine, started, deadline), POLL);
             }
 
@@ -560,12 +616,19 @@ public class SimpleActivity extends NexusActivity {
         paint(false);
         icon.setTone(BigIconView.WHITE);
         icon.setAlpha(1f);
+        loader.setVisibility(View.GONE);
+        icon.setVisibility(View.VISIBLE);
         ResultView.Built built = ResultView.build(this, command.result, command.resultExpired);
         Bitmap image = built.image;
         if (image != null) {
             capture.setImageBitmap(image);
+            capture.setContentDescription("Screenshot, tap to open it full screen");
             capture.setVisibility(View.VISIBLE);
             icon.setVisibility(View.INVISIBLE);
+            captureImage = image;
+            captureMime = built.mime;
+            again.setText(cards.get(index).label.equals("Screenshot") ? "Capture again" : "Run again");
+            again.setVisibility(View.VISIBLE);
         }
         outputColor = Ui.CRAIE;
         output.setTextColor(outputColor);
@@ -583,6 +646,8 @@ public class SimpleActivity extends NexusActivity {
         state = State.RESULT;
         lastCommand = command;
         paint(false);
+        loader.setVisibility(View.GONE);
+        icon.setVisibility(View.VISIBLE);
         icon.setAlpha(1f);
         icon.setTone(BigIconView.RED);
         outputColor = Ui.ALERTE_TEXTE;
@@ -656,6 +721,9 @@ public class SimpleActivity extends NexusActivity {
         if (icon.tone() != BigIconView.RED || inverted) icon.setTone(inverted ? BigIconView.BLACK : BigIconView.WHITE);
         label.setTextColor(main);
         category.setTextColor(soft);
+        pcName.setTextColor(main);
+        pcStatus.setTextColor(inverted ? Ui.ENCRE_DOUCE : agent != null && agent.isOnline() ? Ui.BRUME : Ui.ALERTE_TEXTE);
+        mode.setInverted(inverted);
         output.setTextColor(inverted ? Ui.NOIR : outputColor);
     }
 
@@ -665,6 +733,12 @@ public class SimpleActivity extends NexusActivity {
     protected void onResume() {
         super.onResume();
         if (isFinishing()) return;
+        // Le bouton SIMPLE / ADV a pu changer d'affichage depuis un écran de commande
+        if (!Session.simpleDisplay(this)) {
+            toAdvanced();
+            return;
+        }
+        mode.setMode(true);
         resumed = true;
         refreshAgents();
     }
@@ -722,7 +796,8 @@ public class SimpleActivity extends NexusActivity {
     }
 
     /**
-     * Ouvre le menu en hexagones par-dessus l'écran. Toucher une case la sélectionne (elle
+     * Ouvre le menu en hexagones par-dessus l'écran : une page par catégorie, qu'on change
+     * en glissant de côté ou avec les onglets du bas. Toucher une case la sélectionne (elle
      * se remplit de blanc) et ramène à l'écran de la commande : on l'envoie en touchant
      * l'icône, comme toujours.
      */
@@ -739,18 +814,38 @@ public class SimpleActivity extends NexusActivity {
             menu.setClickable(true);
             menu.setBackground(new HexBackdrop(this));
             LinearLayout column = Ui.column(this);
+            // En-tête : le PC, son état, et le bouton SIMPLE / ADV
             LinearLayout top = Ui.row(this);
-            top.setPadding(Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 20), Ui.dp(this, 8));
-            top.addView(iconButton("arrow", 90, "Back to the map", v -> finish()));
+            top.setPadding(Ui.dp(this, 20), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 4));
             LinearLayout names = Ui.column(this);
             names.addView(Ui.title(this, agent.name, 34, Ui.CRAIE), Ui.fill());
-            menuPage = Ui.mono(this, "", 12, Ui.ALERTE_TEXTE);
-            names.addView(menuPage, Ui.fill());
-            LinearLayout.LayoutParams namesParams = Ui.weight(1);
-            namesParams.leftMargin = Ui.dp(this, 8);
-            top.addView(names, namesParams);
-            top.addView(iconButton("logs", 0, "Advanced display", v -> toAdvanced()));
+            menuStatus = Ui.mono(this, "", 12, Ui.ALERTE_TEXTE);
+            names.addView(menuStatus, Ui.fill());
+            top.addView(names, Ui.weight(1));
+            menuMode = Chrome.mode(this, this::toAdvanced);
+            top.addView(menuMode, Ui.wrap());
             column.addView(top, Ui.fill());
+
+            // Le nom de la catégorie, sous sa ligne de « //// », et la page sur le total
+            int side = Ui.dp(this, 20);
+            TextView slashes = Ui.mono(this, "//////////////////", 11, SLASHES);
+            slashes.setSingleLine(true);
+            slashes.setPadding(side, 0, side, 0);
+            column.addView(slashes, Ui.margins(Ui.fill(), this, 14, 0));
+            LinearLayout heading = Ui.row(this);
+            heading.setGravity(Gravity.BOTTOM);
+            heading.setPadding(side, 0, side, 0);
+            menuTitle = new GlitchTextView(this);
+            menuTitle.setTypeface(Ui.pixel(this));
+            menuTitle.setTextSize(40);
+            menuTitle.setTextColor(Ui.CRAIE);
+            menuTitle.setIncludeFontPadding(false);
+            menuTitle.setIdle(false);
+            heading.addView(menuTitle, Ui.weight(1));
+            menuPage = Ui.mono(this, "", 13, Ui.BRUME);
+            heading.addView(menuPage, Ui.wrap());
+            column.addView(heading, Ui.fill());
+
             menuGrid = new HexMenuView(this, Ui.pixel(this), Ui.mono(this));
             menuGrid.setListener(picked -> {
                 Sfx.select(this);
@@ -760,24 +855,64 @@ public class SimpleActivity extends NexusActivity {
                 // Laisse voir la case remplie un instant, puis revient à la commande
                 handler.postDelayed(this::closeMenu, Pixels.calm(this) ? 0 : 180);
             });
-            menuGrid.setPageListener((page, pages) -> menuPage.setText(String.format(Locale.ROOT, "COMMANDS · PAGE %d/%d", page + 1, pages)));
+            menuGrid.setPageListener(this::menuPageShown);
             int pad = Ui.dp(this, 8);
-            LinearLayout.LayoutParams gridParams = Ui.margins(Ui.fill(), this, 12, 0);
+            LinearLayout.LayoutParams gridParams = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1);
+            gridParams.topMargin = Ui.dp(this, 10);
             gridParams.leftMargin = pad;
             gridParams.rightMargin = pad;
             column.addView(menuGrid, gridParams);
+
+            tabs = new TabBar(this, Ui.pixel(this));
+            tabs.setListener(tab -> {
+                if (tab == menuGrid.page()) return;
+                Sfx.select(this);
+                menuGrid.showPage(tab, true);
+            });
+            column.addView(tabs, Ui.fill());
             menu.addView(column, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
             stage.addView(menu, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         }
-        List<HexMenuView.Entry> entries = new ArrayList<>();
-        for (int i = 0; i < cards.size(); i++) {
-            Card card = cards.get(i);
-            entries.add(new HexMenuView.Entry(card.label, card.icon, i, true));
+        // Une page par catégorie du catalogue, dans son ordre, même vide sur ce PC
+        menuCategories.clear();
+        menuCategories.addAll(Session.catalogue().categories);
+        List<List<HexMenuView.Entry>> pages = new ArrayList<>();
+        List<String> tabLabels = new ArrayList<>();
+        List<String> tabIcons = new ArrayList<>();
+        for (Catalogue.Category cat : menuCategories) {
+            List<HexMenuView.Entry> entries = new ArrayList<>();
+            for (int i = 0; i < cards.size(); i++) {
+                Card card = cards.get(i);
+                if (card.categoryId.equals(cat.id)) entries.add(new HexMenuView.Entry(card.label, card.icon, i, true));
+            }
+            pages.add(entries);
+            tabLabels.add(cat.label);
+            tabIcons.add(cat.icon);
         }
-        menuGrid.set(entries, chosen ? index : -1);
+        tabs.set(tabLabels, tabIcons);
+        menuGrid.set(pages, chosen ? index : -1);
+        menuMode.setMode(true);
+        menuStatus.setText(pcStatus.getText().toString().toUpperCase(Locale.ROOT));
         menu.setVisibility(View.VISIBLE);
         menu.bringToFront();
         menuGrid.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK);
+    }
+
+    /** La page du menu a changé : titre, compteur et onglet suivent. */
+    private void menuPageShown(int page, int pages) {
+        if (menuTitle == null) return;
+        String title = page < menuCategories.size() ? menuCategories.get(page).label.toUpperCase(Locale.ROOT) : "";
+        if (!title.equals(menuTitle.getText().toString())) {
+            menuTitle.setText(title);
+            menuTitle.glitch();
+        }
+        menuPage.setText(String.format(Locale.ROOT, "%d/%d", page + 1, pages));
+        if (tabs != null) tabs.setSelected(page);
+    }
+
+    /** La capture affichée, en plein écran (zoom, enregistrer). */
+    private void openCapture() {
+        if (captureImage != null) showImage(captureImage, captureMime);
     }
 
     private void closeMenu() {
@@ -796,7 +931,11 @@ public class SimpleActivity extends NexusActivity {
 
     @Override
     public void onBackPressed() {
-        // Commande → menu des commandes → carte
+        // Capture en grand → commande → menu des commandes → carte
+        if (overlayOpen()) {
+            super.onBackPressed();
+            return;
+        }
         if (!menuOpen() && !cards.isEmpty() && agent.isOnline()) {
             openMenu();
             return;

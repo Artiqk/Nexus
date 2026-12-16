@@ -60,6 +60,8 @@ public final class Catalogue {
         public final boolean confirm;
         /** Affichée, pas encore utilisable. */
         public final boolean planned;
+        /** Utilisable, mais jamais montrée comme une commande dans les menus (live_stats). */
+        public final boolean hidden;
 
         Command(JSONObject json) {
             id = json.optString("cmd_id");
@@ -69,6 +71,7 @@ public final class Catalogue {
             timeout = json.optLong("timeout", 10_000);
             confirm = json.optBoolean("confirm", false);
             planned = json.optBoolean("planned", false);
+            hidden = json.optBoolean("hidden", false);
             JSONArray list = json.optJSONArray("parameters");
             for (int i = 0; list != null && i < list.length(); i++) parameters.add(new Parameter(list.optJSONObject(i)));
         }
@@ -90,7 +93,7 @@ public final class Catalogue {
 
     public List<Command> in(String categoryId) {
         List<Command> found = new ArrayList<>();
-        for (Command command : commands.values()) if (command.category.equals(categoryId)) found.add(command);
+        for (Command command : commands.values()) if (command.category.equals(categoryId) && !command.hidden) found.add(command);
         return found;
     }
 

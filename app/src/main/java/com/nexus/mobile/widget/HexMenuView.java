@@ -9,6 +9,7 @@ import android.text.TextPaint;
 import android.text.TextUtils;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
+import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewConfiguration;
 
@@ -17,10 +18,14 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Menu des commandes : chaque icône dans un hexagone, trois par ligne, quatre lignes par
- * page. Des traits courts partent des côtés vers les voisins sans les toucher. Le nom est
- * en capitales, sous une ligne discrète de « //// ». On glisse pour changer de page ; un
- * toucher sélectionne seulement (l'hexagone se remplit de blanc), sans rien envoyer.
+ * Menu des commandes : une page par catégorie, chaque icône dans un hexagone, trois par
+ * ligne. Des traits courts partent des côtés vers les voisins sans les toucher. Le nom est
+ * en capitales, sous une ligne discrète de « //// ». On glisse de côté pour changer de
+ * catégorie ; si une page a trop de cases, elle défile de haut en bas. Un toucher
+ * sélectionne seulement (l'hexagone se remplit de blanc), sans rien envoyer.
+ *
+ * Avec une hauteur imposée (mode simple), la page défile dans la vue ; sinon (dans une page
+ * qui défile déjà, mode avancé) la vue prend la hauteur de la page affichée.
  */
 public class HexMenuView extends View {
 
@@ -48,13 +53,12 @@ public class HexMenuView extends View {
     }
 
     public static final int COLUMNS = 3;
-    public static final int ROWS = 4;
-    public static final int PER_PAGE = COLUMNS * ROWS;
     private static final int CRAIE = 0xFFF1F3F4;
     private static final int BRUME = 0xFFA3ACB2;
     private static final int SLASH = 0xFF3A4046;
 
-    private final List<Entry> entries = new ArrayList<>();
+    private final List<List<Entry>> pages = new ArrayList<>();
+    private float[] scroll = new float[0];
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pixels = new Paint();
@@ -66,14 +70,20 @@ public class HexMenuView extends View {
     private final int slop;
     private Listener listener;
     private PageListener pageListener;
+    private VelocityTracker velocity;
     private int selected = -1;
     private int page;
     private float downX;
     private float downY;
+    private float downScroll;
     private float drag;
-    private boolean dragging;
+    /** 0 : pas encore décidé, 1 : de côté (pages), 2 : de haut en bas (défilement). */
+    private int gesture;
     private float settle;
-    private boolean showFooter = true;
+    /** Saut direct vers une page lointaine (onglet) : on ne dessine pas les voisines. */
+    private boolean jumping;
+    private float fling;
+    private String empty = "nothing here on this PC";
 
     public HexMenuView(Context context, Typeface pixel, Typeface mono) {
         super(context);
@@ -92,7 +102,7 @@ public class HexMenuView extends View {
         small.setTypeface(mono);
         small.setColor(BRUME);
         small.setTextAlign(Paint.Align.CENTER);
-        small.setTextSize(Pixels.dp(context, 12));
+        small.setTextSize(Pixels.dp(context, 13));
         slop = ViewConfiguration.get(context).getScaledTouchSlop();
         setClickable(true);
     }
@@ -106,22 +116,32 @@ public class HexMenuView extends View {
         pageChanged();
     }
 
-    private void pageChanged() {
-        if (pageListener != null) pageListener.onPage(page, pages());
+    /** Le texte d'une page sans case. */
+    public void setEmptyText(String value) {
+        empty = value;
+        invalidate();
     }
 
-    /** Les cases à afficher ; s'ouvre sur la page de la commande sélectionnée. */
-    public void set(List<Entry> list, int selectedIndex) {
-        entries.clear();
-        entries.addAll(list);
+    private void pageChanged() {
+        if (pageListener != null) pageListener.onPage(page, pages());
+        // Sans hauteur imposée, la vue suit la hauteur de la page affichée
+        requestLayout();
+    }
+
+    /**
+     * Les pages (une liste de cases par catégorie). S'ouvre sur la page de la commande
+     * sélectionnée, ou garde la page en cours si aucune ne l'est.
+     */
+    public void set(List<List<Entry>> list, int selectedIndex) {
+        pages.clear();
+        for (List<Entry> entries : list) pages.add(new ArrayList<>(entries));
+        if (scroll.length != pages.size()) scroll = new float[pages.size()];
         selected = selectedIndex;
-        page = 0;
-        for (int i = 0; i < entries.size(); i++) if (entries.get(i).index == selectedIndex) {
-            page = i / PER_PAGE;
-            break;
-        }
+        for (int p = 0; p < pages.size(); p++) for (Entry e : pages.get(p)) if (e.index == selectedIndex) page = p;
+        page = Math.max(0, Math.min(page, pages() - 1));
         drag = 0;
         settle = 0;
+        clampScroll();
         pageChanged();
         invalidate();
     }
@@ -131,14 +151,8 @@ public class HexMenuView extends View {
         invalidate();
     }
 
-    /** Sans la ligne d'aide du bas (menu intégré à une page qui défile). */
-    public void setFooter(boolean show) {
-        showFooter = show;
-        requestLayout();
-    }
-
     public int pages() {
-        return Math.max(1, (entries.size() + PER_PAGE - 1) / PER_PAGE);
+        return Math.max(1, pages.size());
     }
 
     public int page() {
@@ -152,78 +166,120 @@ public class HexMenuView extends View {
     }
 
     /** Rayon des hexagones : la colonne moins la place des traits de liaison. */
-    private float radius() {
-        float byWidth = (columnWidth() - Pixels.dp(getContext(), 22)) / (float) Math.sqrt(3);
+    private float radius(float width) {
+        float byWidth = (width / COLUMNS - Pixels.dp(getContext(), 22)) / (float) Math.sqrt(3);
         return Math.min(byWidth, Pixels.dp(getContext(), 54));
     }
 
-    private float rowHeight() {
-        return 2 * radius() + Pixels.dp(getContext(), 40);
+    private float radius() {
+        return radius(getWidth());
+    }
+
+    private float rowHeight(float r) {
+        return 2 * r + Pixels.dp(getContext(), 44);
     }
 
     private float gridTop() {
         return Pixels.dp(getContext(), 8);
     }
 
+    private int rows(int p) {
+        if (p < 0 || p >= pages.size()) return 0;
+        return (pages.get(p).size() + COLUMNS - 1) / COLUMNS;
+    }
+
+    /** Hauteur du contenu d'une page, marges comprises. */
+    private float contentHeight(int p, float width) {
+        float r = radius(width);
+        return gridTop() + Math.max(1, rows(p)) * rowHeight(r) + Pixels.dp(getContext(), 12);
+    }
+
+    private float maxScroll(int p) {
+        return Math.max(0, contentHeight(p, getWidth()) - getHeight());
+    }
+
+    private void clampScroll() {
+        for (int p = 0; p < scroll.length; p++) scroll[p] = Math.max(0, Math.min(scroll[p], getHeight() == 0 ? 0 : maxScroll(p)));
+    }
+
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
         int width = MeasureSpec.getSize(widthSpec);
-        float col = width / (float) COLUMNS;
-        float r = Math.min((col - Pixels.dp(getContext(), 22)) / (float) Math.sqrt(3), Pixels.dp(getContext(), 54));
-        float rows = ROWS * (2 * r + Pixels.dp(getContext(), 40));
-        int footer = showFooter ? Pixels.dp(getContext(), 46) : Pixels.dp(getContext(), 24);
-        int wanted = (int) (Pixels.dp(getContext(), 8) + rows + footer);
+        int wanted = (int) Math.ceil(contentHeight(page, width));
         setMeasuredDimension(width, MeasureSpec.getMode(heightSpec) == MeasureSpec.EXACTLY ? MeasureSpec.getSize(heightSpec) : wanted);
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int oldW, int oldH) {
+        super.onSizeChanged(w, h, oldW, oldH);
+        clampScroll();
     }
 
     // --- Dessin ---------------------------------------------------------------------------
 
     @Override
     protected void onDraw(Canvas canvas) {
-        float offset = dragging ? drag : settle;
+        float offset = gesture == 1 ? drag : settle;
         drawPage(canvas, page, offset);
-        if (offset < 0 && page + 1 < pages()) drawPage(canvas, page + 1, offset + getWidth());
-        if (offset > 0 && page > 0) drawPage(canvas, page - 1, offset - getWidth());
-
-        // Points de page
-        float dotsY = gridTop() + ROWS * rowHeight() + Pixels.dp(getContext(), 4);
-        int dot = Pixels.dp(getContext(), 6);
-        int gap = Pixels.dp(getContext(), 8);
-        int count = pages();
-        float startX = (getWidth() - (count * dot + (count - 1) * gap)) / 2f;
-        for (int i = 0; i < count; i++) {
-            block.setColor(i == page ? CRAIE : Hex.ACIER);
-            float x = startX + i * (dot + gap);
-            canvas.drawRect(x, dotsY, x + dot, dotsY + dot, block);
+        if (!jumping) {
+            if (offset < 0 && page + 1 < pages()) drawPage(canvas, page + 1, offset + getWidth());
+            if (offset > 0 && page > 0) drawPage(canvas, page - 1, offset - getWidth());
         }
-        if (showFooter) canvas.drawText(count > 1 ? "swipe for more · tap to select" : "tap to select", getWidth() / 2f, dotsY + dot + small.getTextSize() * 1.8f, small);
 
-        if (!dragging && settle != 0) {
+        // Défilement : une fine barre à droite quand la page dépasse
+        float max = maxScroll(page);
+        if (max > 0 && page < scroll.length) {
+            float track = getHeight();
+            float thumb = Math.max(Pixels.dp(getContext(), 24), track * track / (track + max));
+            float y = (track - thumb) * scroll[page] / max;
+            block.setColor(Hex.ACIER);
+            int x = getWidth() - Pixels.dp(getContext(), 3);
+            canvas.drawRect(x, y, getWidth(), y + thumb, block);
+        }
+
+        boolean again = false;
+        if (gesture != 1 && settle != 0) {
             settle = Math.abs(settle) < Pixels.dp(getContext(), 2) ? 0 : settle * 0.55f;
-            postInvalidateOnAnimation();
+            if (settle == 0) jumping = false;
+            again = true;
         }
+        if (gesture != 2 && fling != 0 && page < scroll.length) {
+            float before = scroll[page];
+            scroll[page] = Math.max(0, Math.min(max, scroll[page] + fling));
+            fling = scroll[page] == before || Math.abs(fling) < 1 ? 0 : fling * 0.9f;
+            again |= fling != 0;
+        }
+        if (again) postInvalidateOnAnimation();
     }
 
     private void drawPage(Canvas canvas, int p, float dx) {
+        if (p < 0 || p >= pages.size()) return;
+        List<Entry> entries = pages.get(p);
+        float dy = p < scroll.length ? -scroll[p] : 0;
+        if (entries.isEmpty()) {
+            canvas.drawText(empty, dx + getWidth() / 2f, gridTop() + Pixels.dp(getContext(), 60), small);
+            return;
+        }
         float r = radius();
         float col = columnWidth();
+        float rowH = rowHeight(r);
         float half = r * (float) Math.sqrt(3) / 2;
         int iconScale = Math.max(1, Pixels.scale(getContext(), Math.min(48, r * 0.9f / getResources().getDisplayMetrics().density)));
         int iconSize = Pixels.GRID * iconScale;
-        int from = p * PER_PAGE;
-        int to = Math.min(entries.size(), from + PER_PAGE);
         float gapStub = Pixels.dp(getContext(), 3);
-        for (int i = from; i < to; i++) {
+        for (int i = 0; i < entries.size(); i++) {
             Entry e = entries.get(i);
-            int c = (i - from) % COLUMNS;
-            int row = (i - from) / COLUMNS;
+            int c = i % COLUMNS;
+            int row = i / COLUMNS;
             float cx = dx + col * c + col / 2;
-            float cy = gridTop() + row * rowHeight() + r;
+            float cy = dy + gridTop() + row * rowH + r;
+            // Hors de la vue : rien à dessiner
+            if (cy + rowH < 0 || cy - r > getHeight()) continue;
             boolean on = e.index == selected;
             if (on) canvas.drawPath(Hex.outline(cx, cy, r), fill);
             canvas.drawPath(Hex.outline(cx, cy, r), stroke);
             // Liaisons vers les voisins de la ligne, qui ne se touchent pas
-            boolean hasRight = c < COLUMNS - 1 && i + 1 < to;
+            boolean hasRight = c < COLUMNS - 1 && i + 1 < entries.size();
             if (hasRight) canvas.drawLine(cx + half + gapStub, cy, cx + col / 2 - gapStub, cy, stroke);
             if (c > 0) canvas.drawLine(cx - col / 2 + gapStub, cy, cx - half - gapStub, cy, stroke);
 
@@ -252,31 +308,40 @@ public class HexMenuView extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
+        if (velocity == null) velocity = VelocityTracker.obtain();
+        velocity.addMovement(event);
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 downX = event.getX();
                 downY = event.getY();
-                dragging = false;
+                downScroll = page < scroll.length ? scroll[page] : 0;
+                gesture = 0;
                 drag = 0;
+                fling = 0;
                 return true;
             case MotionEvent.ACTION_MOVE: {
                 float dx = event.getX() - downX;
-                if (!dragging && Math.abs(dx) > slop && Math.abs(dx) > Math.abs(event.getY() - downY)) {
-                    dragging = true;
-                    // Dans une page qui défile : le glissement horizontal est pour le menu
-                    if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+                float dy = event.getY() - downY;
+                if (gesture == 0 && Math.max(Math.abs(dx), Math.abs(dy)) > slop) {
+                    if (Math.abs(dx) > Math.abs(dy)) gesture = 1;
+                    else if (maxScroll(page) > 0) gesture = 2;
+                    // Dans une page qui défile : le glissement de côté est pour le menu
+                    if (gesture == 1 && getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+                    if (gesture == 2 && getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
                 }
-                if (dragging) {
+                if (gesture == 1) {
                     // Résistance aux bords
                     boolean edge = (dx > 0 && page == 0) || (dx < 0 && page == pages() - 1);
                     drag = edge ? dx * 0.3f : dx;
+                    invalidate();
+                } else if (gesture == 2 && page < scroll.length) {
+                    scroll[page] = Math.max(0, Math.min(maxScroll(page), downScroll - dy));
                     invalidate();
                 }
                 return true;
             }
             case MotionEvent.ACTION_UP:
-                if (dragging) {
-                    dragging = false;
+                if (gesture == 1) {
                     float threshold = getWidth() * 0.18f;
                     if (drag < -threshold && page < pages() - 1) {
                         page++;
@@ -291,16 +356,24 @@ public class HexMenuView extends View {
                     } else {
                         settle = drag;
                     }
+                    jumping = false;
                     drag = 0;
+                    invalidate();
+                } else if (gesture == 2) {
+                    velocity.computeCurrentVelocity(16);
+                    fling = -velocity.getYVelocity();
                     invalidate();
                 } else {
                     pick(event.getX(), event.getY());
                 }
+                gesture = 0;
+                recycle();
                 return true;
             case MotionEvent.ACTION_CANCEL:
-                dragging = false;
-                settle = drag;
+                if (gesture == 1) settle = drag;
+                gesture = 0;
                 drag = 0;
+                recycle();
                 invalidate();
                 return true;
             default:
@@ -308,12 +381,24 @@ public class HexMenuView extends View {
         }
     }
 
+    private void recycle() {
+        if (velocity != null) {
+            velocity.recycle();
+            velocity = null;
+        }
+    }
+
     private void pick(float x, float y) {
+        if (page >= pages.size()) return;
         float col = columnWidth();
+        float r = radius();
         int c = (int) (x / col);
-        int row = (int) ((y - gridTop()) / rowHeight());
-        if (c < 0 || c >= COLUMNS || row < 0 || row >= ROWS) return;
-        int i = page * PER_PAGE + row * COLUMNS + c;
+        float inPage = y + (page < scroll.length ? scroll[page] : 0) - gridTop();
+        if (inPage < 0) return;
+        int row = (int) (inPage / rowHeight(r));
+        if (c < 0 || c >= COLUMNS) return;
+        int i = row * COLUMNS + c;
+        List<Entry> entries = pages.get(page);
         if (i >= entries.size()) return;
         Entry e = entries.get(i);
         selected = e.index;
@@ -322,11 +407,23 @@ public class HexMenuView extends View {
         if (listener != null) listener.onPick(e.index);
     }
 
-    /** Va à une page (tests, accessibilité). */
-    public void showPage(int p) {
-        page = Math.max(0, Math.min(pages() - 1, p));
-        settle = 0;
+    /** Va à une page, en glissant depuis le côté si animate (onglets, tests). */
+    public void showPage(int p, boolean animate) {
+        int target = Math.max(0, Math.min(pages() - 1, p));
+        if (animate && target != page && !Pixels.calm(getContext())) {
+            settle = (target > page ? 1 : -1) * getWidth() * 0.35f;
+            jumping = true;
+        } else {
+            settle = 0;
+            jumping = false;
+        }
+        page = target;
+        fling = 0;
         pageChanged();
         invalidate();
+    }
+
+    public void showPage(int p) {
+        showPage(p, false);
     }
 }

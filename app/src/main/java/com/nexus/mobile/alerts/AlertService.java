@@ -74,7 +74,7 @@ public class AlertService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         Notification watch = builder(CHANNEL_WATCH)
                 .setSmallIcon(R.drawable.px_spying)
-                .setContentTitle("Nexus is watching")
+                .setContentTitle("\\\\NEXUS is watching")
                 .setContentText("Alerts for your paired PCs")
                 .setOngoing(true)
                 .build();
@@ -191,7 +191,7 @@ public class AlertService extends Service {
         NotificationManager manager = getSystemService(NotificationManager.class);
         if (manager == null) return;
         NotificationChannel watch = new NotificationChannel(CHANNEL_WATCH, "Background watch", NotificationManager.IMPORTANCE_MIN);
-        watch.setDescription("Shown while Nexus listens for alerts");
+        watch.setDescription("Shown while \\\\NEXUS listens for alerts");
         NotificationChannel presence = new NotificationChannel(CHANNEL_PRESENCE, "PC online / offline", NotificationManager.IMPORTANCE_DEFAULT);
         NotificationChannel intrusion = new NotificationChannel(CHANNEL_INTRUSION, "Intrusion alerts", NotificationManager.IMPORTANCE_HIGH);
         intrusion.setDescription("Someone signs in or unlocks one of your PCs");

@@ -75,7 +75,7 @@ public class HomeActivity extends NexusActivity {
         top.setBackgroundColor(Ui.NOIR);
         top.setPadding(Ui.dp(this, 20), Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10));
         GlitchTextView brand = new GlitchTextView(this);
-        brand.setText("NEXUS");
+        brand.setText(Ui.BRAND);
         brand.setTypeface(Ui.pixel(this));
         brand.setTextSize(40);
         brand.setTextColor(Ui.CRAIE);

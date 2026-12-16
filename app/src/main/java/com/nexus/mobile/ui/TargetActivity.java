@@ -94,8 +94,8 @@ public class TargetActivity extends NexusActivity {
             return;
         }
         LinearLayout page = Ui.column(this);
-        LinearLayout top = HudActivity.header(this, agent.name, "");
-        subtitle = (TextView) ((LinearLayout) top.getChildAt(1)).getChildAt(1);
+        LinearLayout top = Chrome.header(this, agent.name, "");
+        subtitle = Chrome.subtitle(top);
         page.addView(top, Ui.fill());
 
         stage = new FrameLayout(this);

@@ -7,8 +7,6 @@ import android.os.Looper;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TableLayout;
@@ -25,7 +23,8 @@ import com.nexus.mobile.widget.CoinDrawable;
 import com.nexus.mobile.widget.GlitchTextView;
 import com.nexus.mobile.widget.HexBackdrop;
 import com.nexus.mobile.widget.HexMenuView;
-import com.nexus.mobile.widget.Pixels;
+import com.nexus.mobile.widget.ModeButton;
+import com.nexus.mobile.widget.TabBar;
 
 import org.json.JSONObject;
 
@@ -33,9 +32,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Affichage avancé d'un PC : sa fiche (inversée, comme tout ce qui est sélectionné), toutes
- * les commandes du catalogue dans le menu en hexagones (favoris en tête, celles que ce PC
- * refuse en grisé), et les dernières commandes envoyées depuis ce téléphone.
+ * Affichage avancé d'un PC : sa fiche (inversée, comme tout ce qui est sélectionné), les
+ * commandes du catalogue dans le menu en hexagones, une page par catégorie (celles que ce
+ * PC refuse en grisé), et les dernières commandes envoyées depuis ce téléphone. La barre
+ * d'onglets du bas va directement à une catégorie.
  */
 public class AgentActivity extends NexusActivity {
 
@@ -47,6 +47,12 @@ public class AgentActivity extends NexusActivity {
     /** Les commandes du menu, dans son ordre. */
     private final List<Catalogue.Command> menuItems = new ArrayList<>();
     private HexMenuView menu;
+    private GlitchTextView menuTitle;
+    private TextView menuPage;
+    private TabBar tabs;
+    private ScrollView scroll;
+    private View commandsAt;
+    private ModeButton mode;
     /** Ce que montre le menu : on ne le refait que si cela change. */
     private String menuShown;
     private String agentId;
@@ -74,18 +80,9 @@ public class AgentActivity extends NexusActivity {
         LinearLayout page = Ui.column(this);
         page.setBackground(new HexBackdrop(this));
 
-        // En-tête : retour et nom du PC
+        // En-tête : le nom du PC et le bouton SIMPLE / ADV (le geste retour ramène à la carte)
         LinearLayout top = Ui.row(this);
-        top.setBackgroundColor(Ui.NOIR);
-        top.setPadding(Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 20), Ui.dp(this, 8));
-        FrameLayout back = new FrameLayout(this);
-        ImageView arrow = Pixels.icon(this, "arrow", 24);
-        arrow.setRotation(90); // la flèche des icônes pointe vers le bas
-        back.addView(arrow, new FrameLayout.LayoutParams(arrow.getLayoutParams().width, arrow.getLayoutParams().height, Gravity.CENTER));
-        back.setBackground(CoinDrawable.pressable(0, Ui.ACIER, Ui.dp(this, 3)));
-        back.setContentDescription("Back");
-        back.setOnClickListener(v -> finish());
-        top.addView(back, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
+        top.setPadding(Ui.dp(this, 20), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 8));
         name = new GlitchTextView(this);
         name.setTypeface(Ui.pixel(this));
         name.setTextSize(36);
@@ -93,16 +90,9 @@ public class AgentActivity extends NexusActivity {
         name.setSingleLine(true);
         name.setEllipsize(TextUtils.TruncateAt.END);
         name.setIncludeFontPadding(false);
-        LinearLayout.LayoutParams nameParams = Ui.weight(1);
-        nameParams.leftMargin = Ui.dp(this, 8);
-        top.addView(name, nameParams);
-        FrameLayout simple = new FrameLayout(this);
-        ImageView simpleIcon = Pixels.icon(this, "computer", 24);
-        simple.addView(simpleIcon, new FrameLayout.LayoutParams(simpleIcon.getLayoutParams().width, simpleIcon.getLayoutParams().height, Gravity.CENTER));
-        simple.setBackground(CoinDrawable.pressable(0, Ui.ACIER, Ui.dp(this, 3)));
-        simple.setContentDescription("Simple display");
-        simple.setOnClickListener(v -> toSimple());
-        top.addView(simple, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
+        top.addView(name, Ui.weight(1));
+        mode = Chrome.mode(this, this::toSimple);
+        top.addView(mode, Ui.wrap());
         page.addView(top, Ui.fill());
 
         ScrollView scroll = new ScrollView(this);
@@ -114,10 +104,26 @@ public class AgentActivity extends NexusActivity {
 
         content.addView(profile(), Ui.fill());
 
-        content.addView(Ui.title(this, "Commands", 28, Ui.CRAIE), Ui.margins(Ui.fill(), this, 24, 6));
+        // Le nom de la catégorie affichée, et la page sur le total
+        TextView slashes = Ui.mono(this, "//////////////////", 11, 0xFF3A4046);
+        slashes.setSingleLine(true);
+        commandsAt = slashes;
+        content.addView(slashes, Ui.margins(Ui.fill(), this, 24, 0));
+        LinearLayout heading = Ui.row(this);
+        heading.setGravity(Gravity.BOTTOM);
+        menuTitle = new GlitchTextView(this);
+        menuTitle.setTypeface(Ui.pixel(this));
+        menuTitle.setTextSize(34);
+        menuTitle.setTextColor(Ui.CRAIE);
+        menuTitle.setIncludeFontPadding(false);
+        menuTitle.setIdle(false);
+        heading.addView(menuTitle, Ui.weight(1));
+        menuPage = Ui.mono(this, "", 13, Ui.BRUME);
+        heading.addView(menuPage, Ui.wrap());
+        content.addView(heading, Ui.margins(Ui.fill(), this, 0, 6));
         menu = new HexMenuView(this, Ui.pixel(this), Ui.mono(this));
-        menu.setFooter(false);
         menu.setListener(i -> pick(menuItems.get(i)));
+        menu.setPageListener(this::pageShown);
         content.addView(menu, Ui.fill());
 
         content.addView(Ui.title(this, "Recent from this phone", 28, Ui.CRAIE), Ui.margins(Ui.fill(), this, 24, 8));
@@ -127,8 +133,32 @@ public class AgentActivity extends NexusActivity {
         recent.addView(Ui.mono(this, "  loading…", 13, Ui.BRUME));
         content.addView(recent, Ui.fill());
 
+        // Les onglets des catégories, toujours visibles en bas
+        tabs = new TabBar(this, Ui.pixel(this));
+        tabs.setListener(tab -> {
+            Sfx.select(this);
+            menu.showPage(tab, true);
+            // Ramène le menu à l'écran s'il est plus haut ou plus bas
+            scroll.smoothScrollTo(0, Math.max(0, commandsAt.getTop() - Ui.dp(this, 8)));
+        });
+        page.addView(tabs, Ui.fill());
+        this.scroll = scroll;
+
         setPage(page);
         show(agent);
+    }
+
+    /** La page du menu a changé : titre, compteur et onglet suivent. */
+    private void pageShown(int page, int pages) {
+        if (menuTitle == null) return;
+        Catalogue catalogue = Session.catalogue();
+        String title = page < catalogue.categories.size() ? catalogue.categories.get(page).label.toUpperCase(java.util.Locale.ROOT) : "";
+        if (!title.equals(menuTitle.getText().toString())) {
+            menuTitle.setText(title);
+            menuTitle.glitch();
+        }
+        menuPage.setText(String.format(java.util.Locale.ROOT, "%d/%d", page + 1, pages));
+        if (tabs != null) tabs.setSelected(page);
     }
 
     /** Passe à l'affichage simple du même PC, et s'en souvient. */
@@ -165,23 +195,32 @@ public class AgentActivity extends NexusActivity {
         return panel;
     }
 
-    /** Toutes les commandes du catalogue, dans son ordre. */
+    /** Toutes les commandes du catalogue, une page par catégorie, dans son ordre. */
     private void buildMenu() {
         Catalogue catalogue = Session.catalogue();
         menuItems.clear();
-        for (Catalogue.Category category : catalogue.categories) menuItems.addAll(catalogue.in(category.id));
-        List<HexMenuView.Entry> entries = new ArrayList<>();
+        List<List<HexMenuView.Entry>> pages = new ArrayList<>();
+        List<String> tabLabels = new ArrayList<>();
+        List<String> tabIcons = new ArrayList<>();
         StringBuilder shown = new StringBuilder();
-        for (int i = 0; i < menuItems.size(); i++) {
-            Catalogue.Command def = menuItems.get(i);
-            boolean usable = unavailable(def) == null;
-            entries.add(new HexMenuView.Entry(def.label, def.icon, i, usable));
-            shown.append(def.id).append(usable ? '+' : '-');
+        for (Catalogue.Category category : catalogue.categories) {
+            List<HexMenuView.Entry> entries = new ArrayList<>();
+            for (Catalogue.Command def : catalogue.in(category.id)) {
+                boolean usable = unavailable(def) == null;
+                entries.add(new HexMenuView.Entry(def.label, def.icon, menuItems.size(), usable));
+                menuItems.add(def);
+                shown.append(def.id).append(usable ? '+' : '-');
+            }
+            pages.add(entries);
+            tabLabels.add(category.label);
+            tabIcons.add(category.icon);
+            shown.append('|');
         }
         if (shown.toString().equals(menuShown)) return;
         menuShown = shown.toString();
+        tabs.set(tabLabels, tabIcons);
         int page = menu.page();
-        menu.set(entries, -1);
+        menu.set(pages, -1);
         menu.showPage(page);
     }
 
@@ -192,7 +231,11 @@ public class AgentActivity extends NexusActivity {
             toast(why);
             return;
         }
-        if (Screens.open(this, agent, def.id)) return;
+        if (Screens.has(def.id)) {
+            // Son propre écran : l'écran clignote trois fois, puis il s'ouvre
+            Chrome.flash(this, () -> Screens.open(this, agent, def.id));
+            return;
+        }
         sheet().ask(agent, def);
     }
 
@@ -250,6 +293,12 @@ public class AgentActivity extends NexusActivity {
     protected void onResume() {
         super.onResume();
         if (isFinishing()) return; // redirigé vers le démarrage dans onCreate
+        // Le bouton SIMPLE / ADV a pu changer d'affichage depuis un écran de commande
+        if (Session.simpleDisplay(this)) {
+            toSimple();
+            return;
+        }
+        mode.setMode(false);
         resumed = true;
         refresh();
         refreshRecent();

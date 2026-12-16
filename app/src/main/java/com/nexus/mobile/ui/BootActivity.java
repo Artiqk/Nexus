@@ -42,7 +42,7 @@ public class BootActivity extends NexusActivity {
         scroll.addView(page);
 
         GlitchTextView brand = new GlitchTextView(this);
-        brand.setText("NEXUS");
+        brand.setText(Ui.BRAND);
         brand.setTypeface(Ui.pixel(this));
         brand.setTextSize(88);
         brand.setTextColor(Ui.CRAIE);
@@ -71,7 +71,7 @@ public class BootActivity extends NexusActivity {
         setPage(scroll);
         brand.post(brand::glitch);
 
-        terminal.type("NEXUS MOBILE " + versionName(), Ui.CRAIE);
+        terminal.type(Ui.BRAND + " MOBILE " + versionName(), Ui.CRAIE);
         if (Session.open(this)) com.nexus.mobile.alerts.AlertService.sync(this);
         if (!Session.open(this)) {
             terminal.type("> no pairing found on this phone", Ui.BRUME);

@@ -23,6 +23,9 @@ import com.nexus.mobile.widget.Pixels;
  */
 public final class Ui {
 
+    /** Le nom de l'application, avec ses deux barres obliques inversées. */
+    public static final String BRAND = "\\\\NEXUS";
+
     public static final int NOIR = 0xFF000000;
     public static final int GRAPHITE = 0xFF1F2326;
     public static final int ACIER = 0xFF343A3F;

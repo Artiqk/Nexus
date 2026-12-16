@@ -50,7 +50,7 @@ public class PairingActivity extends NexusActivity {
         scroll.addView(page);
 
         GlitchTextView brand = new GlitchTextView(this);
-        brand.setText("NEXUS");
+        brand.setText(Ui.BRAND);
         brand.setTypeface(Ui.pixel(this));
         brand.setTextSize(72);
         brand.setTextColor(Ui.CRAIE);

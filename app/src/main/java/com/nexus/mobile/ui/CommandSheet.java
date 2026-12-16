@@ -1,15 +1,10 @@
 package com.nexus.mobile.ui;
 
-import android.content.ContentResolver;
-import android.content.ContentValues;
 import android.graphics.Bitmap;
-import android.net.Uri;
 import android.os.Build;
-import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
-import android.provider.MediaStore;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
@@ -35,7 +30,6 @@ import com.nexus.mobile.widget.UplinkView;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.io.OutputStream;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Locale;
@@ -446,6 +440,13 @@ final class CommandSheet {
             run.status.setTextColor(Ui.CRAIE);
             ResultView.Built built = ResultView.build(activity, command.result, command.resultExpired);
             run.result.addView(built.view, Ui.fill());
+            View picture = built.view.findViewWithTag(ResultView.PICTURE);
+            if (picture != null) {
+                // Toucher la capture l'ouvre en plein écran
+                final Bitmap image = built.image;
+                final String mime = built.mime;
+                picture.setOnClickListener(v -> activity.showImage(image, mime));
+            }
             finishActions(run, built);
         }
         activity.onCommandFinished(command);
@@ -472,9 +473,9 @@ final class CommandSheet {
             });
             row.addView(again, Ui.wrap());
         }
-        if (built != null && built.image != null && Build.VERSION.SDK_INT >= 29) {
+        if (built != null && built.image != null) {
             TextView save = Ui.button(activity, "Save image", Ui.Kind.LINK);
-            save.setOnClickListener(v -> save(built.image, built.mime));
+            save.setOnClickListener(v -> Gallery.save(activity, built.image, built.mime));
             LinearLayout.LayoutParams params = Ui.wrap();
             params.leftMargin = Ui.dp(activity, 20);
             row.addView(save, params);
@@ -485,28 +486,6 @@ final class CommandSheet {
         params.leftMargin = row.getChildCount() > 0 ? Ui.dp(activity, 20) : 0;
         row.addView(close, params);
         run.result.addView(row, Ui.margins(Ui.fill(), activity, 18, 0));
-    }
-
-    /** Enregistre la capture dans Images/Nexus. Aucune permission requise depuis Android 10. */
-    private void save(Bitmap image, String mime) {
-        boolean png = "image/png".equals(mime);
-        ContentValues values = new ContentValues();
-        values.put(MediaStore.Images.Media.DISPLAY_NAME, "nexus-" + System.currentTimeMillis() + (png ? ".png" : ".jpg"));
-        values.put(MediaStore.Images.Media.MIME_TYPE, png ? "image/png" : "image/jpeg");
-        values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Nexus");
-        ContentResolver resolver = activity.getContentResolver();
-        Uri uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
-        if (uri == null) {
-            activity.toast("Could not save the image.");
-            return;
-        }
-        try (OutputStream out = resolver.openOutputStream(uri)) {
-            image.compress(png ? Bitmap.CompressFormat.PNG : Bitmap.CompressFormat.JPEG, 92, out);
-            activity.toast("Saved in Pictures/Nexus.");
-        } catch (Exception e) {
-            resolver.delete(uri, null, null);
-            activity.toast("Could not save the image.");
-        }
     }
 
     // --- Petits outils ---------------------------------------------------------------
