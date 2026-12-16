@@ -44,7 +44,7 @@ async function setup(t, overrides = {}) {
     })
     const agent = { ws, inbox, send: (message) => ws.send(JSON.stringify(message)) }
     if (!skipHello) {
-      agent.send({ type: 'hello', protocol_version: 1, hostname: 'PC', os: 'Windows', commands: ['ping', 'screenshot', 'launch_app', 'shutdown'], apps: [{ id: 'firefox', name: 'Firefox' }], ...hello })
+      agent.send({ type: 'hello', protocol_version: 1, hostname: 'PC', os: 'Windows', commands: ['ping', 'traceroute', 'screenshot', 'launch_app', 'shutdown'], apps: [{ id: 'firefox', name: 'Firefox' }], ...hello })
     }
     return agent
   }

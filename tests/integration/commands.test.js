@@ -65,3 +65,11 @@ test('capture d’écran : lisible, mais jamais écrite en base', async (t) => {
   const later = await until(async () => { const c = await read(id); return c.result_expired && c })
   assert.equal(later.result, null)
 })
+
+test('traceroute sans hôte : la route vers l’appareil qui envoie la commande', async (t) => {
+  const { command, agent } = await scene(t)
+  assert.equal((await command('traceroute', {})).status, 202)
+  const received = await until(() => agent.inbox[0])
+  assert.equal(received.cmd_id, 'traceroute')
+  assert.match(received.parameters.host, /^(127\.0\.0\.1|::1)$/)
+})
