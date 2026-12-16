@@ -87,7 +87,6 @@ public class HomeActivity extends NexusActivity {
         LinearLayout.LayoutParams summaryParams = Ui.weight(1);
         summaryParams.leftMargin = Ui.dp(this, 16);
         top.addView(summary, summaryParams);
-        top.addView(iconButton("computer", "Simple display", v -> toSimple()));
         top.addView(iconButton("process", "Settings", v -> settings()));
         page.addView(top, Ui.fill());
 
@@ -122,8 +121,9 @@ public class HomeActivity extends NexusActivity {
         map.setListener(new NetworkMapView.Listener() {
             @Override
             public void onAgent(Agent agent) {
-                Intent intent = new Intent(HomeActivity.this, AgentActivity.class);
-                intent.putExtra(AgentActivity.EXTRA_ID, agent.id);
+                // Le PC devient la cible : profil, puis HACK
+                Intent intent = new Intent(HomeActivity.this, TargetActivity.class);
+                intent.putExtra(TargetActivity.EXTRA_ID, agent.id);
                 startActivity(intent);
             }
 
@@ -264,14 +264,6 @@ public class HomeActivity extends NexusActivity {
         if (showingLogs) refreshLogs();
     }
 
-    /** Passe à l'affichage simple, et s'en souvient. */
-    private void toSimple() {
-        Session.setSimpleDisplay(this, true);
-        startActivity(new Intent(this, SimpleActivity.class));
-        overridePendingTransition(0, 0);
-        finish();
-    }
-
     /** Ce téléphone, le serveur, et l'oubli de l'appairage. */
     private void settings() {
         TokenStore.Pairing pairing = Session.pairing();
@@ -294,7 +286,6 @@ public class HomeActivity extends NexusActivity {
 
         box.addView(Ui.title(this, "Options", 24, Ui.CRAIE), Ui.margins(Ui.fill(), this, 22, 4));
         box.addView(toggle("Sounds", "Short beeps on send, success and failure", Prefs.sounds(this), on -> Prefs.setSounds(this, on)), Ui.fill());
-        box.addView(toggle("Profiler", "Scan animation and profile card when you open a PC", Prefs.profiler(this), on -> Prefs.setProfiler(this, on)), Ui.fill());
         box.addView(toggle("Alerts", "Notify when a PC goes online or offline, or someone signs in or unlocks it. Keeps a small notification while listening.",
                 Prefs.alerts(this), this::setAlerts), Ui.fill());
         TextView battery = Ui.button(this, "Battery settings (for reliable alerts)", Ui.Kind.LINK);

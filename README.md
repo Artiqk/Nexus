@@ -16,37 +16,47 @@ Le même langage visuel que le tableau de bord web :
 
 Les animations se coupent si elles sont désactivées dans les réglages d'Android.
 
-## Deux affichages
+## Parcours
 
-**Simple** (par défaut) : une seule commande à l'écran, son icône en très grand.
+1. **Carte** (`HomeActivity`) : le réseau (ce téléphone, le serveur, les PC) et l'onglet Logs. C'est l'écran parent.
+2. **Cible** (`TargetActivity`) : toucher un PC ouvre le chargeur pendant que `system_info`, `session_info` et `network_info` partent ensemble, puis sa fiche : nom, système, processeur, mémoire, temps allumé, IP, utilisateur, et un « threat level » pour rire (`ui/Profiler.java`).
+3. **HACK** : maintenir le bouton rouge 0,8 s. La barre en segments se remplit (« BREACHING… xx % ») ; relâcher avant annule. Grisé si le PC est hors ligne.
+4. **ACCESS GRANTED** : un flash glitché d'environ 0,9 s, puis la page des commandes, en affichage simple ou avancé (le dernier choisi). Retour ramène à la carte.
 
-- **Roue** (plein écran) : maintenir le doigt 0,2 s n'importe où, ou toucher le bouton roue en bas. Elle occupe tout l'écran sous un grand aperçu (grosse icône, nom, catégorie) qui montre ce qui est visé, même sous le pouce. Icônes à ×4, ×6 sous le doigt ; chaque changement de case vibre. Le doigt la pilote à distance, mouvement pour mouvement, depuis l'endroit où il s'est posé.
-  - **Premier anneau** : les 4 **favoris** (les commandes les plus envoyées depuis ce téléphone, marqués d'un coin rouge ; relâcher dessus les lance), puis les catégories. À cette taille, l'anneau tient environ 7 cases : une case « More » montre les catégories suivantes.
-  - **Arc** : en sortant de l'anneau, la catégorie visée se verrouille et ses commandes se déplient dans la même direction, 4 au plus, plus « More » s'il y en a d'autres (rester dessus ou la relâcher tourne la page). Revenir sur l'anneau change de catégorie, relâcher au centre referme.
-- Glisser à gauche ou à droite passe à la commande voisine ; les flèches du haut (ou le nom) changent de PC.
+## Deux affichages des commandes
+
+**Simple** (par défaut) : une seule commande à l'écran, son icône en très grand dans la case principale du fond.
+
+- **Menu** : le bouton hexagone en bas ouvre toutes les commandes, chaque icône dans un hexagone, 3 par ligne et 4 lignes par page. On glisse pour changer de page (points en bas). Les noms sont en capitales sous une ligne discrète de « //// ». Les 4 **favoris** (les commandes les plus envoyées depuis ce téléphone) viennent en premier, marqués d'un point rouge.
+- Toucher une case la **sélectionne seulement** : elle se remplit de blanc et l'écran de la commande revient. Rien n'est envoyé tant qu'on ne touche pas la grande icône.
+- Glisser à gauche ou à droite sur l'écran passe aussi à la commande voisine.
 - **Paramètres** : un champ apparaît sous le nom de la commande (message, hôte du ping ou du traceroute, commande shell). On tape, puis on touche l'icône. Ce qui est tapé est gardé pour chaque commande.
 - Toucher l'icône envoie : l'écran s'inverse trois fois, l'icône bat pendant l'attente, un flash blanc marque la réussite, l'icône rouge clignote en cas d'échec. Toucher ailleurs ferme seulement le clavier.
-- Le résultat tient en une ou deux lignes (`Summary`), la capture d'écran prend la place de l'icône. « Details » ouvre le résultat complet du mode avancé.
+- Le résultat tient en une ou deux lignes (`Summary`), la capture d'écran prend la place de l'icône. « Details » ouvre le résultat complet.
 - Actions dangereuses (Shut down, Restart, Sleep, Shell) : un premier toucher les arme en rouge, un second dans les 3 secondes les envoie.
 - Chaque application déclarée par l'agent devient sa propre commande (Firefox, Spotify…). Seules les commandes que ce PC accepte sont proposées.
 
-**Advanced** : la carte du réseau, la fiche de chaque PC, toutes les commandes et les logs.
+**Advanced** : la fiche du PC, le même menu en hexagones (toutes les commandes du catalogue, celles que ce PC refuse en grisé ; toucher ouvre le volet de la commande) et les commandes récentes.
+
+On passe de l'un à l'autre avec l'icône de logs (vers Advanced) ou l'icône écran (vers Simple), pour le même PC. Le choix est retenu.
+
+## Fond et chargeur
+
+- **Fond** (`widget/HexBackdrop.java`) : un pavage sans espace de grands hexagones (environ 225 dp de large) très sombres, chacun coupé par ses diagonales. La case principale (le chargeur, ou l'icône de la commande) est alignée dans le pavage, reste vide et a un contour acier un peu plus clair.
+- **Chargeur** (`widget/HexLoader.java`) : un hexagone de la taille d'une case, trait acier fin, petite croix au centre, et un triangle blanc qui avance d'une part dans le sens des aiguilles d'une montre toutes les 120 ms. Utilisé pour toutes les attentes (fiche, réseau domestique).
 
 ## Fonctions
 
-- **Profiler** : à l'ouverture d'un PC (fiche en mode avancé, changement de PC en mode simple), une barre de balayage passe sur l'icône pendant que `system_info`, `session_info` et `network_info` partent ensemble, puis la fiche s'affiche : nom, système, processeur, mémoire, temps allumé, IP, utilisateur, et un « threat level » pour rire (`ui/Profiler.java`). Un toucher ou Retour la referme. Désactivable.
 - **Live HUD** (`live_stats`, catégorie Profile) : jauges processeur, mémoire, réseau et température en direct, une mesure par seconde, l'une après l'autre et seulement écran visible (`ui/HudActivity.java`). La température n'est pas exposée par tous les PC : « N/A ».
-- **Home network** (`network_devices`, catégorie Network) : le PC liste les appareils de son propre sous-réseau privé (requêtes ARP, aucun port sondé), affichés en carte radiale autour de la box, puis en liste : nom, IP, MAC, fabricant (`ui/LanActivity.java`).
+- **Home network** (`network_devices`, catégorie Network) : le chargeur pendant que le PC balaie son propre sous-réseau privé (requêtes ARP, aucun port sondé), puis une liste simple : nom, IP, fabricant, et « Scan again » (`ui/LanActivity.java`). Le balayage dure au plus ~18 s ; si le temps manque, la liste le dit.
 - **Alertes** (réglages, désactivées par défaut) : notification quand un PC appairé passe en ligne ou hors ligne (coupures de moins de 20 s ignorées), et **alerte d'intrusion** quand quelqu'un ouvre une session, la déverrouille ou s'y connecte à distance. Un service au premier plan garde une requête longue vers `GET /api/v1/alerts`, avec une petite notification permanente, sans service extérieur (`alerts/AlertService.java`). Quand le téléphone dort profondément, Android peut retarder une alerte : le lien « Battery settings » permet d'exclure Nexus de l'optimisation de batterie.
 - **Sons** : bips carrés très courts, fabriqués à la volée (aucun fichier) : deux montants à l'envoi, trois notes au succès, deux graves à l'échec (`ui/Sfx.java`). Désactivables.
 
-Réglages : roue dentée en mode avancé (Sounds, Profiler, Alerts).
-
-On passe de l'un à l'autre avec l'icône écran (vers Simple) ou l'icône de logs (vers Advanced). Le choix est retenu.
+Réglages : roue dentée sur la carte (Sounds, Alerts).
 
 ## Icônes
 
-Le catalogue du serveur utilise maintenant les mêmes icônes que l'app (œil pour Port scan, vagues pour le volume, `phone`, `server`, `session`, `hud`, `router`). `Pixels.ALIASES` garde les anciens noms pour un serveur pas encore mis à jour. Nouvelles icônes dessinées : `wheel` (bouton de la roue), `computer_off` / `computer_off_red` (PC hors ligne), `session` (Session info), `hud` (Live HUD), `router` (Home network). L'icône de l'application est l'éclair.
+Le catalogue du serveur utilise maintenant les mêmes icônes que l'app (œil pour Port scan, vagues pour le volume, `phone`, `server`, `session`, `hud`, `router`). `Pixels.ALIASES` garde les anciens noms pour un serveur pas encore mis à jour. Nouvelles icônes dessinées : `hexmenu` (bouton du menu : un hexagone et six points), `computer_off` / `computer_off_red` (PC hors ligne), `session` (Session info), `hud` (Live HUD), `router` (Home network). L'icône de l'application est l'éclair.
 
 ## Écrans
 
@@ -54,15 +64,16 @@ Le catalogue du serveur utilise maintenant les mêmes icônes que l'app (œil po
 |---|---|
 | `BootActivity` | Vérifie le jeton, charge le catalogue et les agents ; chaque ligne du terminal est une vraie réponse |
 | `PairingActivity` | Adresse du serveur et code **Application** du tableau de bord |
-| `SimpleActivity` | Affichage simple : une grande icône, toucher pour envoyer |
+| `TargetActivity` | Cible : chargeur, fiche du PC, HACK maintenu, ACCESS GRANTED |
+| `SimpleActivity` | Affichage simple : une grande icône, menu en hexagones, toucher l'icône pour envoyer |
 | `HomeActivity` | Onglet Network (carte) et Logs (50 dernières commandes de ce téléphone) ; roue dentée = réglages, oubli de l'appairage |
-| `AgentActivity` | Fiche du PC, commandes par catégorie, commandes récentes |
+| `AgentActivity` | Affichage avancé : fiche du PC, menu en hexagones, commandes récentes |
 | `CommandSheet` | Volet du bas : formulaire, confirmation, suivi en direct, résultat |
 | `HudActivity` | Live HUD : jauges en direct |
-| `LanActivity` | Carte et liste des appareils du réseau local |
+| `LanActivity` | Chargeur, puis liste des appareils du réseau local |
 | `alerts/AlertService` | Écoute des alertes en arrière-plan, notifications |
 
-Une commande grisée reste touchable et dit pourquoi : PC hors ligne, `shell` non activé sur le PC, `live_feed` pas encore disponible.
+Une commande grisée (affichage avancé) reste touchable et dit pourquoi : PC hors ligne, `shell` non activé sur le PC, `live_feed` pas encore disponible.
 
 ## Compiler
 
@@ -96,7 +107,7 @@ Un code d'agent saisi par erreur crée un faux PC sur le serveur : l'app le sign
 app/src/main/java/com/nexus/mobile/
   data/    Api (HTTP), TokenStore (Keystore), Session, modèles Catalogue / Agent / Command
   ui/      Les écrans, le volet des commandes, l'affichage des résultats, les logs
-  widget/  Icônes pixel, angles en escalier, glitch, carte réseau, trajet d'une commande, terminal
+  widget/  Icônes pixel, angles en escalier, glitch, carte réseau, hexagones (fond, chargeur, menu), trajet d'une commande, terminal
 app/src/main/res/
   drawable-nodpi/  Tes icônes (px_<nom>.png)
   font/            Polices du site
@@ -106,4 +117,4 @@ Les résultats s'affichent comme sur le web (`ResultView`) : une commande ajout�
 
 ## Vérifié
 
-Compilé hors Gradle (aapt, javac, dx, apksigner) et parcouru de bout en bout avec Robolectric contre `npm run demo` : appairage, démarrage, carte, fiche, System info, Ping, Shut down (confirmation), Launch an app, Shell grisé, Port scan, Screenshot, Logs, réglages ; en mode simple : roue plein écran (favoris, catégorie puis commande, pages « More » de l'anneau et de l'arc), fiche profil, Live HUD, carte du réseau local, alertes (une vraie alerte d'intrusion reçue du serveur de démo), armement de Shut down, System info, Screenshot, message saisi sous l'icône, application, échec de traceroute. **Pas encore testé sur un vrai téléphone**, ni avec Gradle et Android Studio.
+Compilé hors Gradle (aapt, javac, dx, apksigner) et parcouru de bout en bout avec Robolectric contre `npm run demo` : appairage, démarrage, carte, cible (chargeur, fiche, HACK relâché trop tôt puis maintenu, ACCESS GRANTED), affichage avancé (menu, System info, Ping, Shut down, Shell grisé, Screenshot), passage en simple, Logs, réglages ; en simple : armement de Shut down, System info, Screenshot, message saisi sous l'icône, échec de traceroute, menu en hexagones (favoris, sélection, page 2 en glissant), Live HUD, réseau domestique, alertes (une vraie alerte d'intrusion reçue du serveur de démo). **Pas encore testé sur un vrai téléphone**, ni avec Gradle et Android Studio.

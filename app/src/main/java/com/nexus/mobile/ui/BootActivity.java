@@ -133,10 +133,10 @@ public class BootActivity extends NexusActivity {
                 int online = 0;
                 for (Agent agent : agents) if (agent.isOnline()) online++;
                 terminal.type("> agents ....... " + online + "/" + agents.size() + " online", Ui.CRAIE);
-                terminal.type("> access granted", Ui.CRAIE);
+                terminal.type("> link established", Ui.CRAIE);
                 terminal.pause(380);
                 terminal.then(() -> {
-                    startActivity(new Intent(BootActivity.this, Session.simpleDisplay(BootActivity.this) ? SimpleActivity.class : HomeActivity.class));
+                    startActivity(new Intent(BootActivity.this, HomeActivity.class));
                     overridePendingTransition(0, 0);
                     finish();
                 });

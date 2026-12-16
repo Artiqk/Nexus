@@ -24,29 +24,33 @@ import com.nexus.mobile.data.Prefs;
 import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.CoinDrawable;
 import com.nexus.mobile.widget.GlitchTextView;
+import com.nexus.mobile.widget.HexBackdrop;
+import com.nexus.mobile.widget.HexMenuView;
 import com.nexus.mobile.widget.Pixels;
-import com.nexus.mobile.widget.Tile;
 
 import org.json.JSONObject;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
- * Un PC : sa fiche (inversée, comme tout ce qui est sélectionné), toutes les commandes du
- * catalogue rangées par catégorie, et les dernières commandes envoyées depuis ce téléphone.
+ * Affichage avancé d'un PC : sa fiche (inversée, comme tout ce qui est sélectionné), toutes
+ * les commandes du catalogue dans le menu en hexagones (favoris en tête, celles que ce PC
+ * refuse en grisé), et les dernières commandes envoyées depuis ce téléphone.
  */
 public class AgentActivity extends NexusActivity {
 
     public static final String EXTRA_ID = "agent_id";
     private static final long REFRESH = 3000;
-    private static final int COLUMNS = 4;
+    private static final int FAVOURITES = 4;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable refresh = this::refresh;
-    private final Map<String, Tile> tiles = new LinkedHashMap<>();
+    /** Les commandes du menu, dans son ordre. */
+    private final List<Catalogue.Command> menuItems = new ArrayList<>();
+    private HexMenuView menu;
+    /** Ce que montre le menu : on ne le refait que si cela change. */
+    private String menuShown;
     private String agentId;
     private Agent agent;
     private GlitchTextView name;
@@ -70,7 +74,7 @@ public class AgentActivity extends NexusActivity {
         }
 
         LinearLayout page = Ui.column(this);
-        page.setBackgroundColor(Ui.GRAPHITE);
+        page.setBackground(new HexBackdrop(this));
 
         // En-tête : retour et nom du PC
         LinearLayout top = Ui.row(this);
@@ -94,6 +98,13 @@ public class AgentActivity extends NexusActivity {
         LinearLayout.LayoutParams nameParams = Ui.weight(1);
         nameParams.leftMargin = Ui.dp(this, 8);
         top.addView(name, nameParams);
+        FrameLayout simple = new FrameLayout(this);
+        ImageView simpleIcon = Pixels.icon(this, "computer", 24);
+        simple.addView(simpleIcon, new FrameLayout.LayoutParams(simpleIcon.getLayoutParams().width, simpleIcon.getLayoutParams().height, Gravity.CENTER));
+        simple.setBackground(CoinDrawable.pressable(0, Ui.ACIER, Ui.dp(this, 3)));
+        simple.setContentDescription("Simple display");
+        simple.setOnClickListener(v -> toSimple());
+        top.addView(simple, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
         page.addView(top, Ui.fill());
 
         ScrollView scroll = new ScrollView(this);
@@ -106,7 +117,10 @@ public class AgentActivity extends NexusActivity {
         content.addView(profile(), Ui.fill());
 
         content.addView(Ui.title(this, "Commands", 28, Ui.CRAIE), Ui.margins(Ui.fill(), this, 24, 6));
-        content.addView(commands(), Ui.fill());
+        menu = new HexMenuView(this, Ui.pixel(this), Ui.mono(this));
+        menu.setFooter(false);
+        menu.setListener(i -> pick(menuItems.get(i)));
+        content.addView(menu, Ui.fill());
 
         content.addView(Ui.title(this, "Recent from this phone", 28, Ui.CRAIE), Ui.margins(Ui.fill(), this, 24, 8));
         recent = Ui.column(this);
@@ -117,7 +131,14 @@ public class AgentActivity extends NexusActivity {
 
         setPage(page);
         show(agent);
-        if (state == null) Profiler.show(this, root, agent);
+    }
+
+    /** Passe à l'affichage simple du même PC, et s'en souvient. */
+    private void toSimple() {
+        Session.setSimpleDisplay(this, true);
+        startActivity(new Intent(this, SimpleActivity.class).putExtra(SimpleActivity.EXTRA_ID, agentId));
+        overridePendingTransition(0, 0);
+        finish();
     }
 
     /** La fiche du PC : panneau inversé, comme le panneau de sélection du tableau de bord. */
@@ -146,56 +167,40 @@ public class AgentActivity extends NexusActivity {
         return panel;
     }
 
-    /**
-     * Les catégories, posées sur une grille de 4 colonnes : chaque groupe prend autant de
-     * colonnes que de commandes, et comble le premier trou où il tient.
-     */
-    private View commands() {
+    /** Les commandes du catalogue : les favoris d'abord, puis l'ordre du catalogue. */
+    private void buildMenu() {
         Catalogue catalogue = Session.catalogue();
-        LinearLayout grid = Ui.column(this);
-        List<LinearLayout> rows = new ArrayList<>();
-        List<Integer> free = new ArrayList<>();
-
-        for (Catalogue.Category category : catalogue.categories) {
-            List<Catalogue.Command> list = catalogue.in(category.id);
-            if (list.isEmpty()) continue;
-            int span = Math.min(COLUMNS, list.size());
-
-            LinearLayout group = Ui.column(this);
-            TextView title = Ui.title(this, category.label, 20, Ui.BRUME);
-            title.setPadding(Ui.dp(this, 6), 0, 0, Ui.dp(this, 2));
-            group.addView(title, Ui.fill());
-            LinearLayout line = Ui.row(this);
-            line.setGravity(Gravity.TOP);
-            for (final Catalogue.Command def : list.subList(0, span)) {
-                Tile tile = new Tile(this, def.icon, def.label, Ui.text(this));
-                tile.setOnClickListener(v -> pick(def));
-                tiles.put(def.id, tile);
-                line.addView(tile, Ui.weight(1));
-            }
-            group.addView(line, Ui.fill());
-
-            int index = -1;
-            for (int i = 0; i < rows.size(); i++) if (free.get(i) >= span) { index = i; break; }
-            if (index < 0) {
-                LinearLayout row = Ui.row(this);
-                row.setGravity(Gravity.TOP);
-                row.setWeightSum(COLUMNS);
-                rows.add(row);
-                free.add(COLUMNS);
-                grid.addView(row, Ui.margins(Ui.fill(), this, 0, 12));
-                index = rows.size() - 1;
-            }
-            rows.get(index).addView(group, Ui.weight(span));
-            free.set(index, free.get(index) - span);
+        List<Catalogue.Command> all = new ArrayList<>();
+        for (Catalogue.Category category : catalogue.categories) all.addAll(catalogue.in(category.id));
+        List<Catalogue.Command> favourites = new ArrayList<>();
+        for (String key : Prefs.favourites(this, FAVOURITES + 4)) {
+            if (favourites.size() == FAVOURITES) break;
+            // Les applications (app:…) sont toutes derrière « Launch app » ici
+            String id = key.startsWith("app:") ? "launch_app" : key;
+            for (Catalogue.Command def : all) if (def.id.equals(id) && !favourites.contains(def)) favourites.add(def);
         }
-        return grid;
+        menuItems.clear();
+        menuItems.addAll(favourites);
+        for (Catalogue.Command def : all) if (!favourites.contains(def)) menuItems.add(def);
+        List<HexMenuView.Entry> entries = new ArrayList<>();
+        StringBuilder shown = new StringBuilder();
+        for (int i = 0; i < menuItems.size(); i++) {
+            Catalogue.Command def = menuItems.get(i);
+            boolean usable = unavailable(def) == null;
+            entries.add(new HexMenuView.Entry(def.label, def.icon, i, i < favourites.size(), usable));
+            shown.append(def.id).append(usable ? '+' : '-').append(i < favourites.size() ? '*' : ' ');
+        }
+        if (shown.toString().equals(menuShown)) return;
+        menuShown = shown.toString();
+        int page = menu.page();
+        menu.set(entries, -1);
+        menu.showPage(page);
     }
 
     private void pick(Catalogue.Command def) {
-        Tile tile = tiles.get(def.id);
-        if (tile != null && !tile.isUsable()) {
-            toast(unavailable(def));
+        String why = unavailable(def);
+        if (why != null) {
+            toast(why);
             return;
         }
         if (Screens.open(this, agent, def.id)) {
@@ -240,10 +245,7 @@ public class AgentActivity extends NexusActivity {
         fact("Device", agent.id);
         fact("Apps", agent.apps.isEmpty() ? null : String.valueOf(agent.apps.size()));
 
-        for (Map.Entry<String, Tile> entry : tiles.entrySet()) {
-            Catalogue.Command def = Session.catalogue().commands.get(entry.getKey());
-            entry.getValue().setUsable(def != null && unavailable(def) == null);
-        }
+        buildMenu();
     }
 
     private void fact(String key, String value) {

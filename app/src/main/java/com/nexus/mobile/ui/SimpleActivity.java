@@ -30,8 +30,9 @@ import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.BigIconView;
 import com.nexus.mobile.widget.CoinDrawable;
 import com.nexus.mobile.widget.GlitchTextView;
+import com.nexus.mobile.widget.HexBackdrop;
+import com.nexus.mobile.widget.HexMenuView;
 import com.nexus.mobile.widget.Pixels;
-import com.nexus.mobile.widget.WheelView;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -43,10 +44,10 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Mode simple : une seule commande à l'écran, son icône en très grand. On la choisit avec
- * la roue (appui long, ou bouton en bas) ou en glissant, on saisit son paramètre s'il en a
- * un, puis on touche l'icône pour l'envoyer : l'écran clignote, l'icône bat pendant
- * l'attente, puis le résultat s'affiche en une ou deux lignes.
+ * Mode simple : une seule commande à l'écran, son icône en très grand dans la case
+ * principale du fond. On la choisit dans le menu en hexagones (bouton en bas) ou en
+ * glissant, on saisit son paramètre s'il en a un, puis on touche l'icône pour l'envoyer :
+ * l'écran clignote, l'icône bat pendant l'attente, puis le résultat s'affiche.
  *
  * Seules les commandes que ce PC accepte sont proposées, et chaque application déclarée
  * par l'agent devient sa propre commande : aucun menu, aucune liste.
@@ -57,13 +58,11 @@ public class SimpleActivity extends NexusActivity {
     private static final long POLL = 400;
     private static final long ARMED = 3000;
     private static final long GRACE = 15_000;
-    /** Appui maintenu avant que la roue s'ouvre. */
-    private static final long HOLD = 200;
-    /** Favoris sur le premier anneau de la roue. */
+    /** Favoris en tête du menu (et de la liste). */
     private static final int FAVOURITES = 4;
+    private static final int SLASHES = 0xFF3A4046;
 
-    /** Le PC affiché, gardé quand on change d'écran. */
-    private static String lastAgentId;
+    public static final String EXTRA_ID = "agent_id";
 
     /** Une commande prête à envoyer, paramètres compris pour les applications. */
     private static final class Card {
@@ -74,6 +73,7 @@ public class SimpleActivity extends NexusActivity {
         final String categoryIcon;
         final JSONObject preset;
         final String key;
+        boolean favourite;
 
         Card(Catalogue.Command def, String icon, String label, Catalogue.Category category, JSONObject preset, String key) {
             this.def = def;
@@ -98,7 +98,7 @@ public class SimpleActivity extends NexusActivity {
     private final Handler blink = new Handler(Looper.getMainLooper());
     private final Runnable refresh = this::refreshAgents;
     private final List<Card> cards = new ArrayList<>();
-    private List<Agent> agents = new ArrayList<>();
+    private String agentId;
     private Agent agent;
     private int index;
     private State state = State.IDLE;
@@ -120,9 +120,11 @@ public class SimpleActivity extends NexusActivity {
     private TextView hint;
     private View center;
     private EditText input;
-    private WheelView wheel;
-    /** Le geste en cours a ouvert la roue (appui long) : ses mouvements vont à la roue. */
-    private boolean wheelDrag;
+    private HexBackdrop backdrop;
+    /** Le menu en hexagones, par-dessus l'écran ; null tant qu'il n'a pas servi. */
+    private FrameLayout menu;
+    private HexMenuView menuGrid;
+    private TextView menuPage;
     /** Ce qui a été tapé pour chaque commande, gardé quand on change de commande. */
     private final Map<String, String> drafts = new HashMap<>();
     private final List<View> chrome = new ArrayList<>();
@@ -130,23 +132,23 @@ public class SimpleActivity extends NexusActivity {
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        if (!Session.open(this) || Session.catalogue() == null) {
-            startActivity(new Intent(this, BootActivity.class));
+        agentId = getIntent().getStringExtra(EXTRA_ID);
+        if (!Session.open(this) || Session.catalogue() == null || agentId == null || Session.agent(agentId) == null) {
+            startActivity(new Intent(this, BootActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
             finish();
             return;
         }
 
         stage = new FrameLayout(this);
-        stage.setBackgroundColor(Ui.NOIR);
         LinearLayout column = Ui.column(this);
         column.setGravity(Gravity.CENTER_HORIZONTAL);
         stage.addView(column, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
-        // En haut : le PC visé, qu'on change avec les flèches ou en touchant son nom
+        // En haut : retour à la carte, le PC visé, et le passage à l'affichage avancé
         LinearLayout top = Ui.row(this);
         top.setPadding(Ui.dp(this, 4), Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 4));
         top.setBackgroundColor(Ui.NOIR); // reste noir quand l'écran clignote
-        top.addView(iconButton("arrow", 90, "Previous PC", v -> switchAgent(-1)));
+        top.addView(iconButton("arrow", 90, "Back to the map", v -> finish()));
         LinearLayout who = Ui.column(this);
         who.setGravity(Gravity.CENTER_HORIZONTAL);
         pcName = new GlitchTextView(this);
@@ -160,9 +162,7 @@ public class SimpleActivity extends NexusActivity {
         who.addView(pcName, Ui.wrap());
         pcStatus = Ui.text(this, "", 14, Ui.BRUME);
         who.addView(pcStatus, Ui.wrap());
-        who.setOnClickListener(v -> switchAgent(1));
         top.addView(who, Ui.weight(1));
-        top.addView(iconButton("arrow", -90, "Next PC", v -> switchAgent(1)));
         top.addView(iconButton("logs", 0, "Advanced display", v -> toAdvanced()));
         column.addView(top, Ui.fill());
         chrome.add(pcName);
@@ -174,7 +174,9 @@ public class SimpleActivity extends NexusActivity {
         FrameLayout center = new FrameLayout(this);
         this.center = center;
         icon = new BigIconView(this);
-        center.addView(icon, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        icon.setFill(1f);
+        int iconSide = Ui.dp(this, 176);
+        center.addView(icon, new FrameLayout.LayoutParams(iconSide, iconSide, Gravity.CENTER));
         capture = new ImageView(this);
         capture.setAdjustViewBounds(true);
         capture.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -186,9 +188,14 @@ public class SimpleActivity extends NexusActivity {
         center.addView(capture, captureParams);
         column.addView(center, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
+        // Une ligne discrète de barres obliques au-dessus du nom
+        TextView slashes = Ui.mono(this, "//////////////////////////", 13, SLASHES);
+        slashes.setGravity(Gravity.CENTER);
+        slashes.setSingleLine(true);
+        column.addView(slashes, Ui.fill());
         label = new GlitchTextView(this);
         label.setTypeface(Ui.pixel(this));
-        label.setTextSize(52);
+        label.setTextSize(46);
         label.setTextColor(Ui.CRAIE);
         label.setGravity(Gravity.CENTER);
         label.setIncludeFontPadding(false);
@@ -244,9 +251,8 @@ public class SimpleActivity extends NexusActivity {
 
         LinearLayout bottom = Ui.row(this);
         bottom.setPadding(Ui.dp(this, 6), Ui.dp(this, 4), side, Ui.dp(this, 10));
-        View wheelButton = iconButton("wheel", 0, "Command wheel", v -> openWheel(false, stage.getWidth() / 2f, stage.getHeight() / 2f));
-        bottom.addView(wheelButton);
-        hint = Ui.mono(this, "hold: wheel · tap the icon", 13, Ui.BRUME);
+        bottom.addView(iconButton("hexmenu", 0, "Commands menu", v -> openMenu()));
+        hint = Ui.mono(this, "menu · tap the icon to run", 13, Ui.BRUME);
         LinearLayout.LayoutParams hintParams = Ui.weight(1);
         hintParams.leftMargin = Ui.dp(this, 8);
         bottom.addView(hint, hintParams);
@@ -283,67 +289,16 @@ public class SimpleActivity extends NexusActivity {
             }
         });
         gestures.setIsLongpressEnabled(false);
-        final int slop = android.view.ViewConfiguration.get(this).getScaledTouchSlop();
-        final MotionEvent[] down = {null};
-        // Maintenir 0,2 s sans bouger ouvre la roue sous le doigt ; bouger avant, c'est glisser
-        final Runnable hold = () -> {
-            if (down[0] != null && openWheel(true, down[0].getX(), down[0].getY())) {
-                MotionEvent cancel = MotionEvent.obtain(down[0]);
-                cancel.setAction(MotionEvent.ACTION_CANCEL);
-                gestures.onTouchEvent(cancel);
-                cancel.recycle();
-            }
-        };
-        stage.setOnTouchListener((v, event) -> {
-            switch (event.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN:
-                    if (down[0] != null) down[0].recycle();
-                    down[0] = MotionEvent.obtain(event);
-                    handler.postDelayed(hold, HOLD);
-                    break;
-                case MotionEvent.ACTION_MOVE:
-                    if (!wheelDrag && down[0] != null && Math.hypot(event.getX() - down[0].getX(), event.getY() - down[0].getY()) > slop) {
-                        handler.removeCallbacks(hold);
-                    }
-                    break;
-                case MotionEvent.ACTION_UP:
-                case MotionEvent.ACTION_CANCEL:
-                    handler.removeCallbacks(hold);
-                    break;
-                default:
-                    break;
-            }
-            if (wheelDrag) {
-                wheel.track(event);
-                int action = event.getActionMasked();
-                if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) wheelDrag = false;
-                return true;
-            }
-            return gestures.onTouchEvent(event);
-        });
+        stage.setOnTouchListener((v, event) -> gestures.onTouchEvent(event));
         stage.setClickable(true);
-        stage.setContentDescription("Tap to run, swipe to change command");
+        stage.setContentDescription("Tap the icon to run, swipe to change command");
 
-        wheel = new WheelView(this, Ui.pixel(this), Ui.text(this));
-        wheel.setListener(new WheelView.Listener() {
-            @Override
-            public void onPick(int picked) {
-                wheelDrag = false;
-                if (picked == index && state != State.RESULT) return;
-                index = picked;
-                show(true);
-            }
-
-            @Override
-            public void onClose() {
-                wheelDrag = false;
-            }
-        });
-        stage.addView(wheel, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-
+        backdrop = new HexBackdrop(this);
+        backdrop.follow(stage, icon);
         setPage(stage);
-        agents = Session.agents();
-        pickAgent(lastAgentId);
+        agent = Session.agent(agentId);
+        buildCards();
+        show(true);
     }
 
     private View iconButton(String name, float rotation, String description, View.OnClickListener listener) {
@@ -361,27 +316,7 @@ public class SimpleActivity extends NexusActivity {
 
     // --- Choix du PC et des commandes ------------------------------------------------------
 
-    private void pickAgent(String id) {
-        agent = null;
-        for (Agent a : agents) if (a.id.equals(id)) agent = a;
-        if (agent == null && !agents.isEmpty()) agent = agents.get(0);
-        lastAgentId = agent == null ? null : agent.id;
-        index = 0;
-        buildCards();
-        show(true);
-    }
-
-    private void switchAgent(int step) {
-        if (state == State.RUNNING || agents.size() < 2 || agent == null) return;
-        int at = 0;
-        for (int i = 0; i < agents.size(); i++) if (agents.get(i).id.equals(agent.id)) at = i;
-        pickAgent(agents.get((at + step + agents.size()) % agents.size()).id);
-        pcName.glitch();
-        // Nouveau PC à l'écran : sa fiche profil
-        Profiler.show(this, root, agent);
-    }
-
-    /** Les commandes utilisables sur ce PC, dans l'ordre du catalogue. */
+    /** Les commandes utilisables sur ce PC : les favoris d'abord, puis l'ordre du catalogue. */
     private void buildCards() {
         String keep = cards.isEmpty() || index >= cards.size() ? null : cards.get(index).key;
         cards.clear();
@@ -401,6 +336,16 @@ public class SimpleActivity extends NexusActivity {
                 }
             }
         }
+        // Les plus envoyées depuis ce téléphone passent en tête, marquées d'un point rouge
+        List<Card> top = new ArrayList<>();
+        for (String key : Prefs.favourites(this, FAVOURITES)) {
+            for (Card card : cards) if (card.key.equals(key) && !card.favourite) {
+                card.favourite = true;
+                top.add(card);
+            }
+        }
+        cards.removeAll(top);
+        cards.addAll(0, top);
         index = 0;
         for (int i = 0; i < cards.size(); i++) if (cards.get(i).key.equals(keep)) index = i;
     }
@@ -431,13 +376,6 @@ public class SimpleActivity extends NexusActivity {
         outputColor = Ui.BRUME;
         output.setTextColor(outputColor);
 
-        if (agent == null) {
-            pcName.setText("NO PC");
-            pcStatus.setText("Pair an agent from the dashboard");
-            pcStatus.setTextColor(Ui.BRUME);
-            stageEmpty("computer", "Nothing to control", "");
-            return;
-        }
         pcName.setText(agent.name);
         boolean online = agent.isOnline();
         pcStatus.setText(!online ? "offline · seen " + Format.ago(agent.lastSeen)
@@ -455,7 +393,7 @@ public class SimpleActivity extends NexusActivity {
         Card card = cards.get(index);
         category.setText(card.category.toUpperCase(Locale.ROOT));
         icon.setIcon(card.icon);
-        label.setText(card.label);
+        label.setText(card.label.toUpperCase(Locale.ROOT));
         Catalogue.Parameter param = card.input();
         if (param != null) {
             String draft = drafts.get(card.key);
@@ -470,7 +408,7 @@ public class SimpleActivity extends NexusActivity {
         } else {
             input.setVisibility(View.GONE);
         }
-        String what = param == null ? "" : param.label.toLowerCase(Locale.ROOT) + (param.required ? "" : " (optional)") + ", then tap the icon";
+        String what = param == null ? "tap the icon to run" : param.label.toLowerCase(Locale.ROOT) + (param.required ? "" : " (optional)") + ", then tap the icon";
         output.setText(card.def.confirm ? (param == null ? "tap twice" : what + " twice") : what);
         counter.setText(String.format(Locale.ROOT, "%02d/%02d", index + 1, cards.size()));
         hint.setVisibility(View.VISIBLE);
@@ -484,7 +422,7 @@ public class SimpleActivity extends NexusActivity {
         category.setText("");
         input.setVisibility(View.GONE);
         icon.setIcon(iconName);
-        label.setText(title);
+        label.setText(title.toUpperCase(Locale.ROOT));
         output.setText(text);
         counter.setText("");
         hint.setVisibility(View.INVISIBLE);
@@ -494,7 +432,7 @@ public class SimpleActivity extends NexusActivity {
     // --- Envoi ------------------------------------------------------------------------------
 
     private void tap() {
-        if (agent == null || !agent.isOnline() || cards.isEmpty()) {
+        if (!agent.isOnline() || cards.isEmpty()) {
             icon.glitch();
             return;
         }
@@ -724,7 +662,8 @@ public class SimpleActivity extends NexusActivity {
 
     /** Écran normal (blanc sur noir) ou inversé (noir sur blanc). */
     private void paint(boolean inverted) {
-        stage.setBackgroundColor(inverted ? Ui.CRAIE : Ui.NOIR);
+        if (inverted) stage.setBackgroundColor(Ui.CRAIE);
+        else stage.setBackground(backdrop);
         int main = inverted ? Ui.NOIR : Ui.CRAIE;
         int soft = inverted ? Ui.ENCRE_DOUCE : Ui.BRUME;
         if (icon.tone() != BigIconView.RED || inverted) icon.setTone(inverted ? BigIconView.BLACK : BigIconView.WHITE);
@@ -762,23 +701,25 @@ public class SimpleActivity extends NexusActivity {
         Session.api().get(this, "/api/v1/agents", new Api.Callback() {
             @Override
             public void done(JSONObject body) {
-                agents = Agent.list(body);
+                List<Agent> agents = Agent.list(body);
                 Session.setAgents(agents);
                 Agent fresh = null;
-                for (Agent a : agents) if (agent != null && a.id.equals(agent.id)) fresh = a;
-                boolean changed = fresh == null || agent == null || fresh.isOnline() != agent.isOnline()
-                        || !fresh.commands.equals(agent.commands) || fresh.apps.size() != agent.apps.size();
+                for (Agent a : agents) if (a.id.equals(agentId)) fresh = a;
                 if (fresh == null) {
-                    pickAgent(null);
-                } else {
-                    agent = fresh;
-                    // On ne touche pas à l'écran pendant un envoi ou un résultat affiché
-                    if (changed && state == State.IDLE) {
-                        buildCards();
-                        show(true);
-                    } else if (state == State.IDLE) {
-                        show(false);
-                    }
+                    // Révoqué depuis le tableau de bord : retour à la carte
+                    toast(agent.name + " was revoked.");
+                    finish();
+                    return;
+                }
+                boolean changed = fresh.isOnline() != agent.isOnline()
+                        || !fresh.commands.equals(agent.commands) || fresh.apps.size() != agent.apps.size();
+                agent = fresh;
+                // On ne touche pas à l'écran pendant un envoi ou un résultat affiché
+                if (changed && state == State.IDLE) {
+                    buildCards();
+                    show(true);
+                } else if (state == State.IDLE) {
+                    show(false);
                 }
                 if (resumed) handler.postDelayed(refresh, REFRESH);
             }
@@ -793,33 +734,66 @@ public class SimpleActivity extends NexusActivity {
         });
     }
 
-    /** Ouvre la roue. drag : le doigt est encore posé (appui long). */
-    private boolean openWheel(boolean drag, float x, float y) {
-        if (state == State.RUNNING || cards.isEmpty() || agent == null || !agent.isOnline()) return false;
-        hideKeyboard();
-        List<WheelView.Group> groups = new ArrayList<>();
-        // Premier anneau : les 4 commandes les plus envoyées depuis ce téléphone
-        for (String key : Prefs.favourites(this, FAVOURITES)) {
-            for (int i = 0; i < cards.size(); i++) {
-                Card card = cards.get(i);
-                if (card.key.equals(key)) groups.add(WheelView.Group.favourite(new WheelView.Item(card.label, card.icon, i)));
-            }
+    /**
+     * Ouvre le menu en hexagones par-dessus l'écran. Toucher une case la sélectionne (elle
+     * se remplit de blanc) et ramène à l'écran de la commande : on l'envoie en touchant
+     * l'icône, comme toujours.
+     */
+    void openMenu() {
+        if (state == State.RUNNING || cards.isEmpty() || !agent.isOnline()) {
+            icon.glitch();
+            return;
         }
-        WheelView.Group open = null;
-        String last = null;
+        hideKeyboard();
+        if (menu == null) {
+            menu = new FrameLayout(this);
+            menu.setClickable(true);
+            menu.setBackground(new HexBackdrop(this));
+            LinearLayout column = Ui.column(this);
+            LinearLayout top = Ui.row(this);
+            top.setPadding(Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 20), Ui.dp(this, 8));
+            top.addView(iconButton("arrow", 90, "Close the menu", v -> closeMenu()));
+            LinearLayout names = Ui.column(this);
+            names.addView(Ui.title(this, agent.name, 34, Ui.CRAIE), Ui.fill());
+            menuPage = Ui.mono(this, "", 12, Ui.ALERTE_TEXTE);
+            names.addView(menuPage, Ui.fill());
+            LinearLayout.LayoutParams namesParams = Ui.weight(1);
+            namesParams.leftMargin = Ui.dp(this, 8);
+            top.addView(names, namesParams);
+            column.addView(top, Ui.fill());
+            menuGrid = new HexMenuView(this, Ui.pixel(this), Ui.mono(this));
+            menuGrid.setListener(picked -> {
+                index = picked;
+                show(true);
+                // Laisse voir la case remplie un instant, puis revient à la commande
+                handler.postDelayed(this::closeMenu, Pixels.calm(this) ? 0 : 180);
+            });
+            menuGrid.setPageListener((page, pages) -> menuPage.setText(String.format(Locale.ROOT, "COMMANDS · PAGE %d/%d", page + 1, pages)));
+            int pad = Ui.dp(this, 8);
+            LinearLayout.LayoutParams gridParams = Ui.margins(Ui.fill(), this, 12, 0);
+            gridParams.leftMargin = pad;
+            gridParams.rightMargin = pad;
+            column.addView(menuGrid, gridParams);
+            menu.addView(column, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+            stage.addView(menu, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        }
+        List<HexMenuView.Entry> entries = new ArrayList<>();
         for (int i = 0; i < cards.size(); i++) {
             Card card = cards.get(i);
-            if (!card.category.equals(last)) {
-                open = new WheelView.Group(card.category, card.categoryIcon);
-                groups.add(open);
-                last = card.category;
-            }
-            open.items.add(new WheelView.Item(card.label, card.icon, i));
+            entries.add(new HexMenuView.Entry(card.label, card.icon, i, card.favourite, true));
         }
-        wheelDrag = drag;
-        wheel.open(groups, index, x, y, drag);
-        wheel.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK);
-        return true;
+        menuGrid.set(entries, index);
+        menu.setVisibility(View.VISIBLE);
+        menu.bringToFront();
+        menuGrid.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK);
+    }
+
+    private void closeMenu() {
+        if (menu != null) menu.setVisibility(View.GONE);
+    }
+
+    boolean menuOpen() {
+        return menu != null && menu.getVisibility() == View.VISIBLE;
     }
 
     private void hideKeyboard() {
@@ -830,17 +804,17 @@ public class SimpleActivity extends NexusActivity {
 
     @Override
     public void onBackPressed() {
-        if (Profiler.dismiss(root)) return;
-        if (wheel != null && wheel.isOpen()) {
-            wheel.close();
+        if (menuOpen()) {
+            closeMenu();
             return;
         }
         super.onBackPressed();
     }
 
+    /** Passe à l'affichage avancé du même PC, et s'en souvient. */
     private void toAdvanced() {
         Session.setSimpleDisplay(this, false);
-        startActivity(new Intent(this, HomeActivity.class));
+        startActivity(new Intent(this, AgentActivity.class).putExtra(AgentActivity.EXTRA_ID, agentId));
         overridePendingTransition(0, 0);
         finish();
     }
