@@ -19,6 +19,7 @@ internal sealed class CommandRegistry
             PowerCommand.Restart(),
             PowerCommand.Sleep(),
             new ScreenshotCommand(),
+            new ScreenListCommand(),
             new PingCommand(),
             new TracerouteCommand(),
             new PortScanCommand(),

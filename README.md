@@ -98,7 +98,8 @@ Ajouter une commande : écrire une classe qui implémente `ICommand` dans `Comma
 | `cmd_id` | Résultat |
 |---|---|
 | `shutdown`, `restart`, `sleep` | `{ "accepted": true }`, envoyé **avant** d'agir |
-| `screenshot` | `{ "mime": "image/jpeg", "data", "width", "height" }`, tous les écrans ; `SCREEN_UNAVAILABLE` si la session est verrouillée |
+| `screenshot` | `{ "mime": "image/jpeg", "data", "screens", "width", "height" }` : tous les écrans, ou ceux de `screens` (« 1,2 ») côte à côte ; `NO_SUCH_SCREEN` si un numéro n'existe pas, `SCREEN_UNAVAILABLE` si la session est verrouillée |
+| `screen_list` | `{ "screens": [{ "number", "width", "height", "primary" }] }`, numérotés de gauche à droite |
 | `ping` sans `host` | `{ "reply": "pong" }` |
 | `ping` avec `host` | `{ "host", "sent", "received", "average_ms" }`, ou `HOST_UNREACHABLE` |
 | `traceroute` | `{ "host", "address", "reached", "hops": [{ "hop", "address", "ms" }] }`, 30 sauts au plus ; sans hôte saisi, le serveur envoie l'adresse de l'appareil qui a lancé la commande |
