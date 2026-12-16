@@ -6,7 +6,7 @@ namespace Nexus.Agent.Commands;
 /// <summary>Qui est connecté, si la session est verrouillée, et depuis quand personne n'a touché au PC.</summary>
 internal sealed class SessionInfoCommand : ICommand
 {
-    public string Id => "session_info";
+    public string Id => CommandIds.SessionInfo;
 
     public Task<object> RunAsync(JsonElement? parameters, CancellationToken cancel)
     {

@@ -14,7 +14,6 @@ namespace Nexus.Agent;
 internal sealed class AgentConnection(AgentConfig config, string token, CommandRegistry commands)
 {
     private const int ProtocolVersion = 1;
-    private const int MaxMessageBytes = 40 * 1024 * 1024; // Un fichier de 25 Mo en base64 (drop_file) tient dedans.
 
     // Codes de fermeture envoyés par le serveur.
     private const int CloseReplaced = 4000;
@@ -201,7 +200,7 @@ internal sealed class AgentConnection(AgentConfig config, string token, CommandR
             }
 
             message.Write(buffer, 0, part.Count);
-            if (message.Length > MaxMessageBytes)
+            if (message.Length > Limits.MessageMaxBytes)
             {
                 await socket.CloseAsync(WebSocketCloseStatus.MessageTooBig, "message too big", CancellationToken.None);
                 return;

@@ -6,7 +6,7 @@ namespace Nexus.Agent.Commands;
 /// <summary>Nom du PC, version de Windows, processeur et mémoire.</summary>
 internal sealed class SystemInfoCommand : ICommand
 {
-    public string Id => "system_info";
+    public string Id => CommandIds.SystemInfo;
 
     public Task<object> RunAsync(JsonElement? parameters, CancellationToken cancel)
     {

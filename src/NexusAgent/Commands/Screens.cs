@@ -60,7 +60,7 @@ internal static class Screens
 /// <summary>screen_list (cachée) : les écrans, pour que l'application propose de les choisir.</summary>
 internal sealed class ScreenListCommand : ICommand
 {
-    public string Id => "screen_list";
+    public string Id => CommandIds.ScreenList;
 
     public Task<object> RunAsync(System.Text.Json.JsonElement? parameters, CancellationToken cancel)
     {

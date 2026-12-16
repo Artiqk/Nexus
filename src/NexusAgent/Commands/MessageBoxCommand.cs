@@ -8,7 +8,7 @@ namespace Nexus.Agent.Commands;
 /// </summary>
 internal sealed class MessageBoxCommand : ICommand
 {
-    public string Id => "message_box";
+    public string Id => CommandIds.MessageBox;
 
     public Task<object> RunAsync(JsonElement? parameters, CancellationToken cancel)
     {

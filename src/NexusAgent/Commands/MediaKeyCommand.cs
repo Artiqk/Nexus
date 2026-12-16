@@ -10,11 +10,11 @@ internal sealed class MediaKeyCommand(string id, byte key) : ICommand
 {
     public string Id => id;
 
-    public static MediaKeyCommand PlayPause() => new("media_play_pause", Native.VkMediaPlayPause);
+    public static MediaKeyCommand PlayPause() => new(CommandIds.MediaPlayPause, Native.VkMediaPlayPause);
 
-    public static MediaKeyCommand Previous() => new("media_previous", Native.VkMediaPrevTrack);
+    public static MediaKeyCommand Previous() => new(CommandIds.MediaPrevious, Native.VkMediaPrevTrack);
 
-    public static MediaKeyCommand Next() => new("media_next", Native.VkMediaNextTrack);
+    public static MediaKeyCommand Next() => new(CommandIds.MediaNext, Native.VkMediaNextTrack);
 
     public Task<object> RunAsync(JsonElement? parameters, CancellationToken cancel)
     {

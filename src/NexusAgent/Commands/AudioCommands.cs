@@ -12,14 +12,14 @@ internal sealed class AudioCommand(string id, string[] allowed, Action<IAudioEnd
 {
     public string Id => id;
 
-    public static AudioCommand Mute() => new("mute", [], (volume, _) =>
+    public static AudioCommand Mute() => new(CommandIds.Mute, [], (volume, _) =>
     {
         Check(volume.GetMute(out var muted));
         Check(volume.SetMute(!muted, 0));
     });
 
     /// <summary>Règle le volume à un niveau exact, de 0 à 100 (« level »), et rétablit le son.</summary>
-    public static AudioCommand VolumeSet() => new("volume_set", ["level"], (volume, read) =>
+    public static AudioCommand VolumeSet() => new(CommandIds.VolumeSet, ["level"], (volume, read) =>
     {
         var level = read.RequiredPercent("level");
         Check(volume.SetMasterVolumeLevelScalar(level / 100f, 0));
@@ -27,7 +27,7 @@ internal sealed class AudioCommand(string id, string[] allowed, Action<IAudioEnd
     });
 
     /// <summary>Lit seulement le niveau actuel (pour placer le curseur de l'application).</summary>
-    public static AudioCommand VolumeGet() => new("volume_get", [], (_, _) => { });
+    public static AudioCommand VolumeGet() => new(CommandIds.VolumeGet, [], (_, _) => { });
 
     public Task<object> RunAsync(JsonElement? parameters, CancellationToken cancel)
     {

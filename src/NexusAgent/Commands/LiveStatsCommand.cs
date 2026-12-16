@@ -18,7 +18,7 @@ internal sealed class LiveStatsCommand : ICommand
     private readonly Lock _lock = new();
     private Sample? _previous;
 
-    public string Id => "live_stats";
+    public string Id => CommandIds.LiveStats;
 
     public async Task<object> RunAsync(JsonElement? parameters, CancellationToken cancel)
     {

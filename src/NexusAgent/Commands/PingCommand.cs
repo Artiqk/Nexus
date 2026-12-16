@@ -12,7 +12,7 @@ internal sealed class PingCommand : ICommand
     private const int Count = 4;
     private const int TimeoutMs = 2000; // 4 × 2 s restent sous le délai de 15 s du serveur.
 
-    public string Id => "ping";
+    public string Id => CommandIds.Ping;
 
     public async Task<object> RunAsync(JsonElement? parameters, CancellationToken cancel)
     {

@@ -6,7 +6,7 @@ namespace Nexus.Agent.Commands;
 /// <summary>Verrouille la session, comme Windows + L. Ne marche que dans la session de l'utilisateur.</summary>
 internal sealed class LockCommand : ICommand
 {
-    public string Id => "lock";
+    public string Id => CommandIds.Lock;
 
     public Task<object> RunAsync(JsonElement? parameters, CancellationToken cancel)
     {

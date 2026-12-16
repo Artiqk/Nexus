@@ -7,7 +7,7 @@ namespace Nexus.Agent.Commands;
 /// <summary>La carte réseau qui mène à Internet : celle qui a une passerelle IPv4.</summary>
 internal sealed class NetworkInfoCommand : ICommand
 {
-    public string Id => "network_info";
+    public string Id => CommandIds.NetworkInfo;
 
     public Task<object> RunAsync(JsonElement? parameters, CancellationToken cancel)
     {

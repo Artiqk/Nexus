@@ -15,7 +15,7 @@ internal sealed class TracerouteCommand : ICommand
     private const int MaxHops = 30;
     private const int TimeoutMs = 1500; // 30 sauts × 1,5 s restent sous le délai de 90 s du serveur.
 
-    public string Id => "traceroute";
+    public string Id => CommandIds.Traceroute;
 
     public async Task<object> RunAsync(JsonElement? parameters, CancellationToken cancel)
     {

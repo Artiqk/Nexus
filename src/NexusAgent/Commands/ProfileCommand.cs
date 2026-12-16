@@ -12,7 +12,7 @@ internal sealed class ProfileCommand : ICommand
     private readonly ICommand _session = new SessionInfoCommand();
     private readonly ICommand _network = new NetworkInfoCommand();
 
-    public string Id => "profile";
+    public string Id => CommandIds.Profile;
 
     public async Task<object> RunAsync(JsonElement? parameters, CancellationToken cancel)
     {

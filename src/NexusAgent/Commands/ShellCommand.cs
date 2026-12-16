@@ -15,7 +15,7 @@ internal sealed class ShellCommand : ICommand
     private const int MaxOutputChars = 100_000;
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(55); // Sous les 60 s du serveur.
 
-    public string Id => "shell";
+    public string Id => CommandIds.Shell;
 
     public async Task<object> RunAsync(JsonElement? parameters, CancellationToken cancel)
     {

@@ -71,11 +71,11 @@ internal sealed partial class Parameters
         var text = value.GetString()!;
         // 4 caractères pour 3 octets : on refuse avant de décoder ce qui serait trop gros.
         if (text.Length / 4L * 3 > maxBytes + 3L)
-            throw CommandError.InvalidParameter($"{name} is larger than {maxBytes / (1024 * 1024)} MB.");
+            throw CommandError.InvalidParameter($"{name} is larger than {maxBytes / Limits.Mb} MB.");
         try
         {
             var bytes = Convert.FromBase64String(text);
-            if (bytes.Length > maxBytes) throw CommandError.InvalidParameter($"{name} is larger than {maxBytes / (1024 * 1024)} MB.");
+            if (bytes.Length > maxBytes) throw CommandError.InvalidParameter($"{name} is larger than {maxBytes / Limits.Mb} MB.");
             return bytes;
         }
         catch (FormatException)

@@ -10,7 +10,7 @@ namespace Nexus.Agent.Commands;
 /// </summary>
 internal sealed class PortScanCommand : ICommand
 {
-    public string Id => "port_scan";
+    public string Id => CommandIds.PortScan;
 
     private sealed record OpenPort(int Port, string Protocol, int Pid);
 

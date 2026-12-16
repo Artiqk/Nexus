@@ -11,12 +11,12 @@ internal sealed class PowerCommand(string id, Action action) : ICommand
 {
     public string Id => id;
 
-    public static PowerCommand Shutdown() => new("shutdown", () => RunShutdownExe("/s"));
+    public static PowerCommand Shutdown() => new(CommandIds.Shutdown, () => RunShutdownExe("/s"));
 
-    public static PowerCommand Restart() => new("restart", () => RunShutdownExe("/r"));
+    public static PowerCommand Restart() => new(CommandIds.Restart, () => RunShutdownExe("/r"));
 
     // SetSuspendState(false, …) : veille, et non hibernation.
-    public static PowerCommand Sleep() => new("sleep", () =>
+    public static PowerCommand Sleep() => new(CommandIds.Sleep, () =>
     {
         if (!Native.SetSuspendState(hibernate: false, forceCritical: false, disableWakeEvent: false))
             throw new InvalidOperationException("Windows refused to go to sleep.");

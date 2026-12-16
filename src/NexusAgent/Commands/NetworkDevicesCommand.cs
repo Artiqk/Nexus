@@ -31,7 +31,7 @@ internal sealed class NetworkDevicesCommand : ICommand
         "tailscale", "zerotier", "hamachi", "loopback", "pseudo", "docker", "wsl",
     };
 
-    public string Id => "network_devices";
+    public string Id => CommandIds.NetworkDevices;
 
     public async Task<object> RunAsync(JsonElement? parameters, CancellationToken cancel)
     {

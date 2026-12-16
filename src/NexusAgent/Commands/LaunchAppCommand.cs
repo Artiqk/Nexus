@@ -10,7 +10,7 @@ namespace Nexus.Agent.Commands;
 /// </summary>
 internal sealed class LaunchAppCommand(IReadOnlyList<AppEntry> apps) : ICommand
 {
-    public string Id => "launch_app";
+    public string Id => CommandIds.LaunchApp;
 
     public Task<object> RunAsync(JsonElement? parameters, CancellationToken cancel)
     {

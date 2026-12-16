@@ -12,7 +12,7 @@ internal sealed class ScreenshotCommand : ICommand
 {
     private const long Quality = 70; // Bon compromis lisibilité / taille, loin de la limite de 8 Mo.
 
-    public string Id => "screenshot";
+    public string Id => CommandIds.Screenshot;
 
     public Task<object> RunAsync(JsonElement? parameters, CancellationToken cancel)
     {

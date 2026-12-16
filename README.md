@@ -106,6 +106,13 @@ Ajouter une commande : écrire une classe qui implémente `ICommand` dans `Comma
 | `port_scan` | `{ "open": [{ "port", "protocol", "process" }] }` : TCP en écoute et UDP de ce PC, comme `netstat -ano` |
 | `mute`, `volume_set`, `volume_get` | `{ "volume", "muted" }` ; `mute` bascule, `volume_set` règle le niveau exact `level` (0 à 100, rétablit le son), `volume_get` lit seulement |
 | `drop_file` | `{ "name", "folder", "size" }` : le fichier `data` (base64, 25 Mo au plus) enregistré sous `name` dans Téléchargements\NEXUS ; seul le nom est gardé, jamais un chemin, et un fichier existant n'est jamais écrasé (« nom (2).ext ») |
+| `clipboard_set` | `{ "length" }` : `text` remplace le texte du presse-papiers ; le journal ne garde que sa longueur. `CLIPBOARD_BUSY` si un autre programme le tient ouvert |
+| `clipboard_get` | `{ "text", "length", "truncated" }`, 100 000 caractères au plus ; `CLIPBOARD_EMPTY` sans texte |
+| `file_list` | `{ "path", "entries": [{ "name", "kind", "size", "items", "modified", "created" }], "truncated" }` : un dossier du dossier de l'utilisateur, dossiers d'abord, 500 éléments au plus ; `kind` vaut `folder`, `text`, `image` ou `other`. Ni éléments cachés ou système, ni liens symboliques ou jonctions |
+| `file_get` | `{ "name", "size", "mime", "modified", "data" }` : le fichier `path` entier en base64, 25 Mo au plus (`FILE_TOO_BIG`) |
+| `file_preview` | texte : `{ "kind": "text", "name", "size", "text", "truncated" }`, le premier Mo (UTF-8 ou BOM, sinon page de code Windows) ; image : `{ "kind": "image", "name", "size", "mime", "data" }`, 10 Mo au plus ; autre : `NOT_PREVIEWABLE` |
+| `process_list` | `{ "processes": [{ "name", "count", "cpu_percent", "ram_mb", "path", "killable" }] }` : regroupés par nom, processeur mesuré sur 0,5 s ; `killable` est faux pour une autre session, le dossier Windows, ou l'agent lui-même |
+| `process_kill` | `{ "name", "killed", "remaining" }` : toutes les copies du programme `name` ; `NO_SUCH_PROCESS`, ou `NOT_KILLABLE` si une seule copie est protégée |
 | `profile` | `{ "system": { "hostname", "os", "cpu", "cores", "memory_gb", "memory_used_percent" }, "session": { "user", "domain", "locked", "idle_seconds", "uptime_seconds" }, "network": { "interface", "description", "ipv4", "gateway", "dns", "mac", "speed_mbps" } }` ; une partie illisible vaut `null` |
 | `live_stats` | `{ "cpu_percent", "ram_used_mb", "ram_total_mb", "net_rx_kbps", "net_tx_kbps", "cpu_temp_c" }` ; la température vaut `null` si Windows ne l'expose pas (compteur « Thermal Zone Information ») |
 | `network_devices` | `{ "subnet", "devices": [{ "ip", "mac", "name", "vendor", "self" }], "partial" }` : une requête ARP par adresse du /24 privé de la carte principale (une vraie carte Ethernet ou Wi-Fi passe avant un VPN ou une carte virtuelle), aucun port sondé ; 64 threads dédiés, 18 s au plus, `partial` si le temps a manqué ; fabricant d'après la liste IEEE (`Resources/oui.txt.gz`), `NO_NETWORK` hors réseau privé |
@@ -114,5 +121,7 @@ Ajouter une commande : écrire une classe qui implémente `ICommand` dans `Comma
 | `media_play_pause`, `media_previous`, `media_next` | `{ "pressed": true }` |
 | `launch_app` | `{ "app_id", "name", "pid" }`, `UNKNOWN_APP` ou `LAUNCH_FAILED` |
 | `shell` | `{ "exit_code", "stdout", "stderr" }`, arrêtée au bout de 55 s (`TIMEOUT`) |
+
+Les chemins (`path`) sont relatifs au dossier de l'utilisateur (`C:\Users\nom`). L'agent les vérifie lui-même : ni `..`, ni lecteur, ni lien symbolique ou jonction en chemin. Tout ce qui sortirait de ce dossier est refusé avec `OUTSIDE_USER_FOLDER`.
 
 Une commande que l'agent n'annonce pas est refusée avec `NOT_ALLOWED`, un paramètre invalide avec `INVALID_PARAMETER`, une erreur imprévue avec `AGENT_ERROR`.

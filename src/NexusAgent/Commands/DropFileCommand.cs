@@ -10,8 +10,6 @@ namespace Nexus.Agent.Commands;
 /// </summary>
 internal sealed class DropFileCommand : ICommand
 {
-    /// <summary>25 Mo, comme le catalogue du serveur.</summary>
-    public const int MaxBytes = 25 * 1024 * 1024;
     private const string Folder = "NEXUS";
 
     // Noms réservés par Windows, interdits même avec une extension.
@@ -22,13 +20,13 @@ internal sealed class DropFileCommand : ICommand
         "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
     };
 
-    public string Id => "drop_file";
+    public string Id => CommandIds.DropFile;
 
     public async Task<object> RunAsync(JsonElement? parameters, CancellationToken cancel)
     {
         var read = Parameters.Read(parameters, "name", "data");
-        var name = CleanName(read.OptionalText("name", 200) ?? throw CommandError.InvalidParameter("name is required."));
-        var bytes = read.RequiredBase64("data", MaxBytes);
+        var name = CleanName(read.OptionalText("name", Limits.FileNameMaxChars) ?? throw CommandError.InvalidParameter("name is required."));
+        var bytes = read.RequiredBase64("data", Limits.FileMaxBytes);
 
         var folder = Path.Combine(Downloads(), Folder);
         Directory.CreateDirectory(folder);
