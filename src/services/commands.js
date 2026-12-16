@@ -19,6 +19,23 @@ const HOUR = 60 * 60 * 1000
 /** @param {string} code @param {string} message @returns {Outcome} */
 const failure = (code, message) => ({ status: 'failed', error: { code, message } })
 
+/** @typedef {{ name: string, bytes: Buffer }} DownloadedFile */
+/** @typedef {{ result: unknown, file: DownloadedFile | null, expires_at: number }} KeptResult */
+
+/**
+ * Sépare le contenu d'un fichier (« data », en base64) du reste du résultat : le JSON
+ * reste léger, les octets sont servis à part.
+ * @param {unknown} result
+ * @returns {{ result: unknown, file: DownloadedFile | null }}
+ */
+function splitFile(result) {
+  const fields = /** @type {Record<string, unknown> | null} */ (result && typeof result === 'object' ? result : null)
+  if (typeof fields?.data !== 'string') return { result, file: null }
+  const { data, ...rest } = fields
+  const bytes = Buffer.from(/** @type {string} */ (data), 'base64')
+  return { result: { ...rest, download: true }, file: { name: String(rest.name ?? 'file'), bytes } }
+}
+
 /**
  * Traduit le message « result » d'un agent. Ses champs ne sont pas sûrs : on les borne.
  * @param {AgentMessage} message
@@ -44,8 +61,22 @@ function readOutcome(message) {
  * }} deps
  */
 function createCommands({ table, devices, hub, journal, changes, volatileTtl }) {
-  /** @type {Map<string, { result: unknown, expires_at: number }>} résultats jamais écrits en base */
+  /** @type {Map<string, KeptResult>} résultats jamais écrits en base */
   const volatileResults = new Map()
+
+  /**
+   * La commande, si elle existe et que le demandeur peut la lire.
+   * Même erreur si elle appartient à un autre : on ne confirme pas qu'elle existe.
+   * @param {string} id
+   * @param {string} [issuedBy]
+   */
+  function readable(id, issuedBy) {
+    const command = table.find(id)
+    if (!command || (issuedBy && command.issued_by !== issuedBy)) {
+      throw new NexusError('COMMAND_NOT_FOUND', 'This command does not exist.')
+    }
+    return command
+  }
 
   /** @param {string} id */
   const mustFind = (id) => /** @type {Command} */ (table.find(id))
@@ -69,7 +100,10 @@ function createCommands({ table, devices, hub, journal, changes, volatileTtl }) 
     const stored = volatile ? { status: /** @type {const} */ ('done'), result: null } : outcome
     if (!table.finish(command.request_id, stored, Date.now())) return false
 
-    if (volatile) volatileResults.set(command.request_id, { result: outcome.result, expires_at: Date.now() + volatileTtl })
+    if (volatile) {
+      const kept = definition.download ? splitFile(outcome.result) : { result: outcome.result, file: null }
+      volatileResults.set(command.request_id, { ...kept, expires_at: Date.now() + volatileTtl })
+    }
     if (outcome.status === 'failed') {
       const agent = devices.get(command.agent_id)
       journal.error(`${definition?.label ?? command.cmd_id} failed on ${agent?.name ?? command.agent_id}: ${outcome.error.message}`, command.agent_id)
@@ -159,11 +193,7 @@ function createCommands({ table, devices, hub, journal, changes, volatileTtl }) 
      * @returns {CommandDetail}
      */
     get(id, issuedBy) {
-      const command = table.find(id)
-      // Même erreur si la commande appartient à un autre : on ne confirme pas qu'elle existe.
-      if (!command || (issuedBy && command.issued_by !== issuedBy)) {
-        throw new NexusError('COMMAND_NOT_FOUND', 'This command does not exist.')
-      }
+      const command = readable(id, issuedBy)
       const kept = volatileResults.get(id)
       const volatile = catalogue.get(command.cmd_id)?.volatile === true
       return {
@@ -171,6 +201,20 @@ function createCommands({ table, devices, hub, journal, changes, volatileTtl }) 
         result: kept ? kept.result : table.findResult(id),
         result_expired: command.status === 'done' && volatile && !kept,
       }
+    },
+
+    /**
+     * Les octets du fichier rendu par une commande « download ».
+     *
+     * @param {string} id
+     * @param {string} [issuedBy]
+     * @returns {DownloadedFile}
+     */
+    file(id, issuedBy) {
+      readable(id, issuedBy)
+      const file = volatileResults.get(id)?.file
+      if (!file) throw new NexusError('FILE_NOT_AVAILABLE', 'This file is no longer available. Ask for it again.')
+      return file
     },
 
     list: (limit = 200) => table.list(limit),

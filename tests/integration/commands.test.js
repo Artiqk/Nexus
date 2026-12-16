@@ -66,6 +66,36 @@ test('capture d’écran : lisible, mais jamais écrite en base', async (t) => {
   assert.equal(later.result, null)
 })
 
+test('fichier rendu par l’agent : hors du JSON, servi en octets à son seul demandeur', async (t) => {
+  const { command, read, agent, apiUrl, app, pair } = await scene(t, { volatileTtl: 1 })
+  const id = (await command('file_get', { path: 'Documents/note.txt' })).body.request_id
+  await until(() => agent.inbox.length)
+  const bytes = Buffer.from('contenu du fichier')
+  agent.send({ type: 'result', request_id: id, status: 'done', result: { name: 'note.txt', size: bytes.length, mime: 'text/plain', data: bytes.toString('base64') } })
+  const done = await until(async () => { const c = await read(id); return c.status === 'done' && c })
+  assert.deepEqual(done.result, { name: 'note.txt', size: bytes.length, mime: 'text/plain', download: true })
+
+  const download = (token) => fetch(`${apiUrl}/api/v1/commands/${id}/file`, { headers: { authorization: `Bearer ${token}` } })
+  const response = await download(app.token)
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('content-type'), 'application/octet-stream')
+  assert.equal(Number(response.headers.get('content-length')), bytes.length)
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes)
+
+  const stranger = await pair('application', 'Autre')
+  assert.equal((await download(stranger.token)).status, 404)
+  await until(async () => (await read(id)).result_expired)
+  assert.equal((await (await download(app.token)).json()).error.code, 'FILE_NOT_AVAILABLE')
+})
+
+test('presse-papiers : l’agent reçoit le texte, le serveur ne garde que sa longueur', async (t) => {
+  const { command, agent } = await scene(t)
+  const response = await command('clipboard_set', { text: 'secret' })
+  assert.equal(response.status, 202)
+  assert.deepEqual(response.body.parameters, { text: '6 characters' })
+  assert.equal((await until(() => agent.inbox[0])).parameters.text, 'secret')
+})
+
 test('traceroute sans hôte : la route vers l’appareil qui envoie la commande', async (t) => {
   const { command, agent } = await scene(t)
   assert.equal((await command('traceroute', {})).status, 202)

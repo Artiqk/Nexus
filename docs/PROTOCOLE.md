@@ -38,6 +38,7 @@ Jamais le jeton dans l'URL : les URL finissent dans les logs.
 | `GET /api/v1/agents/:id` | Un agent |
 | `POST /api/v1/commands` | Envoie une commande, répond `202` tout de suite |
 | `GET /api/v1/commands/:request_id` | Son état, et son résultat une fois finie |
+| `GET /api/v1/commands/:request_id/file` | Le fichier rendu par `file_get` ou `file_preview`, en octets (voir « Fichiers ») |
 | `GET /api/v1/commands` | Les 50 dernières commandes de cette application |
 | `GET /api/v1/alerts` | Alertes : PC en ligne ou hors ligne, sessions Windows (voir plus bas) |
 
@@ -97,7 +98,7 @@ Se fier à `code`, le texte peut changer.
 | 400 | `INVALID_JSON`, `INVALID_PARAMETER`, `UNKNOWN_COMMAND`, `INVALID_NAME`, `INVALID_TYPE` |
 | 401 | `UNAUTHORIZED`, `INVALID_CODE` |
 | 403 | `FORBIDDEN` |
-| 404 | `NOT_FOUND`, `AGENT_NOT_FOUND`, `COMMAND_NOT_FOUND`, `DEVICE_NOT_FOUND` |
+| 404 | `NOT_FOUND`, `AGENT_NOT_FOUND`, `COMMAND_NOT_FOUND`, `DEVICE_NOT_FOUND`, `FILE_NOT_AVAILABLE` |
 | 409 | `AGENT_OFFLINE`, `COMMAND_NOT_ALLOWED` |
 | 413 | `BODY_TOO_LARGE` |
 | 429 | `TOO_MANY_ATTEMPTS` |
@@ -194,6 +195,13 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 | `mute`, `volume_get` | | 10 s |
 | `volume_set` | `level`, entier de 0 à 100 | 10 s |
 | `drop_file` | `name` (200 caractères max), `data` : le fichier en base64, 25 Mo max une fois décodé | 120 s |
+| `file_get` | `path` : un fichier du dossier de l'utilisateur, 25 Mo max | 120 s |
+| `file_list` | `path` facultatif : un dossier du dossier de l'utilisateur ; vide, le dossier lui-même | 15 s |
+| `file_preview` | `path` : un fichier texte ou image du dossier de l'utilisateur | 60 s |
+| `clipboard_set` | `text`, 100 000 caractères max | 10 s |
+| `clipboard_get` | | 10 s |
+| `process_list` | | 15 s |
+| `process_kill` | `name` : le nom d'un programme (`chrome.exe`), 260 caractères max | 15 s |
 | `message_box` | `text`, 500 caractères max | 10 s |
 | `shell` | `command`, 2000 caractères max | 60 s |
 | `lock` | | 10 s |
@@ -205,7 +213,20 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 
 `port_scan` liste les ports ouverts du PC lui-même, sans sonder d'autre machine : `{ "open": [{ "port": 445, "protocol": "tcp", "process": "System" }] }`.
 
-**Fichiers** (`drop_file`) : le fichier part en base64 dans `parameters.data`, 25 Mo au plus une fois décodé. C'est le seul envoi dont le corps peut dépasser 16 Ko (36 Mo au plus, lu après l'authentification). Son contenu va à l'agent et n'est jamais écrit : la base, l'historique et les logs ne gardent que sa taille (`"data": "2.4 MB"`). L'agent l'enregistre dans Téléchargements\NEXUS sous le seul nom du fichier, sans jamais écraser. Le tableau de bord ne l'envoie pas (« Only from the phone »).
+**Fichiers, du téléphone vers le PC** (`drop_file`) : le fichier part en base64 dans `parameters.data`, 25 Mo au plus une fois décodé. C'est le seul envoi dont le corps peut dépasser 16 Ko (34 Mo au plus, lu après l'authentification). Son contenu va à l'agent et n'est jamais écrit : la base, l'historique et les logs ne gardent que sa taille (`"data": "2.4 MB"`). L'agent l'enregistre dans Téléchargements\NEXUS sous le seul nom du fichier, sans jamais écraser. Le tableau de bord ne l'envoie pas (« Only from the phone »).
+
+**Chemins** (type `path`) : toujours relatifs au dossier de l'utilisateur Windows (`C:\Users\antoine`), avec `/` ou `\` : `Documents`, `Downloads/NEXUS/note.txt`. Le serveur refuse un lecteur (`C:`), un chemin qui commence par `/` ou `\`, un `.` ou `..` entre deux séparateurs, et les caractères interdits par Windows. L'agent vérifie à nouveau, sur le chemin complet résolu, et refuse tout ce qui sort du dossier de l'utilisateur, y compris par un raccourci ou une jonction (`OUTSIDE_USER_FOLDER`).
+
+`file_list` (FILES, et TRANSFER vers le téléphone) répond `{ "path": "Documents", "entries": [{ "name": "notes.txt", "kind": "text", "size": 1234, "modified": 1765890000000, "created": 1765800000000 }, { "name": "Photos", "kind": "folder", "items": 42, "modified": …, "created": … }], "truncated": false }`. `kind` vaut `folder`, `text`, `image` ou `other` ; les dossiers viennent d'abord, puis tout par nom. Les éléments cachés ou système et les liens sont omis, 500 éléments au plus (`truncated`). `items` s'arrête à 1000.
+
+**Fichiers, du PC vers le téléphone** (`file_get`, `file_preview`) : ces commandes sont `download`. L'agent répond le contenu en base64 dans `result.data` ; le serveur le retire du résultat JSON, qui reçoit `"download": true`, et le sert en octets sur `GET /api/v1/commands/:request_id/file` (`application/octet-stream`, avec sa taille : l'application affiche la progression). Comme une capture, il reste 5 minutes en mémoire et n'est jamais écrit ; ensuite `FILE_NOT_AVAILABLE`. Seule l'application qui l'a demandé peut le lire.
+
+- `file_get` répond `{ "name", "size", "mime", "modified" }` plus le fichier. Plus de 25 Mo : `FILE_TOO_BIG`.
+- `file_preview` répond, pour un texte, `{ "kind": "text", "name", "size", "text", "truncated" }` (le premier Mo, décodé en UTF-8 ou selon son BOM, sinon dans la page de code de Windows), et pour une image, `{ "kind": "image", "name", "size", "mime" }` plus le fichier (10 Mo au plus, sinon `FILE_TOO_BIG`). Un autre type : `NOT_PREVIEWABLE`.
+
+**Presse-papiers** : `clipboard_set` remplace le texte du presse-papiers du PC et répond `{ "length" }`. Le texte n'est jamais gardé : l'historique ne garde que sa longueur (`"text": "27 characters"`). `clipboard_get` (cachée, temporaire comme une capture) répond `{ "text", "length", "truncated" }`, 100 000 caractères au plus ; sans texte dans le presse-papiers : `CLIPBOARD_EMPTY`.
+
+**Programmes** : `process_list` répond `{ "processes": [{ "name": "chrome.exe", "count": 14, "cpu_percent": 12.5, "ram_mb": 1830.4, "path": "C:\\Program Files\\…\\chrome.exe", "killable": true }] }`, regroupés par nom et triés par processeur. `cpu_percent` est mesuré sur une demi-seconde, rapporté à tout le processeur. `killable` vaut `false` pour Windows et ses services (autre session, dossier Windows, ou l'agent lui-même). `process_kill` ferme toutes les copies du programme `name` et répond `{ "name", "killed", "remaining" }` ; `NO_SUCH_PROCESS` s'il n'en reste aucune, `NOT_KILLABLE` si c'est un programme protégé.
 
 `volume_set` règle le volume à `level` (0 à 100) et rétablit le son ; `volume_get` (cachée) lit seulement le niveau. Les deux répondent `{ "volume", "muted" }`.
 

@@ -8,13 +8,12 @@
 
 /** @import { Category, CommandDefinition, ParameterDefinition } from '../types' */
 
-const SECOND = 1000
-/** 25 Mo une fois décodés, soit 4 caractères base64 pour 3 octets. */
-const FILE_BYTES_MAX = 25 * 1024 * 1024
-const FILE_BASE64_MAX = Math.ceil(FILE_BYTES_MAX / 3) * 4
+const { SECOND, FILE_BASE64_MAX, CLIPBOARD_CHARS_MAX, PATH_CHARS_MAX, PROCESS_NAME_CHARS_MAX } = require('../shared/limits')
 
 /** @type {Pick<ParameterDefinition, 'name' | 'type' | 'label' | 'placeholder' | 'max'>} */
 const HOST = { name: 'host', type: 'host', label: 'Host', placeholder: '192.168.1.1 or example.com', max: 253 }
+/** @type {Pick<ParameterDefinition, 'name' | 'type' | 'max'>} */
+const PATH = { name: 'path', type: 'path', max: PATH_CHARS_MAX }
 
 /** @type {Category[]} */
 const categories = [
@@ -80,14 +79,45 @@ const commands = [
     parameters: [{ name: 'text', type: 'string', label: 'Message', required: true, max: 500 }],
   },
 
-  // Un fichier du téléphone, enregistré dans Téléchargements\NEXUS du PC. Son contenu n'est
-  // jamais écrit sur le disque du serveur : voir « Fichiers » dans docs/PROTOCOLE.md.
+  // Le presse-papiers, dans les deux sens. Le texte n'est jamais gardé : seule sa longueur
+  // va dans l'historique, et la lecture reste en mémoire.
   {
-    cmd_id: 'drop_file', category: 'intel', label: 'Drop', icon: 'transfer', timeout: 120 * SECOND,
+    cmd_id: 'clipboard_set', category: 'intel', label: 'Clipboard', icon: 'clipboard',
+    parameters: [{ name: 'text', type: 'string', label: 'Text', required: true, max: CLIPBOARD_CHARS_MAX, private: true }],
+  },
+  { cmd_id: 'clipboard_get', category: 'intel', label: 'Read clipboard', icon: 'clipboard', volatile: true, hidden: true },
+
+  // TRANSFER, du téléphone vers le PC : le fichier est enregistré dans Téléchargements\NEXUS.
+  // Son contenu n'est jamais écrit sur le disque du serveur : voir « Fichiers » dans docs/PROTOCOLE.md.
+  {
+    cmd_id: 'drop_file', category: 'intel', label: 'Transfer', icon: 'transfer', timeout: 120 * SECOND,
     parameters: [
       { name: 'name', type: 'string', label: 'File name', required: true, max: 200 },
       { name: 'data', type: 'file', label: 'File', required: true, max: FILE_BASE64_MAX },
     ],
+  },
+  // TRANSFER, du PC vers le téléphone : l'application télécharge les octets à part (download).
+  {
+    cmd_id: 'file_get', category: 'intel', label: 'Get a file', icon: 'transfer', timeout: 120 * SECOND, volatile: true, download: true, hidden: true,
+    parameters: [{ ...PATH, label: 'File', required: true }],
+  },
+
+  // Navigateur de fichiers, limité au dossier de l'utilisateur. Les noms ne sont jamais gardés.
+  {
+    cmd_id: 'file_list', category: 'intel', label: 'Files', icon: 'files', timeout: 15 * SECOND, volatile: true,
+    parameters: [{ ...PATH, label: 'Folder', required: false, placeholder: 'empty for your user folder' }],
+  },
+  // Le contenu d'un fichier, pour le lire sans l'enregistrer : début d'un texte, ou image.
+  {
+    cmd_id: 'file_preview', category: 'intel', label: 'Open a file', icon: 'files', timeout: 60 * SECOND, volatile: true, download: true, hidden: true,
+    parameters: [{ ...PATH, label: 'File', required: true }],
+  },
+
+  // Les programmes ouverts, regroupés par nom. Fermer un programme les ferme tous.
+  { cmd_id: 'process_list', category: 'intel', label: 'Processes', icon: 'process', timeout: 15 * SECOND },
+  {
+    cmd_id: 'process_kill', category: 'intel', label: 'Kill a process', icon: 'process', timeout: 15 * SECOND, hidden: true,
+    parameters: [{ name: 'name', type: 'string', label: 'Program', required: true, max: PROCESS_NAME_CHARS_MAX }],
   },
 
   // Désactivée par défaut côté agent : voir « Règles pour l'agent » dans docs/PROTOCOLE.md.
@@ -102,4 +132,4 @@ const commands = [
   },
 ]
 
-module.exports = { categories, commands, FILE_BYTES_MAX }
+module.exports = { categories, commands }

@@ -5,7 +5,9 @@
 const definitions = require('./definitions')
 const { checkParameters, storedParameters } = require('./parameters')
 
-const DEFAULTS = { timeout: 10_000, parameters: [], confirm: false, volatile: false, planned: false, hidden: false }
+const { SECOND } = require('../shared/limits')
+
+const DEFAULTS = { timeout: 10 * SECOND, parameters: [], confirm: false, volatile: false, planned: false, hidden: false, download: false }
 
 /** @type {CommandDefinition[]} */
 const commands = definitions.commands.map((command) => ({ ...DEFAULTS, ...command }))

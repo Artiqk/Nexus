@@ -15,9 +15,9 @@ const { EventEmitter } = require('node:events')
 const { WebSocketServer, WebSocket } = require('ws')
 const { PROTOCOL_VERSION } = require('../shared/constants')
 const { readHello } = require('./hello')
+const { MESSAGE_BYTES_MAX } = require('../shared/limits')
 
 const PATH = '/ws/agent'
-const MAX_MESSAGE = 8 * 1024 * 1024
 const LATENCY_SAMPLES = 40
 
 /** Codes de fermeture. La plage 4000-4999 est réservée aux applications. */
@@ -48,7 +48,7 @@ function parse(data, isBinary) {
  */
 function createHub({ devices, journal, heartbeatInterval, helloTimeout }) {
   const hub = new EventEmitter()
-  const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE })
+  const wss = new WebSocketServer({ noServer: true, maxPayload: MESSAGE_BYTES_MAX })
   /** @type {Map<string, Connection>} */
   const connections = new Map()
 

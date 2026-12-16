@@ -58,6 +58,24 @@ test('fichier : base64 seulement, 25 Mo au plus, jamais gardé', () => {
   assert.deepEqual(stored, { name: 'note.txt', data: '13 B' })
 })
 
+test('chemin : relatif au dossier de l’utilisateur, sans lecteur, sans retour en arrière', () => {
+  assert.deepEqual(check('file_list', {}), {})
+  for (const path of ['Documents', 'Downloads/NEXUS', 'Downloads\\NEXUS\\note.txt', 'Mes photos/été 2026', '.config/app', 'a..b']) {
+    assert.deepEqual(check('file_list', { path }), { path })
+  }
+  for (const path of ['..', '../Public', 'Documents/../../Windows', 'Documents\\..', 'C:\\Windows', 'C:', '/etc', '\\\\serveur\\partage', 'a\u0000b', 'a?b', 'a'.repeat(1025)]) {
+    assert.throws(() => check('file_list', { path }), refused, path)
+  }
+  assert.throws(() => check('file_get', {}), refused)
+})
+
+test('presse-papiers : le texte va à l’agent, l’historique ne garde que sa longueur', () => {
+  const text = 'mot de passe du wifi : 1234'
+  assert.deepEqual(check('clipboard_set', { text }), { text })
+  assert.deepEqual(catalogue.storedParameters(catalogue.get('clipboard_set'), { text }), { text: `${text.length} characters` })
+  assert.throws(() => check('clipboard_set', { text: 'a'.repeat(100_001) }), refused)
+})
+
 test('application : seulement celles que l’agent a déclarées', () => {
   assert.deepEqual(check('launch_app', { app_id: 'firefox' }), { app_id: 'firefox' })
   assert.throws(() => check('launch_app', { app_id: 'C:\\Windows\\cmd.exe' }), refused)

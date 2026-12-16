@@ -65,8 +65,9 @@ export interface ParameterDefinition {
   /**
    * file : contenu en base64, jamais gardé (seule sa taille l'est). percent : entier de 0 à 100.
    * screens : numéros d'écrans séparés par des virgules (« 1,2 »), de 1 à 9, sans doublon.
+   * path : un chemin relatif au dossier de l'utilisateur sur le PC (« Downloads/NEXUS »), sans « .. ».
    */
-  type: 'string' | 'host' | 'app' | 'percent' | 'file' | 'screens'
+  type: 'string' | 'host' | 'app' | 'percent' | 'file' | 'screens' | 'path'
   label: string
   required: boolean
   max?: number
@@ -74,6 +75,8 @@ export interface ParameterDefinition {
   hint?: string
   /** Vide : remplacé par l'adresse de l'appareil qui envoie la commande ('sender'). */
   fallback?: 'sender'
+  /** Contenu personnel (presse-papiers) : seule sa longueur est gardée dans l'historique. */
+  private?: boolean
 }
 
 export interface CommandDefinition {
@@ -92,6 +95,11 @@ export interface CommandDefinition {
   planned: boolean
   /** Utilisable, mais jamais montrée comme une commande dans les menus. */
   hidden: boolean
+  /**
+   * Le champ « data » (base64) du résultat est servi à part, en octets, sur
+   * GET /api/v1/commands/:id/file. Le résultat lu en JSON ne le contient plus.
+   */
+  download: boolean
 }
 
 export interface Category {

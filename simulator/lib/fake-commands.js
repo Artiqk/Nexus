@@ -3,6 +3,7 @@
  * ou « Verrouiller » répondent seulement que c'est fait.
  */
 const { fakeScreen } = require('./fake-screen')
+const files = require('./fake-files')
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const between = (min, max) => min + Math.random() * (max - min)
@@ -22,6 +23,8 @@ class CommandError extends Error {
 function createFakeCommands(agent) {
   let volume = 50
   let load = 20
+  let clipboard = 'Text copied on the PC.'
+  const processes = fakeProcesses()
   async function networkInfo() {
     await wait(between(80, 200))
     return { simulated: true, interface: 'Ethernet', ipv4: agent.ip, gateway: '192.168.1.1', dns: '192.168.1.1' }
@@ -56,6 +59,39 @@ function createFakeCommands(agent) {
       return { simulated: true, name, folder: 'Downloads\\NEXUS', size }
     },
     message_box: async ({ text }) => ({ ...(await simulated()), text }),
+    async clipboard_set({ text }) {
+      clipboard = text
+      return { ...(await simulated()), length: text.length }
+    },
+    async clipboard_get() {
+      if (!clipboard) throw new CommandError('CLIPBOARD_EMPTY', 'The PC clipboard holds no text.')
+      return { ...(await simulated()), text: clipboard, length: clipboard.length, truncated: false }
+    },
+    async file_list({ path } = {}) {
+      await wait(between(150, 400))
+      return { simulated: true, ...files.list(path) }
+    },
+    async file_get({ path }) {
+      await wait(between(600, 1500))
+      return { simulated: true, ...files.get(path) }
+    },
+    async file_preview({ path }) {
+      await wait(between(300, 800))
+      return { simulated: true, ...files.preview(path) }
+    },
+    async process_list() {
+      await wait(between(500, 700)) // l'agent mesure le processeur sur une demi-seconde
+      for (const program of processes) program.cpu_percent = Math.round(Math.max(0, program.cpu_percent + between(-1.5, 1.5)) * 10) / 10
+      return { simulated: true, processes: [...processes].sort((a, b) => b.cpu_percent - a.cpu_percent) }
+    },
+    async process_kill({ name }) {
+      await wait(between(200, 500))
+      const index = processes.findIndex((program) => program.name.toLowerCase() === name.toLowerCase())
+      if (index < 0) throw new CommandError('NO_SUCH_PROCESS', `${name} is not running.`)
+      if (!processes[index].killable) throw new CommandError('NOT_KILLABLE', `${name} is part of Windows.`)
+      const [killed] = processes.splice(index, 1)
+      return { simulated: true, name: killed.name, killed: killed.count, remaining: 0 }
+    },
     launch_app: async ({ app_id }) => ({ ...(await simulated()), app_id }),
 
     async ping({ host }) {
@@ -125,6 +161,25 @@ function createFakeCommands(agent) {
       }
     },
   }
+}
+
+/** Des programmes plausibles, regroupés par nom comme le fait l'agent. */
+function fakeProcesses() {
+  const program = (name, count, cpu_percent, ram_mb, path, killable = true) => ({ name, count, cpu_percent, ram_mb, path, killable })
+  const apps = 'C:\\Program Files'
+  const windows = 'C:\\Windows\\System32'
+  return [
+    program('chrome.exe', 14, 12.4, 1830.5, `${apps}\\Google\\Chrome\\Application\\chrome.exe`),
+    program('Spotify.exe', 3, 6.1, 412.8, 'C:\\Users\\user\\AppData\\Roaming\\Spotify\\Spotify.exe'),
+    program('Code.exe', 9, 3.2, 960.1, 'C:\\Users\\user\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe'),
+    program('Discord.exe', 6, 1.8, 388.0, 'C:\\Users\\user\\AppData\\Local\\Discord\\app-1.0.9200\\Discord.exe'),
+    program('explorer.exe', 1, 1.1, 142.3, 'C:\\Windows\\explorer.exe'),
+    program('steam.exe', 1, 0.6, 210.7, 'C:\\Program Files (x86)\\Steam\\steam.exe'),
+    program('svchost.exe', 71, 2.3, 980.4, `${windows}\\svchost.exe`, false),
+    program('dwm.exe', 1, 1.9, 120.5, `${windows}\\dwm.exe`, false),
+    program('MsMpEng.exe', 1, 0.8, 260.2, 'C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\MsMpEng.exe', false),
+    program('csrss.exe', 2, 0.2, 6.1, `${windows}\\csrss.exe`, false),
+  ]
 }
 
 module.exports = { createFakeCommands }

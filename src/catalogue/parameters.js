@@ -3,16 +3,24 @@
 /** @import { AgentInfo, CommandDefinition, ParameterDefinition } from '../types' */
 
 const { NexusError } = require('../shared/errors')
+const { FILE_BYTES_MAX, KB, MB } = require('../shared/limits')
 
 // Pas de tiret en tête : « -n » serait lu comme une option par ping ou tracert sur le PC.
 const HOST_PATTERN = /^[A-Za-z0-9:][A-Za-z0-9.:-]*$/
 const BASE64_PATTERN = /^[A-Za-z0-9+/]*={0,2}$/
+// Un chemin relatif : des noms séparés par « / » ou « \ », sans lecteur, sans « . » ni « .. »,
+// sans les caractères que Windows refuse dans un nom.
+const PATH_FORBIDDEN = /(^|[\\/])\.\.?($|[\\/])|^[\\/]|[:<>"|?*]/
+/** Les caractères de contrôle (retour à la ligne, nul…) sont sous l'espace. */
+const FIRST_PRINTABLE = 0x20
+/** @param {string} value */
+const hasControl = (value) => [...value].some((char) => char.charCodeAt(0) < FIRST_PRINTABLE)
 
 /** @param {string} message */
 const invalid = (message) => new NexusError('INVALID_PARAMETER', message)
 
 /** @param {string} type @param {string} label @param {number} max */
-const tooLong = (type, label, max) => invalid(type === 'file' ? `“${label}” is larger than 25 MB.` : `“${label}” exceeds ${max} characters.`)
+const tooLong = (type, label, max) => invalid(type === 'file' ? `“${label}” is larger than ${FILE_BYTES_MAX / MB} MB.` : `“${label}” exceeds ${max} characters.`)
 
 /**
  * Règles propres à chaque type de paramètre. Pour créer un type : une entrée ici,
@@ -33,6 +41,9 @@ const RULES = {
     if (!/^[1-9](,[1-9])*$/.test(value) || new Set(numbers).size !== numbers.length) {
       throw invalid(`“${label}” must list screen numbers, like 1,2.`)
     }
+  },
+  path(value, label) {
+    if (PATH_FORBIDDEN.test(value) || hasControl(value)) throw invalid(`“${label}” must be a folder or file inside your user folder.`)
   },
   file(value, label) {
     if (!BASE64_PATTERN.test(value) || value.length % 4 !== 0) throw invalid(`“${label}” is not valid base64.`)
@@ -87,7 +98,8 @@ function checkParameters(definition, input, agent, sender) {
 
 /**
  * Les paramètres tels qu'ils sont gardés (base, historique, logs) : le contenu d'un
- * fichier y est remplacé par sa taille, il ne fait que passer vers l'agent.
+ * fichier y est remplacé par sa taille, et un texte privé (presse-papiers) par sa longueur.
+ * Ils ne font que passer vers l'agent.
  *
  * @param {CommandDefinition} definition
  * @param {Record<string, string>} checked
@@ -95,16 +107,18 @@ function checkParameters(definition, input, agent, sender) {
  */
 function storedParameters(definition, checked) {
   const stored = { ...checked }
-  for (const { name, type } of definition.parameters) {
-    if (type === 'file' && name in stored) stored[name] = describeSize(Math.floor(stored[name].length / 4) * 3 - (stored[name].match(/=*$/)?.[0].length ?? 0))
+  for (const { name, type, private: secret } of definition.parameters) {
+    if (!(name in stored)) continue
+    if (type === 'file') stored[name] = describeSize(Math.floor(stored[name].length / 4) * 3 - (stored[name].match(/=*$/)?.[0].length ?? 0))
+    else if (secret) stored[name] = `${stored[name].length} characters`
   }
   return stored
 }
 
 /** @param {number} bytes */
 function describeSize(bytes) {
-  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`
+  if (bytes >= MB) return `${(bytes / MB).toFixed(1)} MB`
+  if (bytes >= KB) return `${Math.round(bytes / KB)} KB`
   return `${bytes} B`
 }
 
