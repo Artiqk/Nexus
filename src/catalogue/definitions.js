@@ -50,6 +50,10 @@ const commands = [
   // Liste les ports ouverts du PC lui-même : l'agent ne sonde aucune autre machine.
   { cmd_id: 'port_scan', category: 'network', label: 'Port scan', icon: 'spying', timeout: 20 * SECOND },
 
+  // L'ordre du fichier est celui des menus : les pistes d'abord (une rangée), puis le son.
+  { cmd_id: 'media_previous', category: 'media', label: 'Previous track', icon: 'provisoires/media_previous' },
+  { cmd_id: 'media_play_pause', category: 'media', label: 'Play or pause', icon: 'provisoires/media_play_pause' },
+  { cmd_id: 'media_next', category: 'media', label: 'Next track', icon: 'provisoires/media_next' },
   { cmd_id: 'mute', category: 'media', label: 'Mute', icon: 'audio_mute' },
   // Un niveau exact, de 0 à 100 : un seul envoi au lieu d'un appui par tranche de 5 %.
   {
@@ -85,10 +89,6 @@ const commands = [
     cmd_id: 'shell', category: 'intel', label: 'Shell command', icon: 'cmd', timeout: 60 * SECOND, confirm: true,
     parameters: [{ name: 'command', type: 'string', label: 'Command', required: true, max: 2000 }],
   },
-
-    { cmd_id: 'media_previous', category: 'media', label: 'Previous track', icon: 'provisoires/media_previous' },
-  { cmd_id: 'media_play_pause', category: 'media', label: 'Play or pause', icon: 'provisoires/media_play_pause' },
-  { cmd_id: 'media_next', category: 'media', label: 'Next track', icon: 'provisoires/media_next' },
 
   {
     cmd_id: 'launch_app', category: 'media', label: 'Launch an app', icon: 'provisoires/apps', timeout: 20 * SECOND,
