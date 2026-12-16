@@ -183,7 +183,8 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 | `cmd_id` | Paramètres | Délai max |
 |---|---|---|
 | `shutdown`, `restart`, `sleep` | | 10 s |
-| `screenshot` | | 20 s |
+| `screenshot` | `screens` facultatif : numéros d'écrans séparés par des virgules (`1,2`) ; vide, tous les écrans | 20 s |
+| `screen_list` | | 5 s |
 | `profile` | | 15 s |
 | `live_stats` | | 5 s |
 | `network_devices` | | 30 s |
@@ -200,7 +201,7 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 | `launch_app` | `app_id` | 20 s |
 | `live_feed` | pas encore disponible | |
 
-`screenshot` répond `{ "mime": "image/jpeg", "data": "<Base64>" }` (PNG accepté). Les autres résultats sont des objets libres : le tableau de bord affiche leurs champs.
+`screenshot` répond `{ "mime": "image/jpeg", "data": "<Base64>", "screens": "1,2", "width", "height" }` (PNG accepté) : les écrans choisis sont assemblés côte à côte, de gauche à droite, en une seule image. `screen_list` (cachée) répond `{ "screens": [{ "number": 1, "width": 2560, "height": 1440, "primary": true }] }`, numérotés de gauche à droite (puis de haut en bas). Les autres résultats sont des objets libres : le tableau de bord affiche leurs champs.
 
 `port_scan` liste les ports ouverts du PC lui-même, sans sonder d'autre machine : `{ "open": [{ "port": 445, "protocol": "tcp", "process": "System" }] }`.
 

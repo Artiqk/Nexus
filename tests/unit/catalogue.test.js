@@ -42,6 +42,13 @@ test('volume : un entier de 0 à 100', () => {
   for (const level of ['101', '-5', '3.5', 'fort', '1000']) assert.throws(() => check('volume_set', { level }), refused)
 })
 
+test('écrans : des numéros de 1 à 9 séparés par des virgules, sans doublon, ou rien', () => {
+  assert.deepEqual(check('screenshot', {}), {})
+  assert.deepEqual(check('screenshot', { screens: '1,2' }), { screens: '1,2' })
+  assert.deepEqual(check('screenshot', { screens: '2' }), { screens: '2' })
+  for (const screens of ['0', '1,1', '1,,2', '1;2', 'all', '10', '-1']) assert.throws(() => check('screenshot', { screens }), refused)
+})
+
 test('fichier : base64 seulement, 25 Mo au plus, jamais gardé', () => {
   const data = Buffer.from('bonjour le PC').toString('base64')
   assert.deepEqual(check('drop_file', { name: 'note.txt', data }), { name: 'note.txt', data })

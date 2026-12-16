@@ -43,7 +43,7 @@ function field(agent, parameter) {
     ? h('select', common, agent.apps.map((app) => h('option', { value: app.id }, app.name)))
     : parameter.type === 'percent'
       ? h('input', { ...common, type: 'number', min: 0, max: 100, step: 5, value: 50 })
-      : h('input', { ...common, maxlength: parameter.max, placeholder: parameter.placeholder, spellcheck: 'false' })
+      : h('input', { ...common, maxlength: parameter.max, placeholder: parameter.placeholder, spellcheck: 'false', ...(parameter.type === 'screens' ? { pattern: '[1-9](,[1-9])*' } : {}) })
   return h('div', { class: 'field' }, h('label', { for: id }, parameter.label), input, parameter.hint ? h('small', {}, parameter.hint) : null)
 }
 

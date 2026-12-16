@@ -80,10 +80,16 @@ function createFakeCommands(agent) {
         ],
       }
     },
-    async screenshot() {
+    async screenshot({ screens } = {}) {
       await wait(between(400, 900))
-      return { simulated: true, mime: 'image/png', data: fakeScreen() }
+      const chosen = screens ? screens.split(',') : ['1', '2']
+      if (chosen.some((n) => Number(n) > 2)) throw new CommandError('NO_SUCH_SCREEN', 'This PC has 2 screens.')
+      return { simulated: true, mime: 'image/png', data: fakeScreen(320 * chosen.length, 180), screens: chosen.join(','), width: 2560 * chosen.length, height: 1440 }
     },
+    screen_list: async () => ({
+      ...(await simulated()),
+      screens: [{ number: 1, width: 2560, height: 1440, primary: true }, { number: 2, width: 2560, height: 1440, primary: false }],
+    }),
     async profile() {
       const [system, session, network] = await Promise.all([systemInfo(), sessionInfo(), networkInfo()])
       for (const part of [system, session, network]) delete part.simulated

@@ -28,6 +28,12 @@ const RULES = {
   percent(value, label) {
     if (!/^\d{1,3}$/.test(value) || Number(value) > 100) throw invalid(`“${label}” must be a whole number from 0 to 100.`)
   },
+  screens(value, label) {
+    const numbers = value.split(',')
+    if (!/^[1-9](,[1-9])*$/.test(value) || new Set(numbers).size !== numbers.length) {
+      throw invalid(`“${label}” must list screen numbers, like 1,2.`)
+    }
+  },
   file(value, label) {
     if (!BASE64_PATTERN.test(value) || value.length % 4 !== 0) throw invalid(`“${label}” is not valid base64.`)
   },
