@@ -99,14 +99,12 @@ Ajouter une commande : écrire une classe qui implémente `ICommand` dans `Comma
 |---|---|
 | `shutdown`, `restart`, `sleep` | `{ "accepted": true }`, envoyé **avant** d'agir |
 | `screenshot` | `{ "mime": "image/jpeg", "data", "width", "height" }`, tous les écrans ; `SCREEN_UNAVAILABLE` si la session est verrouillée |
-| `network_info` | `{ "interface", "description", "ipv4", "gateway", "dns", "mac", "speed_mbps" }`, pour la carte qui a une passerelle |
 | `ping` sans `host` | `{ "reply": "pong" }` |
 | `ping` avec `host` | `{ "host", "sent", "received", "average_ms" }`, ou `HOST_UNREACHABLE` |
-| `traceroute` | `{ "host", "address", "reached", "hops": [{ "hop", "address", "ms" }] }`, 30 sauts au plus |
+| `traceroute` | `{ "host", "address", "reached", "hops": [{ "hop", "address", "ms" }] }`, 30 sauts au plus ; sans hôte saisi, le serveur envoie l'adresse de l'appareil qui a lancé la commande |
 | `port_scan` | `{ "open": [{ "port", "protocol", "process" }] }` : TCP en écoute et UDP de ce PC, comme `netstat -ano` |
 | `mute`, `volume_up`, `volume_down` | `{ "volume", "muted" }` ; `mute` bascule, le volume change de 5 % |
-| `system_info` | `{ "hostname", "os", "cpu", "cores", "memory_gb", "memory_used_percent" }` |
-| `session_info` | `{ "user", "domain", "locked", "idle_seconds", "uptime_seconds" }` |
+| `profile` | `{ "system": { "hostname", "os", "cpu", "cores", "memory_gb", "memory_used_percent" }, "session": { "user", "domain", "locked", "idle_seconds", "uptime_seconds" }, "network": { "interface", "description", "ipv4", "gateway", "dns", "mac", "speed_mbps" } }` ; une partie illisible vaut `null` |
 | `live_stats` | `{ "cpu_percent", "ram_used_mb", "ram_total_mb", "net_rx_kbps", "net_tx_kbps", "cpu_temp_c" }` ; la température vaut `null` si Windows ne l'expose pas (compteur « Thermal Zone Information ») |
 | `network_devices` | `{ "subnet", "devices": [{ "ip", "mac", "name", "vendor", "self" }], "partial" }` : une requête ARP par adresse du /24 privé de la carte principale (une vraie carte Ethernet ou Wi-Fi passe avant un VPN ou une carte virtuelle), aucun port sondé ; 64 threads dédiés, 18 s au plus, `partial` si le temps a manqué ; fabricant d'après la liste IEEE (`Resources/oui.txt.gz`), `NO_NETWORK` hors réseau privé |
 | `message_box` | `{ "shown": true, "text" }`, sans attendre qu'on ferme la fenêtre |
