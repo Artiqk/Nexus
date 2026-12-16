@@ -23,12 +23,14 @@ Les animations se coupent si elles sont désactivées dans les réglages d'Andro
 3. **HACK** : maintenir le bouton rouge 0,5 s (un son qui monte, coupé si on relâche). La barre en segments se remplit (« BREACHING… xx % ») ; relâcher avant annule. Grisé si le PC est hors ligne.
 4. **ACCESS GRANTED** : un flash glitché d'environ 0,9 s, puis la page des commandes, en affichage simple ou avancé (le dernier choisi). Retour ramène à la carte.
 
+5. **HACK en affichage simple** (`widget/BreachView.java`) : tout tient dans la case principale du fond. Au-dessus, trois lignes discrètes (hôte, IP, nom et version de l'agent) ; l'hexagone au trait épais, avec sa croix, tourne comme le chargeur pendant la lecture du profil ; collés sous son sommet du bas, les deux triangles du fond forment le bouton HACK. Le maintenir le passe en contour et remplit l'hexagone part par part (6 parts en 0,5 s) ; plein, ACCESS GRANTED. L'affichage avancé garde la fiche et le bouton rouge.
+
 ## Deux affichages des commandes
 
 **Simple** (par défaut) : carte → cible → **menu des commandes** → commande.
 
 - **Menu** (l'écran d'arrivée) : **une page par catégorie** du catalogue (POWER, SCREEN, NETWORK, INTEL, MEDIA), chaque icône dans un hexagone, 3 par ligne. On glisse à gauche ou à droite pour changer de catégorie ; une page trop longue défile de haut en bas. Le nom de la catégorie est en grand avec « 1/5 » à droite, les noms des commandes en capitales sous une ligne discrète de « //// ».
-- **Barre de navigation du bas** (`widget/TabBar.java`) : 5 onglets (icône et nom). L'onglet actif est rempli de blanc, icône inversée ; toucher un onglet va directement à sa page.
+- **Barre de navigation du bas** (`widget/TabBar.java`) : 5 onglets (icône et nom ; SCREEN : un écran avec un curseur, MEDIA : lecture). L'onglet actif est rempli de blanc, icône inversée ; toucher un onglet va directement à sa page.
 - Toucher une case la **sélectionne seulement** : elle se remplit de blanc et la page de la commande s'ouvre, son icône en très grand dans la case principale du fond. Rien n'est envoyé tant qu'on ne touche pas la grande icône.
 - Plus de flèche : le geste retour d'Android ramène de la commande au menu, puis du menu à la carte. La barre du haut d'une commande n'a pas de fond : elle s'inverse avec l'écran pendant les flashs.
 - Glisser à gauche ou à droite sur la page d'une commande passe à la commande voisine.
@@ -38,6 +40,11 @@ Les animations se coupent si elles sont désactivées dans les réglages d'Andro
 - Profiler et Network scan ont leur propre écran : l'écran s'inverse trois fois (avec le son d'envoi) avant qu'il s'ouvre, dans les deux affichages.
 - Le résultat tient en une ou deux lignes (`Summary`). « Details » ouvre le résultat complet.
 - **Capture d'écran** : l'image prend la place de l'icône. La toucher l'ouvre en plein écran (`ui/Viewer.java`, `widget/ZoomImageView.java`) : pincer ou toucher deux fois pour agrandir, glisser pour se déplacer, « Save » l'enregistre dans Images/NEXUS du téléphone (sans permission depuis Android 10, permission de stockage demandée une fois avant). Toucher l'image ne reprend plus de capture : c'est le bouton « Capture again » dessous.
+- **VOLUME** (`volume_set`) : un curseur en 20 segments (pas de 5 %) remplace le champ (`widget/LevelSlider.java`), avec un repère rouge au niveau actuel du PC, lu par `volume_get` (cachée). On glisse, on touche l'icône une fois : le PC passe directement à ce niveau. Mute reste à part.
+- **DROP** (`drop_file`, catégorie Intel, icône deux flèches) : toucher la ligne du fichier ouvre le sélecteur d'Android (aucune permission), puis l'icône envoie. Le chargeur montre « > uploading 1.1 / 2.4 MB » avec une barre, puis « dropped in Downloads\NEXUS ». 25 Mo au plus (`ui/Upload.java`). Dans l'affichage avancé, le volet propose le même choix de fichier.
+- **AUTO DETAILS** (`widget/HexCheck.java`) : un petit hexagone sous chaque commande, retenu commande par commande ; coché (rempli avec la croix), le résultat complet s'ouvre tout seul à la fin.
+- Plus aucun bouton « again » (Capture again, Run again, Scan again) : on revient et on touche à nouveau.
+- Réglage **Send effect** : FLASH (l'écran s'inverse trois fois, par défaut) ou BLINK (seule l'icône clignote une fois).
 - Actions dangereuses (Shut down, Restart, Sleep, Shell) : un premier toucher les arme en rouge, un second dans les 3 secondes les envoie.
 - Chaque application déclarée par l'agent devient sa propre commande (Firefox, Spotify…). Seules les commandes que ce PC accepte sont proposées.
 

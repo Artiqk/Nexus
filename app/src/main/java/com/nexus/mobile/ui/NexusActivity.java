@@ -72,6 +72,42 @@ public abstract class NexusActivity extends Activity {
         return imageOpen() || (sheet != null && sheet.isOpen());
     }
 
+    /** Ce qu'on fait du fichier choisi (DROP). */
+    interface FilePicked {
+        void picked(Upload.Picked file);
+    }
+
+    private static final int PICK_FILE = 42;
+    private FilePicked filePicked;
+
+    /** Ouvre le sélecteur de fichiers d'Android (aucune permission nécessaire). */
+    void pickFile(FilePicked then) {
+        filePicked = then;
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        try {
+            startActivityForResult(intent, PICK_FILE);
+        } catch (android.content.ActivityNotFoundException e) {
+            toast("No file picker on this phone.");
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != PICK_FILE || filePicked == null) return;
+        FilePicked then = filePicked;
+        filePicked = null;
+        if (result != RESULT_OK || data == null || data.getData() == null) return;
+        Upload.Picked file = Upload.describe(getContentResolver(), data.getData());
+        if (file.size > Upload.MAX_BYTES) {
+            toast(file.name + " is " + Format.bytes(file.size) + ". Files are limited to 25 MB.");
+            return;
+        }
+        then.picked(file);
+    }
+
     void afterPermission(Runnable action) {
         pendingPermission = action;
     }

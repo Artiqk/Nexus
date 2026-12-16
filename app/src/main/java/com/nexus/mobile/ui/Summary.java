@@ -23,7 +23,8 @@ final class Summary {
         if (r.has("reply")) return r.optString("reply");
         if (r.has("average_ms")) return r.optString("average_ms") + " ms · " + r.optInt("received") + "/" + r.optInt("sent") + " replies";
         if (r.optBoolean("muted", false)) return "muted";
-        if (r.has("volume")) return "volume " + r.optInt("volume");
+        if (r.has("volume")) return "volume set to " + r.optInt("volume") + "%";
+        if (r.has("folder") && r.has("size")) return "dropped in " + r.optString("folder") + "\n" + r.optString("name") + " · " + Format.bytes(r.optLong("size"));
         if (r.has("hops")) return count(r.optJSONArray("hops"), "hop");
         if (r.has("open")) return count(r.optJSONArray("open"), "open port");
         if (r.has("ipv4")) return r.optString("ipv4") + (r.has("interface") ? "\n" + r.optString("interface") : "");

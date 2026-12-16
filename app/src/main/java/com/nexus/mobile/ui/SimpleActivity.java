@@ -25,11 +25,16 @@ import com.nexus.mobile.data.Api;
 import com.nexus.mobile.data.ApiException;
 import com.nexus.mobile.data.Catalogue;
 import com.nexus.mobile.data.Command;
+import com.nexus.mobile.data.Prefs;
+import com.nexus.mobile.data.Runner;
 import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.BigIconView;
 import com.nexus.mobile.widget.GlitchTextView;
 import com.nexus.mobile.widget.HexBackdrop;
+import com.nexus.mobile.widget.HexCheck;
 import com.nexus.mobile.widget.HexLoader;
+import com.nexus.mobile.widget.LevelSlider;
+import com.nexus.mobile.widget.SegmentBar;
 import com.nexus.mobile.widget.HexMenuView;
 import com.nexus.mobile.widget.ModeButton;
 import com.nexus.mobile.widget.TabBar;
@@ -90,8 +95,15 @@ public class SimpleActivity extends NexusActivity {
 
         /** Le paramètre à saisir sur l'écran (obligatoire ou non), ou null. */
         Catalogue.Parameter input() {
+            if (sendsFile()) return null; // nom et contenu viennent du fichier choisi
             for (Catalogue.Parameter p : def.parameters) if (!preset.has(p.name)) return p;
             return null;
+        }
+
+        /** DROP : un fichier du téléphone. */
+        boolean sendsFile() {
+            for (Catalogue.Parameter p : def.parameters) if ("file".equals(p.type)) return true;
+            return false;
         }
     }
 
@@ -123,7 +135,14 @@ public class SimpleActivity extends NexusActivity {
     private TextView details;
     private TextView counter;
     private TextView hint;
-    private TextView again;
+    private HexCheck autoDetails;
+    private LevelSlider level;
+    private TextView fileRow;
+    private SegmentBar uploadBar;
+    /** Le fichier choisi pour chaque commande DROP. */
+    private final Map<String, Upload.Picked> files = new HashMap<>();
+    /** Pendant l'envoi d'un fichier : « uploading 1.1 / 2.4 MB », montré sous le chargeur. */
+    private String uploading;
     private ModeButton mode;
     private HexLoader loader;
     /** Le type de la capture affichée, pour l'enregistrer. */
@@ -256,32 +275,58 @@ public class SimpleActivity extends NexusActivity {
         inputParams.rightMargin = side;
         column.addView(input, inputParams);
 
+        // VOLUME : le curseur remplace le champ
+        level = new LevelSlider(this, Ui.pixel(this), Ui.mono(this));
+        level.setVisibility(View.GONE);
+        level.setListener(value -> {
+            if (!cards.isEmpty() && index < cards.size()) drafts.put(cards.get(index).key, String.valueOf(value));
+        });
+        LinearLayout.LayoutParams levelParams = Ui.margins(Ui.fill(), this, 6, 0);
+        levelParams.leftMargin = side;
+        levelParams.rightMargin = side;
+        column.addView(level, levelParams);
+
+        // DROP : le fichier choisi ; le toucher ouvre le sélecteur d'Android
+        fileRow = Ui.mono(this, "", 16, Ui.CRAIE);
+        fileRow.setBackgroundColor(Ui.GRAPHITE);
+        fileRow.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+        fileRow.setSingleLine(true);
+        fileRow.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+        fileRow.setVisibility(View.GONE);
+        fileRow.setOnClickListener(v -> chooseFile());
+        column.addView(fileRow, inputParams);
+
         output = Ui.mono(this, "", 17, Ui.BRUME);
         output.setGravity(Gravity.CENTER);
         output.setMinLines(2);
         output.setMaxLines(3);
         output.setPadding(side, Ui.dp(this, 10), side, 0);
         column.addView(output, Ui.fill());
+        uploadBar = new SegmentBar(this);
+        uploadBar.setVisibility(View.GONE);
+        LinearLayout.LayoutParams barParams = Ui.margins(Ui.fill(), this, 8, 0);
+        barParams.leftMargin = side;
+        barParams.rightMargin = side;
+        column.addView(uploadBar, barParams);
 
         details = Ui.button(this, "Details", Ui.Kind.LINK);
         details.setVisibility(View.INVISIBLE);
         details.setOnClickListener(v -> {
             if (lastCommand != null) sheet().show(lastCommand);
         });
-        // Sous une capture : la reprendre (toucher l'image l'ouvre en grand)
-        again = Ui.button(this, "Capture again", Ui.Kind.PRIMARY);
-        again.setVisibility(View.GONE);
-        again.setOnClickListener(v -> {
-            hideKeyboard();
-            tap();
-        });
         LinearLayout actions = Ui.row(this);
         actions.setGravity(Gravity.CENTER);
-        actions.addView(again, Ui.wrap());
-        LinearLayout.LayoutParams detailsParams = Ui.wrap();
-        detailsParams.leftMargin = Ui.dp(this, 18);
-        actions.addView(details, detailsParams);
+        actions.addView(details, Ui.wrap());
         column.addView(actions, Ui.fill());
+
+        // AUTO DETAILS : le résultat complet s'ouvre tout seul pour cette commande
+        autoDetails = new HexCheck(this, "AUTO DETAILS", Ui.pixel(this));
+        autoDetails.setListener(on -> {
+            if (!cards.isEmpty() && index < cards.size()) Prefs.setAutoDetails(this, cards.get(index).key, on);
+        });
+        LinearLayout.LayoutParams autoParams = Ui.wrap();
+        autoParams.gravity = Gravity.CENTER_HORIZONTAL;
+        column.addView(autoDetails, autoParams);
 
         LinearLayout bottom = Ui.row(this);
         bottom.setPadding(side, Ui.dp(this, 14), side, Ui.dp(this, 14));
@@ -392,7 +437,8 @@ public class SimpleActivity extends NexusActivity {
         loader.setVisibility(View.GONE);
         icon.setVisibility(View.VISIBLE);
         details.setVisibility(View.INVISIBLE);
-        again.setVisibility(View.GONE);
+        uploadBar.setVisibility(View.GONE);
+        uploading = null;
         outputColor = Ui.BRUME;
         output.setTextColor(outputColor);
 
@@ -429,7 +475,19 @@ public class SimpleActivity extends NexusActivity {
         } else {
             input.setVisibility(View.GONE);
         }
-        String what = param == null ? "tap the icon to run"
+        autoDetails.setVisibility(View.VISIBLE);
+        autoDetails.setChecked(Prefs.autoDetails(this, card.key), false);
+        boolean percent = param != null && "percent".equals(param.type);
+        if (percent) input.setVisibility(View.GONE);
+        level.setVisibility(percent ? View.VISIBLE : View.GONE);
+        if (percent) showLevel(card);
+        fileRow.setVisibility(card.sendsFile() ? View.VISIBLE : View.GONE);
+        Upload.Picked picked = files.get(card.key);
+        fileRow.setText(picked == null ? "tap to choose a file" : picked.describe());
+        fileRow.setTextColor(picked == null ? Ui.BRUME : Ui.CRAIE);
+        String what = percent ? "drag to choose, then tap the icon"
+                : card.sendsFile() ? (picked == null ? "choose a file, up to 25 MB" : "tap the file to change it, then tap the icon")
+                : param == null ? "tap the icon to run"
                 : !param.required && !param.hint.isEmpty() ? param.hint.toLowerCase(Locale.ROOT).replace(".", "") + "\nor type " + param.label.toLowerCase(Locale.ROOT) + ", then tap the icon"
                 : param.label.toLowerCase(Locale.ROOT) + (param.required ? "" : " (optional)") + ", then tap the icon";
         output.setText(card.def.confirm ? (param == null ? "tap twice" : what + " twice") : what);
@@ -444,6 +502,9 @@ public class SimpleActivity extends NexusActivity {
     private void stageEmpty(String iconName, String title, String text) {
         category.setText("");
         input.setVisibility(View.GONE);
+        level.setVisibility(View.GONE);
+        fileRow.setVisibility(View.GONE);
+        autoDetails.setVisibility(View.INVISIBLE);
         icon.setIcon(iconName);
         label.setText(title.toUpperCase(Locale.ROOT));
         output.setText(text);
@@ -467,7 +528,13 @@ public class SimpleActivity extends NexusActivity {
             put(params, key, card.preset.opt(key));
         }
         Catalogue.Parameter param = card.input();
-        if (param != null) {
+        if (param != null && "percent".equals(param.type)) {
+            put(params, param.name, String.valueOf(level.level()));
+        } else if (card.sendsFile() && files.get(card.key) == null) {
+            // Pas encore de fichier : on ouvre le sélecteur
+            chooseFile();
+            return;
+        } else if (param != null) {
             String value = input.getText().toString().trim();
             if (value.isEmpty() && param.required) {
                 // Rien de tapé : le champ clignote et prend le focus
@@ -496,6 +563,14 @@ public class SimpleActivity extends NexusActivity {
             return;
         }
         send(card, params);
+    }
+
+    /** AUTO DETAILS : le résultat complet s'ouvre tout seul, un instant après la fin. */
+    private void autoOpen(final int mine, final Command command) {
+        if (command == null || cards.isEmpty() || !Prefs.autoDetails(this, cards.get(index).key)) return;
+        handler.postDelayed(() -> {
+            if (mine == run && !isFinishing()) sheet().show(command);
+        }, 350);
     }
 
     /** Action dangereuse : un premier toucher arme (rouge), un second dans les 3 s envoie. */
@@ -534,7 +609,6 @@ public class SimpleActivity extends NexusActivity {
         captureImage = null;
         icon.setVisibility(View.VISIBLE);
         details.setVisibility(View.INVISIBLE);
-        again.setVisibility(View.GONE);
         outputColor = Ui.BRUME;
         output.setTextColor(outputColor);
         output.setText("> sending");
@@ -552,15 +626,12 @@ public class SimpleActivity extends NexusActivity {
                     icon.setVisibility(View.INVISIBLE);
                     loader.setVisibility(View.VISIBLE);
                 }
-                output.setText(String.format(Locale.ROOT, "> %s %.1f s", waitStatus, (SystemClock.elapsedRealtime() - started) / 1000f));
+                output.setText(uploading != null ? "> " + uploading
+                        : String.format(Locale.ROOT, "> %s %.1f s", waitStatus, (SystemClock.elapsedRealtime() - started) / 1000f));
                 handler.postDelayed(this, 100);
             }
         }, LOADER_AFTER);
-        JSONObject body = new JSONObject();
-        put(body, "agent_id", agent.id);
-        put(body, "cmd_id", card.def.id);
-        put(body, "parameters", params);
-        Session.api().post(this, "/api/v1/commands", body, new Api.Callback() {
+        Api.Callback posted = new Api.Callback() {
             @Override
             public void done(JSONObject json) {
                 if (mine != run) return;
@@ -570,8 +641,74 @@ public class SimpleActivity extends NexusActivity {
             @Override
             public void failed(ApiException error) {
                 if (mine != run || handleRevoked(error)) return;
+                uploading = null;
+                uploadBar.setVisibility(View.GONE);
                 showFailure(mine, error.code, error.getMessage(), null);
             }
+        };
+        final Upload.Picked file = card.sendsFile() ? files.get(card.key) : null;
+        if (file != null) {
+            // DROP : le fichier part avec sa progression, puis on suit la commande
+            uploading = "uploading 0 / " + Format.bytes(file.size);
+            uploadBar.setProgress(0);
+            uploadBar.setVisibility(View.VISIBLE);
+            Upload.send(this, agent.id, card.def.id, file, (done, total) -> {
+                if (mine != run) return;
+                // Le corps compte un tiers de plus que le fichier (base64)
+                long sentOfFile = file.size > 0 ? Math.min(file.size, done * file.size / Math.max(1, total)) : done;
+                uploading = "uploading " + Format.bytes(sentOfFile) + " / " + Format.bytes(file.size);
+                uploadBar.setProgress(done / (float) Math.max(1, total));
+            }, new Api.Callback() {
+                @Override
+                public void done(JSONObject json) {
+                    uploading = null;
+                    uploadBar.setVisibility(View.GONE);
+                    posted.done(json);
+                }
+
+                @Override
+                public void failed(ApiException error) {
+                    posted.failed(error);
+                }
+            });
+            return;
+        }
+        JSONObject body = new JSONObject();
+        put(body, "agent_id", agent.id);
+        put(body, "cmd_id", card.def.id);
+        put(body, "parameters", params);
+        Session.api().post(this, "/api/v1/commands", body, posted);
+    }
+
+    /** Ouvre le sélecteur de fichiers ; le fichier choisi est gardé pour cette commande. */
+    private void chooseFile() {
+        if (cards.isEmpty() || state == State.RUNNING) return;
+        final String key = cards.get(index).key;
+        hideKeyboard();
+        pickFile(file -> {
+            files.put(key, file);
+            if (!cards.isEmpty() && cards.get(index).key.equals(key) && state != State.RUNNING) show(false);
+        });
+    }
+
+    /** VOLUME : le curseur se place sur le dernier choix, puis le niveau actuel du PC est lu. */
+    private void showLevel(final Card card) {
+        // Le champ texte, caché, peut avoir laissé un brouillon vide : seul un nombre compte
+        String draft = drafts.get(card.key);
+        boolean chosen = draft != null && draft.matches("\\d{1,3}");
+        if (!chosen) drafts.remove(card.key);
+        level.setLevel(chosen ? Integer.parseInt(draft) : 50);
+        level.setCurrent(-1);
+        if (!agent.commands.contains("volume_get")) return;
+        final int shown = index;
+        Runner.run(this, agent.id, "volume_get", null, (command, error) -> {
+            if (command == null || command.isFailed() || !(command.result instanceof JSONObject)) return;
+            if (shown != index || cards.isEmpty() || !cards.get(index).key.equals(card.key)) return;
+            int now = ((JSONObject) command.result).optInt("volume", -1);
+            level.setCurrent(now);
+            // Sans choix précédent, le curseur part du niveau actuel
+            String mine = drafts.get(card.key);
+            if ((mine == null || !mine.matches("\\d{1,3}")) && now >= 0 && state == State.IDLE) level.setLevel(now);
         });
     }
 
@@ -627,8 +764,11 @@ public class SimpleActivity extends NexusActivity {
             icon.setVisibility(View.INVISIBLE);
             captureImage = image;
             captureMime = built.mime;
-            again.setText(cards.get(index).label.equals("Screenshot") ? "Capture again" : "Run again");
-            again.setVisibility(View.VISIBLE);
+        }
+        // VOLUME : le repère suit le nouveau niveau du PC
+        if (level.getVisibility() == View.VISIBLE && command.result instanceof JSONObject) {
+            int now = ((JSONObject) command.result).optInt("volume", -1);
+            if (now >= 0) level.setCurrent(now);
         }
         outputColor = Ui.CRAIE;
         output.setTextColor(outputColor);
@@ -637,6 +777,7 @@ public class SimpleActivity extends NexusActivity {
         hint.setVisibility(View.VISIBLE);
         flash(1, mine, null);
         label.glitch();
+        autoOpen(mine, command);
         handler.postDelayed(this::refreshAgents, 300);
     }
 
@@ -656,6 +797,7 @@ public class SimpleActivity extends NexusActivity {
         details.setVisibility(command == null ? View.INVISIBLE : View.VISIBLE);
         hint.setVisibility(View.VISIBLE);
         icon.glitch();
+        autoOpen(mine, command);
         // L'icône rouge clignote deux fois
         final int[] left = {4};
         blink.postDelayed(new Runnable() {
@@ -675,6 +817,16 @@ public class SimpleActivity extends NexusActivity {
     private void flash(final int count, final int mine, final Runnable then) {
         if (Pixels.calm(this)) {
             if (then != null) then.run();
+            return;
+        }
+        if (Prefs.blink(this)) {
+            // Réglage BLINK : seule l'icône clignote, une fois
+            icon.setVisibility(View.INVISIBLE);
+            blink.postDelayed(() -> {
+                if (mine != run) return;
+                if (loader.getVisibility() != View.VISIBLE && capture.getVisibility() != View.VISIBLE) icon.setVisibility(View.VISIBLE);
+                if (then != null) then.run();
+            }, 90);
             return;
         }
         final int[] step = {0};
@@ -724,6 +876,8 @@ public class SimpleActivity extends NexusActivity {
         pcName.setTextColor(main);
         pcStatus.setTextColor(inverted ? Ui.ENCRE_DOUCE : agent != null && agent.isOnline() ? Ui.BRUME : Ui.ALERTE_TEXTE);
         mode.setInverted(inverted);
+        autoDetails.setInverted(inverted);
+        level.setInverted(inverted);
         output.setTextColor(inverted ? Ui.NOIR : outputColor);
     }
 

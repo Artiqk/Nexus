@@ -23,6 +23,7 @@ import com.nexus.mobile.data.ApiException;
 import com.nexus.mobile.data.Command;
 import com.nexus.mobile.data.Runner;
 import com.nexus.mobile.data.Session;
+import com.nexus.mobile.widget.BreachView;
 import com.nexus.mobile.widget.CoinDrawable;
 import com.nexus.mobile.widget.GlitchTextView;
 import com.nexus.mobile.widget.HexBackdrop;
@@ -39,6 +40,10 @@ import java.util.Locale;
  * L'écran cible, entre la carte et les commandes : le chargeur pendant que le profil du PC
  * arrive, puis sa fiche, et le bouton HACK à maintenir un instant. Relâcher trop tôt
  * annule. Puis « ACCESS GRANTED » et la page des commandes, simple ou avancée.
+ *
+ * En affichage simple, tout tient dans la case principale du fond (BreachView) : trois
+ * lignes discrètes, l'hexagone qui se remplit pendant l'appui, et le bouton HACK fait des
+ * deux triangles collés sous lui. En affichage avancé : la fiche et le bouton rouge.
  */
 public class TargetActivity extends NexusActivity {
 
@@ -67,6 +72,8 @@ public class TargetActivity extends NexusActivity {
     private boolean granted;
     private boolean resumed;
     private String ip;
+    /** L'écran HACK de l'affichage simple ; null en affichage avancé. */
+    private BreachView breachView;
 
     private final Runnable holding = new Runnable() {
         @Override
@@ -78,7 +85,7 @@ public class TargetActivity extends NexusActivity {
                 holdStart = -1;
                 grant();
             } else {
-                hack.postDelayed(this, 16);
+                handler.postDelayed(this, 16);
             }
         }
     };
@@ -99,6 +106,15 @@ public class TargetActivity extends NexusActivity {
         page.addView(top, Ui.fill());
 
         stage = new FrameLayout(this);
+        if (Session.simpleDisplay(this)) {
+            breachView = new BreachView(this, Ui.pixel(this), Ui.mono(this));
+            breachView.setOnTouchListener((v, event) -> {
+                // Seul le bouton (les deux triangles) se maintient
+                if (event.getActionMasked() == MotionEvent.ACTION_DOWN && !breachView.onButton(event.getX(), event.getY())) return false;
+                return touchHack(v, event);
+            });
+            stage.addView(breachView, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        }
         // Chargeur, centré dans le haut de la page
         LinearLayout wait = Ui.column(this);
         wait.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -109,7 +125,7 @@ public class TargetActivity extends NexusActivity {
         loading = Ui.mono(this, "> profiling " + agent.name, 12, Ui.BRUME);
         wait.addView(loading, Ui.margins(Ui.wrap(), this, 18, 0));
         FrameLayout.LayoutParams waitParams = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
-        stage.addView(wait, waitParams);
+        if (breachView == null) stage.addView(wait, waitParams);
         page.addView(stage, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
         // Bas : barre de progression et bouton HACK
@@ -129,10 +145,25 @@ public class TargetActivity extends NexusActivity {
         hint = Ui.mono(this, "", 11, Ui.BRUME);
         hint.setGravity(Gravity.CENTER);
         bottom.addView(hint, Ui.margins(Ui.fill(), this, 8, 0));
-        page.addView(bottom, Ui.fill());
+        if (breachView == null) page.addView(bottom, Ui.fill());
 
         backdrop = new HexBackdrop(this);
-        backdrop.follow(page, loader);
+        if (breachView == null) {
+            backdrop.follow(page, loader);
+        } else {
+            // Le pavage s'aligne sur l'hexagone de l'écran HACK
+            page.setBackground(backdrop);
+            final int[] a = new int[2];
+            final int[] b = new int[2];
+            page.getViewTreeObserver().addOnPreDrawListener(() -> {
+                if (breachView.getWidth() > 0) {
+                    page.getLocationInWindow(a);
+                    breachView.getLocationInWindow(b);
+                    backdrop.setMain(b[0] - a[0] + breachView.hexX(), b[1] - a[1] + breachView.hexY());
+                }
+                return true;
+            });
+        }
         setPage(page);
         paintAgent();
         setBreach(0);
@@ -167,6 +198,11 @@ public class TargetActivity extends NexusActivity {
         hack.setText(agent.isOnline() ? "HACK" : "OFFLINE");
         hack.setAlpha(ready || !agent.isOnline() ? 1f : 0.5f);
         hint.setText(agent.isOnline() ? "hold " + String.format(Locale.ROOT, "%.1f", HOLD_MS / 1000f) + " s" : "the target is offline · last seen " + Format.ago(agent.lastSeen));
+        if (breachView != null) {
+            breachView.setOnline(agent.isOnline());
+            breachView.setContentDescription(agent.isOnline() ? "Hold HACK to breach " + agent.name : agent.name + " is offline");
+            if (holdStart < 0) breachView.setStatus(!agent.isOnline() ? "offline · seen " + Format.ago(agent.lastSeen) : profile == null ? "> profiling " + agent.name : hint.getText().toString(), !agent.isOnline());
+        }
     }
 
     private void refreshAgent() {
@@ -209,6 +245,17 @@ public class TargetActivity extends NexusActivity {
     private void showProfile(JSONObject profile, String note) {
         JSONObject network = profile == null ? null : profile.optJSONObject("network");
         ip = network == null ? null : network.optString("ipv4", null);
+        if (breachView != null) {
+            JSONObject system = profile == null ? null : profile.optJSONObject("system");
+            String host = system != null ? system.optString("hostname", agent.hostname) : agent.hostname;
+            breachView.setLines(host == null ? "" : host.toUpperCase(Locale.ROOT), ip == null ? "" : ip,
+                    agent.name + (agent.version == null || agent.version.isEmpty() ? "" : " · agent " + agent.version));
+            breachView.setLoading(false);
+            this.profile = breachView;
+            paintAgent();
+            setBreach(0);
+            return;
+        }
         ScrollView scroll = new ScrollView(this);
         scroll.setVerticalScrollBarEnabled(false);
         LinearLayout box = Ui.column(this);
@@ -260,10 +307,11 @@ public class TargetActivity extends NexusActivity {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 holdStart = SystemClock.uptimeMillis();
-                hack.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                (breachView != null ? breachView : hack).performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                 holdSound = Sfx.hold(this);
                 hack.setBackground(new CoinDrawable(0xFFC40000, Ui.dp(this, 4)));
-                hack.post(holding);
+                if (breachView != null) breachView.setPressed2(true);
+                handler.post(holding);
                 return true;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
@@ -277,8 +325,13 @@ public class TargetActivity extends NexusActivity {
     private void cancelHold() {
         if (holdStart < 0 || granted) return;
         holdStart = -1;
-        hack.removeCallbacks(holding);
+        handler.removeCallbacks(holding);
         if (holdSound != null) holdSound.stop();
+        if (breachView != null) {
+            breachView.setPressed2(false);
+            breachView.setProgress(0);
+            breachView.setStatus("> breach aborted", true);
+        }
         if (hack.isEnabled()) hack.setBackground(new CoinDrawable(Ui.ALERTE, Ui.dp(this, 4)));
         breach.setText("> breach aborted");
         breach.setTextColor(Ui.ALERTE_TEXTE);
@@ -290,12 +343,17 @@ public class TargetActivity extends NexusActivity {
         breach.setTextColor(Ui.CRAIE);
         if (p <= 0) breach.setText(profile == null ? "> profiling…" : agent.isOnline() ? "> target locked" : "> no route to target");
         else breach.setText(String.format(Locale.ROOT, "> BREACHING… %d%%", Math.min(100, Math.round(p * 100))));
+        if (breachView != null) {
+            breachView.setProgress(p);
+            if (p > 0) breachView.setStatus(String.format(Locale.ROOT, "> breaching %d %%", Math.min(100, Math.round(p * 100))), false);
+        }
     }
 
     /** Accès accordé : flash « ACCESS GRANTED » puis la page des commandes. */
     private void grant() {
         granted = true;
-        hack.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        (breachView != null ? breachView : hack).performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        if (breachView != null) breachView.setStatus("> access granted", true);
         Sfx.granted(this);
         FrameLayout flash = new FrameLayout(this);
         flash.setBackgroundColor(Ui.NOIR);

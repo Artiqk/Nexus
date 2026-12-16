@@ -67,6 +67,11 @@ final class Chrome {
             then.run();
             return;
         }
+        if (com.nexus.mobile.data.Prefs.blink(activity)) {
+            // Réglage BLINK : pas d'inversion de l'écran, juste un instant avant d'ouvrir
+            new Handler(Looper.getMainLooper()).postDelayed(then, 90);
+            return;
+        }
         final ViewGroup root = activity.root;
         final View veil = new View(activity);
         veil.setBackgroundColor(Ui.CRAIE);

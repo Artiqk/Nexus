@@ -286,6 +286,9 @@ public class HomeActivity extends NexusActivity {
 
         box.addView(Ui.title(this, "Options", 24, Ui.CRAIE), Ui.margins(Ui.fill(), this, 22, 4));
         box.addView(toggle("Sounds", "Short beeps on send, success and failure", Prefs.sounds(this), on -> Prefs.setSounds(this, on)), Ui.fill());
+        // FLASH (blanc) : l'écran s'inverse trois fois ; BLINK (gris) : seule l'icône clignote
+        box.addView(toggle("Send effect", "FLASH: the screen inverts 3 times when sending. BLINK: only the icon blinks once.",
+                !Prefs.blink(this), "FLASH", "BLINK", on -> Prefs.setBlink(this, !on)), Ui.fill());
         box.addView(toggle("Alerts", "Notify when a PC goes online or offline, or someone signs in or unlocks it. Keeps a small notification while listening.",
                 Prefs.alerts(this), this::setAlerts), Ui.fill());
         TextView battery = Ui.button(this, "Battery settings (for reliable alerts)", Ui.Kind.LINK);
@@ -310,6 +313,11 @@ public class HomeActivity extends NexusActivity {
 
     /** Une option : libellé, explication, et un interrupteur ON / OFF inversé quand actif. */
     private View toggle(String name, String description, boolean initial, final Switch onChange) {
+        return toggle(name, description, initial, "ON ", "OFF", onChange);
+    }
+
+    /** Une option à deux états ; onText s'affiche en blanc, offText en gris. */
+    private View toggle(String name, String description, boolean initial, final String onText, final String offText, final Switch onChange) {
         LinearLayout row = Ui.row(this);
         row.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
         LinearLayout texts = Ui.column(this);
@@ -323,7 +331,7 @@ public class HomeActivity extends NexusActivity {
         state.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
         final boolean[] on = {initial};
         final Runnable paint = () -> {
-            state.setText(on[0] ? "ON " : "OFF");
+            state.setText(on[0] ? onText : offText);
             state.setTextColor(on[0] ? Ui.NOIR : Ui.BRUME);
             state.setBackground(new CoinDrawable(on[0] ? Ui.CRAIE : Ui.ACIER, Ui.dp(this, 3)));
         };

@@ -79,9 +79,6 @@ public class LanActivity extends NexusActivity {
         content.addView(list, Ui.fill());
         status = Ui.mono(this, "", 12, Ui.BRUME);
         content.addView(status, Ui.margins(Ui.fill(), this, 10, 14));
-        TextView again = Ui.button(this, "Scan again", Ui.Kind.PRIMARY);
-        again.setOnClickListener(v -> scan());
-        content.addView(again, Ui.wrap());
         results.addView(content);
         body.addView(results, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         page.addView(body, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));

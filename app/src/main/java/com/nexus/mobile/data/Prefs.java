@@ -61,6 +61,24 @@ public final class Prefs {
     }
 
     /** Les favoris ont disparu (v0.7.1) : efface les compteurs d'usage laissés par les versions précédentes. */
+    /** Ouvrir le résultat complet tout seul à la fin de cette commande (AUTO DETAILS). */
+    public static boolean autoDetails(Context context, String key) {
+        return prefs(context).getBoolean("auto_details." + key, false);
+    }
+
+    public static void setAutoDetails(Context context, String key, boolean on) {
+        prefs(context).edit().putBoolean("auto_details." + key, on).apply();
+    }
+
+    /** Effet d'envoi : vrai pour BLINK (l'icône clignote une fois), faux pour FLASH (l'écran s'inverse trois fois). */
+    public static boolean blink(Context context) {
+        return prefs(context).getBoolean("send_blink", false);
+    }
+
+    public static void setBlink(Context context, boolean on) {
+        prefs(context).edit().putBoolean("send_blink", on).apply();
+    }
+
     public static void dropUsage(Context context) {
         context.getSharedPreferences(USAGE, Context.MODE_PRIVATE).edit().clear().apply();
     }

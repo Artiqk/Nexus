@@ -46,6 +46,14 @@ public final class Format {
     }
 
     /** « 1 agent », « 3 agents » */
+    /** « 2.4 MB », « 380 KB », « 12 B » ; « ? » si inconnue. */
+    public static String bytes(long n) {
+        if (n < 0) return "?";
+        if (n >= 1024 * 1024) return String.format(java.util.Locale.ROOT, "%.1f MB", n / (1024f * 1024f));
+        if (n >= 1024) return Math.round(n / 1024f) + " KB";
+        return n + " B";
+    }
+
     public static String plural(int n, String one) {
         return n + " " + one + (n > 1 ? "s" : "");
     }

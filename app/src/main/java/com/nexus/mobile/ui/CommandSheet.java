@@ -22,6 +22,7 @@ import com.nexus.mobile.data.Catalogue;
 import com.nexus.mobile.data.Command;
 import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.CoinDrawable;
+import com.nexus.mobile.widget.LevelSlider;
 import com.nexus.mobile.widget.GlitchTextView;
 import com.nexus.mobile.widget.Pixels;
 import com.nexus.mobile.widget.Terminal;
@@ -193,12 +194,32 @@ final class CommandSheet {
         final Map<Catalogue.Parameter, EditText> fields = new LinkedHashMap<>();
         final Map<Catalogue.Parameter, TextView> errors = new LinkedHashMap<>();
         final String[] chosenApp = {null};
+        final Upload.Picked[] chosenFile = {null};
+        final LevelSlider[] slider = {null};
+        boolean sendsFile = false;
+        for (Catalogue.Parameter param : def.parameters) if ("file".equals(param.type)) sendsFile = true;
         EditText first = null;
 
         for (Catalogue.Parameter param : def.parameters) {
+            // DROP : le nom vient du fichier choisi, il ne se tape pas
+            if (sendsFile && !"file".equals(param.type)) continue;
             box.addView(Ui.text(activity, param.label + (param.required ? "" : " (optional)"), 14, Ui.BRUME), Ui.margins(Ui.fill(), activity, 16, 4));
             if ("app".equals(param.type)) {
                 box.addView(appPicker(agent, chosenApp));
+            } else if ("percent".equals(param.type)) {
+                slider[0] = new LevelSlider(activity, Ui.pixel(activity), Ui.mono(activity));
+                box.addView(slider[0], Ui.fill());
+                readVolume(agent, slider[0]);
+            } else if ("file".equals(param.type)) {
+                final TextView row = Ui.mono(activity, "tap to choose a file (up to 25 MB)", 15, Ui.BRUME);
+                row.setBackgroundColor(Ui.ACIER);
+                row.setPadding(Ui.dp(activity, 12), Ui.dp(activity, 12), Ui.dp(activity, 12), Ui.dp(activity, 12));
+                row.setOnClickListener(v -> activity.pickFile(file -> {
+                    chosenFile[0] = file;
+                    row.setText(file.describe());
+                    row.setTextColor(Ui.CRAIE);
+                }));
+                box.addView(row, Ui.fill());
             } else {
                 EditText field = Ui.field(activity, param.placeholder, param.max);
                 if ("host".equals(param.type)) {
@@ -230,12 +251,25 @@ final class CommandSheet {
         cancel.setOnClickListener(v -> close());
         box.addView(actions(send, cancel), Ui.margins(Ui.fill(), activity, 20, 0));
 
+        final boolean file = sendsFile;
         send.setOnClickListener(v -> {
+            if (file) {
+                Catalogue.Parameter param = null;
+                for (Catalogue.Parameter p : def.parameters) if ("file".equals(p.type)) param = p;
+                if (chosenFile[0] == null) {
+                    errors.get(param).setText("Choose a file.");
+                    errors.get(param).setVisibility(View.VISIBLE);
+                    return;
+                }
+                runFile(agent, def, chosenFile[0]);
+                return;
+            }
             JSONObject params = new JSONObject();
             boolean valid = true;
             for (Catalogue.Parameter param : def.parameters) {
                 String value;
                 if ("app".equals(param.type)) value = chosenApp[0] == null ? "" : chosenApp[0];
+                else if ("percent".equals(param.type)) value = String.valueOf(slider[0].level());
                 else value = fields.get(param).getText().toString().trim();
                 TextView error = errors.get(param);
                 if (param.required && value.isEmpty()) {
@@ -341,7 +375,26 @@ final class CommandSheet {
         put(request, "agent_id", agent.id);
         put(request, "cmd_id", def.id);
         put(request, "parameters", params);
-        Session.api().post(activity, "/api/v1/commands", request, new Api.Callback() {
+        Session.api().post(activity, "/api/v1/commands", request, posted(run, def));
+    }
+
+    /** DROP depuis le volet : le fichier part avec sa progression, puis on suit la commande. */
+    void runFile(final Agent agent, final Catalogue.Command def, final Upload.Picked file) {
+        open(def.icon, def.label);
+        final Run run = new Run(agent, def, new JSONObject(), true, "> " + def.id + " --name " + file.name + "  @" + agent.name);
+        run.uplink.post(run.uplink::sent);
+        Sfx.send(activity);
+        run.status.setText("  uploading 0 / " + Format.bytes(file.size));
+        Upload.send(activity, agent.id, def.id, file, (done, total) -> {
+            if (run.stale()) return;
+            long ofFile = file.size > 0 ? Math.min(file.size, done * file.size / Math.max(1, total)) : done;
+            run.status.setText("  uploading " + Format.bytes(ofFile) + " / " + Format.bytes(file.size));
+        }, posted(run, def));
+    }
+
+    /** La réponse au POST d'une commande : on la suit, ou on dit pourquoi elle est refusée. */
+    private Api.Callback posted(final Run run, final Catalogue.Command def) {
+        return new Api.Callback() {
             @Override
             public void done(JSONObject json) {
                 if (run.stale()) return;
@@ -363,6 +416,17 @@ final class CommandSheet {
                 problem(run, error.getMessage());
                 finishActions(run, null);
             }
+        };
+    }
+
+    /** VOLUME : place le repère sur le niveau actuel du PC, et le curseur avec. */
+    private void readVolume(Agent agent, final LevelSlider slider) {
+        if (!agent.commands.contains("volume_get")) return;
+        com.nexus.mobile.data.Runner.run(activity, agent.id, "volume_get", null, (command, error) -> {
+            if (command == null || command.isFailed() || !(command.result instanceof JSONObject)) return;
+            int now = ((JSONObject) command.result).optInt("volume", -1);
+            slider.setCurrent(now);
+            if (now >= 0) slider.setLevel(now);
         });
     }
 
@@ -459,26 +523,10 @@ final class CommandSheet {
 
     private void finishActions(final Run run, final ResultView.Built built) {
         LinearLayout row = Ui.row(activity);
-        if (run.agent != null && run.def != null && !run.def.planned) {
-            TextView again = Ui.button(activity, "Run again", Ui.Kind.PRIMARY);
-            again.setOnClickListener(v -> {
-                Agent fresh = Session.agent(run.agent.id);
-                Agent target = fresh != null ? fresh : run.agent;
-                if (run.def.confirm) {
-                    if (run.def.parameters.isEmpty()) confirm(target, run.def);
-                    else form(target, run.def);
-                } else {
-                    run(target, run.def, run.params);
-                }
-            });
-            row.addView(again, Ui.wrap());
-        }
         if (built != null && built.image != null) {
             TextView save = Ui.button(activity, "Save image", Ui.Kind.LINK);
             save.setOnClickListener(v -> Gallery.save(activity, built.image, built.mime));
-            LinearLayout.LayoutParams params = Ui.wrap();
-            params.leftMargin = Ui.dp(activity, 20);
-            row.addView(save, params);
+            row.addView(save, Ui.wrap());
         }
         TextView close = Ui.button(activity, "Close", Ui.Kind.LINK);
         close.setOnClickListener(v -> close());

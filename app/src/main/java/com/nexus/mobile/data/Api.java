@@ -32,6 +32,16 @@ public final class Api {
         void failed(ApiException error);
     }
 
+    /** Avancement d'un envoi : octets partis sur le total. Appelé sur le fil principal. */
+    public interface Progress {
+        void sent(long done, long total);
+    }
+
+    /** Fabrique le corps d'une requête, hors du fil principal (lecture d'un fichier). */
+    public interface Body {
+        byte[] build() throws IOException, ApiException;
+    }
+
     private static final ExecutorService POOL = Executors.newFixedThreadPool(4);
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final int CONNECT_TIMEOUT = 8_000;
@@ -52,6 +62,36 @@ public final class Api {
 
     public void post(Activity owner, String path, JSONObject body, Callback callback) {
         call(owner, "POST", path, body, callback);
+    }
+
+    /**
+     * Envoi d'un gros corps JSON déjà encodé (un fichier) : il est fabriqué hors du fil
+     * principal, puis envoyé par morceaux en signalant l'avancement.
+     */
+    public void postLarge(final Activity owner, final String path, final Body body, final Progress progress, final Callback callback) {
+        POOL.execute(() -> {
+            JSONObject response = null;
+            ApiException error = null;
+            try {
+                byte[] bytes = body.build();
+                response = request("POST", path, bytes, 120_000, (done, total) -> MAIN.post(() -> {
+                    if (!owner.isFinishing() && !owner.isDestroyed()) progress.sent(done, total);
+                }));
+            } catch (ApiException e) {
+                error = e;
+            } catch (IOException e) {
+                error = new ApiException("FILE_UNREADABLE", "The file could not be read: " + e.getMessage(), 0);
+            } catch (OutOfMemoryError e) {
+                error = new ApiException("FILE_TOO_LARGE", "This file is too large for this phone's memory.", 0);
+            }
+            final JSONObject finalResponse = response;
+            final ApiException finalError = error;
+            MAIN.post(() -> {
+                if (owner.isFinishing() || owner.isDestroyed()) return;
+                if (finalError != null) callback.failed(finalError);
+                else callback.done(finalResponse);
+            });
+        });
     }
 
     private void call(final Activity owner, final String method, final String path, final JSONObject body, final Callback callback) {
@@ -80,6 +120,10 @@ public final class Api {
 
     /** Appel synchrone avec son propre délai de lecture (requêtes longues des alertes). */
     public JSONObject request(String method, String path, JSONObject body, int readTimeout) throws ApiException {
+        return request(method, path, body == null ? null : body.toString().getBytes(StandardCharsets.UTF_8), readTimeout, null);
+    }
+
+    private JSONObject request(String method, String path, byte[] bytes, int readTimeout, Progress progress) throws ApiException {
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(server + path).openConnection();
@@ -91,13 +135,17 @@ public final class Api {
             connection.setRequestProperty("Accept", "application/json");
             // Jamais le jeton dans l'URL : les URL finissent dans les logs.
             if (token != null) connection.setRequestProperty("Authorization", "Bearer " + token);
-            if (body != null) {
-                byte[] bytes = body.toString().getBytes(StandardCharsets.UTF_8);
+            if (bytes != null) {
                 connection.setDoOutput(true);
                 connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
                 connection.setFixedLengthStreamingMode(bytes.length);
                 try (OutputStream out = connection.getOutputStream()) {
-                    out.write(bytes);
+                    // Par morceaux de 64 Ko, pour suivre l'avancement d'un gros envoi
+                    int chunk = 64 * 1024;
+                    for (int at = 0; at < bytes.length; at += chunk) {
+                        out.write(bytes, at, Math.min(chunk, bytes.length - at));
+                        if (progress != null) progress.sent(Math.min(bytes.length, at + chunk), bytes.length);
+                    }
                 }
             }
 

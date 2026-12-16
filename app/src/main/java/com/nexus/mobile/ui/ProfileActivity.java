@@ -30,7 +30,7 @@ import java.util.Locale;
  * PROFILER : en haut, les jauges en direct (processeur, mémoire, réseau, température) d'une
  * mesure live_stats par seconde, l'une après l'autre et seulement tant que l'écran est
  * visible ; dessous, tout le profil du PC en trois blocs (système, session, réseau), d'une
- * seule commande « profile », avec le chargeur pendant la lecture et « Run again ».
+ * seule commande « profile », avec le chargeur pendant la lecture.
  */
 public class ProfileActivity extends NexusActivity {
 
@@ -58,7 +58,6 @@ public class ProfileActivity extends NexusActivity {
     private TextView subtitle;
     private View waiting;
     private ScrollView results;
-    private TextView again;
     private LinearLayout blocks;
     private TextView status;
     private boolean busy;
@@ -119,9 +118,6 @@ public class ProfileActivity extends NexusActivity {
         content.addView(blocks, Ui.fill());
         status = Ui.mono(this, "", 12, Ui.BRUME);
         content.addView(status, Ui.margins(Ui.fill(), this, 10, 14));
-        again = Ui.button(this, "Run again", Ui.Kind.PRIMARY);
-        again.setOnClickListener(v -> load());
-        content.addView(again, Ui.wrap());
         results.addView(content);
         page.addView(results, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
@@ -135,7 +131,6 @@ public class ProfileActivity extends NexusActivity {
         busy = true;
         blocks.removeAllViews();
         Ui.gone(status, true);
-        again.setVisibility(View.INVISIBLE);
         waiting.setVisibility(View.VISIBLE);
         Sfx.send(this);
         final long at = System.currentTimeMillis();
@@ -143,7 +138,6 @@ public class ProfileActivity extends NexusActivity {
             busy = false;
             if (error != null && handleRevoked(error)) return;
             waiting.setVisibility(View.GONE);
-            again.setVisibility(View.VISIBLE);
             if (command != null && !command.isFailed() && command.result instanceof JSONObject) {
                 Sfx.success(this);
                 show((JSONObject) command.result);
