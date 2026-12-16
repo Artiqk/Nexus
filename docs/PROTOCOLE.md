@@ -190,7 +190,9 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 | `ping` | `host` facultatif | 15 s |
 | `traceroute` | `host` facultatif : vide, la route vers l'appareil qui envoie la commande | 90 s |
 | `port_scan` | | 20 s |
-| `mute`, `volume_up`, `volume_down` | | 10 s |
+| `mute`, `volume_get` | | 10 s |
+| `volume_set` | `level`, entier de 0 à 100 | 10 s |
+| `drop_file` | `name` (200 caractères max), `data` : le fichier en base64, 25 Mo max une fois décodé | 120 s |
 | `message_box` | `text`, 500 caractères max | 10 s |
 | `shell` | `command`, 2000 caractères max | 60 s |
 | `lock` | | 10 s |

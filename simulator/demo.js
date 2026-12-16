@@ -41,7 +41,7 @@ async function main() {
 
   const scenarios = [
     ['ping'], ['ping'], ['ping', { host: '1.1.1.1' }], ['profile'],
-    ['volume_up'], ['volume_down'], ['mute'], ['media_play_pause'], ['media_next'], ['lock'], ['screenshot'],
+    ['volume_set', { level: '35' }], ['mute'], ['media_play_pause'], ['media_next'], ['lock'], ['screenshot'],
     ['launch_app', { app_id: 'spotify' }], ['message_box', { text: 'Dinner is ready' }],
     ['traceroute', { host: 'example.com' }], ['traceroute'], ['traceroute', { host: '10.0.0.9' }], ['port_scan'], ['live_stats'], ['network_devices'],
   ]

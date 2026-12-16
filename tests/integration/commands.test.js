@@ -73,3 +73,14 @@ test('traceroute sans hôte : la route vers l’appareil qui envoie la commande'
   assert.equal(received.cmd_id, 'traceroute')
   assert.match(received.parameters.host, /^(127\.0\.0\.1|::1)$/)
 })
+
+test('drop_file : l’agent reçoit le fichier, le serveur ne garde que sa taille', async (t) => {
+  const { command, agent } = await scene(t)
+  const data = Buffer.alloc(3 * 1024 * 1024, 7).toString('base64') // plus gros que l'ancienne limite de 16 Ko
+  const response = await command('drop_file', { name: 'photo.jpg', data })
+  assert.equal(response.status, 202)
+  const created = response.body
+  assert.deepEqual(created.parameters, { name: 'photo.jpg', data: '3.0 MB' })
+  const received = await until(() => agent.inbox[0])
+  assert.equal(received.parameters.data, data)
+})

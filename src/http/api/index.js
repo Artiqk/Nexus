@@ -23,7 +23,10 @@ function createApi({ devices, pairing, commands, views, alerts }) {
   const app = express()
   app.disable('x-powered-by')
   app.set('trust proxy', 'loopback') // vraie adresse IP du client derrière Caddy
-  app.use(express.json({ limit: '16kb' }))
+  // Petit corps partout, sauf l'envoi d'une commande, qui lit le sien après l'authentification
+  // (un fichier de drop_file y tient en base64).
+  const small = express.json({ limit: '16kb' })
+  app.use((req, res, next) => (req.method === 'POST' && req.path === '/api/v1/commands' ? next() : small(req, res, next)))
 
   app.get('/health', (req, res) => { res.json({ status: 'ok' }) })
 

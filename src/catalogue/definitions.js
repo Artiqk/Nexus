@@ -9,6 +9,9 @@
 /** @import { Category, CommandDefinition, ParameterDefinition } from '../types' */
 
 const SECOND = 1000
+/** 25 Mo une fois décodés, soit 4 caractères base64 pour 3 octets. */
+const FILE_BYTES_MAX = 25 * 1024 * 1024
+const FILE_BASE64_MAX = Math.ceil(FILE_BYTES_MAX / 3) * 4
 
 /** @type {Pick<ParameterDefinition, 'name' | 'type' | 'label' | 'placeholder' | 'max'>} */
 const HOST = { name: 'host', type: 'host', label: 'Host', placeholder: '192.168.1.1 or example.com', max: 253 }
@@ -16,10 +19,10 @@ const HOST = { name: 'host', type: 'host', label: 'Host', placeholder: '192.168.
 /** @type {Category[]} */
 const categories = [
   { id: 'power', label: 'Power', icon: 'power' },
-  { id: 'screen', label: 'Screen', icon: 'screenshot' },
+  { id: 'screen', label: 'Screen', icon: 'screen' },
   { id: 'network', label: 'Network', icon: 'spider' },
   { id: 'intel', label: 'Intel', icon: 'profiler' },
-  { id: 'media', label: 'Media', icon: 'audio_high' },
+  { id: 'media', label: 'Media', icon: 'play' },
 ]
 
 /** @type {(Pick<CommandDefinition, 'cmd_id' | 'category' | 'label' | 'icon'> & Partial<CommandDefinition>)[]} */
@@ -48,8 +51,13 @@ const commands = [
   { cmd_id: 'port_scan', category: 'network', label: 'Port scan', icon: 'spying', timeout: 20 * SECOND },
 
   { cmd_id: 'mute', category: 'media', label: 'Mute', icon: 'audio_mute' },
-  { cmd_id: 'volume_down', category: 'media', label: 'Volume down', icon: 'audio_low' },
-  { cmd_id: 'volume_up', category: 'media', label: 'Volume up', icon: 'audio_high' },
+  // Un niveau exact, de 0 à 100 : un seul envoi au lieu d'un appui par tranche de 5 %.
+  {
+    cmd_id: 'volume_set', category: 'media', label: 'Volume', icon: 'audio_high',
+    parameters: [{ name: 'level', type: 'percent', label: 'Level', required: true, max: 3 }],
+  },
+  // Lit le niveau actuel, pour placer le curseur de l'application. Cachée.
+  { cmd_id: 'volume_get', category: 'media', label: 'Read volume', icon: 'audio_high', hidden: true },
 
   // Tout le profil d'un coup : système, session et réseau.
   { cmd_id: 'profile', category: 'intel', label: 'Profiler', icon: 'profiler', timeout: 15 * SECOND },
@@ -60,6 +68,16 @@ const commands = [
   {
     cmd_id: 'message_box', category: 'intel', label: 'Whisper', icon: 'popup',
     parameters: [{ name: 'text', type: 'string', label: 'Message', required: true, max: 500 }],
+  },
+
+  // Un fichier du téléphone, enregistré dans Téléchargements\NEXUS du PC. Son contenu n'est
+  // jamais écrit sur le disque du serveur : voir « Fichiers » dans docs/PROTOCOLE.md.
+  {
+    cmd_id: 'drop_file', category: 'intel', label: 'Drop', icon: 'transfer', timeout: 120 * SECOND,
+    parameters: [
+      { name: 'name', type: 'string', label: 'File name', required: true, max: 200 },
+      { name: 'data', type: 'file', label: 'File', required: true, max: FILE_BASE64_MAX },
+    ],
   },
 
   // Désactivée par défaut côté agent : voir « Règles pour l'agent » dans docs/PROTOCOLE.md.
@@ -78,4 +96,4 @@ const commands = [
   },
 ]
 
-module.exports = { categories, commands }
+module.exports = { categories, commands, FILE_BYTES_MAX }

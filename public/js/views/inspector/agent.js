@@ -17,6 +17,7 @@ function latency(agent) {
 /** Pourquoi une commande est grisée, ou null si elle est utilisable. */
 function unavailable(agent, definition) {
   if (definition.planned) return 'Not available yet'
+  if (definition.parameters.some((parameter) => parameter.type === 'file')) return 'Only from the phone'
   if (!state.connected) return 'The server is unreachable'
   if (agent.status === 'offline') return 'The agent is offline'
   if (!agent.commands.includes(definition.cmd_id)) return 'Not allowed by this agent'

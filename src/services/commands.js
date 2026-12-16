@@ -130,10 +130,12 @@ function createCommands({ table, devices, hub, journal, changes, volatileTtl }) 
       }
 
       const now = Date.now()
+      const checked = catalogue.checkParameters(definition, parameters, agent.info, sender)
       const command = {
         request_id: crypto.randomUUID(),
         cmd_id: definition.cmd_id,
-        parameters: catalogue.checkParameters(definition, parameters, agent.info, sender),
+        // Gardés sans le contenu des fichiers : l'agent seul reçoit les paramètres complets.
+        parameters: catalogue.storedParameters(definition, checked),
         agent_id: agent.device_id,
         issued_by: issuedBy,
         created_at: now,
@@ -142,7 +144,7 @@ function createCommands({ table, devices, hub, journal, changes, volatileTtl }) 
       table.insert(command)
       publish(command.request_id)
 
-      const { request_id, cmd_id, parameters: checked } = command
+      const { request_id, cmd_id } = command
       if (!hub.send(agent.device_id, { type: 'command', request_id, cmd_id, parameters: checked })) {
         finish(mustFind(request_id), failure('SEND_FAILED', 'The command could not be sent.'))
       }

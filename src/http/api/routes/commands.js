@@ -1,4 +1,5 @@
-const { Router } = require('express')
+const express = require('express')
+const { Router } = express
 const { currentDevice } = require('../../middleware/authenticate')
 const { clientAddress } = require('../../../shared/address')
 
@@ -7,7 +8,7 @@ function commandRoutes({ commands }) {
   const router = Router()
 
   // 202 : « accepté, pas encore terminé ». Location indique où lire le résultat.
-  router.post('/', (req, res) => {
+  router.post('/', express.json({ limit: '36mb' }), (req, res) => {
     const { cmd_id, agent_id, parameters } = req.body ?? {}
     const command = commands.create({ cmdId: cmd_id, agentId: agent_id, parameters, issuedBy: currentDevice(res).device_id, sender: clientAddress(req.ip) })
     res.status(202).location(`/api/v1/commands/${command.request_id}`).json(command)

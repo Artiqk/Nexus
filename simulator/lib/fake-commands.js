@@ -43,8 +43,18 @@ function createFakeCommands(agent) {
     media_play_pause: simulated,
     media_next: simulated,
     mute: async () => ({ ...(await simulated()), muted: true }),
-    volume_up: async () => ({ ...(await simulated()), volume: (volume = Math.min(100, volume + 5)) }),
-    volume_down: async () => ({ ...(await simulated()), volume: (volume = Math.max(0, volume - 5)) }),
+    async volume_set(parameters) {
+      volume = Math.max(0, Math.min(100, Number(parameters?.level) || 0))
+      return { ...(await simulated()), volume, muted: false }
+    },
+    volume_get: async () => ({ ...(await simulated()), volume, muted: false }),
+    // Comme l'agent : seul le nom est gardé, rien n'est écrit par le simulateur.
+    async drop_file(parameters) {
+      await wait(between(200, 600))
+      const name = String(parameters?.name ?? 'file').split(/[\\/]/).pop() || 'file'
+      const size = Math.floor(String(parameters?.data ?? '').length / 4) * 3
+      return { simulated: true, name, folder: 'Downloads\\NEXUS', size }
+    },
     message_box: async ({ text }) => ({ ...(await simulated()), text }),
     launch_app: async ({ app_id }) => ({ ...(await simulated()), app_id }),
 

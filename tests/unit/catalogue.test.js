@@ -37,6 +37,20 @@ test('paramètres : facultatif absent, obligatoire absent, en trop, trop long', 
   for (const input of [null, [], 'texte']) assert.throws(() => check('ping', input), refused)
 })
 
+test('volume : un entier de 0 à 100', () => {
+  assert.deepEqual(check('volume_set', { level: '35' }), { level: '35' })
+  for (const level of ['101', '-5', '3.5', 'fort', '1000']) assert.throws(() => check('volume_set', { level }), refused)
+})
+
+test('fichier : base64 seulement, 25 Mo au plus, jamais gardé', () => {
+  const data = Buffer.from('bonjour le PC').toString('base64')
+  assert.deepEqual(check('drop_file', { name: 'note.txt', data }), { name: 'note.txt', data })
+  assert.throws(() => check('drop_file', { name: 'note.txt', data: 'pas du base64 !' }), refused)
+  assert.throws(() => check('drop_file', { name: 'note.txt', data: 'A'.repeat(36_000_000) }), refused)
+  const stored = catalogue.storedParameters(catalogue.get('drop_file'), { name: 'note.txt', data })
+  assert.deepEqual(stored, { name: 'note.txt', data: '13 B' })
+})
+
 test('application : seulement celles que l’agent a déclarées', () => {
   assert.deepEqual(check('launch_app', { app_id: 'firefox' }), { app_id: 'firefox' })
   assert.throws(() => check('launch_app', { app_id: 'C:\\Windows\\cmd.exe' }), refused)

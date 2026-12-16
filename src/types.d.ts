@@ -62,7 +62,8 @@ export interface AgentView extends AgentInfo {
 
 export interface ParameterDefinition {
   name: string
-  type: 'string' | 'host' | 'app'
+  /** file : contenu en base64, jamais gardé (seule sa taille l'est). percent : entier de 0 à 100. */
+  type: 'string' | 'host' | 'app' | 'percent' | 'file'
   label: string
   required: boolean
   max?: number
