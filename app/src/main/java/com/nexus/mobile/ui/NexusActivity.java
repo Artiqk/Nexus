@@ -1,0 +1,110 @@
+package com.nexus.mobile.ui;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowInsets;
+import android.widget.FrameLayout;
+import android.widget.TextView;
+
+import com.nexus.mobile.data.ApiException;
+import com.nexus.mobile.data.Session;
+import com.nexus.mobile.widget.CoinDrawable;
+import com.nexus.mobile.widget.Pixels;
+import com.nexus.mobile.widget.Scanlines;
+
+/**
+ * Base de tous les écrans : bords à bords, lignes de balayage, messages courts, volet du
+ * bas, et retour à l'appairage si le serveur ne reconnaît plus ce téléphone.
+ */
+public abstract class NexusActivity extends Activity {
+
+    protected FrameLayout root;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private TextView toast;
+    private CommandSheet sheet;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        root = new FrameLayout(this);
+        root.setBackgroundColor(Ui.NOIR);
+        root.setForeground(new Scanlines(Pixels.dp(this, 3)));
+        // Android 15 dessine sous les barres système : on garde leur place.
+        root.setOnApplyWindowInsetsListener((view, insets) -> {
+            view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                    insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+            return WindowInsets.CONSUMED;
+        });
+        setContentView(root);
+    }
+
+    /** Pose le contenu de l'écran, sous le volet et les messages. */
+    protected void setPage(View page) {
+        root.addView(page, 0, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+    }
+
+    /** Le volet du bas, créé à la demande. */
+    protected CommandSheet sheet() {
+        if (sheet == null) sheet = new CommandSheet(this, root);
+        return sheet;
+    }
+
+    /** Un message court, inversé, en bas de l'écran. */
+    public void toast(String message) {
+        if (toast == null) {
+            toast = Ui.text(this, "", 15, Ui.NOIR);
+            toast.setBackground(new CoinDrawable(Ui.CRAIE, Ui.dp(this, 3)));
+            toast.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 10));
+            FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            params.bottomMargin = Ui.dp(this, 24);
+            params.leftMargin = Ui.dp(this, 20);
+            params.rightMargin = Ui.dp(this, 20);
+            root.addView(toast, params);
+        }
+        toast.bringToFront();
+        toast.setText(message);
+        toast.setVisibility(View.VISIBLE);
+        handler.removeCallbacksAndMessages(null);
+        handler.postDelayed(() -> toast.setVisibility(View.GONE), 3200);
+    }
+
+    /**
+     * Le serveur ne reconnaît plus le jeton (appareil révoqué) : on l'oublie et on revient à
+     * l'appairage. Retourne vrai si l'erreur a été traitée ainsi.
+     */
+    public boolean handleRevoked(ApiException error) {
+        if (!error.isUnauthorized()) return false;
+        Session.forget(this);
+        Intent intent = new Intent(this, PairingActivity.class);
+        intent.putExtra(PairingActivity.EXTRA_NOTICE, "The server no longer accepts this phone (revoked from the dashboard). Pair it again with a new code.");
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        startActivity(intent);
+        finish();
+        return true;
+    }
+
+    /** Appelé quand une commande envoyée depuis le volet se termine. */
+    public void onCommandFinished(com.nexus.mobile.data.Command command) {
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (sheet != null && sheet.isOpen()) {
+            sheet.close();
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    @Override
+    protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
+        if (sheet != null) sheet.close();
+        super.onDestroy();
+    }
+}

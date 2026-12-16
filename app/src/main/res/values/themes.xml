@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Nexus" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/graphite</item>
+        <item name="android:colorBackground">@color/graphite</item>
+        <item name="android:colorPrimary">@color/noir</item>
+        <item name="android:colorPrimaryDark">@color/noir</item>
+        <item name="android:colorAccent">@color/craie</item>
+        <item name="android:colorControlActivated">@color/craie</item>
+        <item name="android:colorControlHighlight">#33F1F3F4</item>
+        <item name="android:textColorPrimary">@color/craie</item>
+        <item name="android:textColorSecondary">@color/brume</item>
+        <item name="android:textColorHint">@color/brume</item>
+        <item name="android:textColorHighlight">#66A3ACB2</item>
+        <item name="android:statusBarColor">@color/noir</item>
+        <item name="android:navigationBarColor">@color/noir</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:fontFamily">@font/sofia_regular</item>
+    </style>
+</resources>

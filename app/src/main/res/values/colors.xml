@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Les couleurs du tableau de bord web (public/css/tokens.css).
+    Noir, blanc, gris. Le rouge est réservé à ce qui demande une action.
+    Ce qui est sélectionné s'inverse : noir sur blanc.
+-->
+<resources>
+    <color name="noir">#FF000000</color>
+    <color name="graphite">#FF1F2326</color>
+    <color name="acier">#FF343A3F</color>
+    <color name="brume">#FFA3ACB2</color>
+    <color name="craie">#FFF1F3F4</color>
+    <color name="alerte">#FFFF0000</color>
+    <color name="alerte_texte">#FFFF7A70</color>
+</resources>

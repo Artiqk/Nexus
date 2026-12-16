@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fond acier, trait du bas brume, blanc quand le champ a le focus. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <layer-list>
+            <item><shape><solid android:color="@color/craie" /></shape></item>
+            <item android:bottom="2dp"><shape><solid android:color="@color/acier" /></shape></item>
+        </layer-list>
+    </item>
+    <item>
+        <layer-list>
+            <item><shape><solid android:color="@color/brume" /></shape></item>
+            <item android:bottom="2dp"><shape><solid android:color="@color/acier" /></shape></item>
+        </layer-list>
+    </item>
+</selector>
