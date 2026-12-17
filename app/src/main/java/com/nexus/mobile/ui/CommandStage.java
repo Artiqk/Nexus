@@ -100,6 +100,8 @@ final class CommandStage {
     /** Place de la ligne d'état et de la poignée : la page ne saute pas d'un état à l'autre. */
     private static final int FEEDBACK_DP = 96;
     private static final int BOTTOM_PAD_DP = 6;
+    /** La rangée du bas garde cette hauteur, quoi qu'elle montre. */
+    private static final int BOTTOM_ROW_DP = 34;
     /** Un champ sans limite dans le catalogue. */
     private static final int INPUT_MAX = 2000;
     /** L'icône glisse d'autant quand on change de commande. */
@@ -266,7 +268,19 @@ final class CommandStage {
         bar = new SegmentBar(activity);
         bar.setVisibility(View.GONE);
         feedback.addView(bar, sided(Ui.margins(Ui.fill(), activity, BAR_TOP_DP, 0)));
-        LinearLayout grip = Ui.column(activity);
+        // La poignée ne capte pas le toucher : le geste passe à StageTouch, qui sait si on a
+        // touché la poignée (onHandle) ou glissé vers le haut depuis elle
+        LinearLayout grip = new LinearLayout(activity) {
+            @Override
+            public boolean performAccessibilityAction(int action, android.os.Bundle arguments) {
+                if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) {
+                    listener.onDetails();
+                    return true;
+                }
+                return super.performAccessibilityAction(action, arguments);
+            }
+        };
+        grip.setOrientation(LinearLayout.VERTICAL);
         grip.setGravity(Gravity.CENTER_HORIZONTAL);
         handleArrow = Ui.text(activity, "▲", TextSize.CAPTION, Palette.CRAIE);
         grip.addView(handleArrow, Ui.wrap());
@@ -274,9 +288,8 @@ final class CommandStage {
         grip.addView(handleTitle, Ui.wrap());
         handleHint = Ui.mono(activity, "swipe up or tap", TextSize.CAPTION, Palette.BRUME);
         grip.addView(handleHint, Ui.wrap());
-        grip.setClickable(true);
         grip.setContentDescription("Details");
-        grip.setOnClickListener(v -> listener.onDetails());
+        grip.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         grip.setVisibility(View.GONE);
         handle = grip;
         feedback.addView(grip, Ui.margins(Ui.wrap(), activity, STATUS_TOP_DP, 0));
@@ -286,6 +299,8 @@ final class CommandStage {
         LinearLayout bottom = Ui.row(activity);
         bottom.setGravity(Gravity.CENTER_VERTICAL);
         bottom.setPadding(0, 0, side, dp(BOTTOM_PAD_DP));
+        // Hauteur fixe : montrer ou cacher PAGE | DETAILS ou AUTO ne doit rien faire bouger
+        bottom.setMinimumHeight(dp(BOTTOM_ROW_DP));
         pageToggle = DirectionToggle.small(activity, Ui.pixel(activity), "Result", "PAGE", "DETAILS");
         pageToggle.setVisibility(View.GONE);
         LinearLayout.LayoutParams toggleParams = Ui.wrap();
@@ -299,7 +314,7 @@ final class CommandStage {
         pageToggle.setListener(details -> {
             Sfx.select(activity);
             listener.onOpenPage(!details);
-            auto.setVisibility(details ? View.VISIBLE : View.GONE);
+            auto.setVisibility(details ? View.VISIBLE : View.INVISIBLE);
         });
         // Un vide sans hauteur : une vue « wrap_content » prendrait toute la hauteur
         bottom.addView(new View(activity), new LinearLayout.LayoutParams(0, 0, 1));
@@ -342,6 +357,15 @@ final class CommandStage {
     /** Vrai si (x, y) tombe dans l'hexagone de l'icône : seul endroit qui inverse et envoie. */
     boolean onIcon(float x, float y) {
         return backdrop.insideMain(x, y);
+    }
+
+    /** Vrai si (x, y), coordonnées de la page, tombe sur la poignée des détails affichée. */
+    boolean onHandle(float x, float y) {
+        if (handle.getVisibility() != View.VISIBLE || handle.getWidth() == 0) return false;
+        android.graphics.Rect box = new android.graphics.Rect();
+        handle.getDrawingRect(box);
+        root.offsetDescendantRectToMyCoords(handle, box);
+        return box.contains((int) x, (int) y);
     }
 
     // --- Le PC ----------------------------------------------------------------------------
@@ -426,7 +450,7 @@ final class CommandStage {
         pageToggle.setVisibility(hasPage ? View.VISIBLE : View.GONE);
         pageToggle.setToPhone(!state.openPage);
         autoDetails.setLabel(hasPage ? AUTO : AUTO_DETAILS);
-        autoDetails.setVisibility(hasPage && state.openPage ? View.GONE : View.VISIBLE);
+        autoDetails.setVisibility(hasPage && state.openPage ? View.INVISIBLE : View.VISIBLE);
         autoDetails.setChecked(state.autoDetails, false);
         counter.setText(String.format(Locale.ROOT, "%02d/%02d", position + 1, total));
         if (glitch) {

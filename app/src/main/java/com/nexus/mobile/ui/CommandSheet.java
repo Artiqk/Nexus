@@ -60,13 +60,21 @@ final class CommandSheet {
     private static final float CORNER_DP = 4;
     private static final float STEP_DP = 3;
     private static final float SIDE_DP = 20;
-    private static final float TOP_DP = 16;
+    private static final float TOP_DP = 10;
     private static final float BOTTOM_DP = 12;
     private static final float HEAD_ICON_DP = 24;
     private static final float HEAD_GAP_DP = 12;
     private static final float HEAD_BOTTOM_DP = 10;
-    /** La zone de toucher de la croix, plus grande que l'icône. */
+    /** Hauteur minimale de l'en-tête, qu'on peut tirer avec la barre. */
     private static final float TOUCH_DP = 44;
+    /** La barre à tirer pour fermer. */
+    private static final float BAR_WIDTH_DP = 44;
+    private static final float BAR_HEIGHT_DP = 4;
+    private static final float BAR_BOTTOM_DP = 8;
+    /** Fermé si tiré plus bas que cette part du volet, ou lancé plus vite que FLING_DP_PER_S. */
+    private static final float CLOSE_AT = 0.25f;
+    private static final float FLING_DP_PER_S = 900;
+    private static final int VELOCITY_UNITS_MS = 1000;
     private static final float BODY_BOTTOM_DP = 8;
     private static final float BUTTON_GAP_DP = 20;
     private static final float ACTIONS_TOP_DP = 20;
@@ -114,7 +122,65 @@ final class CommandSheet {
     void close() {
         generation++;
         handler.removeCallbacksAndMessages(null);
-        if (overlay != null) overlay.setVisibility(View.GONE);
+        if (overlay != null) {
+            overlay.setVisibility(View.GONE);
+            overlay.getChildAt(0).setTranslationY(0);
+        }
+    }
+
+    /**
+     * Le haut du volet suit le doigt vers le bas. Relâché assez bas (ou lancé vers le bas),
+     * le volet glisse hors de l'écran et se ferme ; sinon il remonte à sa place.
+     */
+    private final class DragToClose implements View.OnTouchListener {
+        private final View panel;
+        private float downY;
+        private android.view.VelocityTracker velocity;
+
+        DragToClose(View panel) {
+            this.panel = panel;
+        }
+
+        @Override
+        public boolean onTouch(View v, android.view.MotionEvent event) {
+            switch (event.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    downY = event.getRawY();
+                    panel.animate().cancel();
+                    velocity = android.view.VelocityTracker.obtain();
+                    velocity.addMovement(event);
+                    return true;
+                case android.view.MotionEvent.ACTION_MOVE:
+                    if (velocity != null) velocity.addMovement(event);
+                    panel.setTranslationY(Math.max(0, event.getRawY() - downY));
+                    return true;
+                case android.view.MotionEvent.ACTION_UP:
+                case android.view.MotionEvent.ACTION_CANCEL:
+                    float dragged = panel.getTranslationY();
+                    float speed = 0;
+                    if (velocity != null) {
+                        velocity.addMovement(event);
+                        velocity.computeCurrentVelocity(VELOCITY_UNITS_MS);
+                        speed = velocity.getYVelocity();
+                        velocity.recycle();
+                        velocity = null;
+                    }
+                    boolean fling = speed > Ui.dp(activity, FLING_DP_PER_S);
+                    if (event.getActionMasked() == android.view.MotionEvent.ACTION_UP
+                            && (dragged > panel.getHeight() * CLOSE_AT || (fling && dragged > 0))) {
+                        if (Pixels.calm(activity)) {
+                            close();
+                        } else {
+                            panel.animate().translationY(panel.getHeight()).setDuration(Timing.SLIDE_MS).withEndAction(CommandSheet.this::close).start();
+                        }
+                    } else {
+                        panel.animate().translationY(0).setDuration(Timing.SLIDE_MS).start();
+                    }
+                    return true;
+                default:
+                    return true;
+            }
+        }
     }
 
     // --- Construction du volet ----------------------------------------------------
@@ -173,17 +239,22 @@ final class CommandSheet {
         LinearLayout.LayoutParams titleParams = Ui.weight(1);
         titleParams.leftMargin = Ui.dp(activity, HEAD_GAP_DP);
         header.addView(headTitle, titleParams);
-        ImageView close = Pixels.icon(activity, "cross_circled", HEAD_ICON_DP);
-        close.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-        close.setContentDescription("Close");
-        close.setPadding(0, 0, 0, 0);
-        FrameLayout closeBox = new FrameLayout(activity);
-        int touch = Ui.dp(activity, TOUCH_DP);
-        closeBox.addView(close, new FrameLayout.LayoutParams(close.getLayoutParams().width, close.getLayoutParams().height, Gravity.CENTER));
-        closeBox.setOnClickListener(v -> close());
-        closeBox.setBackground(CoinDrawable.pressable(Palette.TRANSPARENT, Palette.ACIER, Ui.dp(activity, STEP_DP)));
-        header.addView(closeBox, new LinearLayout.LayoutParams(touch, touch));
-        panel.addView(header, Ui.margins(Ui.fill(), activity, 0, HEAD_BOTTOM_DP));
+        header.setMinimumHeight(Ui.dp(activity, TOUCH_DP));
+        header.setGravity(Gravity.CENTER_VERTICAL);
+
+        // Pas de croix : une barre en haut, qu'on tire vers le bas pour fermer (comme les
+        // volets d'Android). Toucher le voile ou le geste retour ferment aussi.
+        LinearLayout top = Ui.column(activity);
+        View bar = new View(activity);
+        bar.setBackground(new CoinDrawable(Palette.BRUME, Ui.dp(activity, BAR_HEIGHT_DP) / 2));
+        LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(Ui.dp(activity, BAR_WIDTH_DP), Ui.dp(activity, BAR_HEIGHT_DP));
+        barParams.gravity = Gravity.CENTER_HORIZONTAL;
+        barParams.bottomMargin = Ui.dp(activity, BAR_BOTTOM_DP);
+        top.addView(bar, barParams);
+        top.addView(header, Ui.fill());
+        top.setContentDescription("Drag down to close");
+        top.setOnTouchListener(new DragToClose(panel));
+        panel.addView(top, Ui.margins(Ui.fill(), activity, 0, HEAD_BOTTOM_DP));
 
         scroll = new ScrollView(activity);
         scroll.setVerticalScrollBarEnabled(false);
@@ -728,12 +799,8 @@ final class CommandSheet {
             save.setOnClickListener(v -> Gallery.save(activity, built.image, built.mime));
             row.addView(save, Ui.wrap());
         }
-        TextView close = Ui.button(activity, "Close", Ui.Kind.LINK);
-        close.setOnClickListener(v -> close());
-        LinearLayout.LayoutParams params = Ui.wrap();
-        params.leftMargin = row.getChildCount() > 0 ? Ui.dp(activity, BUTTON_GAP_DP) : 0;
-        row.addView(close, params);
-        run.result.addView(row, Ui.margins(Ui.fill(), activity, FINISH_TOP_DP, 0));
+        // Plus de lien Close : la barre du haut, le voile et le geste retour ferment le volet
+        if (row.getChildCount() > 0) run.result.addView(row, Ui.margins(Ui.fill(), activity, FINISH_TOP_DP, 0));
     }
 
     // --- Petits outils ---------------------------------------------------------------

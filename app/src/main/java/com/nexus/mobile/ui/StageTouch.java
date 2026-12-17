@@ -12,7 +12,8 @@ import com.nexus.mobile.widget.Pixels;
  * Les gestes de la page d'une commande. Le doigt posé dans l'hexagone de l'icône inverse tout
  * l'écran ; s'il en sort, l'écran revient à la normale et rien ne part. Relâché dedans, la
  * commande part. Un toucher qui commence hors de l'hexagone n'inverse ni n'envoie rien.
- * Glisser de côté change de commande sans rien envoyer ; glisser vers le haut ouvre les détails.
+ * Glisser de côté change de commande sans rien envoyer ; glisser vers le haut ouvre les détails,
+ * même en partant de la poignée DETAILS, qu'un simple toucher ouvre aussi.
  */
 final class StageTouch implements View.OnTouchListener {
 
@@ -35,6 +36,9 @@ final class StageTouch implements View.OnTouchListener {
         void swipe(int step);
 
         void swipeUp();
+
+        /** Vrai si (x, y) tombe sur la poignée DETAILS : un toucher l'ouvre. */
+        boolean onHandle(float x, float y);
     }
 
     /** Un geste est franc quand il est nettement plus dans un sens que dans l'autre. */
@@ -66,6 +70,7 @@ final class StageTouch implements View.OnTouchListener {
             public boolean onSingleTapUp(MotionEvent e) {
                 handled = true;
                 if (actions.onIcon(e.getX(), e.getY())) actions.send();
+                else if (actions.onHandle(e.getX(), e.getY())) actions.swipeUp();
                 else actions.elsewhere();
                 return true;
             }

@@ -291,6 +291,11 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         onDetails();
     }
 
+    @Override
+    public boolean onHandle(float x, float y) {
+        return stage.onHandle(x, y);
+    }
+
     // --- Envoi ----------------------------------------------------------------------------------
 
     /** held : vrai quand l'envoi vient d'un maintien complet (commande sensible). */

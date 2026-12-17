@@ -1,5 +1,10 @@
 # Changelog — Nexus Android app
 
+## 0.9.7 — 2026-12-17
+- Details panel: no more cross or Close link; a bar at the top that you drag down to close it (it follows the finger; let go low enough, or flick, and it slides away). Tapping outside and the back gesture still close it.
+- Swiping up now works when it starts on the DETAILS handle too; a tap on it still opens the details.
+- Switching PAGE / DETAILS no longer moves the page: the bottom row keeps a fixed height.
+
 ## 0.9.6 — 2026-12-17
 - Menu grid: columns are half a background hexagon apart, and the background lines up with the first row, so the left and right buttons sit on the centers of the big hexagons.
 
