@@ -124,7 +124,7 @@ function createFakeCommands(agent) {
     },
     screen_list: async () => ({
       ...(await simulated()),
-      screens: [{ number: 1, width: 2560, height: 1440, primary: true }, { number: 2, width: 2560, height: 1440, primary: false }],
+      screens: [{ number: 1, x: 0, y: 0, width: 2560, height: 1440, primary: true }, { number: 2, x: 2560, y: 180, width: 1920, height: 1080, primary: false }],
     }),
     async profile() {
       const [system, session, network] = await Promise.all([systemInfo(), sessionInfo(), networkInfo()])

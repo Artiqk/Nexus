@@ -19,6 +19,7 @@ const TREE = folder('', [
   folder('Desktop', [file('todo.txt', 812, 0), file('setup-notes.md', 4_301, 2)], 0),
   folder('Documents', [
     folder('Invoices', [file('invoice-2026-11.pdf', 182_044, 20), file('invoice-2026-12.pdf', 190_210, 1)]),
+    file('.env', 214, 2),
     file('notes.txt', 2_048, 1),
     file('budget.csv', 14_220, 6),
     file('report-final.docx', 1_340_112, 9),
@@ -96,8 +97,11 @@ function sampleText(name) {
 function preview(path) {
   const entry = mustBeFile(path)
   const kind = kindOf(entry)
+  // Comme l'agent : un nom muet (.env, sans extension) est jugé sur son contenu, ici du texte
+  const looksText = kind === 'other' && (entry.name.startsWith('.') || !entry.name.includes('.'))
+  if (kind === 'text' || looksText) return { kind: 'text', name: entry.name, size: entry.size, text: sampleText(entry.name), truncated: false }
   if (kind === 'text') return { kind, name: entry.name, size: entry.size, text: sampleText(entry.name), truncated: false }
-  if (kind !== 'image') throw new FileError('NOT_PREVIEWABLE', `${entry.name} cannot be opened on the phone.`)
+  if (kind !== 'image') throw new FileError('NOT_PREVIEWABLE', `${entry.name} is neither text nor an image.`)
   if (entry.size > IMAGE_PREVIEW_BYTES_MAX) throw new FileError('FILE_TOO_BIG', `${entry.name} is larger than 10 MB.`)
   return { kind, name: entry.name, size: entry.size, mime: 'image/png', data: fakeScreen(640, 400) }
 }

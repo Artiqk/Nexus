@@ -37,7 +37,7 @@ const commands = [
     parameters: [{ name: 'screens', type: 'screens', label: 'Screens', required: false, placeholder: 'all, or 1,2', max: 17 }],
   },
   // Les écrans du PC, pour choisir lesquels capturer. Cachée.
-  { cmd_id: 'screen_list', category: 'screen', label: 'List screens', icon: 'screen', timeout: 5 * SECOND, hidden: true },
+  { cmd_id: 'screen_list', category: 'screen', label: 'Screens', icon: 'screen', timeout: 5 * SECOND },
   { cmd_id: 'live_feed', category: 'screen', label: 'Live screen', icon: 'live_desktop', planned: true },
 
   // Appareils du réseau local du PC (son propre sous-réseau privé seulement), sans sonder de port.
