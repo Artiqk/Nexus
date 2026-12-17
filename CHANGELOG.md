@@ -1,0 +1,30 @@
+# Changelog — Nexus agent (Windows)
+
+## 0.7.1 — 2026-12-17
+- `file_preview` opens files by their content: text (`.env`, files without an extension…) or images (PNG, JPEG, GIF, BMP, WEBP).
+- `screen_list` returns each screen's position (x, y).
+
+## 0.7.0 — 2026-12-16
+- `clipboard_set` and `clipboard_get` (Win32, message-only window).
+- `file_list`, `file_get`, `file_preview` inside the user folder only; links refused.
+- `process_list` grouped by name with CPU over 0.5 s; `process_kill`.
+- Command ids and size limits in one place.
+
+## 0.6.1 — 2026-12-16
+- `volume_set` no longer fails when the sound was not muted (S_FALSE is not an error).
+
+## 0.6.0 — 2026-12-16
+- Screenshot of chosen screens (stitched); `screen_list`.
+
+## 0.5.0 — 2026-12-16
+- `volume_set` (exact level), `volume_get`, `drop_file` into Downloads\NEXUS.
+
+## 0.4.0 — 2026-12-16
+- `profile` command: system, session and network at once.
+
+## 0.3.1 — 2026-12-16
+- Home network: dedicated ARP threads, 18 s budget, physical adapter preferred.
+
+## Before 0.3.1 — 2026-12-16
+- `live_stats`, `network_devices`, session events; support for the v0.6 app.
+- Baseline agent.
