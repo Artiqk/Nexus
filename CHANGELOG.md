@@ -1,5 +1,8 @@
 # Changelog — Nexus Android app
 
+## 0.9.3 — 2026-12-17
+- New "devices" icon for Network scan (with server 0.9.0, which also removes the Screen tab, moves Screenshot to Intel, and gives Network the router and Intel the spider).
+
 ## 0.9.2 — 2026-12-17
 - New phone icon (clean slab: plain outline, speaker slot and home bar, no waves).
 
