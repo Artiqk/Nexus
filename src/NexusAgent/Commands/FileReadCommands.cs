@@ -83,13 +83,22 @@ internal sealed class FilePreviewCommand : ICommand
     {
         var file = FileReader.Find(Parameters.Read(parameters, "path"));
         var kind = FileKinds.Of(file);
+        var mime = FileKinds.Mime(file.Extension);
+        if (kind == FileKinds.Other)
+        {
+            // Le nom ne dit rien (.env, sans extension…) : on regarde le contenu
+            var head = await FileReader.ReadAsync(file, ContentSniffer.HeadBytes, cancel);
+            var image = ContentSniffer.ImageMime(head);
+            if (image is not null) (kind, mime) = (FileKinds.Image, image);
+            else if (ContentSniffer.LooksLikeText(head)) kind = FileKinds.Text;
+        }
         if (kind == FileKinds.Image)
         {
             if (file.Length > Limits.ImagePreviewMaxBytes) throw FileReader.TooBig(file, Limits.ImagePreviewMaxBytes);
             var image = await FileReader.ReadAsync(file, Limits.ImagePreviewMaxBytes, cancel);
-            return new { kind, name = file.Name, size = file.Length, mime = FileKinds.Mime(file.Extension), data = Convert.ToBase64String(image) };
+            return new { kind, name = file.Name, size = file.Length, mime, data = Convert.ToBase64String(image) };
         }
-        if (kind != FileKinds.Text) throw new CommandError("NOT_PREVIEWABLE", $"{file.Name} cannot be opened on the phone.");
+        if (kind != FileKinds.Text) throw new CommandError("NOT_PREVIEWABLE", $"{file.Name} is neither text nor an image.");
 
         var bytes = await FileReader.ReadAsync(file, Limits.TextPreviewMaxBytes, cancel);
         return new { kind, name = file.Name, size = file.Length, text = Decode(bytes), truncated = file.Length > bytes.Length };
@@ -138,5 +147,43 @@ internal sealed class FilePreviewCommand : ICommand
         var lead = bytes[start - 1];
         var needed = lead >= 0b1111_0000 ? 4 : lead >= 0b1110_0000 ? 3 : lead >= 0b1100_0000 ? 2 : 1;
         return bytes.Length - (start - 1) < needed ? start - 1 : bytes.Length;
+    }
+}
+
+/// <summary>Reconnaît une image ou un texte à ses premiers octets, quel que soit le nom du fichier.</summary>
+internal static class ContentSniffer
+{
+    /// <summary>Assez pour juger : les signatures d'images et un bon échantillon de texte.</summary>
+    public const int HeadBytes = 8 * 1024;
+
+    /// <summary>Au-delà de cette part d'octets de contrôle, ce n'est pas du texte.</summary>
+    private const double MaxControlShare = 0.02;
+    private const byte Tab = 0x09, LineFeed = 0x0A, CarriageReturn = 0x0D, FormFeed = 0x0C, Escape = 0x1B, Space = 0x20, Delete = 0x7F;
+
+    public static string? ImageMime(byte[] head)
+    {
+        var bytes = head.AsSpan();
+        if (bytes.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47])) return "image/png";
+        if (bytes.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF])) return "image/jpeg";
+        if (bytes.StartsWith("GIF8"u8)) return "image/gif";
+        if (bytes.StartsWith("BM"u8)) return "image/bmp";
+        if (bytes.Length >= 12 && bytes.StartsWith("RIFF"u8) && bytes.Slice(8, 4).SequenceEqual("WEBP"u8)) return "image/webp";
+        return null;
+    }
+
+    /// <summary>Texte : un BOM, ou aucun octet nul et presque pas de caractères de contrôle.</summary>
+    public static bool LooksLikeText(byte[] head)
+    {
+        if (head.Length == 0) return true;
+        if (head.AsSpan().StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF]) || head.AsSpan().StartsWith((ReadOnlySpan<byte>)[0xFF, 0xFE])
+            || head.AsSpan().StartsWith((ReadOnlySpan<byte>)[0xFE, 0xFF])) return true;
+        var control = 0;
+        foreach (var b in head)
+        {
+            if (b == 0) return false;
+            var allowed = b is Tab or LineFeed or CarriageReturn or FormFeed or Escape;
+            if ((b < Space && !allowed) || b == Delete) control++;
+        }
+        return control <= head.Length * MaxControlShare;
     }
 }

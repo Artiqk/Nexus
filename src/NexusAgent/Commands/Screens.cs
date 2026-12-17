@@ -65,7 +65,7 @@ internal sealed class ScreenListCommand : ICommand
     public Task<object> RunAsync(System.Text.Json.JsonElement? parameters, CancellationToken cancel)
     {
         Parameters.Read(parameters);
-        var screens = Screens.List().Select(screen => new { number = screen.Number, width = screen.Width, height = screen.Height, primary = screen.Primary });
+        var screens = Screens.List().Select(screen => new { number = screen.Number, x = screen.Left, y = screen.Top, width = screen.Width, height = screen.Height, primary = screen.Primary });
         return Task.FromResult<object>(new { screens });
     }
 }
