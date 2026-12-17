@@ -54,6 +54,11 @@ public final class Sfx {
     public static void send(Context context) {
     }
 
+    /** Page d'une commande : la confirmation part au lever du doigt (ou à la fin du maintien). */
+    public static void released(Context context) {
+        play(context, CONFIRM);
+    }
+
     /** Résultat reçu : la confirmation brève, une seule fois par action. */
     public static void success(Context context) {
         play(context, CONFIRM);

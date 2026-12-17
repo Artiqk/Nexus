@@ -402,7 +402,8 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
     }
 
     private void send(final Catalogue.Command def, JSONObject params, Upload.Picked file) {
-        Sfx.send(this);
+        // La confirmation au lever du doigt ; le résultat réussi est muet (la case cyan suffit)
+        Sfx.released(this);
         cancelRun();
         state = State.RUNNING;
         final int mine = ++generation;
@@ -435,7 +436,6 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
     }
 
     private void succeeded(Command command) {
-        Sfx.success(this);
         state = State.RESULT;
         run = null;
         lastCommand = command;

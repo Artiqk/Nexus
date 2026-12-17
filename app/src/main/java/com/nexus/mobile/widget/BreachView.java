@@ -42,11 +42,6 @@ public class BreachView extends View {
     private static final float ROUNDING = 0.0001f;
     
     // La coche et la croix, en fractions du rayon
-    private static final float CHECK_SIZE = 0.36f;
-    private static final float CHECK_START_Y = 0.05f;
-    private static final float CHECK_ELBOW_X = 0.3f;
-    private static final float CHECK_ELBOW_Y = 0.72f;
-    private static final float CHECK_END_Y = 0.6f;
 
 
     private final float r;
@@ -56,7 +51,6 @@ public class BreachView extends View {
     private final TextPaint small = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint word = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final Path diamond = new Path();
-    private final Path check = new Path();
     private final Paint checkLine = new Paint(Paint.ANTI_ALIAS_FLAG);
     private boolean granted;
     private final String[] lines = new String[LINES];
@@ -225,12 +219,7 @@ public class BreachView extends View {
         boolean full = filled >= SLICES || granted;
         if (granted) {
             // La coche, à la place de la croix
-            float u = r * CHECK_SIZE;
-            check.reset();
-            check.moveTo(cx - u, cy + u * CHECK_START_Y);
-            check.lineTo(cx - u * CHECK_ELBOW_X, cy + u * CHECK_ELBOW_Y);
-            check.lineTo(cx + u, cy - u * CHECK_END_Y);
-            canvas.drawPath(check, checkLine);
+            Hex.check(canvas, cx, cy, r, checkLine);
         } else {
             outline.setColor(full ? Palette.NOIR : Palette.TRAIT);
             Hex.cross(canvas, cx, cy, r * Hex.CROSS_RATIO, outline);

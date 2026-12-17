@@ -1,5 +1,9 @@
 # Changelog — Nexus Android app
 
+## 0.10.3 — 2026-12-17
+- The confirm sound now plays when you lift your finger (or when a hold-to-run finishes), not when the result comes back. A successful result is silent; failure keeps its sound.
+- A command that succeeds flashes the hexagon solid cyan with the black check (the ACCESS GRANTED look) for 0.4 s, then the icon comes back.
+
 ## 0.10.2 — 2026-12-17
 - New "PC unavailable" icon: a dashed, fading outline instead of the cross (target screen, network map, uplink).
 - New Processes icon: stacked windows. Settings keeps the gear.

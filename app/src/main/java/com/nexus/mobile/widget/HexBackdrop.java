@@ -48,6 +48,9 @@ public class HexBackdrop extends Drawable {
     private boolean down;
     private final Paint downPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint crossPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** Commande réussie : case principale cyan pleine, coche noire, un court instant. */
+    private boolean done;
+    private final Paint donePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     /** Triangle pâle qui tourne dans la case principale pendant l'envoi ; -1 : aucun. */
     private int ghost = -1;
@@ -83,6 +86,14 @@ public class HexBackdrop extends Drawable {
         crossPaint.setStrokeWidth(Hex.markLine(context));
         crossPaint.setStrokeCap(Paint.Cap.SQUARE);
         crossPaint.setColor(Palette.NOIR);
+        donePaint.setColor(Palette.CYAN);
+    }
+
+    /** La commande a réussi : la case principale devient cyan pleine, avec la coche noire. */
+    public void setDone(boolean value) {
+        if (done == value) return;
+        done = value;
+        invalidateSelf();
     }
 
     /** La part k de la case principale en blanc pâle (-1 pour l'effacer). */
@@ -257,7 +268,8 @@ public class HexBackdrop extends Drawable {
             int parts = (int) Math.floor(fill * Hex.SIDES);
             for (int k = 0; k < parts; k++) canvas.drawPath(Hex.slice(ox, oy, r, k), fillPaint);
             if (ghost >= 0 && !down) canvas.drawPath(Hex.slice(ox, oy, r, ghost), ghostPaint);
-            canvas.drawPath(Hex.outline(ox, oy, r), down ? downPaint : main);
+            canvas.drawPath(Hex.outline(ox, oy, r), down ? downPaint : done ? donePaint : main);
+            if (done && !down) Hex.check(canvas, ox, oy, r, crossPaint);
             if (down) {
                 float u = r * DOWN_CROSS;
                 canvas.drawLine(ox - u, oy - u, ox + u, oy + u, crossPaint);

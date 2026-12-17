@@ -45,6 +45,23 @@ public final class Hex {
         return Pixels.dp(context, MARK_DP);
     }
 
+    /** La coche d'ACCESS GRANTED et de la commande réussie, en part du rayon. */
+    private static final float CHECK_SIZE = 0.36f;
+    private static final float CHECK_START_Y = 0.05f;
+    private static final float CHECK_ELBOW_X = 0.3f;
+    private static final float CHECK_ELBOW_Y = 0.72f;
+    private static final float CHECK_END_Y = 0.6f;
+
+    /** La coche centrée dans une case de rayon r (trait donné par paint, en général markLine). */
+    public static void check(Canvas canvas, float cx, float cy, float r, Paint paint) {
+        float u = r * CHECK_SIZE;
+        Path path = new Path();
+        path.moveTo(cx - u, cy + u * CHECK_START_Y);
+        path.lineTo(cx - u * CHECK_ELBOW_X, cy + u * CHECK_ELBOW_Y);
+        path.lineTo(cx + u, cy - u * CHECK_END_Y);
+        canvas.drawPath(path, paint);
+    }
+
     public static float tile(Context context) {
         return Pixels.dp(context, TILE_DP);
     }

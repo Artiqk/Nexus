@@ -554,6 +554,18 @@ final class CommandStage {
         else status.setVisibility(View.GONE);
         showHandle(false);
         label.glitch();
+        flashDone(generation);
+    }
+
+    /** Réussie : la case cyan et la coche (comme ACCESS GRANTED), puis l'icône revient. */
+    private void flashDone(final int mine) {
+        icon.setVisibility(View.INVISIBLE);
+        backdrop.setDone(true);
+        handler.postDelayed(() -> {
+            if (mine != generation) return;
+            backdrop.setDone(false);
+            icon.setVisibility(View.VISIBLE);
+        }, Timing.DONE_FLASH_MS);
     }
 
     /**
@@ -635,6 +647,7 @@ final class CommandStage {
         handle.setVisibility(View.GONE);
         backdrop.setDown(false);
         backdrop.setGhost(-1);
+        backdrop.setDone(false);
         paint(false);
     }
 
