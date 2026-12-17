@@ -114,3 +114,21 @@ test('drop_file : l’agent reçoit le fichier, le serveur ne garde que sa taill
   const received = await until(() => agent.inbox[0])
   assert.equal(received.parameters.data, data)
 })
+
+test('LAST RUN : le dernier lancement d’une commande sur ce PC, résultat compris', async (t) => {
+  const { command, agent, api, app, agentId } = await scene(t)
+  const first = (await command('ping', { host: '1.1.1.1' })).body.request_id
+  await until(() => agent.inbox.length === 1)
+  agent.send({ type: 'result', request_id: first, status: 'done', result: { n: 1 } })
+  const second = (await command('ping', { host: '8.8.8.8' })).body.request_id
+  await until(() => agent.inbox.length === 2)
+  agent.send({ type: 'result', request_id: second, status: 'done', result: { n: 2 } })
+  await command('port_scan')
+  const last = async (query) => (await api(`/commands?${query}`, { token: app.token })).body.commands
+  await until(async () => (await last(`agent_id=${agentId}&cmd_id=ping`))[0]?.result?.n === 2)
+  const runs = await last(`agent_id=${agentId}&cmd_id=ping&limit=5`)
+  assert.deepEqual(runs.map((c) => c.request_id), [second, first])
+  assert.equal(runs[1].result.n, 1)
+  assert.deepEqual(await last(`agent_id=${agentId}&cmd_id=traceroute`), [])
+  assert.deepEqual(await last('agent_id=nope&cmd_id=ping'), [])
+})

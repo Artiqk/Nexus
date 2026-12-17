@@ -1,5 +1,8 @@
 # Changelog — Nexus server
 
+## 0.9.2 — 2026-12-17
+- `GET /api/v1/commands?agent_id=…&cmd_id=…[&limit=1..10]`: the latest runs of one command on one PC by this app, results included (the app's LAST RUN). Test added.
+
 ## 0.9.1 — 2026-12-17
 - Catalogue: each command has a `tag`, a short upper-case name for the app's labels (`NET_SCAN`, `SHELL`, `PREVIOUS`, `PLAY_PAUSE`, `NEXT`, `LAUNCH`; otherwise the label in capitals).
 - Screenshot is last in Intel.

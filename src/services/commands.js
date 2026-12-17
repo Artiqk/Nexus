@@ -220,6 +220,18 @@ function createCommands({ table, devices, hub, journal, changes, volatileTtl }) 
     list: (limit = 200) => table.list(limit),
     /** @param {string} deviceId */
     listBy: (deviceId, limit = 50) => table.listByIssuer(deviceId, limit),
+    /**
+     * Les derniers lancements d'une commande sur un PC par cet appareil, résultat compris
+     * (comme GET /commands/:id) : l'application montre le dernier en LAST RUN.
+     *
+     * @param {string} deviceId
+     * @param {string} agentId
+     * @param {string} cmdId
+     * @param {number} limit
+     */
+    lastRuns(deviceId, agentId, cmdId, limit) {
+      return table.listByIssuerFor(deviceId, agentId, cmdId, limit).map((command) => this.get(command.request_id, deviceId))
+    },
     /** @param {string} agentId */
     activeCount: (agentId) => table.listActiveOf(agentId).length,
     /** Commandes terminées depuis une heure, minute par minute. */

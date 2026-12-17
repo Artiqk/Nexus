@@ -26,6 +26,7 @@ function createCommandTable(db) {
     result: db.prepare('SELECT result FROM commands WHERE request_id = ?'),
     latest: db.prepare('SELECT * FROM commands ORDER BY created_at DESC, rowid DESC LIMIT ?'),
     latestOf: db.prepare('SELECT * FROM commands WHERE issued_by = ? ORDER BY created_at DESC, rowid DESC LIMIT ?'),
+    latestOfFor: db.prepare('SELECT * FROM commands WHERE issued_by = ? AND agent_id = ? AND cmd_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?'),
     start: db.prepare("UPDATE commands SET status = 'running', started_at = ? WHERE request_id = ? AND status = 'waiting'"),
     // La condition sur le statut garantit qu'une commande ne se termine qu'une fois.
     finish: db.prepare(`UPDATE commands
@@ -60,6 +61,11 @@ function createCommandTable(db) {
 
     /** @param {string} issuedBy @param {number} limit */
     listByIssuer: (issuedBy, limit) => sql.latestOf.all(issuedBy, limit).map(toCommand),
+    /**
+     * Les dernières commandes d'un appareil pour un PC et une commande (LAST RUN de l'application).
+     * @param {string} issuedBy @param {string} agentId @param {string} cmdId @param {number} limit
+     */
+    listByIssuerFor: (issuedBy, agentId, cmdId, limit) => sql.latestOfFor.all(issuedBy, agentId, cmdId, limit).map(toCommand),
 
     /** Retourne false si la commande n'était pas en attente. @param {string} id @param {number} at */
     start: (id, at) => sql.start.run(at, id).changes > 0,

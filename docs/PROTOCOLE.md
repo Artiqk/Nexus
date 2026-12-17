@@ -40,6 +40,7 @@ Jamais le jeton dans l'URL : les URL finissent dans les logs.
 | `GET /api/v1/commands/:request_id` | Son état, et son résultat une fois finie |
 | `GET /api/v1/commands/:request_id/file` | Le fichier rendu par `file_get` ou `file_preview`, en octets (voir « Fichiers ») |
 | `GET /api/v1/commands` | Les 50 dernières commandes de cette application |
+| `GET /api/v1/commands?agent_id=…&cmd_id=…[&limit=1..10]` | Les derniers lancements de cette commande sur ce PC par cette application, résultats compris (LAST RUN) |
 | `GET /api/v1/alerts` | Alertes : PC en ligne ou hors ligne, sessions Windows (voir plus bas) |
 
 Envoyer une commande :

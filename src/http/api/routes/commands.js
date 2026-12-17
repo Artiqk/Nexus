@@ -4,6 +4,9 @@ const { currentDevice } = require('../../middleware/authenticate')
 const { clientAddress } = require('../../../shared/address')
 const { MESSAGE_BYTES_MAX } = require('../../../shared/limits')
 
+/** Au plus autant de derniers lancements par requête filtrée. */
+const LAST_RUNS_MAX = 10
+
 /** Une application ne voit que ses propres commandes. @param {{ commands: import('../../../services/commands').Commands }} deps */
 function commandRoutes({ commands }) {
   const router = Router()
@@ -15,8 +18,17 @@ function commandRoutes({ commands }) {
     res.status(202).location(`/api/v1/commands/${command.request_id}`).json(command)
   })
 
+  // ?agent_id=…&cmd_id=… : les derniers lancements de cette commande sur ce PC, résultats
+  // compris (LAST RUN). Sans filtre : les 50 dernières commandes, sans les résultats.
   router.get('/', (req, res) => {
-    res.json({ commands: commands.listBy(currentDevice(res).device_id) })
+    const deviceId = currentDevice(res).device_id
+    const { agent_id, cmd_id, limit } = req.query
+    if (typeof agent_id === 'string' && typeof cmd_id === 'string') {
+      const count = Math.min(LAST_RUNS_MAX, Math.max(1, Number.parseInt(String(limit ?? '1'), 10) || 1))
+      res.json({ commands: commands.lastRuns(deviceId, agent_id, cmd_id, count) })
+      return
+    }
+    res.json({ commands: commands.listBy(deviceId) })
   })
 
   router.get('/:id', (req, res) => {
