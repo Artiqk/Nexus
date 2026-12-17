@@ -1,5 +1,8 @@
 # Changelog — Nexus server
 
+## 0.8.2 — 2026-12-17
+- New phone icon (clean slab: plain outline, speaker slot and home bar, no waves).
+
 ## 0.8.1 — 2026-12-17
 - `screen_list` is shown in the menu as "Screens".
 - Simulator: a `.env` file in Documents, screen positions (x, y) in `screen_list`.
