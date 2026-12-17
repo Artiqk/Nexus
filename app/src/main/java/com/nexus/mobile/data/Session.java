@@ -49,18 +49,6 @@ public final class Session {
         agents.clear();
     }
 
-    /**
-     * Affichage choisi : simple (une grande icône à la fois) ou avancé (carte et fiches).
-     * Gardé même si l'appairage est oublié.
-     */
-    public static boolean simpleDisplay(Context context) {
-        return context.getSharedPreferences("nexus", Context.MODE_PRIVATE).getBoolean("simple_display", true);
-    }
-
-    public static void setSimpleDisplay(Context context, boolean simple) {
-        context.getSharedPreferences("nexus", Context.MODE_PRIVATE).edit().putBoolean("simple_display", simple).apply();
-    }
-
     public static Api api() {
         return api;
     }

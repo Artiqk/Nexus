@@ -32,7 +32,6 @@ public class HoldSettingsActivity extends NexusActivity {
         super.onCreate(state);
         LinearLayout page = Ui.column(this);
         LinearLayout top = Chrome.header(this, "Hold to run", "SETTINGS · SENSITIVE COMMANDS");
-        Chrome.addExit(this, top);
         page.addView(top, Ui.fill());
 
         LinearLayout box = Ui.column(this);

@@ -65,7 +65,6 @@ public class ScreensActivity extends ResultPage {
         content.addView(Ui.mono(this, "drawn to scale, as arranged in Windows", TextSize.LEGEND, Palette.BRUME), Ui.fill());
         if (zone == null) {
             zone = new ActionZone(this);
-            zone.setSimple(Session.simpleDisplay(this));
             zone.onTap(this::shoot);
             bottom.addView(zone.view(), Ui.fill());
         }

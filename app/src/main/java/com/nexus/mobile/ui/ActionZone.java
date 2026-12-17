@@ -13,8 +13,7 @@ import com.nexus.mobile.widget.SegmentBar;
 
 /**
  * Le bas des écrans FILES, TRANSFER et PROCESSES : une ligne d'état, la barre en segments,
- * le bouton d'action (le losange de l'écran HACK en affichage simple, un rectangle en
- * avancé) et sa légende. Le losange garde toujours sa place, même caché (INVISIBLE) : le
+ * le bouton d'action (le losange de l'écran HACK) et sa légende. Le losange garde toujours sa place, même caché (INVISIBLE) : le
  * pavage du fond s'aligne sur lui et ne doit pas sauter.
  */
 final class ActionZone {
@@ -24,17 +23,13 @@ final class ActionZone {
     private static final float BAR_TOP_DP = 6;
     private static final float CONTROL_TOP_DP = 14;
     private static final float CAPTION_TOP_DP = 8;
-    /** Le rectangle pendant l'action : estompé, il ne répond plus. */
-    private static final float DISABLED_ALPHA = 0.5f;
 
     private final NexusActivity activity;
     private final LinearLayout view;
     private final TextView line;
     private final SegmentBar bar;
     private final DiamondButton diamond;
-    private final TextView button;
     private final TextView caption;
-    private boolean simple;
     /** Un bouton est proposé (sinon seule la légende reste). */
     private boolean offered;
 
@@ -55,8 +50,6 @@ final class ActionZone {
         FrameLayout slot = new FrameLayout(activity);
         diamond = new DiamondButton(activity, Ui.pixel(activity));
         slot.addView(diamond, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
-        button = Ui.button(activity, "", Ui.Kind.PRIMARY);
-        slot.addView(button, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         LinearLayout.LayoutParams slotParams = Ui.margins(Ui.wrap(), activity, CONTROL_TOP_DP, 0);
         slotParams.width = LinearLayout.LayoutParams.MATCH_PARENT;
         view.addView(slot, slotParams);
@@ -65,7 +58,6 @@ final class ActionZone {
         caption.setGravity(Gravity.CENTER);
         view.addView(caption, Ui.margins(Ui.fill(), activity, CAPTION_TOP_DP, 0));
         clear();
-        setSimple(true);
     }
 
     View view() {
@@ -77,16 +69,9 @@ final class ActionZone {
         return diamond;
     }
 
-    /** Affichage simple (losange) ou avancé (rectangle). */
-    void setSimple(boolean value) {
-        simple = value;
-        showControl();
-    }
-
-    /** Un toucher sur le bouton, quel qu'il soit. */
+    /** Un toucher sur le losange. */
     void onTap(Runnable action) {
         diamond.setOnClickListener(v -> action.run());
-        button.setOnClickListener(v -> action.run());
     }
 
     /** Un appui maintenu (KILL) : touch reçoit les gestes, seulement dans le losange. */
@@ -95,21 +80,17 @@ final class ActionZone {
             if (event.getActionMasked() == MotionEvent.ACTION_DOWN && !diamond.inside(event.getX(), event.getY())) return false;
             return touch.onTouch(v, event);
         });
-        button.setOnTouchListener(touch);
     }
 
     /**
-     * Propose une action : shortLabel dans le losange (GET, OPEN, KILL), label dans le
-     * rectangle (Download, Open, Hold to kill), en blanc ou en rouge (danger).
+     * Propose une action : shortLabel dans le losange (GET, OPEN, KILL), en blanc ou en
+     * rouge (danger). label (Download, Open, Hold to kill) servait au rectangle de l'ancien
+     * affichage ADV ; gardé pour ne pas changer les appels.
      */
     void offer(String shortLabel, String label, boolean danger, String hint) {
         offered = true;
         diamond.set(shortLabel, danger ? Palette.ALERTE : Palette.CRAIE);
         diamond.setBusy(false);
-        button.setText(label);
-        button.setEnabled(true);
-        button.setBackground(Ui.buttonBackground(activity, danger ? Ui.Kind.DANGER : Ui.Kind.PRIMARY));
-        button.setTextColor(danger ? Palette.CRAIE : Palette.NOIR);
         bar.setColor(danger ? Palette.ALERTE : Palette.CRAIE);
         line.setText("");
         hideBar();
@@ -137,11 +118,9 @@ final class ActionZone {
         view.setVisibility(View.INVISIBLE);
     }
 
-    /** Pendant l'action : le losange n'est plus que tracé, le rectangle ne répond plus. */
+    /** Pendant l'action : le losange n'est plus que tracé. */
     void setBusy(boolean busy) {
         diamond.setBusy(busy);
-        button.setEnabled(!busy);
-        button.setAlpha(busy ? DISABLED_ALPHA : 1f);
     }
 
     boolean busy() {
@@ -172,7 +151,6 @@ final class ActionZone {
 
     private void showControl() {
         // Le losange reste en place même caché : le pavage du fond s'aligne sur lui
-        diamond.setVisibility(simple ? (offered ? View.VISIBLE : View.INVISIBLE) : View.GONE);
-        button.setVisibility(!simple && offered ? View.VISIBLE : View.GONE);
+        diamond.setVisibility(offered ? View.VISIBLE : View.INVISIBLE);
     }
 }

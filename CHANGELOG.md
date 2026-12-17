@@ -1,5 +1,10 @@
 # Changelog — Nexus Android app
 
+## 0.9.4 — 2026-12-17
+- The ADV display is gone, with its SIMPLE / ADV button: the app has a single display.
+- Settings tab: the PC's facts (hostname, system, agent, connected for, device, apps) and the recent commands from this phone, at the top.
+- Result pages (Port scan, Profiler, Network scan…) and Hold to run have no cross: Android's back gesture closes them. Files and Transfer keep a red cross, alone in the top-right corner.
+
 ## 0.9.3 — 2026-12-17
 - New "devices" icon for Network scan (with server 0.9.0, which also removes the Screen tab, moves Screenshot to Intel, and gives Network the router and Intel the spider).
 

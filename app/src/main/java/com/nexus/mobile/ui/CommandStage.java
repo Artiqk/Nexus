@@ -29,7 +29,6 @@ import com.nexus.mobile.widget.HexBackdrop;
 import com.nexus.mobile.widget.HexCheck;
 import com.nexus.mobile.widget.HexLoader;
 import com.nexus.mobile.widget.LevelSlider;
-import com.nexus.mobile.widget.ModeButton;
 import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.Pixels;
 import com.nexus.mobile.widget.ScreenPicker;
@@ -65,8 +64,6 @@ final class CommandStage {
 
         /** La touche « Envoyer » du clavier. */
         void onSubmit();
-
-        void onAdvanced();
     }
 
     /** Ce qui change d'une carte à l'autre, gardé par SimpleActivity. */
@@ -129,7 +126,6 @@ final class CommandStage {
     private final HexBackdrop backdrop;
     private final GlitchTextView pcName;
     private final TextView pcStatus;
-    private final ModeButton mode;
     private final TextView category;
     private final View center;
     private final BigIconView icon;
@@ -167,7 +163,7 @@ final class CommandStage {
         root.addView(column, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         int side = dp(SIDE_DP);
 
-        // En haut, sans fond (il s'inverse avec l'écran) : le PC visé et le bouton SIMPLE / ADV.
+        // En haut, sans fond (il s'inverse avec l'écran) : le PC visé.
         // Pas de flèche : le geste retour d'Android ramène au menu.
         LinearLayout top = Ui.row(activity);
         top.setPadding(side, dp(HEADER_TOP_DP), dp(HEADER_END_DP), dp(HEADER_BOTTOM_DP));
@@ -180,8 +176,6 @@ final class CommandStage {
         pcStatus = Ui.text(activity, "", TextSize.NOTE, Palette.BRUME);
         who.addView(pcStatus, Ui.wrap());
         top.addView(who, Ui.weight(1));
-        mode = Chrome.mode(activity, listener::onAdvanced);
-        top.addView(mode, Ui.wrap());
         column.addView(top, Ui.fill());
 
         category = Ui.title(activity, "", CATEGORY_SP, Palette.BRUME);
@@ -350,9 +344,6 @@ final class CommandStage {
         return input.getText().toString().trim();
     }
 
-    ModeButton mode() {
-        return mode;
-    }
 
     /** Vrai si y (coordonnées de la page) tombe sur l'icône ou son nom. */
     /** Vrai si (x, y) tombe dans l'hexagone de l'icône : seul endroit qui inverse et envoie. */
@@ -642,7 +633,6 @@ final class CommandStage {
         category.setTextColor(soft);
         pcName.setTextColor(main);
         pcStatus.setTextColor(inverted ? Palette.ENCRE_DOUCE : online ? Palette.BRUME : Palette.ALERTE_TEXTE);
-        mode.setInverted(inverted);
         autoDetails.setInverted(inverted);
         pageToggle.setInverted(inverted);
         level.setInverted(inverted);

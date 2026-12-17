@@ -119,7 +119,7 @@ public class FilesActivity extends NexusActivity {
         get = MODE_GET.equals(getIntent().getStringExtra(EXTRA_MODE));
 
         LinearLayout page = Ui.column(this);
-        LinearLayout top = Chrome.header(this, rootTitle(), "", this::applyDisplay);
+        LinearLayout top = Chrome.header(this, rootTitle(), "");
         title = Chrome.title(top);
         subtitle = Chrome.subtitle(top);
         Chrome.addExit(this, top);
@@ -145,7 +145,6 @@ public class FilesActivity extends NexusActivity {
         zone = new ActionZone(this);
         zone.onTap(this::act);
         page.addView(zone.view(), Ui.fill());
-        applyDisplay();
         new HexBackdrop(this).alignAbove(page, zone.diamond());
         setPage(page);
         textViewer = new TextViewer(this, root);
@@ -157,11 +156,6 @@ public class FilesActivity extends NexusActivity {
         } else {
             list("");
         }
-    }
-
-    /** SIMPLE / ADV : le losange ou le rectangle, sans relire le dossier. */
-    private void applyDisplay() {
-        zone.setSimple(Session.simpleDisplay(this));
     }
 
     private String rootTitle() {

@@ -226,11 +226,6 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         tap(false);
     }
 
-    @Override
-    public void onAdvanced() {
-        toAdvanced();
-    }
-
     // --- Les gestes -----------------------------------------------------------------------------
 
     @Override
@@ -471,12 +466,6 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
     protected void onResume() {
         super.onResume();
         if (isFinishing()) return;
-        // Le bouton SIMPLE / ADV a pu changer d'affichage depuis un écran de commande
-        if (!Session.simpleDisplay(this)) {
-            toAdvanced();
-            return;
-        }
-        stage.mode().setMode(true);
         resumed = true;
         refreshAgents();
     }
@@ -530,6 +519,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
                     stage.setAgent(agent);
                 }
                 menu.setStatus(stage.agentStatus());
+                menu.setAgent(agent);
                 if (resumed) handler.postDelayed(refresh, Timing.AGENT_REFRESH_MS);
             }
 
@@ -552,7 +542,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
             return;
         }
         stage.hideKeyboard();
-        menu.open(Session.catalogue(), cards, chosen ? index : -1, stage.agentStatus());
+        menu.open(Session.catalogue(), agent, cards, chosen ? index : -1, stage.agentStatus());
     }
 
     @Override
@@ -582,14 +572,6 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
             return;
         }
         super.onBackPressed();
-    }
-
-    /** Passe à l'affichage avancé du même PC, et s'en souvient. */
-    private void toAdvanced() {
-        Session.setSimpleDisplay(this, false);
-        startActivity(new Intent(this, AgentActivity.class).putExtra(AgentActivity.EXTRA_ID, agentId));
-        overridePendingTransition(0, 0);
-        finish();
     }
 
     // --- Outils -------------------------------------------------------------------------------

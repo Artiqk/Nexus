@@ -7,11 +7,11 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import com.nexus.mobile.data.Agent;
 import com.nexus.mobile.data.Catalogue;
 import com.nexus.mobile.widget.GlitchTextView;
 import com.nexus.mobile.widget.HexBackdrop;
 import com.nexus.mobile.widget.HexMenuView;
-import com.nexus.mobile.widget.ModeButton;
 import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.Pixels;
 import com.nexus.mobile.widget.TabBar;
@@ -30,8 +30,6 @@ final class SimpleMenu {
 
     interface Listener {
         void picked(int index);
-
-        void onAdvanced();
     }
 
     private static final float AGENT_SP = 34;
@@ -53,7 +51,8 @@ final class SimpleMenu {
     private final TextView page;
     private final GlitchTextView title;
     private final TextView status;
-    private final ModeButton mode;
+    /** La fiche du PC, en haut de SETTINGS. */
+    private final PcInfo info;
     private final TabBar tabs;
     /** L'onglet SETTINGS, par-dessus la grille. */
     private final View settings;
@@ -68,7 +67,7 @@ final class SimpleMenu {
         LinearLayout column = Ui.column(activity);
         int side = Ui.dp(activity, SIDE_DP);
 
-        // En-tête : le PC, son état, et le bouton SIMPLE / ADV
+        // En-tête : le PC et son état
         LinearLayout top = Ui.row(activity);
         top.setPadding(side, Ui.dp(activity, HEADER_TOP_DP), Ui.dp(activity, HEADER_END_DP), Ui.dp(activity, HEADER_BOTTOM_DP));
         LinearLayout names = Ui.column(activity);
@@ -76,8 +75,6 @@ final class SimpleMenu {
         status = Ui.mono(activity, "", TextSize.CAPTION, Palette.ALERTE_TEXTE);
         names.addView(status, Ui.fill());
         top.addView(names, Ui.weight(1));
-        mode = Chrome.mode(activity, listener::onAdvanced);
-        top.addView(mode, Ui.wrap());
         column.addView(top, Ui.fill());
 
         // Le nom de la catégorie, sous sa ligne de « //// », et la page sur le total
@@ -112,7 +109,8 @@ final class SimpleMenu {
         inGrid.leftMargin = Ui.dp(activity, GRID_SIDE_DP);
         inGrid.rightMargin = Ui.dp(activity, GRID_SIDE_DP);
         box.addView(grid, inGrid);
-        settings = Options.tab(activity, SIDE_DP, () -> {
+        info = new PcInfo(activity);
+        settings = Options.tab(activity, SIDE_DP, info.view(), () -> {
             Sfx.select(activity);
             grid.showPage(grid.page() - 1, true);
         });
@@ -140,7 +138,7 @@ final class SimpleMenu {
      * Ouvre le menu : une page par catégorie du catalogue, dans son ordre, même vide sur ce PC.
      * chosen est la carte déjà choisie (remplie), ou -1.
      */
-    void open(Catalogue catalogue, List<Card> cards, int chosen, String agentStatus) {
+    void open(Catalogue catalogue, Agent agent, List<Card> cards, int chosen, String agentStatus) {
         categories.clear();
         categories.addAll(catalogue.categories);
         List<List<HexMenuView.Entry>> pages = new ArrayList<>();
@@ -163,11 +161,16 @@ final class SimpleMenu {
         grid.setBlankPage(pages.size() - 1);
         tabs.set(labels, icons);
         grid.set(pages, chosen);
-        mode.setMode(true);
+        info.show(agent);
         setStatus(agentStatus);
         menu.setVisibility(View.VISIBLE);
         menu.bringToFront();
         grid.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
+    }
+
+    /** Nouvelles nouvelles du PC : la fiche de SETTINGS suit. */
+    void setAgent(Agent agent) {
+        info.show(agent);
     }
 
     void setStatus(String agentStatus) {
@@ -187,6 +190,7 @@ final class SimpleMenu {
         // Pas encore ouvert : aucune catégorie à montrer
         if (categories.isEmpty()) return;
         boolean onSettings = shown >= categories.size();
+        if (onSettings && settings.getVisibility() != View.VISIBLE) info.refreshRecent();
         settings.setVisibility(onSettings ? View.VISIBLE : View.GONE);
         String text = (onSettings ? Options.TAB_LABEL : categories.get(shown).label).toUpperCase(Locale.ROOT);
         if (!text.equals(title.getText().toString())) {

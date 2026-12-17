@@ -56,7 +56,7 @@ final class Options {
      * Le contenu de l'onglet SETTINGS : les options, et où trouver le reste. Glisser vers la
      * droite revient à la page précédente (back), comme dans le menu en hexagones.
      */
-    static View tab(final NexusActivity activity, int sideDp, final Runnable back) {
+    static View tab(final NexusActivity activity, int sideDp, View top, final Runnable back) {
         final android.view.GestureDetector swipe = new android.view.GestureDetector(activity,
                 new android.view.GestureDetector.SimpleOnGestureListener() {
                     @Override
@@ -69,6 +69,8 @@ final class Options {
         LinearLayout box = Ui.column(activity);
         int side = Ui.dp(activity, sideDp);
         box.setPadding(side, Ui.dp(activity, TOP_DP), side, Ui.dp(activity, BOTTOM_DP));
+        // La fiche du PC et ses dernières commandes, au-dessus des options
+        if (top != null) box.addView(top, Ui.margins(Ui.fill(), activity, 0, NOTE_TOP_DP));
         box.addView(panel(activity), Ui.fill());
         box.addView(Ui.text(activity, "Pairing, server and battery settings are behind the gear on the PC list.", TextSize.SMALL, Palette.BRUME),
                 Ui.margins(Ui.fill(), activity, NOTE_TOP_DP, 0));

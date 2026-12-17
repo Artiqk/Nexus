@@ -57,11 +57,6 @@
             android:screenOrientation="portrait" />
 
         <activity
-            android:name=".ui.AgentActivity"
-            android:screenOrientation="portrait"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
             android:name=".ui.ProfileActivity"
             android:screenOrientation="portrait" />
 

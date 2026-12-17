@@ -51,8 +51,6 @@ public final class Timing {
     public static final long NOTICE_MS = 1500;
     /** Le menu laisse voir la case choisie, remplie, avant de se fermer. */
     public static final long MENU_PICKED_MS = 180;
-    /** Le bouton SIMPLE / ADV s'inverse avant de changer d'écran. */
-    public static final long MODE_SWITCH_MS = 200;
 
     // --- Démarrage, appairage ---
 

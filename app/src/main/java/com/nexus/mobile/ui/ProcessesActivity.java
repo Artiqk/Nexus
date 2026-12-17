@@ -125,7 +125,7 @@ public class ProcessesActivity extends NexusActivity {
             return;
         }
         LinearLayout page = Ui.column(this);
-        LinearLayout top = Chrome.header(this, "Processes", agent.name.toUpperCase(Locale.ROOT), this::applyDisplay);
+        LinearLayout top = Chrome.header(this, "Processes", agent.name.toUpperCase(Locale.ROOT));
         subtitle = Chrome.subtitle(top);
         page.addView(top, Ui.fill());
 
@@ -155,7 +155,6 @@ public class ProcessesActivity extends NexusActivity {
         zone = new ActionZone(this);
         zone.onHold(this::touchKill);
         page.addView(zone.view(), Ui.fill());
-        applyDisplay();
         new HexBackdrop(this).alignAbove(page, zone.diamond());
         setPage(page);
 
@@ -166,10 +165,6 @@ public class ProcessesActivity extends NexusActivity {
         } else {
             load("> listing the programs of " + agent.name);
         }
-    }
-
-    private void applyDisplay() {
-        zone.setSimple(Session.simpleDisplay(this));
     }
 
     // --- Liste ----------------------------------------------------------------------------

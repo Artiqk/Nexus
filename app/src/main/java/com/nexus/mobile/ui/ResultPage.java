@@ -71,7 +71,6 @@ abstract class ResultPage extends NexusActivity {
         LinearLayout page = Ui.column(this);
         LinearLayout top = Chrome.header(this, title(), agent.name.toUpperCase(Locale.ROOT));
         subtitle = Chrome.subtitle(top);
-        Chrome.addExit(this, top);
         page.addView(top, Ui.fill());
 
         int pad = Ui.dp(this, PAD_X_DP);

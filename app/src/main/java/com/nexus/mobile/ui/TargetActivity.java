@@ -133,21 +133,20 @@ public class TargetActivity extends NexusActivity {
             return;
         }
         LinearLayout page = Ui.column(this);
-        // SIMPLE / ADV : l'écran se reconstruit dans l'autre affichage, sur place
-        LinearLayout top = Chrome.header(this, agent.name, "", this::recreate);
+        LinearLayout top = Chrome.header(this, agent.name, "");
         subtitle = Chrome.subtitle(top);
         page.addView(top, Ui.fill());
 
         stage = new FrameLayout(this);
-        if (Session.simpleDisplay(this)) {
-            breachView = new BreachView(this, Ui.pixel(this), Ui.mono(this));
-            breachView.setOnTouchListener((v, event) -> {
-                // Seul le bouton (les deux triangles) se maintient
-                if (event.getActionMasked() == MotionEvent.ACTION_DOWN && !breachView.onButton(event.getX(), event.getY())) return false;
-                return touchHack(v, event);
-            });
-            stage.addView(breachView, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        }
+        breachView = new BreachView(this, Ui.pixel(this), Ui.mono(this));
+        breachView.setOnTouchListener((v, event) -> {
+            // Seul le bouton (les deux triangles) se maintient
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN && !breachView.onButton(event.getX(), event.getY())) return false;
+            return touchHack(v, event);
+        });
+        stage.addView(breachView, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        // Chargeur et bas de page de l'ancien affichage : jamais montrés, mais ils gardent
+        // l'état (texte de l'indice, bouton activé) que l'écran HACK relit
         // Chargeur, centré dans le haut de la page
         LinearLayout wait = Ui.column(this);
         wait.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -157,8 +156,6 @@ public class TargetActivity extends NexusActivity {
         wait.addView(loader, loaderParams);
         loading = Ui.mono(this, "> profiling " + agent.name, TextSize.CAPTION, Palette.BRUME);
         wait.addView(loading, Ui.margins(Ui.wrap(), this, LOADING_TOP_DP, 0));
-        FrameLayout.LayoutParams waitParams = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
-        if (breachView == null) stage.addView(wait, waitParams);
         page.addView(stage, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
         // Bas : barre de progression et bouton HACK
@@ -178,25 +175,20 @@ public class TargetActivity extends NexusActivity {
         hint = Ui.mono(this, "", TextSize.LEGEND, Palette.BRUME);
         hint.setGravity(Gravity.CENTER);
         bottom.addView(hint, Ui.margins(Ui.fill(), this, HINT_TOP_DP, 0));
-        if (breachView == null) page.addView(bottom, Ui.fill());
 
         backdrop = new HexBackdrop(this);
-        if (breachView == null) {
-            backdrop.follow(page, loader);
-        } else {
-            // Le pavage s'aligne sur l'hexagone de l'écran HACK
-            page.setBackground(backdrop);
-            final int[] a = new int[2];
-            final int[] b = new int[2];
-            page.getViewTreeObserver().addOnPreDrawListener(() -> {
-                if (breachView.getWidth() > 0) {
-                    page.getLocationInWindow(a);
-                    breachView.getLocationInWindow(b);
-                    backdrop.setMain(b[0] - a[0] + breachView.hexX(), b[1] - a[1] + breachView.hexY());
-                }
-                return true;
-            });
-        }
+        // Le pavage s'aligne sur l'hexagone de l'écran HACK
+        page.setBackground(backdrop);
+        final int[] a = new int[2];
+        final int[] b = new int[2];
+        page.getViewTreeObserver().addOnPreDrawListener(() -> {
+            if (breachView.getWidth() > 0) {
+                page.getLocationInWindow(a);
+                breachView.getLocationInWindow(b);
+                backdrop.setMain(b[0] - a[0] + breachView.hexX(), b[1] - a[1] + breachView.hexY());
+            }
+            return true;
+        });
         setPage(page);
         paintAgent();
         setBreach(0);
@@ -426,7 +418,7 @@ public class TargetActivity extends NexusActivity {
 
     private void enter() {
         if (isFinishing()) return;
-        Intent intent = new Intent(this, Session.simpleDisplay(this) ? SimpleActivity.class : AgentActivity.class);
+        Intent intent = new Intent(this, SimpleActivity.class);
         intent.putExtra(EXTRA_ID, agent.id);
         startActivity(intent);
         overridePendingTransition(0, 0);
