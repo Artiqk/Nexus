@@ -15,20 +15,19 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
 /**
- * Sons d'interface « verre + cyber » : des bips doux à l'écho court, avec un grain
- * numérique (rafales de données, bégaiements, notes dégradées). Volume bas, durées
- * courtes. Les sons sont fabriqués à l'avance (res/raw, PCM 16 bits mono 44,1 kHz) par
- * le script decrit dans le README. Désactivables dans les réglages.
+ * Sons d'interface « cyber » : ondes pulsées nettes, chirps numériques, presque sans écho.
+ * Quatre sons seulement, jamais empilés : une confirmation brève (résultat reçu), la
+ * montée du maintien, l'échec et ACCESS GRANTED. Les taps et l'envoi restent muets.
+ * Fabriqués à l'avance (res/raw, PCM 16 bits mono 44,1 kHz) par
+ * sons-v2/round5/gen_round5.py. Désactivables dans les réglages.
  */
 public final class Sfx {
 
     // Les sons, dans l'ordre de RAW
-    private static final int SELECT = 0;
-    private static final int SEND = 1;
-    private static final int SUCCESS = 2;
-    private static final int FAILURE = 3;
-    private static final int HOLD = 4;
-    private static final int GRANTED = 5;
+    private static final int CONFIRM = 0;
+    private static final int FAILURE = 1;
+    private static final int HOLD = 2;
+    private static final int GRANTED = 3;
     private static final int READ_BUFFER = 8192;
 
     private static final int RATE = 44_100;
@@ -41,23 +40,23 @@ public final class Sfx {
     private static final Playing NOTHING = () -> {
     };
 
-    private static final int[] RAW = {R.raw.sfx_select, R.raw.sfx_send, R.raw.sfx_success, R.raw.sfx_failure, R.raw.sfx_hack_hold, R.raw.sfx_granted};
+    private static final int[] RAW = {R.raw.sfx_confirm, R.raw.sfx_failure, R.raw.sfx_hack_hold, R.raw.sfx_granted};
     private static final short[][] CACHE = new short[RAW.length][];
 
     private Sfx() {
     }
 
-    /** Une case du menu choisie. */
+    /** Une case du menu choisie : muet, l'écran réagit déjà. */
     public static void select(Context context) {
-        play(context, SELECT);
     }
 
+    /** Commande envoyée : muet, la confirmation viendra avec le résultat. */
     public static void send(Context context) {
-        play(context, SEND);
     }
 
+    /** Résultat reçu : la confirmation brève, une seule fois par action. */
     public static void success(Context context) {
-        play(context, SUCCESS);
+        play(context, CONFIRM);
     }
 
     public static void failure(Context context) {

@@ -1,5 +1,11 @@
 # Changelog — Nexus Android app
 
+## 0.10.1 — 2026-12-17
+- New sound set, drier and more cyber: pulsed square waves and digital chirps, almost no echo, same volume for all.
+- Only 4 sounds now, and never stacked: a short confirm (once, when a result comes back OK), the HACK / hold-to-run rise, failure, and ACCESS GRANTED.
+- Sending a command and plain taps (menus, tabs, rows, toggles) are silent: no more select + send + success chaining.
+- Sounds setting text updated. Generator script: `sons-v2/round5/gen_round5.py` in the project files.
+
 ## 0.10.0 — 2026-12-17
 - Files and Processes: the hexagon background no longer jumps when you pick a file or a program (it lines up with the hidden action button from the start; captions keep a fixed height).
 - Processes: a \\FREEZE tag next to LIVE stops the 3 s refresh so rows stay still; it turns into \\RESUME, and LIVE into FROZEN.

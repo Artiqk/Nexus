@@ -38,7 +38,7 @@ final class Options {
     /** Les options, l'une sous l'autre. */
     static LinearLayout panel(final NexusActivity activity) {
         LinearLayout box = Ui.column(activity);
-        box.addView(toggle(activity, "Sounds", "Short beeps on send, success and failure", Prefs.sounds(activity),
+        box.addView(toggle(activity, "Sounds", "Short cues on success, failure, hold and access granted", Prefs.sounds(activity),
                 on -> Prefs.setSounds(activity, on)), Ui.fill());
         box.addView(toggle(activity, "Alerts",
                 "Notify when a PC goes online or offline, or someone signs in or unlocks it. Keeps a small notification while listening.",
