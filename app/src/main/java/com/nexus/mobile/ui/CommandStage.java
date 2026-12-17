@@ -81,16 +81,16 @@ final class CommandStage {
     // --- Tailles ---
     private static final float PC_NAME_SP = 30;
     private static final float CATEGORY_SP = 22;
-    private static final float LABEL_SP = 46;
+    private static final float LABEL_SP = 34;
     private static final float INPUT_SP = 19;
-    private static final int LABEL_LINES = 2;
     private static final int STATUS_LINES = 2;
     private static final int ICON_DP = 176;
     private static final int SIDE_DP = 20;
     private static final int HEADER_TOP_DP = 12;
     private static final int HEADER_END_DP = 16;
     private static final int HEADER_BOTTOM_DP = 4;
-    private static final int CATEGORY_TOP_DP = 22;
+    private static final int CATEGORY_TOP_DP = 14;
+    private static final int LABEL_TOP_DP = 4;
     private static final int INPUT_TOP_DP = 12;
     private static final int LEVEL_TOP_DP = 6;
     private static final int STATUS_TOP_DP = 8;
@@ -110,7 +110,6 @@ final class CommandStage {
     /** Échec : nombre de changements d'état de l'icône rouge (deux clignements). */
     private static final int FAILURE_BLINKS = 4;
 
-    private static final String SLASHES = "//////////////////////////";
     private static final String TAP_TO_RUN = "tap the icon to run";
     private static final String HOLD_TO_RUN = "hold the icon to run";
     private static final String AUTO_DETAILS = "AUTO DETAILS";
@@ -178,9 +177,13 @@ final class CommandStage {
         top.addView(who, Ui.weight(1));
         column.addView(top, Ui.fill());
 
+        // En haut : « \\NETWORK » en gris, puis le nom de la commande, noir sur blanc
         category = Ui.title(activity, "", CATEGORY_SP, Palette.BRUME);
-        category.setGravity(Gravity.CENTER);
-        column.addView(category, Ui.margins(Ui.fill(), activity, CATEGORY_TOP_DP, 0));
+        category.setGravity(Gravity.START);
+        column.addView(category, sided(Ui.margins(Ui.fill(), activity, CATEGORY_TOP_DP, 0)));
+        label = glitchTitle(LABEL_SP);
+        Tags.style(label, LABEL_SP);
+        column.addView(label, sided(Ui.margins(Ui.fill(), activity, LABEL_TOP_DP, 0)));
 
         // L'icône, et le chargeur dans la même case principale quand la réponse tarde
         FrameLayout middle = new FrameLayout(activity);
@@ -193,16 +196,6 @@ final class CommandStage {
         middle.addView(loader, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         column.addView(middle, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
-        // Une ligne discrète de barres obliques au-dessus du nom
-        TextView slashes = Ui.mono(activity, SLASHES, TextSize.SMALL, Palette.OBLIQUES);
-        slashes.setGravity(Gravity.CENTER);
-        slashes.setSingleLine(true);
-        column.addView(slashes, Ui.fill());
-        label = glitchTitle(LABEL_SP);
-        label.setGravity(Gravity.CENTER);
-        label.setMaxLines(LABEL_LINES);
-        label.setPadding(side, 0, side, 0);
-        column.addView(label, Ui.fill());
 
         // CLIPBOARD, TRANSFER : le sens de l'échange
         direction = new DirectionToggle(activity, Ui.pixel(activity));
@@ -380,7 +373,7 @@ final class CommandStage {
         autoDetails.setVisibility(View.INVISIBLE);
         pageToggle.setVisibility(View.GONE);
         icon.setIcon(iconName);
-        label.setText(title.toUpperCase(Locale.ROOT));
+        label.setText(Tags.of(title));
         say(text, Palette.BRUME);
         counter.setText("");
         icon.glitch();
@@ -389,9 +382,9 @@ final class CommandStage {
     /** La carte au repos : son icône, son nom, sa saisie et ce qu'il faut faire. */
     void show(Card card, CardState state, int position, int total, boolean glitch) {
         reset();
-        category.setText(card.category.toUpperCase(Locale.ROOT));
+        category.setText(Tags.of(card.category));
         icon.setIcon(card.icon);
-        label.setText(card.label.toUpperCase(Locale.ROOT));
+        label.setText(card.tag);
         hideInputs();
         Catalogue.Parameter param = card.input();
         boolean twoWay = card.twoWay != null;
@@ -583,7 +576,6 @@ final class CommandStage {
         loader.setVisibility(View.GONE);
         bar.setVisibility(View.GONE);
         handle.setVisibility(View.GONE);
-        label.setTextColor(Palette.CRAIE);
         paint(false);
     }
 
@@ -629,7 +621,7 @@ final class CommandStage {
         int main = inverted ? Palette.NOIR : Palette.CRAIE;
         int soft = inverted ? Palette.ENCRE_DOUCE : Palette.BRUME;
         if (icon.tone() != BigIconView.RED || inverted) icon.setTone(inverted ? BigIconView.BLACK : BigIconView.WHITE);
-        label.setTextColor(main);
+        Tags.paint(label, inverted);
         category.setTextColor(soft);
         pcName.setTextColor(main);
         pcStatus.setTextColor(inverted ? Palette.ENCRE_DOUCE : online ? Palette.BRUME : Palette.ALERTE_TEXTE);

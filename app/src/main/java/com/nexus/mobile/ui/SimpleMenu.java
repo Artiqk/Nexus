@@ -33,16 +33,15 @@ final class SimpleMenu {
     }
 
     private static final float AGENT_SP = 34;
-    private static final float TITLE_SP = 40;
-    private static final float SLASHES_SP = 11;
+    private static final float TITLE_SP = 34;
+    private static final int PAGE_GAP_DP = 10;
     private static final int SIDE_DP = 20;
     private static final int HEADER_TOP_DP = 12;
     private static final int HEADER_END_DP = 16;
     private static final int HEADER_BOTTOM_DP = 4;
-    private static final int SLASHES_TOP_DP = 14;
+    private static final int HEADING_TOP_DP = 14;
     private static final int GRID_SIDE_DP = 8;
     private static final int GRID_TOP_DP = 10;
-    private static final String SLASHES = "//////////////////";
 
     private final NexusActivity activity;
     private final Listener listener;
@@ -77,24 +76,19 @@ final class SimpleMenu {
         top.addView(names, Ui.weight(1));
         column.addView(top, Ui.fill());
 
-        // Le nom de la catégorie, sous sa ligne de « //// », et la page sur le total
-        TextView slashes = Ui.mono(activity, SLASHES, SLASHES_SP, Palette.OBLIQUES);
-        slashes.setSingleLine(true);
-        slashes.setPadding(side, 0, side, 0);
-        column.addView(slashes, Ui.margins(Ui.fill(), activity, SLASHES_TOP_DP, 0));
+        // Le nom de la catégorie en étiquette « \\INTEL », et la page sur le total
         LinearLayout heading = Ui.row(activity);
         heading.setGravity(Gravity.BOTTOM);
         heading.setPadding(side, 0, side, 0);
         title = new GlitchTextView(activity);
-        title.setTypeface(Ui.pixel(activity));
-        title.setTextSize(TITLE_SP);
-        title.setTextColor(Palette.CRAIE);
-        title.setIncludeFontPadding(false);
+        Tags.style(title, TITLE_SP);
         title.setIdle(false);
         heading.addView(title, Ui.weight(1));
         page = Ui.mono(activity, "", TextSize.SMALL, Palette.BRUME);
-        heading.addView(page, Ui.wrap());
-        column.addView(heading, Ui.fill());
+        LinearLayout.LayoutParams pageParams = Ui.wrap();
+        pageParams.leftMargin = Ui.dp(activity, PAGE_GAP_DP);
+        heading.addView(page, pageParams);
+        column.addView(heading, Ui.margins(Ui.fill(), activity, HEADING_TOP_DP, 0));
 
         grid = new HexMenuView(activity, Ui.pixel(activity), Ui.mono(activity));
         grid.setListener(picked -> {
@@ -148,15 +142,15 @@ final class SimpleMenu {
             List<HexMenuView.Entry> entries = new ArrayList<>();
             for (int i = 0; i < cards.size(); i++) {
                 Card card = cards.get(i);
-                if (card.categoryId.equals(category.id)) entries.add(new HexMenuView.Entry(card.label, card.icon, i, true));
+                if (card.categoryId.equals(category.id)) entries.add(new HexMenuView.Entry(card.tag, card.icon, i, true));
             }
             pages.add(entries);
-            labels.add(category.label);
+            labels.add(Tags.of(category.label));
             icons.add(category.icon);
         }
         // Dernier onglet : SETTINGS, une page vide de la grille recouverte par les options
         pages.add(new ArrayList<>());
-        labels.add(Options.TAB_LABEL);
+        labels.add(Tags.of(Options.TAB_LABEL));
         icons.add(Options.TAB_ICON);
         grid.setBlankPage(pages.size() - 1);
         tabs.set(labels, icons);
@@ -192,7 +186,7 @@ final class SimpleMenu {
         boolean onSettings = shown >= categories.size();
         if (onSettings && settings.getVisibility() != View.VISIBLE) info.refreshRecent();
         settings.setVisibility(onSettings ? View.VISIBLE : View.GONE);
-        String text = (onSettings ? Options.TAB_LABEL : categories.get(shown).label).toUpperCase(Locale.ROOT);
+        String text = Tags.of(onSettings ? Options.TAB_LABEL : categories.get(shown).label);
         if (!text.equals(title.getText().toString())) {
             title.setText(text);
             title.glitch();

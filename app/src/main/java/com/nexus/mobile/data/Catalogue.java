@@ -19,6 +19,11 @@ public final class Catalogue {
     /** L'icône d'une commande que le catalogue ne connaît pas. */
     public static final String UNKNOWN_ICON = "info_circled";
 
+    /** « Network scan » → « NETWORK_SCAN » : l'étiquette par défaut d'un libellé. */
+    public static String tagOf(String label) {
+        return label == null ? "" : label.trim().toUpperCase(java.util.Locale.ROOT).replace(' ', '_');
+    }
+
     public static final class Category {
         public final String id;
         public final String label;
@@ -85,6 +90,8 @@ public final class Catalogue {
         public final boolean hidden;
         /** Le fichier du résultat se télécharge à part (GET /commands/:id/file). */
         public final boolean download;
+        /** Nom court en majuscules pour l'étiquette « \\NET_SCAN » (calculé si le serveur n'en donne pas). */
+        public final String tag;
 
         Command(JSONObject json) {
             id = json.optString("cmd_id");
@@ -96,6 +103,8 @@ public final class Catalogue {
             planned = json.optBoolean("planned", false);
             hidden = json.optBoolean("hidden", false);
             download = json.optBoolean("download", false);
+            String given = json.optString("tag", "");
+            tag = given.isEmpty() ? tagOf(label) : given;
             JSONArray list = json.optJSONArray("parameters");
             for (int i = 0; list != null && i < list.length(); i++) parameters.add(new Parameter(list.optJSONObject(i)));
         }

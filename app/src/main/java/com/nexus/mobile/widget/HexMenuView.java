@@ -34,8 +34,10 @@ public class HexMenuView extends View {
     private static final int PAGING = 1;
     private static final int SCROLLING = 2;
     // Tailles, en dp
-    private static final float LABEL_DP = 18;
-    private static final float SLASH_DP = 10;
+    private static final float LABEL_DP = 15;
+    private static final float TAG_PAD_X_DP = 4;
+    private static final float TAG_PAD_Y_DP = 2;
+    private static final float TAG_BELOW_DP = 8;
     private static final float SMALL_DP = 13;
     /** La place des traits de liaison entre deux cases d'une ligne. */
     private static final float LINKS_DP = 22;
@@ -51,11 +53,6 @@ public class HexMenuView extends View {
     private static final float EMPTY_TOP_DP = 60;
     private static final float LINK_GAP_DP = 3;
     private static final float LABEL_SIDE_DP = 6;
-    private static final float SLASH_SIDE_DP = 8;
-    private static final float SLASH_EXTRA_DP = 12;
-    private static final float SLASH_BELOW_DP = 14;
-    /** Le nom, une ligne sous les « / ». */
-    private static final float LABEL_LINE = 1.05f;
     /** Une icône occupe au plus 90 % du rayon, et jamais plus de 48 dp. */
     private static final float ICON_OF_RADIUS = 0.9f;
     private static final float ICON_MAX_DP = 48;
@@ -105,7 +102,6 @@ public class HexMenuView extends View {
     private final Paint pixels = new Paint();
     private final Paint block = new Paint();
     private final TextPaint label = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-    private final TextPaint slash = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint small = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final Rect box = new Rect();
     private final int slop;
@@ -137,11 +133,8 @@ public class HexMenuView extends View {
         pixels.setFilterBitmap(false);
         label.setTypeface(pixel);
         label.setColor(Palette.CRAIE);
-        label.setTextAlign(Paint.Align.CENTER);
+        label.setTextAlign(Paint.Align.LEFT);
         label.setTextSize(Pixels.dp(context, LABEL_DP));
-        slash.setTypeface(mono);
-        slash.setColor(Palette.OBLIQUES);
-        slash.setTextSize(Pixels.dp(context, SLASH_DP));
         small.setTypeface(mono);
         small.setColor(Palette.BRUME);
         small.setTextAlign(Paint.Align.CENTER);
@@ -340,16 +333,18 @@ public class HexMenuView extends View {
             canvas.drawBitmap(Pixels.bitmap(getContext(), e.icon), null, box, pixels);
             pixels.setAlpha(OPAQUE);
 
-            String text = e.label.toUpperCase(Locale.ROOT);
-            CharSequence fitted = TextUtils.ellipsize(text, label, col - Pixels.dp(getContext(), LABEL_SIDE_DP), TextUtils.TruncateAt.END);
-            float width = label.measureText(fitted, 0, fitted.length());
-            float slashWidth = Math.min(col - Pixels.dp(getContext(), SLASH_SIDE_DP), width + Pixels.dp(getContext(), SLASH_EXTRA_DP));
-            StringBuilder line = new StringBuilder();
-            while (slash.measureText(line + "/") < slashWidth) line.append('/');
-            float baseY = cy + r + Pixels.dp(getContext(), SLASH_BELOW_DP);
-            canvas.drawText(line.toString(), cx - slash.measureText(line.toString()) / 2, baseY, slash);
-            label.setColor(e.enabled ? Palette.CRAIE : Palette.BRUME);
-            canvas.drawText(fitted, 0, fitted.length(), cx, baseY + label.getTextSize() * LABEL_LINE, label);
+            // L'étiquette « \\NAME » : noir sur blanc, aussi large que l'hexagone, texte à gauche
+            float padX = Pixels.dp(getContext(), TAG_PAD_X_DP);
+            float tagTop = cy + r + Pixels.dp(getContext(), TAG_BELOW_DP);
+            float tagBottom = tagTop + label.getTextSize() + 2 * Pixels.dp(getContext(), TAG_PAD_Y_DP);
+            float tagRight = Math.max(cx + half, cx - half + Math.min(label.measureText(e.label) + 2 * padX, col - Pixels.dp(getContext(), LABEL_SIDE_DP)));
+            block.setColor(e.enabled ? Palette.CRAIE : Palette.BRUME);
+            canvas.drawRect(cx - half, tagTop, tagRight, tagBottom, block);
+            CharSequence fitted = TextUtils.ellipsize(e.label, label, tagRight - (cx - half) - 2 * padX, TextUtils.TruncateAt.END);
+            label.setColor(Palette.NOIR);
+            Paint.FontMetrics metrics = label.getFontMetrics();
+            float baseline = (tagTop + tagBottom) / 2 - (metrics.ascent + metrics.descent) / 2;
+            canvas.drawText(fitted, 0, fitted.length(), cx - half + padX, baseline, label);
         }
     }
 

@@ -34,6 +34,8 @@ final class Card {
     final Catalogue.Command def;
     final String icon;
     final String label;
+    /** L'étiquette « \\NAME » : nom court du catalogue, ou nom de l'application. */
+    final String tag;
     final String category;
     final String categoryId;
     final JSONObject preset;
@@ -46,6 +48,7 @@ final class Card {
         this.def = def;
         this.icon = def.icon;
         this.label = label;
+        this.tag = Tags.of(label.equals(def.label) ? def.tag : Catalogue.tagOf(label));
         this.category = category.label;
         this.categoryId = category.id;
         this.preset = preset;

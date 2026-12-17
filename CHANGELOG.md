@@ -1,5 +1,10 @@
 # Changelog — Nexus Android app
 
+## 0.9.5 — 2026-12-17
+- Black-on-white \\NAME tags replace the lines of slashes: tab titles (\\INTEL), the command name (once, at the top of the command page, under \\NETWORK), under each menu hexagon (as wide as the hexagon) and in the bottom tab bar.
+- Short names from the server (\\NET_SCAN, \\SHELL, \\PLAY_PAUSE…); apps use their own name.
+- Command page: name at the top, the icon in the middle, the DETAILS handle at the bottom.
+
 ## 0.9.4 — 2026-12-17
 - The ADV display is gone, with its SIMPLE / ADV button: the app has a single display.
 - Settings tab: the PC's facts (hostname, system, agent, connected for, device, apps) and the recent commands from this phone, at the top.
