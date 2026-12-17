@@ -1,5 +1,8 @@
 # Changelog — Nexus Android app
 
+## 0.9.6 — 2026-12-17
+- Menu grid: columns are half a background hexagon apart, and the background lines up with the first row, so the left and right buttons sit on the centers of the big hexagons.
+
 ## 0.9.5 — 2026-12-17
 - Black-on-white \\NAME tags replace the lines of slashes: tab titles (\\INTEL), the command name (once, at the top of the command page, under \\NETWORK), under each menu hexagon (as wide as the hexagon) and in the bottom tab bar.
 - Short names from the server (\\NET_SCAN, \\SHELL, \\PLAY_PAUSE…); apps use their own name.

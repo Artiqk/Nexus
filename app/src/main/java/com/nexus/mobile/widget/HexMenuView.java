@@ -202,13 +202,21 @@ public class HexMenuView extends View {
 
     // --- Géométrie ----------------------------------------------------------------------
 
+    /**
+     * Une demi-case du fond (la moitié de sa largeur) quand l'écran le permet : les colonnes
+     * de gauche et de droite tombent alors au centre des grands hexagones du fond.
+     */
+    private float columnWidth(float width) {
+        return Math.min(width / COLUMNS, Hex.tile(getContext()) * Hex.HALF_WIDTH);
+    }
+
     private float columnWidth() {
-        return getWidth() / (float) COLUMNS;
+        return columnWidth(getWidth());
     }
 
     /** Rayon des hexagones : la colonne moins la place des traits de liaison. */
     private float radius(float width) {
-        float byWidth = (width / COLUMNS - Pixels.dp(getContext(), LINKS_DP)) / (float) Math.sqrt(3);
+        float byWidth = (columnWidth(width) - Pixels.dp(getContext(), LINKS_DP)) / (float) Math.sqrt(3);
         return Math.min(byWidth, Pixels.dp(getContext(), MAX_RADIUS_DP));
     }
 
@@ -218,6 +226,21 @@ public class HexMenuView extends View {
 
     private float rowHeight(float r) {
         return 2 * r + Pixels.dp(getContext(), LABEL_ROOM_DP);
+    }
+
+    /** Les colonnes sont centrées dans la vue. */
+    private float gridLeft() {
+        return (getWidth() - COLUMNS * columnWidth()) / 2f;
+    }
+
+    /** Centre de la colonne c, dans la vue (le fond s'aligne dessus). */
+    public float columnCenterX(int c) {
+        return gridLeft() + columnWidth() * c + columnWidth() / 2;
+    }
+
+    /** Centre des hexagones de la première ligne, défilement à zéro. */
+    public float firstRowCenterY() {
+        return gridTop() + radius();
     }
 
     private float gridTop() {
@@ -313,7 +336,7 @@ public class HexMenuView extends View {
             Entry e = entries.get(i);
             int c = i % COLUMNS;
             int row = i / COLUMNS;
-            float cx = dx + col * c + col / 2;
+            float cx = dx + gridLeft() + col * c + col / 2;
             float cy = dy + gridTop() + row * rowH + r;
             // Hors de la vue : rien à dessiner
             if (cy + rowH < 0 || cy - r > getHeight()) continue;
@@ -436,7 +459,9 @@ public class HexMenuView extends View {
         if (page >= pages.size()) return;
         float col = columnWidth();
         float r = radius();
-        int c = (int) (x / col);
+        float fromLeft = x - gridLeft();
+        if (fromLeft < 0) return;
+        int c = (int) (fromLeft / col);
         float inPage = y + (page < scroll.length ? scroll[page] : 0) - gridTop();
         if (inPage < 0) return;
         int row = (int) (inPage / rowHeight(r));

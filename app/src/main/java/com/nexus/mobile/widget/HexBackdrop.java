@@ -65,6 +65,13 @@ public class HexBackdrop extends Drawable {
         invalidateSelf();
     }
 
+    /** Aligne le pavage pour qu'une case soit centrée en (x, y), sans la mettre en évidence. */
+    public void alignTo(float x, float y) {
+        highlight = false;
+        above = false;
+        setMain(x, y);
+    }
+
     /** Écran inversé (BLINK, FLASH) : fond craie, traits en négatif, pavage à la même place. */
     public void setInverted(boolean value) {
         if (inverted == value) return;

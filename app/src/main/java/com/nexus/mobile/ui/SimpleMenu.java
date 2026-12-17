@@ -62,7 +62,8 @@ final class SimpleMenu {
         this.listener = listener;
         menu = new FrameLayout(activity);
         menu.setClickable(true);
-        menu.setBackground(new HexBackdrop(activity));
+        final HexBackdrop backdrop = new HexBackdrop(activity);
+        menu.setBackground(backdrop);
         LinearLayout column = Ui.column(activity);
         int side = Ui.dp(activity, SIDE_DP);
 
@@ -124,6 +125,18 @@ final class SimpleMenu {
         menu.addView(column, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         menu.setVisibility(View.GONE);
         host.addView(menu, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        // Le fond s'aligne sur la grille : les colonnes de gauche et de droite de la première
+        // ligne tombent au centre de deux grands hexagones
+        final int[] at = new int[2];
+        final int[] gridAt = new int[2];
+        menu.getViewTreeObserver().addOnPreDrawListener(() -> {
+            if (grid.getWidth() > 0 && menu.getVisibility() == View.VISIBLE) {
+                menu.getLocationInWindow(at);
+                grid.getLocationInWindow(gridAt);
+                backdrop.alignTo(gridAt[0] - at[0] + grid.columnCenterX(HexMenuView.COLUMNS - 1), gridAt[1] - at[1] + grid.firstRowCenterY());
+            }
+            return true;
+        });
         // En dernier : la grille signale tout de suite sa page, et tout doit déjà exister
         grid.setPageListener(this::pageShown);
     }
