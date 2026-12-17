@@ -34,6 +34,8 @@ public final class Timing {
 
     /** Au-delà, l'attente se voit : le chargeur remplace l'icône. */
     public static final long LOADER_AFTER_MS = 400;
+    /** Page d'une commande : d'abord un triangle pâle derrière l'icône, le chargeur après 1 s. */
+    public static final long COMMAND_LOADER_AFTER_MS = 1000;
     /** Le temps écoulé, le compte à rebours : un dixième de seconde. */
     public static final long CLOCK_TICK_MS = 100;
     /** AUTO DETAILS : le résultat complet s'ouvre un instant après la fin. */

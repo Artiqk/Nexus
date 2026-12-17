@@ -31,6 +31,15 @@ public class HexLoader extends View {
         }
     };
 
+    /** Le triangle pâle d'avant le chargeur avance du même pas : le chargeur reprend sa place. */
+    public static int sharedStep() {
+        return lastStep;
+    }
+
+    public static void advanceShared() {
+        lastStep = (lastStep + 1) % Hex.SIDES;
+    }
+
     public HexLoader(Context context) {
         super(context);
         r = Hex.tile(context);
@@ -84,6 +93,8 @@ public class HexLoader extends View {
     /** Ne tourne que visible (et jamais si les animations sont coupées). */
     private void restart() {
         removeCallbacks(tick);
+        step = lastStep;
+        invalidate();
         if (!calm && isShown()) postDelayed(tick, Timing.LOADER_STEP_MS);
     }
 }

@@ -19,9 +19,10 @@ public class BreachView extends View {
 
     // Tailles, en dp
     private static final float DIAMOND_LINE_DP = 2;
-    private static final float CHECK_LINE_DP = 14;
     private static final float SMALL_TEXT_DP = 12;
     private static final float WORD_TEXT_DP = 40;
+    /** Largeur utile du mot dans le losange, en part de sa demi-largeur. */
+    private static final float WORD_ROOM = 1.1f;
     private static final float LINE_HEIGHT_DP = 18;
     /** Entre les lignes de texte et le sommet de l'hexagone. */
     private static final float TEXT_GAP_DP = 22;
@@ -87,7 +88,7 @@ public class BreachView extends View {
         diamondLine.setStrokeWidth(Pixels.dp(context, DIAMOND_LINE_DP));
         diamondLine.setColor(Palette.CRAIE);
         checkLine.setStyle(Paint.Style.STROKE);
-        checkLine.setStrokeWidth(Pixels.dp(context, CHECK_LINE_DP));
+        checkLine.setStrokeWidth(Hex.markLine(context));
         checkLine.setStrokeCap(Paint.Cap.SQUARE);
         checkLine.setStrokeJoin(Paint.Join.MITER);
         checkLine.setColor(Palette.NOIR);
@@ -258,8 +259,14 @@ public class BreachView extends View {
             fill.setColor(Palette.CRAIE);
             word.setColor(ready ? Palette.NOIR : Palette.BRUME);
         }
+        // Hors ligne : le mot OFFLINE remplace HACK, réduit s'il dépasse du losange
+        String label = online ? "HACK" : "OFFLINE";
+        float size = word.getTextSize();
+        float room = w * WORD_ROOM;
+        if (word.measureText(label) > room) word.setTextSize(size * room / word.measureText(label));
         float textY = by + r / 2 - (word.descent() + word.ascent()) / 2;
-        canvas.drawText("HACK", cx, textY, word);
+        canvas.drawText(label, cx, textY, word);
+        word.setTextSize(size);
 
         // La ligne d'état, centrée sous le bouton
         small.setColor(granted ? Palette.CYAN : statusAlert ? Palette.ALERTE_TEXTE : Palette.BRUME);

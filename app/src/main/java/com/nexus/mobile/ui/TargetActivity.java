@@ -226,7 +226,7 @@ public class TargetActivity extends NexusActivity {
         if (breachView != null) {
             breachView.setOnline(agent.isOnline());
             breachView.setContentDescription(agent.isOnline() ? "Hold HACK to breach " + agent.name : agent.name + " is offline");
-            if (holdStart < 0) breachView.setStatus(!agent.isOnline() ? "offline · seen " + Format.ago(agent.lastSeen) : profile == null ? "> profiling " + agent.name : hint.getText().toString(), !agent.isOnline());
+            if (holdStart < 0) breachView.setStatus(!agent.isOnline() ? "seen " + Format.agoRounded(agent.lastSeen) : profile == null ? "> profiling " + agent.name : hint.getText().toString(), !agent.isOnline());
         }
     }
 

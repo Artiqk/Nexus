@@ -38,6 +38,13 @@ public final class Hex {
     private Hex() {
     }
 
+    /** Épaisseur de la coche cyan et de la croix noire sur la case rouge. */
+    public static final float MARK_DP = 20;
+
+    public static float markLine(Context context) {
+        return Pixels.dp(context, MARK_DP);
+    }
+
     public static float tile(Context context) {
         return Pixels.dp(context, TILE_DP);
     }

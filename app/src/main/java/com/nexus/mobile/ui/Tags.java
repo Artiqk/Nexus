@@ -1,6 +1,9 @@
 package com.nexus.mobile.ui;
 
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
 import android.text.TextUtils;
+import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.widget.TextView;
 
@@ -24,6 +27,16 @@ final class Tags {
     static String of(String name) {
         String tag = Catalogue.tagOf(name);
         return tag.startsWith(PREFIX) ? tag : PREFIX + tag;
+    }
+
+    /** « \\NETWORK\SMAP » : la catégorie en gris, puis la commande après une seule barre. */
+    static CharSequence path(String category, String tag) {
+        String head = of(category);
+        String name = tag.startsWith(PREFIX) ? tag.substring(PREFIX.length()) : tag;
+        SpannableStringBuilder text = new SpannableStringBuilder(head);
+        text.setSpan(new ForegroundColorSpan(Palette.CATEGORIE), 0, head.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        text.append('\\').append(name);
+        return text;
     }
 
     /** Une étiquette sur toute la largeur donnée par son parent. */

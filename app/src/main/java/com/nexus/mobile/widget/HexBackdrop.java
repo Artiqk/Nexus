@@ -2,10 +2,14 @@ package com.nexus.mobile.widget;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
+import android.graphics.Path;
 import android.graphics.Rect;
+import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.view.View;
 import android.view.ViewTreeObserver;
@@ -37,6 +41,25 @@ public class HexBackdrop extends Drawable {
     private float fill;
     private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private View followed;
+    /** Texture : une part sur deux un peu plus claire (facettes), et des lignes de balayage. */
+    private final Paint facetPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint scanPaint = new Paint();
+    /** L'agent est tombé : case principale rouge pleine, grande croix noire. */
+    private boolean down;
+    private final Paint downPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint crossPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    /** Triangle pâle qui tourne dans la case principale pendant l'envoi ; -1 : aucun. */
+    private int ghost = -1;
+    private final Paint ghostPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final int GHOST_ALPHA = 34;
+
+    /** Facettes et balayage : à peine visibles, pour que textes et icônes restent lisibles. */
+    private static final int FACET_ALPHA = 9;
+    private static final int SCAN_ALPHA = 10;
+    private static final float SCAN_PERIOD_DP = 3;
+    /** Demi-taille de la croix de la case rouge, en part du rayon (sur chaque axe). */
+    private static final float DOWN_CROSS = 0.3f;
 
     public HexBackdrop(Context context) {
         r = Hex.tile(context);
@@ -47,6 +70,33 @@ public class HexBackdrop extends Drawable {
         main.setStrokeWidth(Hex.mainLine(context));
         main.setColor(Palette.TRAIT);
         fillPaint.setColor(Palette.ALERTE);
+        facetPaint.setColor(Palette.BLANC);
+        facetPaint.setAlpha(FACET_ALPHA);
+        int period = Math.max(2, Math.round(Pixels.dp(context, SCAN_PERIOD_DP)));
+        Bitmap scan = Bitmap.createBitmap(1, period, Bitmap.Config.ARGB_8888);
+        scan.setPixel(0, 0, Palette.BLANC & 0x00FFFFFF | (SCAN_ALPHA << 24));
+        scanPaint.setShader(new BitmapShader(scan, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT));
+        downPaint.setColor(Palette.ALERTE);
+        ghostPaint.setColor(Palette.BLANC);
+        ghostPaint.setAlpha(GHOST_ALPHA);
+        crossPaint.setStyle(Paint.Style.STROKE);
+        crossPaint.setStrokeWidth(Hex.markLine(context));
+        crossPaint.setStrokeCap(Paint.Cap.SQUARE);
+        crossPaint.setColor(Palette.NOIR);
+    }
+
+    /** La part k de la case principale en blanc pâle (-1 pour l'effacer). */
+    public void setGhost(int k) {
+        if (ghost == k) return;
+        ghost = k;
+        invalidateSelf();
+    }
+
+    /** L'agent s'est déconnecté : la case principale devient rouge pleine, avec une croix noire. */
+    public void setDown(boolean value) {
+        if (down == value) return;
+        down = value;
+        invalidateSelf();
     }
 
     /** Remplit la case principale part après part, dans le sens des aiguilles d'une montre. */
@@ -175,6 +225,20 @@ public class HexBackdrop extends Drawable {
         int cols = (int) Math.ceil(b.width() / w) + SPARE;
         int firstRow = (int) Math.floor((b.top - oy) / dy) - 1;
         int firstCol = (int) Math.floor((b.left - ox) / w) - 1;
+        if (!inverted) {
+            // Les facettes d'abord, puis le balayage, puis les traits par-dessus
+            Path facets = new Path();
+            for (int row = firstRow; row < firstRow + rows; row++) {
+                float cy = oy + row * dy;
+                float shift = (row & 1) != 0 ? w / 2 : 0;
+                for (int col = firstCol; col < firstCol + cols; col++) {
+                    float cx = ox + col * w + shift;
+                    for (int k = 0; k < Hex.SIDES; k += 2) facets.addPath(Hex.slice(cx, cy, r, k));
+                }
+            }
+            canvas.drawPath(facets, facetPaint);
+            canvas.drawRect(b, scanPaint);
+        }
         for (int row = firstRow; row < firstRow + rows; row++) {
             float cy = oy + row * dy;
             float shift = (row & 1) != 0 ? w / 2 : 0;
@@ -192,7 +256,13 @@ public class HexBackdrop extends Drawable {
         if (hasMain && highlight) {
             int parts = (int) Math.floor(fill * Hex.SIDES);
             for (int k = 0; k < parts; k++) canvas.drawPath(Hex.slice(ox, oy, r, k), fillPaint);
-            canvas.drawPath(Hex.outline(ox, oy, r), main);
+            if (ghost >= 0 && !down) canvas.drawPath(Hex.slice(ox, oy, r, ghost), ghostPaint);
+            canvas.drawPath(Hex.outline(ox, oy, r), down ? downPaint : main);
+            if (down) {
+                float u = r * DOWN_CROSS;
+                canvas.drawLine(ox - u, oy - u, ox + u, oy + u, crossPaint);
+                canvas.drawLine(ox - u, oy + u, ox + u, oy - u, crossPaint);
+            }
         }
     }
 

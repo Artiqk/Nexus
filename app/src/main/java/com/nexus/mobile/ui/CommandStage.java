@@ -106,8 +106,6 @@ final class CommandStage {
     private static final int INPUT_MAX = 2000;
     /** L'icône glisse d'autant quand on change de commande. */
     private static final int SWAP_DP = 36;
-    /** Pendant l'attente, l'icône bat entre ces deux opacités. */
-    private static final float PULSE_DIM = 0.25f;
     private static final float OPAQUE = 1f;
     /** Échec : nombre de changements d'état de l'icône rouge (deux clignements). */
     private static final int FAILURE_BLINKS = 4;
@@ -185,6 +183,8 @@ final class CommandStage {
         category = Ui.title(activity, "", CATEGORY_SP, Palette.BRUME);
         category.setGravity(Gravity.START);
         column.addView(category, sided(Ui.margins(Ui.fill(), activity, CATEGORY_TOP_DP, 0)));
+        // La catégorie est maintenant dans l'étiquette (« \\NETWORK\SMAP ») : la ligne du dessus disparaît
+        category.setVisibility(View.GONE);
         label = glitchTitle(LABEL_SP);
         Tags.style(label, LABEL_SP);
         column.addView(label, sided(Ui.margins(Ui.fill(), activity, LABEL_TOP_DP, 0)));
@@ -375,7 +375,7 @@ final class CommandStage {
     void setAgent(Agent agent) {
         pcName.setText(agent.name);
         online = agent.isOnline();
-        pcStatus.setText(!online ? "offline · seen " + Format.ago(agent.lastSeen)
+        pcStatus.setText(!online ? "offline · seen " + Format.agoRounded(agent.lastSeen)
                 : agent.latencyMs >= 0 ? "online · " + Format.latency(agent.latencyMs) + " ms" : "online");
         pcStatus.setTextColor(online ? Palette.BRUME : Palette.ALERTE_TEXTE);
     }
@@ -392,6 +392,13 @@ final class CommandStage {
     // --- Une carte, au repos -------------------------------------------------------------
 
     /** Hors ligne, ou aucune commande : l'icône et le nom disent pourquoi. */
+    /** L'agent est tombé : case rouge pleine et croix noire à la place de l'icône. */
+    void down(String text) {
+        empty("computer_off_red", "Offline", text);
+        icon.setVisibility(View.INVISIBLE);
+        backdrop.setDown(true);
+    }
+
     void empty(String iconName, String title, String text) {
         reset();
         category.setText("");
@@ -410,7 +417,7 @@ final class CommandStage {
         reset();
         category.setText(Tags.of(card.category));
         icon.setIcon(card.icon);
-        label.setText(card.tag);
+        label.setText(Tags.path(card.category, card.tag));
         hideInputs();
         Catalogue.Parameter param = card.input();
         boolean twoWay = card.twoWay != null;
@@ -505,12 +512,28 @@ final class CommandStage {
     void sending() {
         reset();
         say("> sending", Palette.BRUME);
-        pulse(generation);
+        ghost(generation);
+    }
+
+    /** Dès l'envoi : un triangle pâle tourne derrière l'icône, du pas du chargeur. */
+    private void ghost(final int mine) {
+        backdrop.setGhost(HexLoader.sharedStep());
+        if (Pixels.calm(activity)) return;
+        handler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (mine != generation || loader.getVisibility() == View.VISIBLE) return;
+                HexLoader.advanceShared();
+                backdrop.setGhost(HexLoader.sharedStep());
+                handler.postDelayed(this, Timing.LOADER_STEP_MS);
+            }
+        }, Timing.LOADER_STEP_MS);
     }
 
     /** La réponse tarde : le chargeur prend la place de l'icône. */
     void showLoader() {
         if (loader.getVisibility() == View.VISIBLE) return;
+        backdrop.setGhost(-1);
         icon.setVisibility(View.INVISIBLE);
         loader.setVisibility(View.VISIBLE);
     }
@@ -610,26 +633,9 @@ final class CommandStage {
         loader.setVisibility(View.GONE);
         bar.setVisibility(View.GONE);
         handle.setVisibility(View.GONE);
+        backdrop.setDown(false);
+        backdrop.setGhost(-1);
         paint(false);
-    }
-
-    /** Pendant l'attente, l'icône bat comme un voyant. */
-    private void pulse(final int mine) {
-        if (Pixels.calm(activity)) return;
-        handler.post(new Runnable() {
-            boolean dim;
-
-            @Override
-            public void run() {
-                if (mine != generation) {
-                    icon.setAlpha(OPAQUE);
-                    return;
-                }
-                dim = !dim;
-                icon.setAlpha(dim ? PULSE_DIM : OPAQUE);
-                handler.postDelayed(this, Timing.PULSE_MS);
-            }
-        });
     }
 
     /** L'icône rouge clignote deux fois. */

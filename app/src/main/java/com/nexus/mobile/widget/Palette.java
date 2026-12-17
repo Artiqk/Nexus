@@ -21,6 +21,8 @@ public final class Palette {
     public static final int ENCRE_DOUCE = 0xFF4D565C;
     /** Le trait de l'hexagone principal, un peu plus clair que l'acier pour ressortir. */
     public static final int TRAIT = 0xFF545C62;
+    /** La catégorie dans l'étiquette « \\NETWORK\SMAP » : lisible sur blanc comme sur noir. */
+    public static final int CATEGORIE = 0xFF8A9298;
     /** Texte secondaire. */
     public static final int BRUME = 0xFFA3ACB2;
     /** Segments éteints sur fond blanc. */

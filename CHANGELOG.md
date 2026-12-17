@@ -1,5 +1,16 @@
 # Changelog — Nexus Android app
 
+## 0.10.2 — 2026-12-17
+- New "PC unavailable" icon: a dashed, fading outline instead of the cross (target screen, network map, uplink).
+- New Processes icon: stacked windows. Settings keeps the gear.
+- Offline target: the diamond says OFFLINE, with "seen 12 min ago" / "2 h ago" / "3 days ago" below (one unit, rounded down).
+- Agent drops while you're on a command: the hexagon turns solid red with a black X (square ends), instead of the red PC icon.
+- Thicker marks: the black X and the cyan ACCESS GRANTED check are both 20 dp.
+- Command title in one tag: \\NETWORK\SMAP, category in gray, command in black. The small category line above is gone.
+- Loading: right after the tap, a faint triangle circles behind the icon; the white loader only takes over after 1 s (was 0.4 s), from the same spot.
+- Background texture: every other triangle slightly lighter (facets) plus thin scanlines.
+- Needs server 0.9.3 for the SMAP / DISCOVER names and the Processes icon.
+
 ## 0.10.1 — 2026-12-17
 - New sound set, drier and more cyber: pulsed square waves and digital chirps, almost no echo, same volume for all.
 - Only 4 sounds now, and never stacked: a short confirm (once, when a result comes back OK), the HACK / hold-to-run rise, failure, and ACCESS GRANTED.

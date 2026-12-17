@@ -37,6 +37,17 @@ public final class Format {
         return elapsed < JUST_NOW_MS ? "just now" : span(elapsed) + " ago";
     }
 
+    /** « 12 min ago », « 2 h ago », « 3 days ago » : une seule unité, arrondie vers le bas. */
+    public static String agoRounded(long at) {
+        if (at <= 0) return "never";
+        long s = Math.max(0, (System.currentTimeMillis() - at) / SECOND_MS);
+        if (s < MINUTE_S) return "just now";
+        if (s < HOUR_S) return (s / MINUTE_S) + " min ago";
+        if (s < DAY_S) return (s / HOUR_S) + " h ago";
+        long days = s / DAY_S;
+        return days + (days == 1 ? " day ago" : " days ago");
+    }
+
     /** « 143 ms », « 1.5 s » */
     public static String duration(long ms) {
         return ms < SECOND_MS ? ms + " ms" : tenths(ms);

@@ -149,7 +149,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         stage.setAgent(agent);
         if (menu != null) menu.setStatus(stage.agentStatus());
         if (!agent.isOnline()) {
-            stage.empty("computer_off_red", "Offline", "commands come back when\nthe agent reconnects");
+            stage.down("commands come back when\nthe agent reconnects");
             return;
         }
         Card card = card();
@@ -422,7 +422,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
             }
         };
         run = file != null ? CommandRun.upload(this, agent, def, file, listener) : CommandRun.send(this, agent, def, params, listener);
-        // Pas de réponse après 0,4 s : le chargeur prend la place de l'icône, avec le temps écoulé
+        // Pas de réponse après 1 s : le chargeur prend la place de l'icône, avec le temps écoulé
         handler.postDelayed(new Runnable() {
             @Override
             public void run() {
@@ -431,7 +431,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
                 stage.waiting(run.status(), run.uploaded());
                 handler.postDelayed(this, Timing.CLOCK_TICK_MS);
             }
-        }, Timing.LOADER_AFTER_MS);
+        }, Timing.COMMAND_LOADER_AFTER_MS);
     }
 
     private void succeeded(Command command) {
