@@ -1,5 +1,8 @@
 # Changelog — Nexus Android app
 
+## 0.9.2 — 2026-12-17
+- New phone icon (clean slab: plain outline, speaker slot and home bar, no waves).
+
 ## 0.9.1 — 2026-12-17
 - Processes: the info block stays fixed outside the list; CPU and RAM sorting fixed (tap again to flip the order); USER PROGRAMS ONLY filter, on by default; the list refreshes live every 3 s (LIVE dot).
 - Files: same fixed info block; quick exit button; any file that is text or an image can be opened (`.env`, files without an extension…).
