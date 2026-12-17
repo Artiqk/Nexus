@@ -77,6 +77,22 @@
             android:name=".ui.ProcessesActivity"
             android:screenOrientation="portrait" />
 
+        <activity
+            android:name=".ui.HoldSettingsActivity"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".ui.PortsActivity"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".ui.TraceActivity"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".ui.ScreensActivity"
+            android:screenOrientation="portrait" />
+
         <!-- Requête longue vers le serveur pour les alertes : aucun type standard ne convient. -->
         <service
             android:name=".alerts.AlertService"

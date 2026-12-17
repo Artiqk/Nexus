@@ -1,6 +1,7 @@
 package com.nexus.mobile.ui;
 
 import android.content.Context;
+import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -34,6 +35,22 @@ final class Blocks {
         TextView slashes = Ui.mono(c, SLASHES, TextSize.LEGEND, Palette.OBLIQUES);
         slashes.setSingleLine(true);
         return slashes;
+    }
+
+    /** Un bloc à part, fond noir et cadre fin : la fiche fixe de FILES et PROCESSES. */
+    static LinearLayout frame(Context c, int pad) {
+        LinearLayout box = Ui.column(c);
+        GradientDrawable border = new GradientDrawable();
+        border.setColor(Palette.NOIR);
+        border.setStroke(Ui.dp(c, RULE_DP), Palette.TRAIT);
+        box.setBackground(border);
+        box.setPadding(pad, pad, pad, pad);
+        return box;
+    }
+
+    /** Les « //// » en tête d'un bloc encadré, sans la marge du haut. */
+    static void addSlashesTight(LinearLayout parent) {
+        parent.addView(slashes(parent.getContext()), Ui.fill());
     }
 
     static void addSlashes(LinearLayout parent) {

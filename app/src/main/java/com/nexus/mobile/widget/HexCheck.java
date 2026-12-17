@@ -36,7 +36,7 @@ public class HexCheck extends View {
     private static final float CROSS_RATIO = 0.5f;
     private static final int PARTS = Hex.SIDES;
 
-    private final String label;
+    private String label;
     private final float radiusDp;
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -81,6 +81,15 @@ public class HexCheck extends View {
             if (listener != null) listener.onChange(checked);
         });
         updateDescription();
+    }
+
+    /** Change le libellé (AUTO DETAILS, ou AUTO à côté de PAGE | DETAILS). */
+    public void setLabel(String value) {
+        if (value.equals(label)) return;
+        label = value;
+        updateDescription();
+        requestLayout();
+        invalidate();
     }
 
     public void setListener(Listener value) {

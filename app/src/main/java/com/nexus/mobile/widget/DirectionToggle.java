@@ -27,11 +27,19 @@ public class DirectionToggle extends View {
     private static final float TOUCH_HEIGHT_DP = 40;
     private static final float TEXT_DP = 15;
     private static final float LINE_DP = 1.5f;
+    /** La version compacte, en bas de la page d'une commande (PAGE | DETAILS). */
+    private static final float SMALL_WIDTH_DP = 132;
+    private static final float SMALL_HEIGHT_DP = 22;
+    private static final float SMALL_TEXT_DP = 13;
 
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private boolean toPhone;
+    private String[] labels = {TO_PC, TO_PHONE};
+    private String what = "Direction";
+    private float widthDp = WIDTH_DP;
+    private float heightDp = HEIGHT_DP;
     private boolean inverted;
     private Listener listener;
 
@@ -44,6 +52,18 @@ public class DirectionToggle extends View {
         text.setTextAlign(Paint.Align.CENTER);
         setClickable(true);
         describe();
+    }
+
+    /** Un interrupteur PAGE | DETAILS, plus petit : left est l'état « faux ». */
+    public static DirectionToggle small(Context context, Typeface pixel, String what, String left, String right) {
+        DirectionToggle toggle = new DirectionToggle(context, pixel);
+        toggle.labels = new String[]{left, right};
+        toggle.what = what;
+        toggle.widthDp = SMALL_WIDTH_DP;
+        toggle.heightDp = SMALL_HEIGHT_DP;
+        toggle.text.setTextSize(Pixels.dp(context, SMALL_TEXT_DP));
+        toggle.describe();
+        return toggle;
     }
 
     public void setListener(Listener value) {
@@ -67,12 +87,12 @@ public class DirectionToggle extends View {
     }
 
     private void describe() {
-        setContentDescription("Direction: " + (toPhone ? TO_PHONE : TO_PC));
+        setContentDescription(what + ": " + labels[toPhone ? 1 : 0]);
     }
 
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
-        setMeasuredDimension(Pixels.dp(getContext(), WIDTH_DP), Pixels.dp(getContext(), TOUCH_HEIGHT_DP));
+        setMeasuredDimension(Pixels.dp(getContext(), widthDp), Pixels.dp(getContext(), TOUCH_HEIGHT_DP));
     }
 
     @Override
@@ -91,11 +111,10 @@ public class DirectionToggle extends View {
     protected void onDraw(Canvas canvas) {
         int on = inverted ? Palette.NOIR : Palette.CRAIE;
         int off = inverted ? Palette.CRAIE : Palette.NOIR;
-        float h = Pixels.dp(getContext(), HEIGHT_DP);
+        float h = Pixels.dp(getContext(), heightDp);
         float top = (getHeight() - h) / 2f;
         float half = getWidth() / 2f;
         float inset = line.getStrokeWidth() / 2f;
-        String[] labels = {TO_PC, TO_PHONE};
         for (int i = 0; i < 2; i++) {
             boolean chosen = (i == 1) == toPhone;
             float left = i * half;

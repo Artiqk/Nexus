@@ -56,6 +56,12 @@ final class Screens {
                 return FilesActivity.class;
             case CommandIds.PROCESS_LIST:
                 return ProcessesActivity.class;
+            case CommandIds.PORT_SCAN:
+                return PortsActivity.class;
+            case CommandIds.TRACEROUTE:
+                return TraceActivity.class;
+            case CommandIds.SCREEN_LIST:
+                return ScreensActivity.class;
             default:
                 return null;
         }

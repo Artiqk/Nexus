@@ -21,6 +21,7 @@ import com.nexus.mobile.data.Agent;
 import com.nexus.mobile.data.Catalogue;
 import com.nexus.mobile.data.CommandIds;
 import com.nexus.mobile.data.Limits;
+import com.nexus.mobile.data.Prefs;
 import com.nexus.mobile.widget.BigIconView;
 import com.nexus.mobile.widget.DirectionToggle;
 import com.nexus.mobile.widget.GlitchTextView;
@@ -53,6 +54,9 @@ final class CommandStage {
 
         void onAutoDetails(boolean on);
 
+        /** PAGE (vrai) ou DETAILS (faux), pour une commande qui a sa propre page. */
+        void onOpenPage(boolean on);
+
         void onDirection(boolean toPhone);
 
         void onChooseFile();
@@ -71,6 +75,8 @@ final class CommandStage {
         Upload.Picked file;
         boolean toPhone;
         boolean autoDetails;
+        /** Commande à page : l'ouvrir au résultat (PAGE) plutôt que rester sur DETAILS. */
+        boolean openPage;
         /** Le texte du presse-papiers du téléphone (CLIPBOARD), ou null. */
         String clipboard;
     }
@@ -109,6 +115,10 @@ final class CommandStage {
 
     private static final String SLASHES = "//////////////////////////";
     private static final String TAP_TO_RUN = "tap the icon to run";
+    private static final String HOLD_TO_RUN = "hold the icon to run";
+    private static final String AUTO_DETAILS = "AUTO DETAILS";
+    private static final String AUTO = "AUTO";
+    private static final float TOGGLE_GAP_DP = 10;
     private static final String DETAILS = "DETAILS";
     private static final String FAILED_DETAILS = "FAILED · DETAILS";
 
@@ -137,6 +147,8 @@ final class CommandStage {
     private final TextView handleTitle;
     private final TextView handleHint;
     private final HexCheck autoDetails;
+    /** PAGE | DETAILS, pour les commandes qui ont leur propre page. */
+    private final DirectionToggle pageToggle;
     private final TextView counter;
     /** Couleur normale de la ligne d'état (hors écran inversé). */
     private int statusColor = Palette.BRUME;
@@ -283,12 +295,25 @@ final class CommandStage {
         feedback.addView(grip, Ui.margins(Ui.wrap(), activity, STATUS_TOP_DP, 0));
         column.addView(feedback, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(FEEDBACK_DP)));
 
-        // En bas : AUTO DETAILS à gauche, le compteur à droite
+        // En bas : PAGE | DETAILS (s'il y a une page) et AUTO DETAILS à gauche, le compteur à droite
         LinearLayout bottom = Ui.row(activity);
+        bottom.setGravity(Gravity.CENTER_VERTICAL);
         bottom.setPadding(0, 0, side, dp(BOTTOM_PAD_DP));
-        autoDetails = HexCheck.small(activity, "AUTO DETAILS", Ui.pixel(activity));
+        pageToggle = DirectionToggle.small(activity, Ui.pixel(activity), "Result", "PAGE", "DETAILS");
+        pageToggle.setVisibility(View.GONE);
+        LinearLayout.LayoutParams toggleParams = Ui.wrap();
+        toggleParams.leftMargin = side;
+        toggleParams.rightMargin = dp(TOGGLE_GAP_DP);
+        bottom.addView(pageToggle, toggleParams);
+        autoDetails = HexCheck.small(activity, AUTO_DETAILS, Ui.pixel(activity));
         autoDetails.setListener(listener::onAutoDetails);
         bottom.addView(autoDetails, Ui.wrap());
+        final HexCheck auto = autoDetails;
+        pageToggle.setListener(details -> {
+            Sfx.select(activity);
+            listener.onOpenPage(!details);
+            auto.setVisibility(details ? View.VISIBLE : View.GONE);
+        });
         // Un vide sans hauteur : une vue « wrap_content » prendrait toute la hauteur
         bottom.addView(new View(activity), new LinearLayout.LayoutParams(0, 0, 1));
         counter = Ui.mono(activity, "", TextSize.SMALL, Palette.BRUME);
@@ -330,8 +355,9 @@ final class CommandStage {
     }
 
     /** Vrai si y (coordonnées de la page) tombe sur l'icône ou son nom. */
-    boolean onIcon(float y) {
-        return y >= center.getTop() && y <= label.getBottom();
+    /** Vrai si (x, y) tombe dans l'hexagone de l'icône : seul endroit qui inverse et envoie. */
+    boolean onIcon(float x, float y) {
+        return backdrop.insideMain(x, y);
     }
 
     // --- Le PC ----------------------------------------------------------------------------
@@ -361,6 +387,7 @@ final class CommandStage {
         category.setText("");
         hideInputs();
         autoDetails.setVisibility(View.INVISIBLE);
+        pageToggle.setVisibility(View.GONE);
         icon.setIcon(iconName);
         label.setText(title.toUpperCase(Locale.ROOT));
         say(text, Palette.BRUME);
@@ -409,9 +436,13 @@ final class CommandStage {
                     ? param.hint.toLowerCase(Locale.ROOT).replace(".", "") + "\nor type " + param.label.toLowerCase(Locale.ROOT) + ", then tap the icon"
                     : param.label.toLowerCase(Locale.ROOT) + (param.required ? "" : " (optional)") + ", then tap the icon";
         }
-        if (card.def.confirm) what = param == null ? "tap twice" : what + " twice";
+        if (Prefs.holdToRun(activity, card.def)) what = param == null ? HOLD_TO_RUN : what.replace("tap the icon", "hold the icon");
         say(what, Palette.BRUME);
-        autoDetails.setVisibility(View.VISIBLE);
+        boolean hasPage = Screens.has(card.def.id);
+        pageToggle.setVisibility(hasPage ? View.VISIBLE : View.GONE);
+        pageToggle.setToPhone(!state.openPage);
+        autoDetails.setLabel(hasPage ? AUTO : AUTO_DETAILS);
+        autoDetails.setVisibility(hasPage && state.openPage ? View.GONE : View.VISIBLE);
         autoDetails.setChecked(state.autoDetails, false);
         counter.setText(String.format(Locale.ROOT, "%02d/%02d", position + 1, total));
         if (glitch) {
@@ -450,10 +481,10 @@ final class CommandStage {
     // --- Pendant l'envoi ----------------------------------------------------------------
 
     /** Action dangereuse armée : tout passe au rouge, avec le compte à rebours. */
-    void armed(String text) {
-        icon.setTone(BigIconView.RED);
-        label.setTextColor(Palette.ALERTE);
-        say(text, Palette.ALERTE_TEXTE);
+    /** HOLD TO RUN : l'hexagone se remplit en rouge ; 0 l'efface. */
+    void holding(float progress, String text) {
+        backdrop.setFill(progress);
+        if (text != null) say(text, Palette.ALERTE_TEXTE);
     }
 
     void glitch() {
@@ -613,6 +644,7 @@ final class CommandStage {
         pcStatus.setTextColor(inverted ? Palette.ENCRE_DOUCE : online ? Palette.BRUME : Palette.ALERTE_TEXTE);
         mode.setInverted(inverted);
         autoDetails.setInverted(inverted);
+        pageToggle.setInverted(inverted);
         level.setInverted(inverted);
         screens.setInverted(inverted);
         direction.setInverted(inverted);

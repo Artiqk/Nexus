@@ -50,6 +50,7 @@ import java.util.Map;
 final class CommandSheet {
 
     private static final int MESSAGE_LINES = 3;
+    private static final int PERCENT = 100;
     private static final float APP_GAP_DP = 4;
     /** Le début d'un request_id suffit à le reconnaître. */
     private static final int SHORT_ID_CHARS = 8;
@@ -223,7 +224,7 @@ final class CommandSheet {
         boolean onlyScreens = def.parameters.size() == 1 && Catalogue.Parameter.SCREENS.equals(def.parameters.get(0).type);
         if (onlyScreens && Prefs.screenCount(activity, agent.id) == 1) run(agent, def, new JSONObject());
         else if (typed(def)) form(agent, def);
-        else if (def.confirm) confirm(agent, def);
+        else if (Prefs.holdToRun(activity, def)) confirm(agent, def);
         else run(agent, def, new JSONObject());
     }
 
@@ -271,6 +272,56 @@ final class CommandSheet {
         box.addView(actions(toPc, toPhone), Ui.margins(Ui.fill(), activity, ACTIONS_TOP_DP, 0));
     }
 
+    /**
+     * HOLD TO RUN en mode avancé : le bouton rouge ne réagit qu'à un maintien de 0,5 s ; son
+     * libellé compte le pourcentage. Lâcher avant annule ; au bout, son clic part.
+     */
+    private void holdToClick(final TextView button) {
+        final CharSequence label = button.getText();
+        final long[] start = {-1};
+        final Sfx.Playing[] sound = {null};
+        final Runnable tick = new Runnable() {
+            @Override
+            public void run() {
+                if (start[0] < 0) return;
+                float p = Math.min(1, (android.os.SystemClock.uptimeMillis() - start[0]) / (float) Timing.HOLD_MS);
+                button.setText(String.format(Locale.ROOT, "%s · %d %%", label, Math.round(p * PERCENT)));
+                if (p < 1) {
+                    button.postDelayed(this, Timing.FRAME_MS);
+                    return;
+                }
+                start[0] = -1;
+                button.setText(label);
+                button.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+                button.callOnClick();
+            }
+        };
+        button.setContentDescription(label + ", hold to run");
+        button.setOnTouchListener((v, event) -> {
+            switch (event.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    start[0] = android.os.SystemClock.uptimeMillis();
+                    v.setPressed(true);
+                    sound[0] = Sfx.hold(activity);
+                    v.post(tick);
+                    return true;
+                case android.view.MotionEvent.ACTION_UP:
+                case android.view.MotionEvent.ACTION_CANCEL:
+                    v.setPressed(false);
+                    if (start[0] >= 0) {
+                        start[0] = -1;
+                        v.removeCallbacks(tick);
+                        if (sound[0] != null) sound[0].stop();
+                        button.setText(label);
+                        activity.toast("Hold " + Format.tenths(Timing.HOLD_MS) + " to " + label.toString().toLowerCase(Locale.ROOT));
+                    }
+                    return true;
+                default:
+                    return true;
+            }
+        });
+    }
+
     private void confirm(final Agent agent, final Catalogue.Command def) {
         LinearLayout box = open(def.icon, def.label);
         box.addView(Ui.text(activity, def.label + " on " + agent.name + " now?", TextSize.STRONG, Palette.CRAIE));
@@ -279,6 +330,7 @@ final class CommandSheet {
         }
         TextView go = Ui.button(activity, def.label, Ui.Kind.DANGER);
         go.setOnClickListener(v -> run(agent, def, new JSONObject()));
+        holdToClick(go);
         TextView cancel = Ui.button(activity, "Cancel", Ui.Kind.LINK);
         cancel.setOnClickListener(v -> close());
         box.addView(actions(go, cancel), Ui.margins(Ui.fill(), activity, ACTIONS_TOP_DP, 0));
@@ -357,7 +409,8 @@ final class CommandSheet {
             errors.put(param, error);
         }
 
-        TextView send = Ui.button(activity, def.confirm ? def.label : "Send", def.confirm ? Ui.Kind.DANGER : Ui.Kind.PRIMARY);
+        final boolean hold = Prefs.holdToRun(activity, def);
+        TextView send = Ui.button(activity, hold ? def.label : "Send", hold ? Ui.Kind.DANGER : Ui.Kind.PRIMARY);
         TextView cancel = Ui.button(activity, "Cancel", Ui.Kind.LINK);
         cancel.setOnClickListener(v -> close());
         box.addView(actions(send, cancel), Ui.margins(Ui.fill(), activity, ACTIONS_TOP_DP, 0));
@@ -396,6 +449,7 @@ final class CommandSheet {
             }
             if (valid) run(agent, def, params);
         });
+        if (hold) holdToClick(send);
 
         if (first != null) {
             final EditText focus = first;
@@ -624,7 +678,8 @@ final class CommandSheet {
             else Sfx.success(activity);
         }
         // PROFILER, NETWORK SCAN : le volet a servi d'attente, leur écran s'ouvre déjà rempli
-        if (live && !command.isFailed() && run.agent != null && Screens.has(command.cmdId)) {
+        boolean page = run.screenMode != null || Prefs.openPage(activity, command.cmdId);
+        if (live && !command.isFailed() && run.agent != null && Screens.has(command.cmdId) && page) {
             close();
             Screens.open(activity, run.agent, command, run.screenMode);
             activity.onCommandFinished(command);

@@ -9,8 +9,9 @@ import android.view.ViewConfiguration;
 import com.nexus.mobile.widget.Pixels;
 
 /**
- * Les gestes de la page d'une commande. Le doigt posé sur l'icône (ou son nom) inverse tout
- * l'écran tant qu'il reste posé, même s'il bouge ; relâché sur l'icône, la commande part.
+ * Les gestes de la page d'une commande. Le doigt posé dans l'hexagone de l'icône inverse tout
+ * l'écran ; s'il en sort, l'écran revient à la normale et rien ne part. Relâché dedans, la
+ * commande part. Un toucher qui commence hors de l'hexagone n'inverse ni n'envoie rien.
  * Glisser de côté change de commande sans rien envoyer ; glisser vers le haut ouvre les détails.
  */
 final class StageTouch implements View.OnTouchListener {
@@ -19,8 +20,8 @@ final class StageTouch implements View.OnTouchListener {
         /** Vrai si un appui sur l'icône peut envoyer (PC en ligne, rien en cours). */
         boolean canPress();
 
-        /** Vrai si y tombe sur l'icône ou son nom. */
-        boolean onIcon(float y);
+        /** Vrai si (x, y) tombe dans l'hexagone de l'icône. */
+        boolean onIcon(float x, float y);
 
         /** L'écran s'inverse (doigt posé) ou revient à la normale. */
         void pressed(boolean down);
@@ -64,7 +65,7 @@ final class StageTouch implements View.OnTouchListener {
             @Override
             public boolean onSingleTapUp(MotionEvent e) {
                 handled = true;
-                if (actions.onIcon(e.getY())) actions.send();
+                if (actions.onIcon(e.getX(), e.getY())) actions.send();
                 else actions.elsewhere();
                 return true;
             }
@@ -87,11 +88,16 @@ final class StageTouch implements View.OnTouchListener {
                 downY = event.getY();
                 moved = false;
                 handled = false;
-                pressed = actions.onIcon(downY) && actions.canPress();
+                pressed = actions.onIcon(downX, downY) && actions.canPress();
                 if (pressed) actions.pressed(true);
                 break;
             case MotionEvent.ACTION_MOVE:
                 if (Math.hypot(event.getX() - downX, event.getY() - downY) > slop) moved = true;
+                if (pressed && !actions.onIcon(event.getX(), event.getY())) {
+                    // Sorti de l'hexagone : l'inversion s'annule, et rien ne partira
+                    pressed = false;
+                    actions.pressed(false);
+                }
                 break;
             default:
                 break;
@@ -111,7 +117,7 @@ final class StageTouch implements View.OnTouchListener {
         float dx = event.getX() - downX;
         float dy = event.getY() - downY;
         if (gesture(dx, dy, 0, 0)) return;
-        if (pressed && Math.abs(dx) < swipe && actions.onIcon(event.getY())) actions.send();
+        if (pressed && actions.onIcon(event.getX(), event.getY())) actions.send();
     }
 
     /** Glissement de côté ou vers le haut. Retourne vrai s'il a été reconnu. */

@@ -10,6 +10,9 @@ public final class CommandIds {
     public static final String LIVE_STATS = "live_stats";
     public static final String NETWORK_DEVICES = "network_devices";
     public static final String SCREEN_LIST = "screen_list";
+    public static final String SCREENSHOT = "screenshot";
+    public static final String PORT_SCAN = "port_scan";
+    public static final String TRACEROUTE = "traceroute";
     public static final String VOLUME_GET = "volume_get";
     public static final String LAUNCH_APP = "launch_app";
     public static final String SHELL = "shell";

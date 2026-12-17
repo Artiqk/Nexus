@@ -19,10 +19,12 @@ import com.nexus.mobile.data.Agent;
 import com.nexus.mobile.data.ApiException;
 import com.nexus.mobile.data.Catalogue;
 import com.nexus.mobile.data.Command;
+import com.nexus.mobile.data.Prefs;
 import com.nexus.mobile.data.CommandIds;
 import com.nexus.mobile.data.Runner;
 import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.HexBackdrop;
+import com.nexus.mobile.widget.HexCheck;
 import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.Timing;
 
@@ -49,7 +51,8 @@ public class ProcessesActivity extends NexusActivity {
     /** Le nom du paramètre si le catalogue n'est pas encore lu. */
     private static final String NAME_PARAMETER = "name";
     private static final String TIMES = " ×";
-    private static final String SORTED = " ▼";
+    private static final String SORTED_DOWN = " ▼";
+    private static final String SORTED_UP = " ▲";
     private static final String HOLD_HINT = "hold " + Format.tenths(Timing.HOLD_MS);
     private static final int PERCENT = 100;
     private static final double MB_PER_GB = 1024;
@@ -63,6 +66,12 @@ public class ProcessesActivity extends NexusActivity {
     /** Les colonnes CPU et RAM. */
     private static final float NUMBER_COLUMN_DP = 70;
     private static final float STATUS_TOP_DP = 12;
+    private static final float FILTER_PAD_DP = 6;
+    /** La fiche fixe, sous la liste : un cadre fin autour. */
+    private static final float BLOCK_PAD_DP = 10;
+    private static final float BLOCK_MARGIN_DP = 8;
+    /** La liste se relit toute seule tant que la page est ouverte. */
+    private static final long LIVE_MS = 3000;
 
     private enum Sort { CPU, RAM }
 
@@ -79,11 +88,11 @@ public class ProcessesActivity extends NexusActivity {
 
     private final List<JSONObject> programs = new ArrayList<>();
     private Sort sort = Sort.CPU;
+    /** Vrai : du plus gros au plus petit. Toucher la colonne déjà triée inverse l'ordre. */
+    private boolean descending = true;
+    private boolean userOnly;
+    private TextView live;
     private JSONObject selected;
-    /** La ligne du programme choisi, pour ne pas la laisser à moitié cachée en défilant. */
-    private View chosenRow;
-    /** Place ajoutée sous la fiche, juste assez pour sortir entièrement la ligne choisie. */
-    private View spare;
     private boolean listing;
     private boolean killing;
     private long holdStart = -1;
@@ -124,6 +133,7 @@ public class ProcessesActivity extends NexusActivity {
         int pad = Ui.dp(this, PAD_X_DP);
         LinearLayout heading = Ui.column(this);
         heading.setPadding(pad, Ui.dp(this, PAD_TOP_DP), pad, 0);
+        heading.addView(filter(), Ui.fill());
         heading.addView(head(), Ui.fill());
         page.addView(heading, Ui.fill());
         scroll = new ScrollView(this);
@@ -133,12 +143,14 @@ public class ProcessesActivity extends NexusActivity {
         content.addView(table, Ui.fill());
         status = Ui.mono(this, "", TextSize.CAPTION, Palette.BRUME);
         content.addView(status, Ui.margins(Ui.fill(), this, STATUS_TOP_DP, 0));
-        details = Ui.column(this);
-        content.addView(details, Ui.fill());
-        spare = new View(this);
-        content.addView(spare, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0));
         scroll.addView(content);
         page.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        // La fiche du programme choisi : son propre bloc, hors de la liste, toujours visible
+        details = Blocks.frame(this, Ui.dp(this, BLOCK_PAD_DP));
+        Ui.gone(details, true);
+        LinearLayout.LayoutParams block = Ui.fill();
+        block.setMargins(pad, Ui.dp(this, BLOCK_MARGIN_DP), pad, 0);
+        page.addView(details, block);
 
         zone = new ActionZone(this);
         zone.onHold(this::touchKill);
@@ -162,15 +174,41 @@ public class ProcessesActivity extends NexusActivity {
 
     // --- Liste ----------------------------------------------------------------------------
 
-    private void load(String line) {
+    /** Relecture en direct : silencieuse, et jamais pendant un KILL. */
+    private final Runnable refresh = () -> {
+        if (killing || holdStart >= 0) schedule();
+        else load(null);
+    };
+
+    private void schedule() {
+        handler.removeCallbacks(refresh);
+        handler.postDelayed(refresh, LIVE_MS);
+    }
+
+    @Override
+    protected void onPause() {
+        handler.removeCallbacks(refresh);
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (agent != null && !programs.isEmpty()) schedule();
+    }
+
+    /** line : la ligne d'état pendant la lecture ; null pour une relecture en direct, sans bruit. */
+    private void load(final String line) {
         if (listing) return;
         listing = true;
-        say(line, false);
+        if (line != null) say(line, false);
         Runner.run(this, agent.id, CommandIds.PROCESS_LIST, null, (Command command, ApiException error) -> {
             listing = false;
             if (error != null && handleRevoked(error)) return;
             if (command != null && !command.isFailed() && command.result instanceof JSONObject) {
                 show((JSONObject) command.result);
+            } else if (line == null) {
+                schedule();
             } else {
                 Sfx.failure(this);
                 say("> cannot list the programs\n> " + Runner.why(command, error), true);
@@ -191,6 +229,28 @@ public class ProcessesActivity extends NexusActivity {
         subtitle.setText(String.format(Locale.ROOT, "%s · %d RUNNING", agent.name, running).toUpperCase(Locale.ROOT));
         say(programs.isEmpty() ? "> nothing is running" : "", false);
         draw();
+        schedule();
+    }
+
+    /** USER PROGRAMS ONLY à gauche, le témoin LIVE à droite. */
+    private LinearLayout filter() {
+        LinearLayout line = Ui.row(this);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.setPadding(0, Ui.dp(this, FILTER_PAD_DP), 0, Ui.dp(this, FILTER_PAD_DP));
+        userOnly = Prefs.userProgramsOnly(this);
+        HexCheck check = HexCheck.small(this, "USER PROGRAMS ONLY", Ui.pixel(this));
+        check.setChecked(userOnly, false);
+        check.setListener(on -> {
+            userOnly = on;
+            Prefs.setUserProgramsOnly(this, on);
+            Sfx.select(this);
+            draw();
+        });
+        line.addView(check, Ui.wrap());
+        line.addView(new View(this), new LinearLayout.LayoutParams(0, 0, 1));
+        live = Ui.mono(this, "● LIVE", TextSize.LEGEND, Palette.CYAN);
+        line.addView(live, Ui.wrap());
+        return line;
     }
 
     /** Le haut du tableau : NAME, puis CPU et RAM, qui trient d'un toucher. */
@@ -213,15 +273,17 @@ public class ProcessesActivity extends NexusActivity {
     }
 
     private void paintHead() {
-        cpuHead.setText("CPU" + (sort == Sort.CPU ? SORTED : ""));
-        ramHead.setText("RAM" + (sort == Sort.RAM ? SORTED : ""));
+        String arrow = descending ? SORTED_DOWN : SORTED_UP;
+        cpuHead.setText("CPU" + (sort == Sort.CPU ? arrow : ""));
+        ramHead.setText("RAM" + (sort == Sort.RAM ? arrow : ""));
         cpuHead.setTextColor(sort == Sort.CPU ? Palette.CRAIE : Palette.BRUME);
         ramHead.setTextColor(sort == Sort.RAM ? Palette.CRAIE : Palette.BRUME);
     }
 
+    /** Une autre colonne : du plus gros au plus petit ; la même colonne : l'ordre s'inverse. */
     private void sortBy(Sort value) {
-        if (sort == value) return;
         Sfx.select(this);
+        descending = sort != value || !descending;
         sort = value;
         paintHead();
         draw();
@@ -237,25 +299,22 @@ public class ProcessesActivity extends NexusActivity {
         Collections.sort(programs, new Comparator<JSONObject>() {
             @Override
             public int compare(JSONObject a, JSONObject b) {
-                int byValue = Double.compare(b.optDouble(key, 0), a.optDouble(key, 0));
+                int byValue = Double.compare(b.optDouble(key, 0), a.optDouble(key, 0)) * (descending ? 1 : -1);
                 return byValue != 0 ? byValue : a.optString("name").compareToIgnoreCase(b.optString("name"));
             }
         });
         String chosen = selected == null ? null : selected.optString("name");
         selected = null;
-        chosenRow = null;
-        setSpare(0);
         table.removeAllViews();
         details.removeAllViews();
-        zone.clear();
+        Ui.gone(details, true);
+        if (holdStart < 0 && !killing) zone.clear();
         for (JSONObject program : programs) {
-            boolean pick = program.optString("name").equals(chosen) && program.optBoolean("killable", false);
-            View row = row(program, pick);
-            table.addView(row, Ui.fill());
-            if (pick) {
-                chosenRow = row;
-                select(program);
-            }
+            boolean killable = program.optBoolean("killable", false);
+            if (userOnly && !killable) continue;
+            boolean pick = program.optString("name").equals(chosen) && killable;
+            table.addView(row(program, pick), Ui.fill());
+            if (pick) select(program);
         }
     }
 
@@ -281,7 +340,6 @@ public class ProcessesActivity extends NexusActivity {
                 Sfx.select(this);
                 selected = same ? null : program;
                 draw();
-                if (selected != null) reveal();
             });
         }
         LinearLayout wrap = Ui.column(this);
@@ -295,7 +353,7 @@ public class ProcessesActivity extends NexusActivity {
     private void select(JSONObject program) {
         selected = program;
         details.removeAllViews();
-        Blocks.addSlashes(details);
+        Blocks.addSlashesTight(details);
         TableLayout facts = Blocks.facts(this);
         Blocks.fact(facts, "NAME", program.optString("name"), false);
         Blocks.fact(facts, "COPIES", String.valueOf(Math.max(1, program.optInt("count", 1))), false);
@@ -304,44 +362,10 @@ public class ProcessesActivity extends NexusActivity {
         String path = program.isNull("path") ? "" : program.optString("path", "");
         Blocks.path(facts, "PATH", path.isEmpty() ? "unknown" : path);
         details.addView(facts, Ui.fill());
+        Ui.gone(details, false);
+        if (holdStart >= 0 || killing) return;
         if (agent.commands.contains(CommandIds.PROCESS_KILL)) zone.offer("KILL", "Hold to kill", true, HOLD_HINT);
         else zone.explain("this PC cannot close programs yet · update its agent");
-    }
-
-    /**
-     * La fiche, sous le tableau, doit se voir ; on ne défile que s'il le faut. La ligne choisie
-     * reste entière ou sort tout à fait : une bande blanche coupée sous l'en-tête ressemble à un bug.
-     */
-    private void reveal() {
-        scroll.post(() -> {
-            int bottom = details.getBottom() + ((View) details.getParent()).getPaddingBottom();
-            if (bottom <= scroll.getScrollY() + scroll.getHeight()) return;
-            int target = bottom - scroll.getHeight();
-            if (chosenRow != null) {
-                int rowTop = topInScroll(chosenRow);
-                int rowBottom = rowTop + chosenRow.getHeight();
-                if (target > rowTop && target < rowBottom) {
-                    // Sous la fiche, il manque la place pour sortir la ligne : on l'ajoute
-                    setSpare(rowBottom - target);
-                    target = rowBottom;
-                }
-            }
-            final int to = target;
-            scroll.post(() -> scroll.smoothScrollTo(0, to));
-        });
-    }
-
-    private void setSpare(int height) {
-        if (spare.getLayoutParams().height == height) return;
-        spare.getLayoutParams().height = height;
-        spare.requestLayout();
-    }
-
-    /** Position d'une vue dans le contenu de la liste qui défile. */
-    private int topInScroll(View view) {
-        int top = 0;
-        for (View v = view; v != null && v != scroll; v = (View) v.getParent()) top += v.getTop();
-        return top;
     }
 
     // --- KILL : maintenir une demi-seconde ------------------------------------------------

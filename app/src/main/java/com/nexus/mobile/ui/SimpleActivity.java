@@ -49,9 +49,8 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
     /** Les champs du résultat lus ici. */
     private static final String VOLUME = "volume";
     private static final String TEXT = "text";
-    private static final long SECOND_MS = 1000;
 
-    private enum State { IDLE, ARMED, RUNNING, RESULT }
+    private enum State { IDLE, RUNNING, RESULT }
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable refresh = this::refreshAgents;
@@ -67,6 +66,28 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
     private CommandRun run;
     /** Change à chaque nouvel état : un minuteur d'un ancien état s'arrête. */
     private int generation;
+    /** HOLD TO RUN : début du maintien (-1 : rien), et vrai une fois la commande partie. */
+    private long holdStart = -1;
+    private boolean holdSent;
+    private Sfx.Playing holdSound;
+    private final Runnable holdTick = new Runnable() {
+        @Override
+        public void run() {
+            if (holdStart < 0) return;
+            float p = Math.min(1, (SystemClock.uptimeMillis() - holdStart) / (float) Timing.HOLD_MS);
+            stage.holding(p, null);
+            if (p < 1) {
+                handler.postDelayed(this, Timing.FRAME_MS);
+                return;
+            }
+            holdStart = -1;
+            holdSent = true;
+            stage.paint(false);
+            stage.holding(0, null);
+            stage.view().performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+            tap(true);
+        }
+    };
     private boolean resumed;
     /** Une commande a déjà été choisie : le menu la montre sélectionnée en revenant. */
     private boolean chosen;
@@ -144,6 +165,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         state.file = files.get(card.key);
         state.toPhone = toPhone(card);
         state.autoDetails = Prefs.autoDetails(this, card.key);
+        state.openPage = Prefs.openPage(this, card.def.id);
         if (card.sendsClipboard() && !state.toPhone) state.clipboard = PhoneClipboard.read(this);
         return state;
     }
@@ -163,6 +185,11 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
     @Override
     public void onLevel(int level) {
         if (card() != null) drafts.put(card().key, String.valueOf(level));
+    }
+
+    @Override
+    public void onOpenPage(boolean on) {
+        if (card() != null) Prefs.setOpenPage(this, card().def.id, on);
     }
 
     @Override
@@ -196,7 +223,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
 
     @Override
     public void onSubmit() {
-        tap();
+        tap(false);
     }
 
     @Override
@@ -212,19 +239,46 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
     }
 
     @Override
-    public boolean onIcon(float y) {
-        return stage.onIcon(y);
+    public boolean onIcon(float x, float y) {
+        return stage.onIcon(x, y);
     }
 
     @Override
     public void pressed(boolean down) {
         stage.paint(down);
+        Card card = card();
+        if (down) {
+            holdSent = false;
+            if (card != null && Prefs.holdToRun(this, card.def) && state != State.RUNNING && agent.isOnline()) startHold(card);
+        } else if (holdStart >= 0) {
+            cancelHold(card);
+        }
+    }
+
+    private void startHold(Card card) {
+        holdStart = SystemClock.uptimeMillis();
+        holdSound = Sfx.hold(this);
+        stage.holding(0, "> hold to " + card.label.toLowerCase(Locale.ROOT));
+        handler.post(holdTick);
+    }
+
+    /** Lâché trop tôt, ou sorti de l'hexagone : rien ne part. */
+    private void cancelHold(Card card) {
+        holdStart = -1;
+        handler.removeCallbacks(holdTick);
+        if (holdSound != null) holdSound.stop();
+        stage.holding(0, card == null ? null : "hold " + Format.tenths(Timing.HOLD_MS) + " to " + card.label.toLowerCase(Locale.ROOT));
     }
 
     @Override
     public void send() {
         stage.hideKeyboard();
-        tap();
+        if (holdSent) {
+            // Déjà partie à la fin du maintien : le doigt qui se lève n'envoie rien de plus
+            holdSent = false;
+            return;
+        }
+        tap(false);
     }
 
     @Override
@@ -244,13 +298,18 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
 
     // --- Envoi ----------------------------------------------------------------------------------
 
-    private void tap() {
+    /** held : vrai quand l'envoi vient d'un maintien complet (commande sensible). */
+    private void tap(boolean held) {
         Card card = card();
         if (!agent.isOnline() || card == null) {
             stage.glitch();
             return;
         }
         if (state == State.RUNNING) return;
+        if (!held && Prefs.holdToRun(this, card.def)) {
+            stage.glitch();
+            return;
+        }
         if (card.twoWay != null && toPhone(card)) {
             // Le sens inverse : la commande du PC vers le téléphone, sans paramètre
             send(Session.catalogue().command(card.twoWay.toPhone), new JSONObject(), null);
@@ -279,10 +338,6 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
             }
             if (!value.isEmpty()) put(params, param.name, value);
         }
-        if (card.def.confirm && state != State.ARMED) {
-            arm(card);
-            return;
-        }
         send(card.def, params, card.def.sendsFile() ? files.get(card.key) : null);
     }
 
@@ -300,27 +355,6 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         }
         put(params, field == null ? TEXT : field.name, text);
         return true;
-    }
-
-    /** Action dangereuse : un premier toucher arme (rouge), un second dans les 3 s envoie. */
-    private void arm(final Card card) {
-        state = State.ARMED;
-        final int mine = ++generation;
-        final long until = SystemClock.uptimeMillis() + Timing.ARMED_MS;
-        handler.post(new Runnable() {
-            @Override
-            public void run() {
-                if (mine != generation) return;
-                long left = until - SystemClock.uptimeMillis();
-                if (left <= 0) {
-                    show(false);
-                    return;
-                }
-                stage.armed("tap again to " + card.label.toLowerCase(Locale.ROOT) + "\n" + (left / SECOND_MS + 1));
-                handler.postDelayed(this, Timing.CLOCK_TICK_MS);
-            }
-        });
-        stage.glitch();
     }
 
     private void send(final Catalogue.Command def, JSONObject params, Upload.Picked file) {
@@ -374,8 +408,8 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         // PROFILER, NETWORK SCAN, FILES, PROCESSES : le chargeur a tourné ici, leur écran
         // s'ouvre déjà rempli. TRANSFER vers le téléphone ouvre le navigateur, pour choisir.
         Card card = card();
-        if (Screens.has(command.cmdId)) {
-            boolean transfer = card != null && card.is(CommandIds.DROP_FILE);
+        boolean transfer = card != null && card.is(CommandIds.DROP_FILE);
+        if (Screens.has(command.cmdId) && (transfer || Prefs.openPage(this, command.cmdId))) {
             Screens.open(this, agent, command, transfer ? FilesActivity.MODE_GET : null);
         } else {
             autoOpen(command);

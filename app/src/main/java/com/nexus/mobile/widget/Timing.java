@@ -36,8 +36,6 @@ public final class Timing {
     public static final long LOADER_AFTER_MS = 400;
     /** Le temps écoulé, le compte à rebours : un dixième de seconde. */
     public static final long CLOCK_TICK_MS = 100;
-    /** Action dangereuse : le second toucher doit venir dans ce délai. */
-    public static final long ARMED_MS = 3000;
     /** AUTO DETAILS : le résultat complet s'ouvre un instant après la fin. */
     public static final long AUTO_DETAILS_MS = 350;
     /** Après un résultat, l'état du PC est relu (il a pu changer). */

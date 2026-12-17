@@ -69,6 +69,37 @@ public final class Prefs {
         prefs(context).edit().putBoolean("auto_details." + key, on).apply();
     }
 
+    /**
+     * Commande sensible : on maintient 0,5 s pour l'envoyer (l'hexagone se remplit). Par défaut,
+     * celles que le serveur marque « confirm » ; KILL l'est toujours.
+     */
+    public static boolean holdToRun(Context context, Catalogue.Command def) {
+        if (CommandIds.PROCESS_KILL.equals(def.id)) return true;
+        return prefs(context).getBoolean("hold." + def.id, def.confirm);
+    }
+
+    public static void setHoldToRun(Context context, String cmdId, boolean on) {
+        prefs(context).edit().putBoolean("hold." + cmdId, on).apply();
+    }
+
+    /** Une commande qui a sa propre page : l'ouvrir au résultat (vrai), ou rester sur les détails. */
+    public static boolean openPage(Context context, String cmdId) {
+        return prefs(context).getBoolean("page." + cmdId, true);
+    }
+
+    public static void setOpenPage(Context context, String cmdId, boolean on) {
+        prefs(context).edit().putBoolean("page." + cmdId, on).apply();
+    }
+
+    /** PROCESSES : seulement les programmes de l'utilisateur (Windows et ses services masqués). */
+    public static boolean userProgramsOnly(Context context) {
+        return prefs(context).getBoolean("processes.user_only", true);
+    }
+
+    public static void setUserProgramsOnly(Context context, boolean on) {
+        prefs(context).edit().putBoolean("processes.user_only", on).apply();
+    }
+
     /** SCREENSHOT : les écrans choisis pour ce PC (« 1,2 ») ; vide pour tous. */
     public static String screens(Context context, String agentId) {
         return prefs(context).getString("screens." + agentId, "");

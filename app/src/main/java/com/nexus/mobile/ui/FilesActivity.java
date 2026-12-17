@@ -71,6 +71,8 @@ public class FilesActivity extends NexusActivity {
     private static final float ICON_GAP_DP = 12;
     private static final float META_GAP_DP = 10;
     private static final float STATUS_TOP_DP = 12;
+    private static final float BLOCK_PAD_DP = 10;
+    private static final float BLOCK_MARGIN_DP = 8;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Agent agent;
@@ -120,6 +122,7 @@ public class FilesActivity extends NexusActivity {
         LinearLayout top = Chrome.header(this, rootTitle(), "", this::applyDisplay);
         title = Chrome.title(top);
         subtitle = Chrome.subtitle(top);
+        Chrome.addExit(this, top);
         page.addView(top, Ui.fill());
 
         scroll = new ScrollView(this);
@@ -130,10 +133,14 @@ public class FilesActivity extends NexusActivity {
         content.addView(list, Ui.fill());
         status = Ui.mono(this, "", TextSize.CAPTION, Palette.BRUME);
         content.addView(status, Ui.margins(Ui.fill(), this, STATUS_TOP_DP, 0));
-        details = Ui.column(this);
-        content.addView(details, Ui.fill());
         scroll.addView(content);
         page.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        // La fiche du fichier choisi : son propre bloc, hors de la liste, toujours visible
+        details = Blocks.frame(this, Ui.dp(this, BLOCK_PAD_DP));
+        Ui.gone(details, true);
+        LinearLayout.LayoutParams block = Ui.fill();
+        block.setMargins(pad, Ui.dp(this, BLOCK_MARGIN_DP), pad, 0);
+        page.addView(details, block);
 
         zone = new ActionZone(this);
         zone.onTap(this::act);
@@ -342,11 +349,6 @@ public class FilesActivity extends NexusActivity {
         paint(row, true);
         showDetails(entry);
         offer(entry);
-        // La fiche, sous la liste, doit se voir
-        scroll.post(() -> {
-            int bottom = details.getBottom() + ((View) details.getParent()).getPaddingBottom();
-            if (bottom > scroll.getScrollY() + scroll.getHeight()) scroll.smoothScrollTo(0, bottom - scroll.getHeight());
-        });
     }
 
     private void unselect() {
@@ -354,12 +356,14 @@ public class FilesActivity extends NexusActivity {
         selected = null;
         selectedRow = null;
         details.removeAllViews();
+        Ui.gone(details, true);
         zone.clear();
     }
 
     private void showDetails(JSONObject entry) {
         details.removeAllViews();
-        Blocks.addSlashes(details);
+        Blocks.addSlashesTight(details);
+        Ui.gone(details, false);
         TableLayout facts = Blocks.facts(this);
         String name = entry.optString("name");
         Blocks.fact(facts, "NAME", name, false);
@@ -384,7 +388,8 @@ public class FilesActivity extends NexusActivity {
         if (!agent.commands.contains(CommandIds.FILE_PREVIEW)) {
             zone.explain("this PC cannot show files yet · update its agent");
         } else if (!text && !image) {
-            zone.explain("only text and images open on the phone");
+            // Le nom ne dit rien : l'agent regarde le contenu (texte ou image)
+            zone.offer("OPEN", "Open", false, "opens if it is text or an image");
         } else if (image && entry.optLong("size", 0) > Limits.IMAGE_PREVIEW_BYTES) {
             zone.explain("too big to open here · images up to " + Format.limit(Limits.IMAGE_PREVIEW_BYTES));
         } else {

@@ -3,6 +3,8 @@ package com.nexus.mobile.ui;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.view.Gravity;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -22,6 +24,9 @@ final class Chrome {
     private static final float PAD_TOP_DP = 12;
     private static final float PAD_RIGHT_DP = 16;
     private static final float PAD_BOTTOM_DP = 8;
+    /** La croix de sortie rapide, avant SIMPLE / ADV. */
+    private static final float EXIT_DP = 30;
+    private static final float EXIT_GAP_DP = 14;
 
     private Chrome() {
     }
@@ -59,6 +64,23 @@ final class Chrome {
         top.addView(names, Ui.weight(1));
         top.addView(mode(activity, then), Ui.wrap());
         return top;
+    }
+
+    /** Une croix dans l'en-tête, juste avant SIMPLE / ADV : quitte l'écran d'un coup. */
+    static void addExit(NexusActivity activity, LinearLayout header) {
+        ImageView exit = Pixels.icon(activity, "cross_circled", EXIT_DP);
+        exit.setContentDescription("Close");
+        exit.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        exit.setOnClickListener(v -> {
+            Sfx.select(activity);
+            activity.finish();
+        });
+        // garder la taille donnée par Pixels.icon : en WRAP_CONTENT l'image retombe à 16 px
+        int size = exit.getLayoutParams().width;
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(size, size);
+        params.gravity = Gravity.CENTER_VERTICAL;
+        params.rightMargin = Ui.dp(activity, EXIT_GAP_DP);
+        header.addView(exit, header.getChildCount() - 1, params);
     }
 
     /** Le titre d'un en-tête fait par header(). */

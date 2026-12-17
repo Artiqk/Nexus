@@ -33,6 +33,9 @@ public class HexBackdrop extends Drawable {
     /** alignAbove : le pavage s'aligne sur le haut de la cible, pas sur son centre. */
     private boolean above;
     private boolean inverted;
+    /** HOLD TO RUN : part de la case principale remplie en rouge, de 0 à 1. */
+    private float fill;
+    private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private View followed;
 
     public HexBackdrop(Context context) {
@@ -43,6 +46,14 @@ public class HexBackdrop extends Drawable {
         main.setStyle(Paint.Style.STROKE);
         main.setStrokeWidth(Hex.mainLine(context));
         main.setColor(Palette.TRAIT);
+        fillPaint.setColor(Palette.ALERTE);
+    }
+
+    /** Remplit la case principale part après part, dans le sens des aiguilles d'une montre. */
+    public void setFill(float value) {
+        if (value == fill) return;
+        fill = value;
+        invalidateSelf();
     }
 
     /** Aligne le pavage sur une case vide centrée en (x, y), coordonnées du dessin. */
@@ -61,6 +72,15 @@ public class HexBackdrop extends Drawable {
         line.setColor(value ? Palette.negative(Palette.FOND) : Palette.FOND);
         main.setColor(value ? Palette.negative(Palette.TRAIT) : Palette.TRAIT);
         invalidateSelf();
+    }
+
+    /** Vrai si (x, y), coordonnées du dessin, tombe dans la case principale. */
+    public boolean insideMain(float x, float y) {
+        if (!hasMain) return false;
+        float dx = Math.abs(x - mainX);
+        float dy = Math.abs(y - mainY);
+        float halfWidth = r * Hex.HALF_WIDTH;
+        return dx <= halfWidth && dy <= r - dx * Hex.SLOPE;
     }
 
     public boolean inverted() {
@@ -158,7 +178,11 @@ public class HexBackdrop extends Drawable {
         }
         // La case principale en dernier : les bords fins de ses voisines passeraient sinon
         // au milieu de son trait épais, qui paraîtrait creux par endroits
-        if (hasMain && highlight) canvas.drawPath(Hex.outline(ox, oy, r), main);
+        if (hasMain && highlight) {
+            int parts = (int) Math.floor(fill * Hex.SIDES);
+            for (int k = 0; k < parts; k++) canvas.drawPath(Hex.slice(ox, oy, r, k), fillPaint);
+            canvas.drawPath(Hex.outline(ox, oy, r), main);
+        }
     }
 
     @Override

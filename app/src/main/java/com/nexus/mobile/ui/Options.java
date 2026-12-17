@@ -43,6 +43,8 @@ final class Options {
         box.addView(toggle(activity, "Alerts",
                 "Notify when a PC goes online or offline, or someone signs in or unlocks it. Keeps a small notification while listening.",
                 Prefs.alerts(activity), on -> setAlerts(activity, on)), Ui.fill());
+        box.addView(link(activity, "Hold to run", "Choose which commands you hold 0.5 s before they run",
+                () -> activity.startActivity(new android.content.Intent(activity, HoldSettingsActivity.class))), Ui.fill());
         return box;
     }
 
@@ -80,6 +82,25 @@ final class Options {
         scroll.setVerticalScrollBarEnabled(false);
         scroll.addView(box);
         return scroll;
+    }
+
+    /** Une entrée qui ouvre une page de réglages : libellé, explication, et « > ». */
+    static View link(final NexusActivity activity, String name, String description, final Runnable open) {
+        LinearLayout row = Ui.row(activity);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, Ui.dp(activity, ROW_PAD_DP), 0, Ui.dp(activity, ROW_PAD_DP));
+        LinearLayout texts = Ui.column(activity);
+        TextView title = Ui.text(activity, name, TextSize.LEAD, Palette.CRAIE);
+        title.setTypeface(Ui.bold(activity));
+        texts.addView(title, Ui.fill());
+        texts.addView(Ui.text(activity, description, TextSize.SMALL, Palette.BRUME), Ui.fill());
+        row.addView(texts, Ui.weight(1));
+        row.addView(Ui.mono(activity, ">", TextSize.LEAD, Palette.CRAIE), Ui.wrap());
+        row.setOnClickListener(v -> {
+            Sfx.select(activity);
+            open.run();
+        });
+        return row;
     }
 
     /** Une option : libellé, explication, et un interrupteur ON / OFF inversé quand actif. */

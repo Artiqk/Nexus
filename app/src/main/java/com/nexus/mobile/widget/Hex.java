@@ -21,6 +21,10 @@ public final class Hex {
     public static final int SIDES = 6;
     /** La croix du chargeur : demi-longueur, en fraction du rayon. */
     public static final float CROSS_RATIO = 0.42f;
+    /** Demi-largeur d'un hexagone pointe en haut, en fraction du rayon : √3 / 2. */
+    public static final float HALF_WIDTH = (float) (Math.sqrt(3) / 2);
+    /** Pente des côtés obliques : la hauteur perdue par unité d'écart horizontal, 1 / √3. */
+    public static final float SLOPE = (float) (1 / Math.sqrt(3));
 
     /** Le sommet 0 est en haut ; les suivants tournent dans le sens des aiguilles d'une montre. */
     private static final int TOP_DEGREES = -90;
