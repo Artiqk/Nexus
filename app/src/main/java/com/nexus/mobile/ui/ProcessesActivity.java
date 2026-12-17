@@ -72,6 +72,8 @@ public class ProcessesActivity extends NexusActivity {
     private static final float BLOCK_MARGIN_DP = 8;
     /** La liste se relit toute seule tant que la page est ouverte. */
     private static final long LIVE_MS = 3000;
+    private static final float FREEZE_GAP_DP = 10;
+    private static final float FREEZE_SP = 14;
 
     private enum Sort { CPU, RAM }
 
@@ -92,6 +94,9 @@ public class ProcessesActivity extends NexusActivity {
     private boolean descending = true;
     private boolean userOnly;
     private TextView live;
+    private TextView freeze;
+    /** FREEZE : plus de relecture toutes les 3 s. */
+    private boolean frozen;
     private JSONObject selected;
     private boolean listing;
     private boolean killing;
@@ -177,7 +182,18 @@ public class ProcessesActivity extends NexusActivity {
 
     private void schedule() {
         handler.removeCallbacks(refresh);
-        handler.postDelayed(refresh, LIVE_MS);
+        if (!frozen) handler.postDelayed(refresh, LIVE_MS);
+    }
+
+    /** FREEZE : la liste ne se relit plus, les lignes restent en place pour qu'on les lise. */
+    private void setFrozen(boolean value) {
+        frozen = value;
+        freeze.setText(Tags.of(frozen ? "RESUME" : "FREEZE"));
+        freeze.setContentDescription(frozen ? "Resume live refresh" : "Freeze the list");
+        live.setText(frozen ? "■ FROZEN" : "● LIVE");
+        live.setTextColor(frozen ? Palette.BRUME : Palette.CYAN);
+        if (frozen) handler.removeCallbacks(refresh);
+        else if (agent != null && !programs.isEmpty()) load(null);
     }
 
     @Override
@@ -227,7 +243,7 @@ public class ProcessesActivity extends NexusActivity {
         schedule();
     }
 
-    /** USER PROGRAMS ONLY à gauche, le témoin LIVE à droite. */
+    /** USER PROGRAMS ONLY à gauche ; à droite \\FREEZE et le témoin LIVE. */
     private LinearLayout filter() {
         LinearLayout line = Ui.row(this);
         line.setGravity(Gravity.CENTER_VERTICAL);
@@ -243,6 +259,17 @@ public class ProcessesActivity extends NexusActivity {
         });
         line.addView(check, Ui.wrap());
         line.addView(new View(this), new LinearLayout.LayoutParams(0, 0, 1));
+        freeze = new TextView(this);
+        Tags.style(freeze, FREEZE_SP);
+        freeze.setText(Tags.of("FREEZE"));
+        freeze.setContentDescription("Freeze the list");
+        freeze.setOnClickListener(v -> {
+            Sfx.select(this);
+            setFrozen(!frozen);
+        });
+        LinearLayout.LayoutParams freezeParams = Ui.wrap();
+        freezeParams.rightMargin = Ui.dp(this, FREEZE_GAP_DP);
+        line.addView(freeze, freezeParams);
         live = Ui.mono(this, "● LIVE", TextSize.LEGEND, Palette.CYAN);
         line.addView(live, Ui.wrap());
         return line;

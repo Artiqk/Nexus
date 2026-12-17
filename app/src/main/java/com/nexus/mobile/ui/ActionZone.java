@@ -23,6 +23,7 @@ final class ActionZone {
     private static final float BAR_TOP_DP = 6;
     private static final float CONTROL_TOP_DP = 14;
     private static final float CAPTION_TOP_DP = 8;
+    private static final int CAPTION_LINES = 2;
 
     private final NexusActivity activity;
     private final LinearLayout view;
@@ -56,6 +57,10 @@ final class ActionZone {
 
         caption = Ui.mono(activity, "", TextSize.CAPTION, Palette.BRUME);
         caption.setGravity(Gravity.CENTER);
+        // Toujours la même hauteur : une légende plus longue ne doit pas remonter le losange,
+        // ni donc le fond qui s'aligne sur lui
+        caption.setLines(CAPTION_LINES);
+        caption.setEllipsize(android.text.TextUtils.TruncateAt.END);
         view.addView(caption, Ui.margins(Ui.fill(), activity, CAPTION_TOP_DP, 0));
         clear();
     }

@@ -138,12 +138,16 @@ public class HexBackdrop extends Drawable {
         });
     }
 
-    /** Vrai si la vue occupe sa place à l'écran, même INVISIBLE (pas GONE, parents affichés). */
+    /**
+     * Vrai si la vue occupe sa place à l'écran, même INVISIBLE, elle ou ses parents (le bas de
+     * FILES et PROCESSES est caché tant que rien n'est choisi, mais garde sa place : le pavage
+     * ne doit pas sauter quand il apparaît). Seul GONE libère la place.
+     */
     private static boolean placed(View view) {
         if (view.getVisibility() == View.GONE || view.getWindowToken() == null) return false;
         android.view.ViewParent parent = view.getParent();
         while (parent instanceof View) {
-            if (((View) parent).getVisibility() != View.VISIBLE) return false;
+            if (((View) parent).getVisibility() == View.GONE) return false;
             parent = parent.getParent();
         }
         return true;

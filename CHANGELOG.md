@@ -1,5 +1,10 @@
 # Changelog — Nexus Android app
 
+## 0.10.0 — 2026-12-17
+- Files and Processes: the hexagon background no longer jumps when you pick a file or a program (it lines up with the hidden action button from the start; captions keep a fixed height).
+- Processes: a \\FREEZE tag next to LIVE stops the 3 s refresh so rows stay still; it turns into \\RESUME, and LIVE into FROZEN.
+- Version 0.10.0 sums up 0.9.3 to 0.9.8: single display, \\NAME tags, aligned menu grid, details panel with a grab bar, LAST RUN.
+
 ## 0.9.8 — 2026-12-17
 - LAST RUN: back on a command, the handle at the bottom shows LAST RUN (in red if it failed); swipe up or tap to see that run's details, with the time since it ran (« done · 471 ms · 05:16:40 · 2 h ago »). Needs server 0.9.2. Apps (Launch) are not included: they share one command.
 
