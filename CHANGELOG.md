@@ -1,5 +1,9 @@
 # Changelog — Nexus server
 
+## 0.9.0 — 2026-12-17
+- The Screen category is gone: `screenshot` moves to Intel; `screen_list` and `live_feed` are hidden.
+- Category icons: Network uses the router, Intel the spider. `network_devices` gets a new "devices" icon.
+
 ## 0.8.2 — 2026-12-17
 - New phone icon (clean slab: plain outline, speaker slot and home bar, no waves).
 

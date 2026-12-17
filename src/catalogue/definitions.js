@@ -18,9 +18,8 @@ const PATH = { name: 'path', type: 'path', max: PATH_CHARS_MAX }
 /** @type {Category[]} */
 const categories = [
   { id: 'power', label: 'Power', icon: 'power' },
-  { id: 'screen', label: 'Screen', icon: 'screen' },
-  { id: 'network', label: 'Network', icon: 'spider' },
-  { id: 'intel', label: 'Intel', icon: 'profiler' },
+  { id: 'network', label: 'Network', icon: 'router' },
+  { id: 'intel', label: 'Intel', icon: 'spider' },
   { id: 'media', label: 'Media', icon: 'play' },
 ]
 
@@ -33,15 +32,16 @@ const commands = [
 
   // Sans « screens » : tous les écrans. Avec : seulement ceux-là, assemblés côte à côte.
   {
-    cmd_id: 'screenshot', category: 'screen', label: 'Screenshot', icon: 'screenshot', timeout: 20 * SECOND, volatile: true,
+    cmd_id: 'screenshot', category: 'intel', label: 'Screenshot', icon: 'screenshot', timeout: 20 * SECOND, volatile: true,
     parameters: [{ name: 'screens', type: 'screens', label: 'Screens', required: false, placeholder: 'all, or 1,2', max: 17 }],
   },
-  // Les écrans du PC, pour choisir lesquels capturer. Cachée.
-  { cmd_id: 'screen_list', category: 'screen', label: 'Screens', icon: 'screen', timeout: 5 * SECOND },
-  { cmd_id: 'live_feed', category: 'screen', label: 'Live screen', icon: 'live_desktop', planned: true },
+  // Les écrans du PC, pour choisir lesquels capturer. Cachée : plus de catégorie Screen.
+  { cmd_id: 'screen_list', category: 'intel', label: 'Screens', icon: 'screen', timeout: 5 * SECOND, hidden: true },
+  // Pas encore disponible : cachée tant qu'elle n'existe pas.
+  { cmd_id: 'live_feed', category: 'intel', label: 'Live screen', icon: 'live_desktop', planned: true, hidden: true },
 
   // Appareils du réseau local du PC (son propre sous-réseau privé seulement), sans sonder de port.
-  { cmd_id: 'network_devices', category: 'network', label: 'Network scan', icon: 'spider', timeout: 30 * SECOND },
+  { cmd_id: 'network_devices', category: 'network', label: 'Network scan', icon: 'devices', timeout: 30 * SECOND },
 
   {
     cmd_id: 'ping', category: 'network', label: 'Ping', icon: 'ping', timeout: 15 * SECOND,
