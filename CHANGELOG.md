@@ -1,0 +1,34 @@
+# Changelog — Nexus server
+
+## 0.8.1 — 2026-12-17
+- `screen_list` is shown in the menu as "Screens".
+- Simulator: a `.env` file in Documents, screen positions (x, y) in `screen_list`.
+
+## 0.8.0 — 2026-12-16
+- `clipboard_set` (private text, only its length is kept) and `clipboard_get`.
+- `file_list`, `file_get`, `file_preview` on paths relative to the user folder.
+- Download commands: file bytes served on `GET /commands/:id/file`.
+- `process_list` and `process_kill`.
+- Shared limits module, documentation and tests.
+
+## 0.7.0 — 2026-12-16
+- Screenshot of chosen screens (`screens` parameter); `screen_list`.
+
+## 0.6.1 — 2026-12-16
+- MEDIA order: tracks first, then sound.
+
+## 0.6.0 — 2026-12-16
+- `volume_set` (exact level), hidden `volume_get`, `drop_file` from the phone (contents never stored).
+- Screen and Media tab icons; docs for files and volume.
+
+## 0.5.0 — 2026-12-16
+- Five categories (Power, Screen, Network, Intel, Media); Whisper; `live_stats` hidden; \NEXUS name.
+
+## 0.4.0 — 2026-12-16
+- `profile` command; Network scan with the spider icon; Lock.
+- Traceroute goes back to the sender by default (with a test).
+- Viewfinder screenshot icon; `network_devices` documents partial results and the PC itself.
+
+## Before 0.4.0 — 2026-12-16
+- Alerts, `live_stats`, `network_devices`, icons; support for the v0.6 app (wheel, profiler, HUD, home network, sounds).
+- Baseline server.
