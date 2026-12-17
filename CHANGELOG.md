@@ -1,0 +1,50 @@
+# Changelog — Nexus Android app
+
+## 0.9.1 — 2026-12-17
+- Processes: the info block stays fixed outside the list; CPU and RAM sorting fixed (tap again to flip the order); USER PROGRAMS ONLY filter, on by default; the list refreshes live every 3 s (LIVE dot).
+- Files: same fixed info block; quick exit button; any file that is text or an image can be opened (`.env`, files without an extension…).
+- Hold to run: sensitive commands (Shut down, Restart, Sleep, Shell by default) are held 0.5 s while the hexagon fills. The list is set in Settings › Hold to run. KILL is always held.
+- The screen only inverts when the press starts inside the hexagon; sliding out cancels and sends nothing.
+- New result pages: Port scan, Traceroute, Screens.
+- PAGE | DETAILS toggle at the bottom of commands that have a page, with AUTO next to it when DETAILS is chosen. Swipe up for details still works everywhere.
+
+## 0.9.0 — 2026-12-16
+- New commands: CLIPBOARD and TRANSFER, with a phone ↔ PC direction toggle.
+- FILES browser with a text viewer and the image viewer.
+- PROCESSES grouped by program, sortable, with a held KILL and a loading bar.
+- Simple view: FLASH removed, inversion only while holding, details handle and swipe up.
+- Clean-code pass: named sizes, timings, limits and command ids; one shared hexagon cross.
+
+## 0.8.4 — 2026-12-16
+- Solid main hexagon; BLINK holds while the finger moves; details slide up before filling in.
+
+## 0.8.3 — 2026-12-16
+- SCREENSHOT: choose which screens to capture (numbered hexagons, at least one).
+
+## 0.8.2 — 2026-12-16
+- Whole-screen BLINK under the finger; SETTINGS tab; cyan check on the simple HACK screen.
+- The loader stays on the command page; instant details; screenshot shown in details only.
+- 4 dp main hexagon; no flash in the advanced view.
+
+## 0.8.1 — 2026-12-16
+- Simple-view HACK screen; VOLUME slider; DROP a file to the PC; AUTO DETAILS; Send effect setting.
+- No more "again" buttons; new Screen and Media tab icons.
+
+## 0.8.0 — 2026-12-16
+- One menu page per category with a bottom tab bar; a single SIMPLE/ADV button.
+- Profiler with live gauges; flash before its own screens; loader after 0.4 s; full-screen screenshot viewer; \NEXUS name.
+
+## 0.7.2 — 2026-12-16
+- PROFILER screen; Network scan with the spider icon; glass + cyber sounds; glitched N app icon; traceroute hint.
+
+## 0.7.1 — 2026-12-16
+- Faster steady loader; 0.5 s HACK; favourites removed; viewfinder screenshot icon; simple view lands on the command menu.
+
+## 0.7.0 — 2026-12-16
+- Target screen with HACK; hexagon menu, backdrop and loader; plain home network list.
+
+## 0.6 — 2026-12-16
+- Full-screen wheel, alerts, profiler, HUD, home network list, sounds.
+
+## Baseline — 2026-12-16
+- First version of the app.
