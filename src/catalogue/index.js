@@ -9,8 +9,15 @@ const { SECOND } = require('../shared/limits')
 
 const DEFAULTS = { timeout: 10 * SECOND, parameters: [], confirm: false, volatile: false, planned: false, hidden: false, download: false }
 
+/**
+ * L'étiquette courte affichée par l'application (« \\NET_SCAN ») : le libellé en
+ * majuscules, espaces remplacées par « _ », sauf si la définition en donne une.
+ * @param {string} label
+ */
+const tagOf = (label) => label.toUpperCase().replace(/ /g, '_')
+
 /** @type {CommandDefinition[]} */
-const commands = definitions.commands.map((command) => ({ ...DEFAULTS, ...command }))
+const commands = definitions.commands.map((command) => ({ ...DEFAULTS, tag: tagOf(command.label), ...command }))
 const byId = new Map(commands.map((command) => [command.cmd_id, command]))
 
 /**

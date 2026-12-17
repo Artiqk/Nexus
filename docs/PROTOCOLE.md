@@ -33,7 +33,7 @@ Jamais le jeton dans l'URL : les URL finissent dans les logs.
 | Route | Effet |
 |---|---|
 | `GET /api/v1/me` | L'appareil connecté (aussi ouverte aux agents) |
-| `GET /api/v1/catalogue` | Catégories et commandes : libellés, icônes, paramètres, `confirm`, `planned`, `hidden` |
+| `GET /api/v1/catalogue` | Catégories et commandes : libellés, `tag` (nom court en majuscules, ex. `NET_SCAN`), icônes, paramètres, `confirm`, `planned`, `hidden` |
 | `GET /api/v1/agents` | Les agents, leur état, les commandes et applications de chacun |
 | `GET /api/v1/agents/:id` | Un agent |
 | `POST /api/v1/commands` | Envoie une commande, répond `202` tout de suite |

@@ -1,5 +1,9 @@
 # Changelog — Nexus server
 
+## 0.9.1 — 2026-12-17
+- Catalogue: each command has a `tag`, a short upper-case name for the app's labels (`NET_SCAN`, `SHELL`, `PREVIOUS`, `PLAY_PAUSE`, `NEXT`, `LAUNCH`; otherwise the label in capitals).
+- Screenshot is last in Intel.
+
 ## 0.9.0 — 2026-12-17
 - The Screen category is gone: `screenshot` moves to Intel; `screen_list` and `live_feed` are hidden.
 - Category icons: Network uses the router, Intel the spider. `network_devices` gets a new "devices" icon.

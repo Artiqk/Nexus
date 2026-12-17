@@ -83,6 +83,8 @@ export interface CommandDefinition {
   cmd_id: string
   category: string
   label: string
+  /** Nom court en majuscules pour l'étiquette de l'application (« NET_SCAN »). */
+  tag: string
   icon: string
   /** Délai maximal en millisecondes, compté dès la création. */
   timeout: number

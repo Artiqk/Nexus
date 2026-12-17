@@ -30,18 +30,13 @@ const commands = [
   { cmd_id: 'sleep', category: 'power', label: 'Sleep', icon: 'sleep', confirm: true },
   { cmd_id: 'lock', category: 'power', label: 'Lock', icon: 'lock' },
 
-  // Sans « screens » : tous les écrans. Avec : seulement ceux-là, assemblés côte à côte.
-  {
-    cmd_id: 'screenshot', category: 'intel', label: 'Screenshot', icon: 'screenshot', timeout: 20 * SECOND, volatile: true,
-    parameters: [{ name: 'screens', type: 'screens', label: 'Screens', required: false, placeholder: 'all, or 1,2', max: 17 }],
-  },
   // Les écrans du PC, pour choisir lesquels capturer. Cachée : plus de catégorie Screen.
   { cmd_id: 'screen_list', category: 'intel', label: 'Screens', icon: 'screen', timeout: 5 * SECOND, hidden: true },
   // Pas encore disponible : cachée tant qu'elle n'existe pas.
   { cmd_id: 'live_feed', category: 'intel', label: 'Live screen', icon: 'live_desktop', planned: true, hidden: true },
 
   // Appareils du réseau local du PC (son propre sous-réseau privé seulement), sans sonder de port.
-  { cmd_id: 'network_devices', category: 'network', label: 'Network scan', icon: 'devices', timeout: 30 * SECOND },
+  { cmd_id: 'network_devices', category: 'network', label: 'Network scan', tag: 'NET_SCAN', icon: 'devices', timeout: 30 * SECOND },
 
   {
     cmd_id: 'ping', category: 'network', label: 'Ping', icon: 'ping', timeout: 15 * SECOND,
@@ -56,9 +51,9 @@ const commands = [
   { cmd_id: 'port_scan', category: 'network', label: 'Port scan', icon: 'spying', timeout: 20 * SECOND },
 
   // L'ordre du fichier est celui des menus : les pistes d'abord (une rangée), puis le son.
-  { cmd_id: 'media_previous', category: 'media', label: 'Previous track', icon: 'provisoires/media_previous' },
-  { cmd_id: 'media_play_pause', category: 'media', label: 'Play or pause', icon: 'provisoires/media_play_pause' },
-  { cmd_id: 'media_next', category: 'media', label: 'Next track', icon: 'provisoires/media_next' },
+  { cmd_id: 'media_previous', category: 'media', label: 'Previous track', tag: 'PREVIOUS', icon: 'provisoires/media_previous' },
+  { cmd_id: 'media_play_pause', category: 'media', label: 'Play or pause', tag: 'PLAY_PAUSE', icon: 'provisoires/media_play_pause' },
+  { cmd_id: 'media_next', category: 'media', label: 'Next track', tag: 'NEXT', icon: 'provisoires/media_next' },
   { cmd_id: 'mute', category: 'media', label: 'Mute', icon: 'audio_mute' },
   // Un niveau exact, de 0 à 100 : un seul envoi au lieu d'un appui par tranche de 5 %.
   {
@@ -122,12 +117,17 @@ const commands = [
 
   // Désactivée par défaut côté agent : voir « Règles pour l'agent » dans docs/PROTOCOLE.md.
   {
-    cmd_id: 'shell', category: 'intel', label: 'Shell command', icon: 'cmd', timeout: 60 * SECOND, confirm: true,
+    cmd_id: 'shell', category: 'intel', label: 'Shell command', tag: 'SHELL', icon: 'cmd', timeout: 60 * SECOND, confirm: true,
     parameters: [{ name: 'command', type: 'string', label: 'Command', required: true, max: 2000 }],
   },
 
+  // Dans Intel depuis 0.9.0, en dernier. Sans « screens » : tous les écrans. Avec : seulement ceux-là, assemblés côte à côte.
   {
-    cmd_id: 'launch_app', category: 'media', label: 'Launch an app', icon: 'provisoires/apps', timeout: 20 * SECOND,
+    cmd_id: 'screenshot', category: 'intel', label: 'Screenshot', icon: 'screenshot', timeout: 20 * SECOND, volatile: true,
+    parameters: [{ name: 'screens', type: 'screens', label: 'Screens', required: false, placeholder: 'all, or 1,2', max: 17 }],
+  },
+  {
+    cmd_id: 'launch_app', category: 'media', label: 'Launch an app', tag: 'LAUNCH', icon: 'provisoires/apps', timeout: 20 * SECOND,
     parameters: [{ name: 'app_id', type: 'app', label: 'Application', required: true }],
   },
 ]
