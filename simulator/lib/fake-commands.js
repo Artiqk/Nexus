@@ -106,7 +106,7 @@ function createFakeCommands(agent) {
       return { simulated: true, hops: hops.map((address, i) => ({ hop: i + 1, address, ms: Math.round((i + 1) * between(2, 6)) })) }
     },
     async port_scan() {
-      await wait(between(300, 900))
+      await wait(between(500, 1800))
       return {
         simulated: true,
         open: [

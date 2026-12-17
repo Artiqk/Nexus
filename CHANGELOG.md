@@ -1,5 +1,11 @@
 # Changelog — Nexus server
 
+## 0.9.3 — 2026-12-17
+- Short names: Port scan is now `SMAP`, Network scan is now `DISCOVER`.
+- Processes and Kill a process use the new `processes` icon (stacked windows); the gear stays for Settings.
+- New "PC unavailable" icons (`computer_off`, `computer_off_red`): a dashed outline, no cross.
+- Demo: the simulated port scan takes 0.5 to 1.8 s, so the app's loader (after 1 s) can be seen.
+
 ## 0.9.2 — 2026-12-17
 - `GET /api/v1/commands?agent_id=…&cmd_id=…[&limit=1..10]`: the latest runs of one command on one PC by this app, results included (the app's LAST RUN). Test added.
 

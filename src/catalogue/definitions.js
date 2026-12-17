@@ -36,7 +36,7 @@ const commands = [
   { cmd_id: 'live_feed', category: 'intel', label: 'Live screen', icon: 'live_desktop', planned: true, hidden: true },
 
   // Appareils du réseau local du PC (son propre sous-réseau privé seulement), sans sonder de port.
-  { cmd_id: 'network_devices', category: 'network', label: 'Network scan', tag: 'NET_SCAN', icon: 'devices', timeout: 30 * SECOND },
+  { cmd_id: 'network_devices', category: 'network', label: 'Network scan', tag: 'DISCOVER', icon: 'devices', timeout: 30 * SECOND },
 
   {
     cmd_id: 'ping', category: 'network', label: 'Ping', icon: 'ping', timeout: 15 * SECOND,
@@ -48,7 +48,7 @@ const commands = [
     parameters: [{ ...HOST, required: false, fallback: 'sender', hint: 'Empty: traces the route back to this device.' }],
   },
   // Liste les ports ouverts du PC lui-même : l'agent ne sonde aucune autre machine.
-  { cmd_id: 'port_scan', category: 'network', label: 'Port scan', icon: 'spying', timeout: 20 * SECOND },
+  { cmd_id: 'port_scan', category: 'network', label: 'Port scan', tag: 'SMAP', icon: 'spying', timeout: 20 * SECOND },
 
   // L'ordre du fichier est celui des menus : les pistes d'abord (une rangée), puis le son.
   { cmd_id: 'media_previous', category: 'media', label: 'Previous track', tag: 'PREVIOUS', icon: 'provisoires/media_previous' },
@@ -109,9 +109,9 @@ const commands = [
   },
 
   // Les programmes ouverts, regroupés par nom. Fermer un programme les ferme tous.
-  { cmd_id: 'process_list', category: 'intel', label: 'Processes', icon: 'process', timeout: 15 * SECOND },
+  { cmd_id: 'process_list', category: 'intel', label: 'Processes', icon: 'processes', timeout: 15 * SECOND },
   {
-    cmd_id: 'process_kill', category: 'intel', label: 'Kill a process', icon: 'process', timeout: 15 * SECOND, hidden: true,
+    cmd_id: 'process_kill', category: 'intel', label: 'Kill a process', icon: 'processes', timeout: 15 * SECOND, hidden: true,
     parameters: [{ name: 'name', type: 'string', label: 'Program', required: true, max: PROCESS_NAME_CHARS_MAX }],
   },
 

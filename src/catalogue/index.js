@@ -10,7 +10,7 @@ const { SECOND } = require('../shared/limits')
 const DEFAULTS = { timeout: 10 * SECOND, parameters: [], confirm: false, volatile: false, planned: false, hidden: false, download: false }
 
 /**
- * L'étiquette courte affichée par l'application (« \\NET_SCAN ») : le libellé en
+ * L'étiquette courte affichée par l'application (« \\DISCOVER ») : le libellé en
  * majuscules, espaces remplacées par « _ », sauf si la définition en donne une.
  * @param {string} label
  */
