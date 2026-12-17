@@ -92,6 +92,10 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
     /** Une commande a déjà été choisie : le menu la montre sélectionnée en revenant. */
     private boolean chosen;
     private Command lastCommand;
+    /** LAST RUN : le dernier lancement connu de chaque carte (clé de la carte). */
+    private final java.util.Map<String, Command> lastRuns = new java.util.HashMap<>();
+    /** Les cartes dont le dernier lancement a déjà été demandé au serveur. */
+    private final java.util.Set<String> lastRunAsked = new java.util.HashSet<>();
     private CommandStage stage;
     private SimpleMenu menu;
 
@@ -154,6 +158,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
             return;
         }
         stage.show(card, stateOf(card), index, cards.size(), glitch);
+        showLastRun(card);
         Catalogue.Parameter param = card.input();
         if (param != null && param.is(Catalogue.Parameter.PERCENT)) showLevel(card);
         if (param != null && param.is(Catalogue.Parameter.SCREENS)) ScreenChoice.attach(this, agent, stage.screens(), this::needOneScreen);
@@ -218,7 +223,46 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
 
     @Override
     public void onDetails() {
-        if (lastCommand != null) sheet().show(lastCommand);
+        Card card = card();
+        Command shown = lastCommand != null ? lastCommand : card == null ? null : lastRuns.get(card.key);
+        if (shown != null) sheet().show(shown);
+    }
+
+    /**
+     * LAST RUN : la poignée des détails montre le dernier lancement de la carte, gardé par le
+     * serveur (sauf les applications, qui partagent une même commande).
+     */
+    private void showLastRun(final Card card) {
+        Command known = lastRuns.get(card.key);
+        if (known != null) {
+            stage.lastRun(known.isFailed());
+            return;
+        }
+        if (!card.key.equals(card.def.id) || !lastRunAsked.add(card.key)) return;
+        final int mine = generation;
+        final String agentId = agent.id;
+        String path = "/api/v1/commands?agent_id=" + android.net.Uri.encode(agentId) + "&cmd_id=" + android.net.Uri.encode(card.def.id) + "&limit=1";
+        Session.api().get(this, path, new Api.Callback() {
+            @Override
+            public void done(JSONObject body) {
+                List<Command> found = Command.list(body);
+                if (found.isEmpty() || !found.get(0).isFinished()) return;
+                if (!lastRuns.containsKey(card.key)) lastRuns.put(card.key, found.get(0));
+                if (mine == generation && state == State.IDLE && card() == card && !isFinishing()) stage.lastRun(lastRuns.get(card.key).isFailed());
+            }
+
+            @Override
+            public void failed(ApiException error) {
+                lastRunAsked.remove(card.key);
+                handleRevoked(error);
+            }
+        });
+    }
+
+    /** Une commande de cette carte vient de finir : c'est son nouveau LAST RUN. */
+    private void remember(Command command) {
+        Card card = card();
+        if (command != null && card != null) lastRuns.put(card.key, command);
     }
 
     @Override
@@ -395,6 +439,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         state = State.RESULT;
         run = null;
         lastCommand = command;
+        remember(command);
         JSONObject result = command.result instanceof JSONObject ? (JSONObject) command.result : null;
         // VOLUME : le repère suit le nouveau niveau du PC
         if (result != null && result.has(VOLUME)) stage.currentLevel(result.optInt(VOLUME, -1));
@@ -422,6 +467,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         state = State.RESULT;
         run = null;
         lastCommand = command;
+        remember(command);
         stage.failed(code, message, command != null);
         autoOpen(command);
     }

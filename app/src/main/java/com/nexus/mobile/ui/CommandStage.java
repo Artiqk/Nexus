@@ -119,6 +119,8 @@ final class CommandStage {
     private static final float TOGGLE_GAP_DP = 10;
     private static final String DETAILS = "DETAILS";
     private static final String FAILED_DETAILS = "FAILED · DETAILS";
+    private static final String LAST_RUN = "LAST RUN";
+    private static final String LAST_RUN_FAILED = "LAST RUN · FAILED";
 
     private final NexusActivity activity;
     private final Listener listener;
@@ -566,6 +568,14 @@ final class CommandStage {
             say(before.toString(), color);
             if (!shown) status.setVisibility(View.GONE);
         }, Timing.NOTICE_MS);
+    }
+
+    /** Au repos : la poignée ouvre le dernier lancement de la commande (LAST RUN). */
+    void lastRun(boolean failure) {
+        handleFailed = failure;
+        handleTitle.setText(failure ? LAST_RUN_FAILED : LAST_RUN);
+        paintHandle(false);
+        handle.setVisibility(View.VISIBLE);
     }
 
     private void showHandle(boolean failure) {

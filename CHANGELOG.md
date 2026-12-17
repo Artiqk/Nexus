@@ -1,5 +1,8 @@
 # Changelog — Nexus Android app
 
+## 0.9.8 — 2026-12-17
+- LAST RUN: back on a command, the handle at the bottom shows LAST RUN (in red if it failed); swipe up or tap to see that run's details, with the time since it ran (« done · 471 ms · 05:16:40 · 2 h ago »). Needs server 0.9.2. Apps (Launch) are not included: they share one command.
+
 ## 0.9.7 — 2026-12-17
 - Details panel: no more cross or Close link; a bar at the top that you drag down to close it (it follows the finger; let go low enough, or flick, and it slides away). Tapping outside and the back gesture still close it.
 - Swiping up now works when it starts on the DETAILS handle too; a tap on it still opens the details.

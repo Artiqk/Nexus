@@ -759,12 +759,12 @@ final class CommandSheet {
         headTitle.glitch();
         String took = command.took() > 0 ? " · " + Format.duration(command.took()) : "";
         if (command.isFailed()) {
-            run.status.setText("  FAILED · " + command.errorCode + took);
+            run.status.setText("  FAILED · " + command.errorCode + took + (live ? "" : when(command)));
             run.status.setTextColor(Palette.ALERTE_TEXTE);
             problem(run, command.errorMessage);
             finishActions(run, null);
         } else {
-            run.status.setText("  done" + took + (live ? "" : " · " + Format.clock(command.finishedAt)));
+            run.status.setText("  done" + took + (live ? "" : when(command)));
             run.status.setTextColor(Palette.CRAIE);
             // CLIPBOARD vers le téléphone : le texte du PC part dans le presse-papiers du téléphone
             if (live && CommandIds.CLIPBOARD_GET.equals(command.cmdId) && command.result instanceof JSONObject) {
@@ -804,6 +804,12 @@ final class CommandSheet {
     }
 
     // --- Petits outils ---------------------------------------------------------------
+
+    /** Un ancien lancement (LAST RUN, journal) : « · 21:52:10 · 2 h ago ». */
+    private static String when(Command command) {
+        long at = command.finishedAt > 0 ? command.finishedAt : command.createdAt;
+        return at > 0 ? " · " + Format.clock(at) + " · " + Format.ago(at) : "";
+    }
 
     /**
      * « --host 1.1.1.1 », tronqué si c'est un long message. Un paramètre privé (le texte de
