@@ -60,6 +60,8 @@ public class BreachView extends View {
     private boolean loading = true;
     private boolean pressed;
     private boolean online = true;
+    /** Le mot du losange quand HACK est verrouillé : OFFLINE ou UNREACHABLE. */
+    private String lockedLabel = "OFFLINE";
     private int step;
     private final Runnable spin = new Runnable() {
         @Override
@@ -121,7 +123,13 @@ public class BreachView extends View {
     }
 
     public void setOnline(boolean value) {
+        setOnline(value, "OFFLINE");
+    }
+
+    /** Hors service : {@code label} remplace HACK dans le losange. */
+    public void setOnline(boolean value, String label) {
         online = value;
+        lockedLabel = label;
         invalidate();
     }
 
@@ -248,8 +256,8 @@ public class BreachView extends View {
             fill.setColor(Palette.CRAIE);
             word.setColor(ready ? Palette.NOIR : Palette.BRUME);
         }
-        // Hors ligne : le mot OFFLINE remplace HACK, réduit s'il dépasse du losange
-        String label = online ? "HACK" : "OFFLINE";
+        // Hors service : OFFLINE ou UNREACHABLE remplace HACK, réduit s'il dépasse du losange
+        String label = online ? "HACK" : lockedLabel;
         float size = word.getTextSize();
         float room = w * WORD_ROOM;
         if (word.measureText(label) > room) word.setTextSize(size * room / word.measureText(label));

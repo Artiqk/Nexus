@@ -104,6 +104,10 @@ public class TargetActivity extends NexusActivity {
     private boolean granted;
     private boolean resumed;
     private String ip;
+    /** Le serveur ne répond plus : on ne sait rien du PC, HACK reste verrouillé. */
+    private boolean unreachable;
+    /** La fiche n'a pas pu arriver faute de serveur : on la redemande au retour du serveur. */
+    private boolean profileLost;
     /** L'écran HACK de l'affichage simple ; null en affichage avancé. */
     private BreachView breachView;
 
@@ -211,23 +215,33 @@ public class TargetActivity extends NexusActivity {
         super.onPause();
     }
 
-    /** Statut, latence, et l'état du bouton selon que le PC est en ligne. */
+    /** Statut, latence, et l'état du bouton selon que le PC est en ligne et le serveur joignable. */
     private void paintAgent() {
-        String status = agent.isOnline() ? "ONLINE" : "OFFLINE";
-        String latency = agent.isOnline() && agent.latencyMs >= 0 ? " · " + agent.latencyMs + " ms" : "";
+        boolean up = agent.isOnline() && !unreachable;
+        String status = unreachable ? "UNREACHABLE" : agent.isOnline() ? "ONLINE" : "OFFLINE";
+        String latency = up && agent.latencyMs >= 0 ? " · " + agent.latencyMs + " ms" : "";
         subtitle.setText("TARGET · " + status + latency);
-        boolean ready = agent.isOnline() && profile != null;
+        boolean ready = up && profile != null;
         hack.setEnabled(ready);
-        hack.setBackground(new CoinDrawable(agent.isOnline() ? Palette.ALERTE : Palette.ACIER, Ui.dp(this, CORNER_DP)));
-        hack.setTextColor(agent.isOnline() ? Palette.CRAIE : Palette.BRUME);
-        hack.setText(agent.isOnline() ? "HACK" : "OFFLINE");
-        hack.setAlpha(ready || !agent.isOnline() ? 1f : NOT_READY_ALPHA);
-        hint.setText(agent.isOnline() ? "hold " + Format.tenths(Timing.HOLD_MS) : "the target is offline · last seen " + Format.ago(agent.lastSeen));
+        hack.setBackground(new CoinDrawable(up ? Palette.ALERTE : Palette.ACIER, Ui.dp(this, CORNER_DP)));
+        hack.setTextColor(up ? Palette.CRAIE : Palette.BRUME);
+        hack.setText(up ? "HACK" : status);
+        hack.setAlpha(ready || !up ? 1f : NOT_READY_ALPHA);
+        hint.setText(unreachable ? "server unreachable · retrying"
+                : agent.isOnline() ? "hold " + Format.tenths(Timing.HOLD_MS) : "the target is offline · last seen " + Format.ago(agent.lastSeen));
         if (breachView != null) {
-            breachView.setOnline(agent.isOnline());
-            breachView.setContentDescription(agent.isOnline() ? "Hold HACK to breach " + agent.name : agent.name + " is offline");
-            if (holdStart < 0) breachView.setStatus(!agent.isOnline() ? "seen " + Format.agoRounded(agent.lastSeen) : profile == null ? "> profiling " + agent.name : hint.getText().toString(), !agent.isOnline());
+            breachView.setOnline(up, status);
+            breachView.setContentDescription(up ? "Hold HACK to breach " + agent.name
+                    : unreachable ? "Server unreachable" : agent.name + " is offline");
+            if (holdStart < 0) breachView.setStatus(unreachable ? "server unreachable"
+                    : !agent.isOnline() ? "seen " + Format.agoRounded(agent.lastSeen)
+                    : profile == null ? "> profiling " + agent.name : hint.getText().toString(), !up);
         }
+    }
+
+    /** Pas de réponse du serveur (réseau, mauvaise adresse, serveur arrêté). */
+    private static boolean isUnreachable(ApiException error) {
+        return error != null && (ApiException.NETWORK.equals(error.code) || ApiException.BAD_RESPONSE.equals(error.code));
     }
 
     private void refreshAgent() {
@@ -238,13 +252,26 @@ public class TargetActivity extends NexusActivity {
                 List<Agent> list = Agent.list(body);
                 Session.setAgents(list);
                 for (Agent a : list) if (a.id.equals(agent.id)) agent = a;
-                if (holdStart < 0 && !granted) paintAgent();
+                boolean back = unreachable;
+                unreachable = false;
+                if (back && profileLost && agent.isOnline() && holdStart < 0 && !granted) {
+                    // Le serveur est revenu : on redemande la fiche, HACK reste verrouillé d'ici là
+                    profileLost = false;
+                    profile = null;
+                    if (breachView != null) breachView.setLoading(true);
+                    paintAgent();
+                    load();
+                } else if (holdStart < 0 && !granted) paintAgent();
                 if (resumed) handler.postDelayed(refresh, Timing.AGENT_REFRESH_MS);
             }
 
             @Override
             public void failed(ApiException error) {
                 if (handleRevoked(error)) return;
+                if (isUnreachable(error) && !unreachable) {
+                    unreachable = true;
+                    if (holdStart < 0 && !granted) paintAgent();
+                }
                 if (resumed) handler.postDelayed(refresh, Timing.AGENT_REFRESH_MS);
             }
         });
@@ -262,6 +289,13 @@ public class TargetActivity extends NexusActivity {
         Runner.run(this, agent.id, CommandIds.PROFILE, null, (Command command, ApiException error) -> {
             if (error != null && handleRevoked(error)) return;
             if (isFinishing()) return;
+            if (isUnreachable(error)) {
+                // Sans serveur, la fiche vide ne doit pas déverrouiller HACK
+                unreachable = true;
+                profileLost = true;
+                showProfile(null, "server unreachable");
+                return;
+            }
             boolean ok = command != null && !command.isFailed() && command.result instanceof JSONObject;
             showProfile(ok ? (JSONObject) command.result : null, ok ? null : "profile incomplete");
         });

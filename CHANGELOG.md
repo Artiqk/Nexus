@@ -1,5 +1,10 @@
 # Changelog — Nexus Android app
 
+## 0.10.4 — 2026-12-18
+- Fix: when the server can't be reached, the HACK screen no longer unlocks after the profile times out. The diamond says UNREACHABLE (gray, like OFFLINE), with "server unreachable" below, and HACK stays locked.
+- When the server comes back, the screen notices on its next refresh, asks for the profile again and unlocks HACK once it arrives.
+- OFFLINE stays for a PC the server reports as gone ("seen 2 h ago"). UNREACHABLE means the phone can't reach the server, so the PC's state is unknown.
+
 ## 0.10.3 — 2026-12-17
 - The confirm sound now plays when you lift your finger (or when a hold-to-run finishes), not when the result comes back. A successful result is silent; failure keeps its sound.
 - A command that succeeds flashes the hexagon solid cyan with the black check (the ACCESS GRANTED look) for 0.4 s, then the icon comes back.
