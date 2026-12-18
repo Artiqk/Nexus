@@ -2,42 +2,68 @@
 
 L'agent C# qui relie un PC Windows au serveur Nexus. Il suit `docs/PROTOCOLE.md` du serveur (protocole version 1).
 
-Version 0.2.0 : appairage, connexion WebSocket, et tout le catalogue du serveur sauf `live_feed` (pas encore défini côté serveur).
+Version 0.8.0. Appairage, connexion WebSocket, et tout le catalogue du serveur sauf `live_feed` (pas encore défini côté serveur).
 
 ## Comment il tourne
 
-C'est un programme console normal, lancé dans la session de l'utilisateur. Sa fenêtre affiche le journal en direct ; la fermer, ou Ctrl+C, arrête l'agent. Le même journal est écrit dans `%LOCALAPPDATA%\Nexus\agent.log`.
+Depuis 0.8.0, l'agent est une application sans fenêtre : il tourne en arrière-plan, sans console, et se lance tout seul à chaque ouverture de session Windows.
 
-Il tourne dans la session, et non comme service Windows, parce que verrouiller l'écran, capturer le bureau ou afficher un message n'est possible que depuis la session. Conséquence : rien ne marche avant l'ouverture de session.
+- **Démarrage** : par la clé `Run` de l'utilisateur (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`). Pas besoin de droits administrateur, et on le voit dans Gestionnaire des tâches > Applications de démarrage.
+- **Surveillance** : la clé lance une petite surveillance silencieuse qui lance l'agent lui-même (deux `NexusAgent.exe` dans le Gestionnaire des tâches, c'est normal). Si l'agent plante, elle le relance après 5 s, puis 10, 20… jusqu'à 5 min entre deux essais ; après 10 min sans plantage, on repart de 5 s. Elle ne le relance pas quand il s'arrête pour de bon (jeton révoqué, PC non appairé, protocole différent) ; si l'agent ne peut pas démarrer, un message Windows le dit.
+- **Pourquoi pas un service Windows** : un service tourne dans la session 0, sans bureau. Captures d'écran, verrouillage, volume, presse-papiers et messages n'y marchent pas. Une tâche planifiée « à l'ouverture de session » aurait demandé les droits administrateur, et sa relance après échec ne voit pas un plantage du programme. La clé `Run` + la surveillance font la même chose, sans droits particuliers. Conséquence, comme avant : rien ne marche avant l'ouverture de session.
+- **Faux réveils évités** : seul le lancement à l'ouverture de session envoie l'événement `logon` au téléphone ; une relance après plantage ou un `start` n'en envoient pas.
+- Tout est écrit dans `%LOCALAPPDATA%\Nexus\agent.log` (les lignes de la surveillance commencent par `Watchdog:`).
 
 ## Prérequis
 
 - Windows 10 ou 11
 - Le SDK .NET 10 pour compiler : `winget install Microsoft.DotNet.SDK.10`
 
-## Compiler et lancer
+## Compiler
 
 ```powershell
 cd src\NexusAgent
 dotnet build -c Release
 ```
 
-L'exécutable est dans `src\NexusAgent\bin\Release\net10.0-windows\NexusAgent.exe`.
+L'exécutable est dans `src\NexusAgent\bin\Release\net10.0-windows\`. Copier tout ce dossier à un endroit fixe, par exemple `C:\Nexus\Agent` : Windows relancera l'agent depuis là à chaque démarrage.
+
+## Installer
+
+Dans PowerShell, depuis ce dossier :
 
 1. Dans le tableau de bord du serveur, créer un code d'appairage de type agent.
 2. Appairer le PC, une seule fois :
    ```powershell
    .\NexusAgent.exe pair http://127.0.0.1:3000 K7QF-2M9X
    ```
-3. Lancer l'agent :
+3. Installer : démarrage silencieux à chaque ouverture de session, et lancement tout de suite :
    ```powershell
-   .\NexusAgent.exe
+   .\NexusAgent.exe install
    ```
-4. Pour qu'il se lance à chaque ouverture de session (sa fenêtre s'ouvrira alors toute seule) :
+4. Vérifier :
    ```powershell
-   .\NexusAgent.exe autostart on
+   .\NexusAgent.exe status
    ```
-   `autostart off` l'enlève. On le voit aussi dans Gestionnaire des tâches > Applications de démarrage.
+
+L'agent étant une application sans fenêtre, PowerShell n'attend pas sa réponse : l'invite peut s'afficher avant ses lignes. Appuyer sur Entrée pour la retrouver, ou ajouter `| Out-Host` à la commande pour que PowerShell attende.
+
+## Commandes
+
+| Commande | Effet |
+|---|---|
+| `install` | Démarrage à chaque ouverture de session + lancement tout de suite. Arrête d'abord une version qui tournerait déjà (mise à jour). |
+| `uninstall` | Arrête l'agent et le retire du démarrage. L'appairage et `config.json` restent dans `%LOCALAPPDATA%\Nexus` ; supprimer ce dossier pour tout effacer. |
+| `start` / `stop` | Démarre / arrête l'agent en arrière-plan, sans toucher au démarrage automatique. Double-cliquer sur `NexusAgent.exe` revient à `start`. |
+| `status` | Appairage, état, démarrage automatique et dernières lignes du journal. |
+| `console` | Lance l'agent dans sa propre fenêtre avec le journal en direct, comme avant 0.8.0 (arrêter d'abord l'agent en arrière-plan avec `stop`). Ctrl+C ou fermer la fenêtre l'arrête. |
+| `pair <serveur> <code>` | Appaire ce PC. |
+
+`autostart on` et `autostart off` marchent encore : ce sont `install` et `uninstall`.
+
+## Mettre à jour
+
+Copier les nouveaux fichiers par-dessus l'ancien dossier après `.\NexusAgent.exe stop` (Windows refuse de remplacer un exécutable en cours), puis `.\NexusAgent.exe install`.
 
 ## Fichiers
 
@@ -90,6 +116,8 @@ Tout est dans `%LOCALAPPDATA%\Nexus` :
 | `Native.cs` | Les fonctions Windows appelées directement |
 | `SessionWatcher.cs` | Événements de session Windows envoyés au serveur |
 | `Autostart.cs` | Démarrage avec la session, par la clé `Run` de l'utilisateur |
+| `Watchdog.cs` | La surveillance : lance l'agent, le relance s'il plante, signal d'arrêt partagé |
+| `Terminal.cs` | Rattache les sous-commandes à la console qui les lance (l'agent n'a pas de fenêtre) |
 
 Ajouter une commande : écrire une classe qui implémente `ICommand` dans `Commands/`, puis l'ajouter dans `CommandRegistry.Create()`. Ses paramètres se lisent avec `Parameters.Read(parameters, "nom1", …)`, qui refuse toute clé non déclarée.
 

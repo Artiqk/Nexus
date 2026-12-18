@@ -229,4 +229,29 @@ internal static partial class Native
     /// <summary>Page de code « OEM » utilisée par cmd.exe pour sa sortie (850 en français).</summary>
     [LibraryImport("kernel32.dll")]
     public static partial uint GetOEMCP();
+
+    // --- Console (l'agent est une application fenêtrée sans console, voir Terminal.cs) ---
+
+    /// <summary>Se rattache à la console du programme parent (cmd, PowerShell).</summary>
+    public const int AttachParentProcess = -1;
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool AttachConsole(int processId);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool AllocConsole();
+
+    public const int StdOutputHandle = -11;
+    public const uint FileTypeDisk = 1;
+    public const uint FileTypePipe = 3;
+
+    [LibraryImport("kernel32.dll")]
+    public static partial nint GetStdHandle(int which);
+
+    [LibraryImport("kernel32.dll")]
+    public static partial uint GetFileType(nint file);
+
+    public const uint MbIconWarning = 0x30;
 }

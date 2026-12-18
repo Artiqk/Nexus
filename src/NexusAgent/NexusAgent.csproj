@@ -1,8 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- Programme console : sa fenêtre affiche le journal en direct, et la fermer arrête l'agent. -->
-    <OutputType>Exe</OutputType>
+    <!-- Application sans fenêtre : l'agent tourne en arrière-plan, sans console.
+         Les sous-commandes (pair, install, status…) se rattachent à la console qui les lance (Terminal.cs). -->
+    <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <!-- Permet de compiler depuis Linux ou macOS ; l'exécution reste réservée à Windows. -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
@@ -12,7 +13,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AssemblyName>NexusAgent</AssemblyName>
     <RootNamespace>Nexus.Agent</RootNamespace>
-    <Version>0.7.1</Version>
+    <Version>0.8.0</Version>
     <Product>Nexus Agent</Product>
   </PropertyGroup>
 

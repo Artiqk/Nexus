@@ -4,8 +4,9 @@ namespace Nexus.Agent;
 
 /// <summary>
 /// Démarrage à l'ouverture de session, par la clé « Run » de l'utilisateur.
-/// Pas besoin de droits administrateur, et l'agent reste visible dans
-/// Gestionnaire des tâches > Démarrage, où on peut le désactiver.
+/// Pas besoin de droits administrateur, l'agent tourne dans la session (captures, verrouillage,
+/// presse-papiers…), et il reste visible dans Gestionnaire des tâches > Applications de démarrage.
+/// La clé lance la surveillance silencieuse (<see cref="Watchdog"/>) avec « --logon ».
 /// </summary>
 internal static class Autostart
 {
@@ -14,9 +15,8 @@ internal static class Autostart
 
     public static void Enable()
     {
-        var exe = Environment.ProcessPath ?? throw new InvalidOperationException("Cannot find the agent executable.");
         using var key = Registry.CurrentUser.CreateSubKey(RunKey);
-        key.SetValue(ValueName, $"\"{exe}\"");
+        key.SetValue(ValueName, $"\"{AgentPaths.Executable}\" {Watchdog.LogonArgument}");
     }
 
     public static void Disable()
@@ -25,9 +25,10 @@ internal static class Autostart
         key?.DeleteValue(ValueName, throwOnMissingValue: false);
     }
 
-    public static bool IsEnabled()
+    /// <summary>La commande enregistrée, ou null si le démarrage automatique est désactivé.</summary>
+    public static string? Command()
     {
         using var key = Registry.CurrentUser.OpenSubKey(RunKey);
-        return key?.GetValue(ValueName) is not null;
+        return key?.GetValue(ValueName) as string;
     }
 }

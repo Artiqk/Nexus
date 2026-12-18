@@ -3,51 +3,179 @@ using System.Text.Json;
 using Nexus.Agent;
 using Nexus.Agent.Commands;
 
-// Point d'entrée de l'agent. C'est un programme console normal : sa fenêtre affiche
-// le journal en direct, et la fermer (ou Ctrl+C) arrête l'agent.
+// Point d'entrée de l'agent. Depuis 0.8.0 c'est une application sans fenêtre :
 //
-//   NexusAgent.exe                          se connecte au serveur et attend les commandes
+//   NexusAgent.exe                          démarre l'agent en arrière-plan, sous surveillance (relancé s'il plante)
+//   NexusAgent.exe install                  démarrage à chaque ouverture de session + lancement tout de suite
+//   NexusAgent.exe uninstall                arrête l'agent et retire le démarrage automatique
+//   NexusAgent.exe start | stop | status    démarrer, arrêter, voir l'état
+//   NexusAgent.exe console                  lance l'agent dans une fenêtre avec le journal en direct
 //   NexusAgent.exe pair <serveur> <code>    appaire ce PC avec le serveur
-//   NexusAgent.exe autostart on|off         lance l'agent, ou non, à chaque ouverture de session
-
-Console.Title = "Nexus Agent";
+//
+// Interne : « --logon » (clé Run) et « worker » (l'agent lui-même, lancé par la surveillance).
 
 // Coordonnées en vrais pixels, même avec une mise à l'échelle à 125 % ou 150 % (captures d'écran).
 Native.SetProcessDpiAwarenessContext(Native.DpiAwarenessPerMonitorV2);
 // Rend disponibles les pages de code de la console (850…), pour la commande shell.
 System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
 
-return args switch
+switch (args)
 {
-    [] => await Run(),
-    ["pair", var server, var code] => await Pairing.RunAsync(server, code) ? 0 : 1,
-    ["autostart", "on" or "off"] => SetAutostart(args[1] == "on"),
-    _ => Usage(),
-};
-
-static int SetAutostart(bool enabled)
-{
-    if (enabled) Autostart.Enable(); else Autostart.Disable();
-    Log.Info(enabled ? "The agent will start with each Windows session." : "The agent will no longer start with Windows.");
-    return 0;
+    case []:
+        return Watchdog.Run(logon: false);
+    case [Watchdog.LogonArgument]:
+        return Watchdog.Run(logon: true);
+    case [Watchdog.WorkerArgument]:
+        return await RunAgent(reportLogon: false, console: false);
+    case [Watchdog.WorkerArgument, Watchdog.LogonArgument]:
+        return await RunAgent(reportLogon: true, console: false);
 }
+
+// Sous-commandes : la sortie va dans la console qui les a lancées (Terminal.cs) ;
+// le mode console ouvre toujours sa propre fenêtre.
+Terminal.Open(ownWindow: args is ["console"]);
+return Terminal.Close(args switch
+{
+    ["console"] => await RunAgent(reportLogon: false, console: true),
+    ["pair", var server, var code] => await Pairing.RunAsync(server, code) ? 0 : 1,
+    ["install"] => Install(),
+    ["uninstall"] => Uninstall(),
+    ["start"] => Start(),
+    ["stop"] => Stop(),
+    ["status"] => Status(),
+    // Gardé pour les habitudes d'avant 0.8.0.
+    ["autostart", "on"] => Install(),
+    ["autostart", "off"] => Uninstall(),
+    _ => Usage(),
+});
 
 static int Usage()
 {
     Console.WriteLine("""
         Usage:
-          NexusAgent.exe                         connect to the server and wait for commands
           NexusAgent.exe pair <server> <code>    pair this PC, e.g. pair https://nexus.example.com K7QF-2M9X
-          NexusAgent.exe autostart on|off        start the agent with each Windows session
+          NexusAgent.exe install                 run silently at each Windows logon, and start now
+          NexusAgent.exe uninstall               stop the agent and remove it from Windows startup
+          NexusAgent.exe start                   start the agent in the background
+          NexusAgent.exe stop                    stop the agent
+          NexusAgent.exe status                  show whether the agent is running
+          NexusAgent.exe console                 run the agent in this window, with the live log
         """);
     return 2;
 }
 
-static async Task<int> Run()
+static int Install()
+{
+    if (!IsPaired()) return 1;
+    // Une ancienne version peut tourner : on l'arrête pour lancer celle-ci.
+    if (Watchdog.IsRunning() && !Watchdog.Stop()) return Error("The running agent did not stop. Close it from Task Manager, then try again.");
+    Autostart.Enable();
+    Watchdog.StartDetached();
+    Log.Info($"Installed: the agent now runs silently at each Windows logon, from {AgentPaths.Executable}");
+    Log.Info("Started in the background. Keep this folder where it is: Windows starts the agent from here.");
+    return 0;
+}
+
+static int Uninstall()
+{
+    var stopped = Watchdog.Stop();
+    Autostart.Disable();
+    Log.Info("The agent no longer starts with Windows.");
+    if (!stopped) return Error("The agent did not stop. Close NexusAgent.exe from Task Manager.");
+    Log.Info($"Agent stopped. Pairing and settings are kept in {AgentPaths.Folder}");
+    return 0;
+}
+
+static int Start()
+{
+    if (!IsPaired()) return 1;
+    if (Watchdog.IsRunning())
+    {
+        Log.Info("The agent is already running.");
+        return 0;
+    }
+    Watchdog.StartDetached();
+    Log.Info($"Agent started in the background. Log: {AgentPaths.Log}");
+    return 0;
+}
+
+static int Stop()
+{
+    if (!Watchdog.IsRunning())
+    {
+        Log.Info("The agent is not running.");
+        return 0;
+    }
+    if (!Watchdog.Stop()) return Error("The agent did not stop. Close NexusAgent.exe from Task Manager.");
+    Log.Info("Agent stopped.");
+    return 0;
+}
+
+static int Status()
+{
+    AgentConfig? config = null;
+    try
+    {
+        config = AgentConfig.Load();
+    }
+    catch (JsonException)
+    {
+    }
+    var autostart = Autostart.Command();
+    Console.WriteLine($"Nexus agent {Watchdog.AgentVersion()}");
+    Console.WriteLine($"  Paired:   {(config is null ? "no" : $"{config.DeviceId} ({config.Name}) on {config.Server}")}");
+    Console.WriteLine($"  Running:  {(Watchdog.IsAgentRunning() ? "yes" : Watchdog.IsRunning() ? "restarting" : "no")}");
+    Console.WriteLine($"  Startup:  {(autostart is null ? "off" : autostart.Contains(AgentPaths.Executable, StringComparison.OrdinalIgnoreCase) ? "on" : $"on, but from another copy: {autostart}")}");
+    Console.WriteLine($"  Log:      {AgentPaths.Log}");
+    if (File.Exists(AgentPaths.Log))
+    {
+        Console.WriteLine();
+        try
+        {
+            using var stream = new FileStream(AgentPaths.Log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            foreach (var line in reader.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries).TakeLast(8))
+                Console.WriteLine("  " + line.TrimEnd('\r'));
+        }
+        catch (IOException)
+        {
+        }
+    }
+    return 0;
+}
+
+static bool IsPaired()
+{
+    if (File.Exists(AgentPaths.Config)) return true;
+    Log.Error("This PC is not paired yet. Run: NexusAgent.exe pair <server> <code>");
+    return false;
+}
+
+static int Error(string message)
+{
+    Log.Error(message);
+    return 1;
+}
+
+static async Task<int> RunAgent(bool reportLogon, bool console)
 {
     // Un seul agent par session Windows : deux connexions du même appareil se remplaceraient sans fin.
-    using var instance = new Mutex(initiallyOwned: true, @"Local\NexusAgent", out var isFirst);
-    if (!isFirst) return Fail("The agent is already running in this session.");
+    using var instance = new Mutex(initiallyOwned: true, Watchdog.AgentMutexName, out var isFirst);
+    if (!isFirst)
+    {
+        Log.Error(console
+            ? "The agent is already running in the background. Run NexusAgent.exe stop first."
+            : "The agent is already running in this session.");
+        return Watchdog.ExitAlreadyRunning;
+    }
+
+    // Sans console, un plantage ne laisserait aucune trace : on l'écrit dans le journal avant de tomber.
+    AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Error($"Crash: {e.ExceptionObject}");
+    TaskScheduler.UnobservedTaskException += (_, e) =>
+    {
+        Log.Error($"Unobserved task error: {e.Exception.GetBaseException().Message}");
+        e.SetObserved();
+    };
 
     AgentConfig? config;
     try
@@ -74,35 +202,29 @@ static async Task<int> Run()
     if (token is null) return Fail("No token found. Pair this PC again.");
 
     using var stop = new CancellationTokenSource();
-    Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
+    if (console)
+    {
+        Console.Title = "Nexus Agent";
+        Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
+    }
+    // « stop » et « uninstall » passent par ce signal, en arrière-plan comme en mode console.
+    using var stopSignal = Watchdog.OpenStopSignal();
+    var stopWait = ThreadPool.RegisterWaitForSingleObject(stopSignal, (_, _) => stop.Cancel(), null, Timeout.Infinite, executeOnlyOnce: true);
 
-    Log.Info($"Nexus agent {config.DeviceId} started. Logs are also written to {AgentPaths.Log}");
+    Log.Info($"Nexus agent {Watchdog.AgentVersion()} ({config.DeviceId}) started{(console ? "" : " in the background")}. Logs: {AgentPaths.Log}");
     var connection = new AgentConnection(config, token, CommandRegistry.Create(config));
-    // L'agent démarre avec la session (clé Run) : il arrive après l'ouverture et ne la voit
-    // pas passer. Son démarrage tient lieu d'ouverture de session.
-    connection.ReportSession("logon");
+    // Lancé par la clé Run, l'agent arrive après l'ouverture de session et ne la voit pas passer :
+    // son démarrage en tient lieu. Une relance après plantage ou un « start » ne compte pas.
+    if (reportLogon) connection.ReportSession("logon");
     SessionWatcher.Start(connection.ReportSession);
     await connection.RunAsync(stop.Token);
+    stopWait.Unregister(null);
     Log.Info("Nexus agent stopped.");
-    return Pause(0);
+    return Watchdog.ExitStopped;
 }
 
 static int Fail(string message)
 {
     Log.Error(message);
-    return Pause(1);
-}
-
-/// <summary>
-/// Lancé par double-clic ou au démarrage de Windows, la fenêtre se fermerait aussitôt :
-/// on attend Entrée pour laisser le temps de lire pourquoi l'agent s'est arrêté.
-/// </summary>
-static int Pause(int exitCode)
-{
-    if (!Console.IsInputRedirected)
-    {
-        Console.WriteLine("Press Enter to close this window.");
-        Console.ReadLine();
-    }
-    return exitCode;
+    return Watchdog.ExitFailed;
 }

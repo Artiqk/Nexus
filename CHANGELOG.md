@@ -1,5 +1,13 @@
 # Changelog — Nexus agent (Windows)
 
+## 0.8.0 — 2026-12-18
+- Runs silently in the background: no console window (WinExe).
+- Starts at each Windows logon (`install`), with no admin rights, in the user's session so screenshots, lock, volume and clipboard keep working.
+- Watchdog: restarts the agent if it crashes (5 s, then doubling up to 5 min); does not restart after a revoked token, a missing pairing or a protocol mismatch, and shows a Windows message if the agent cannot start.
+- New commands: `install`, `uninstall`, `start`, `stop`, `status`; `console` runs it the old way, in a window with the live log. `autostart on|off` still works.
+- The `logon` session event is only sent on a real logon, never on a restart after a crash.
+- Crashes are written to agent.log.
+
 ## 0.7.1 — 2026-12-17
 - `file_preview` opens files by their content: text (`.env`, files without an extension…) or images (PNG, JPEG, GIF, BMP, WEBP).
 - `screen_list` returns each screen's position (x, y).

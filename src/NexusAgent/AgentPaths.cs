@@ -17,5 +17,9 @@ internal static class AgentPaths
 
     public static string Log => Path.Combine(Folder, "agent.log");
 
+    /// <summary>NexusAgent.exe lui-même : relancé par la surveillance et par la clé Run.</summary>
+    public static string Executable =>
+        Environment.ProcessPath ?? throw new InvalidOperationException("Cannot find the agent executable.");
+
     public static void EnsureFolder() => Directory.CreateDirectory(Folder);
 }
