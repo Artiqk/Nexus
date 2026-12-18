@@ -32,14 +32,21 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Le dossier de l'utilisateur du PC, dossier par dossier : FILES (regarder ; un texte ou une
  * image s'ouvre sur le téléphone sans y être gardé) ou TRANSFER vers le téléphone (GET
  * l'enregistre dans Téléchargements/NEXUS). Toucher un fichier affiche sa fiche et le bouton
  * d'action en bas ; toucher un dossier l'ouvre ; retour remonte d'un dossier.
+ *
+ * Depuis 0.12, FILES porte aussi SEARCH (par nom, dans ce dossier et en dessous), RENAME,
+ * DELETE (tenu, vers la Corbeille) et la sous-page TRANSFER : ↓ PHONE (cocher des fichiers,
+ * GET) ou ↑ PC (choisir des fichiers du téléphone, SEND dans ce dossier).
  */
 public class FilesActivity extends NexusActivity {
 
@@ -93,16 +100,58 @@ public class FilesActivity extends NexusActivity {
     private boolean listing;
     private boolean acting;
 
+    // --- 0.12 : SEARCH, TRANSFER, RENAME, DELETE ---
+    /** La sous-page TRANSFER, et son sens (gardé d'une ouverture à l'autre). */
+    private boolean transfer;
+    private static boolean toPc;
+    private LinearLayout tools;
+    private TextView searchButton;
+    private TextView transferButton;
+    private com.nexus.mobile.widget.DirectionToggle direction;
+    private android.widget.EditText searchField;
+    private boolean searching;
+    /** ↓ PHONE : les fichiers cochés, par nom, dans l'ordre de la liste. */
+    private final Map<String, JSONObject> ticked = new LinkedHashMap<>();
+    /** Les lignes du dossier affiché, par nom : pour cocher, et retrouver un fichier après un renommage. */
+    private final Map<String, Object[]> rows = new HashMap<>();
+    /** Après une recherche ou un renommage : le fichier à choisir une fois le dossier lu. */
+    private String pendingSelect;
+    /** DELETE armé : le losange rouge se tient 0,5 s. */
+    private boolean deleteArmed;
+    private long holdStart = -1;
+    private Sfx.Playing holdSound;
+    private final Runnable holding = new Runnable() {
+        @Override
+        public void run() {
+            if (holdStart < 0 || selected == null) return;
+            float p = Math.min(1, (android.os.SystemClock.uptimeMillis() - holdStart) / (float) Timing.HOLD_MS);
+            zone.progress(p);
+            zone.say(String.format(Locale.ROOT, "> deleting %s · %d %%", selected.optString("name"), Math.round(p * 100)), true);
+            if (p >= 1) {
+                holdStart = -1;
+                delete(selected);
+            } else {
+                handler.postDelayed(this, Timing.FRAME_MS);
+            }
+        }
+    };
+    private static final float TOOL_GAP_DP = 8;
+    private static final float TOOL_SP = 13;
+    private static final float BOX_DP = 12;
+    private static final String DELETE_HINT = "hold to send it to the Recycle Bin";
+
     /** Une ligne de la liste et ce qu'il faut repeindre quand elle est choisie. */
     private static final class Row {
         final LinearLayout view;
         final TextView name;
         final TextView meta;
+        final ImageView icon;
 
-        Row(LinearLayout view, TextView name, TextView meta) {
+        Row(LinearLayout view, TextView name, TextView meta, ImageView icon) {
             this.view = view;
             this.name = name;
             this.meta = meta;
+            this.icon = icon;
         }
     }
 
@@ -124,6 +173,7 @@ public class FilesActivity extends NexusActivity {
         subtitle = Chrome.subtitle(top);
         Chrome.addExit(this, top);
         page.addView(top, Ui.fill());
+        if (!get) page.addView(toolbar(), Ui.fill());
 
         scroll = new ScrollView(this);
         LinearLayout content = Ui.column(this);
@@ -144,6 +194,7 @@ public class FilesActivity extends NexusActivity {
 
         zone = new ActionZone(this);
         zone.onTap(this::act);
+        zone.onHold(this::touchDelete);
         page.addView(zone.view(), Ui.fill());
         new HexBackdrop(this).alignAbove(page, zone.diamond());
         setPage(page);
@@ -159,7 +210,7 @@ public class FilesActivity extends NexusActivity {
     }
 
     private String rootTitle() {
-        return get ? "Transfer" : "Files";
+        return get || transfer ? "Transfer" : "Files";
     }
 
     // --- Dossiers -------------------------------------------------------------------------
@@ -188,7 +239,11 @@ public class FilesActivity extends NexusActivity {
         unselect();
         list.removeAllViews();
         title.setText(folder.isEmpty() ? rootTitle() : last(folder));
-        subtitle.setText(((get ? "TRANSFER" : "FILES") + " · " + agent.name + " · " + shown(folder)).toUpperCase(Locale.ROOT));
+        subtitle.setText(((get || transfer ? "TRANSFER" : "FILES") + " · " + agent.name + " · " + shown(folder)).toUpperCase(Locale.ROOT));
+        rows.clear();
+        ticked.clear();
+        searching = false;
+        if (searchField != null) Ui.gone(searchField, true);
 
         JSONArray entries = result.optJSONArray("entries");
         List<JSONObject> all = new ArrayList<>();
@@ -206,6 +261,12 @@ public class FilesActivity extends NexusActivity {
                 : result.optBoolean("truncated", false) ? "> only the first " + all.size() + " items are listed" : "";
         say(note, false);
         scroll.scrollTo(0, 0);
+        if (transfer) offerTransfer();
+        if (pendingSelect != null) {
+            Object[] found = rows.get(pendingSelect);
+            pendingSelect = null;
+            if (found != null) select((JSONObject) found[0], (Row) found[1]);
+        }
     }
 
     /** Le dossier de l'utilisateur : les raccourcis d'abord, puis tout le reste. */
@@ -251,8 +312,16 @@ public class FilesActivity extends NexusActivity {
             super.onBackPressed();
             return;
         }
+        if (searching && !acting) {
+            closeSearch();
+            return;
+        }
         if (!path.isEmpty() && !acting) {
             up();
+            return;
+        }
+        if (transfer && !acting) {
+            setTransfer(false);
             return;
         }
         super.onBackPressed();
@@ -270,13 +339,23 @@ public class FilesActivity extends NexusActivity {
             return;
         }
         long size = entry.optLong("size", -1);
-        boolean tooBig = get && size > Limits.FILE_BYTES;
+        boolean tooBig = (get || (transfer && !toPc)) && size > Limits.FILE_BYTES;
         final Row row = row(name, Format.bytes(size) + (tooBig ? " · too big" : ""), false, false);
+        rows.put(name, new Object[]{entry, row});
         if (tooBig) {
             row.name.setTextColor(Palette.TRAIT);
             row.meta.setTextColor(Palette.TRAIT);
             return;
         }
+        if (transfer && !toPc) {
+            // ↓ PHONE : une case à cocher à la place de l'icône
+            row.icon.setImageDrawable(box(false));
+            row.icon.setVisibility(View.VISIBLE);
+            row.view.setOnClickListener(v -> tick(entry, row));
+            return;
+        }
+        // ↑ PC : les fichiers du PC sont là pour voir où l'on envoie, pas pour être choisis
+        if (transfer) return;
         row.view.setOnClickListener(v -> select(entry, row));
     }
 
@@ -318,7 +397,7 @@ public class FilesActivity extends NexusActivity {
         wrap.addView(line, Ui.fill());
         wrap.addView(Blocks.rule(this), Blocks.ruleParams(this));
         list.addView(wrap, Ui.fill());
-        return new Row(line, label, detail);
+        return new Row(line, label, detail, icon);
     }
 
     /** La ligne choisie s'inverse : fond blanc, texte noir. */
@@ -346,6 +425,7 @@ public class FilesActivity extends NexusActivity {
     }
 
     private void unselect() {
+        deleteArmed = false;
         if (selectedRow != null) paint(selectedRow, false);
         selected = null;
         selectedRow = null;
@@ -367,6 +447,20 @@ public class FilesActivity extends NexusActivity {
         if (get) Blocks.fact(facts, "TO", "phone · " + Downloads.WHERE, false);
         else Blocks.fact(facts, "CREATED", Format.date(entry.optLong("created", 0)), false);
         details.addView(facts, Ui.fill());
+        if (get || transfer) return;
+        // RENAME et DELETE, sous la fiche
+        LinearLayout actions = Ui.row(this);
+        TextView rename = tool("RENAME", v -> showRename(entry));
+        actions.addView(rename, Ui.wrap());
+        boolean canDelete = agent.commands.contains(CommandIds.FILE_DELETE);
+        TextView delete = tool("DELETE", v -> armDelete(entry));
+        delete.setTextColor(Palette.ALERTE_TEXTE);
+        LinearLayout.LayoutParams gap = Ui.wrap();
+        gap.leftMargin = Ui.dp(this, TOOL_GAP_DP);
+        actions.addView(delete, gap);
+        Ui.gone(rename, !agent.commands.contains(CommandIds.FILE_RENAME));
+        Ui.gone(delete, !canDelete);
+        details.addView(actions, Ui.margins(Ui.wrap(), this, BLOCK_PAD_DP, 0));
     }
 
     /** Le bouton qui convient au fichier choisi, ou pourquoi il n'y en a pas. */
@@ -392,6 +486,11 @@ public class FilesActivity extends NexusActivity {
     }
 
     private void act() {
+        if (transfer) {
+            actTransfer();
+            return;
+        }
+        if (deleteArmed) return;
         if (selected == null || acting) return;
         final JSONObject entry = selected;
         if (get) Downloads.whenAllowed(this, () -> download(entry));
@@ -406,7 +505,12 @@ public class FilesActivity extends NexusActivity {
     // --- GET : vers Téléchargements/NEXUS ----------------------------------------------
 
     private void download(final JSONObject entry) {
-        if (acting || entry != selected) return;
+        download(entry, null);
+    }
+
+    /** then : la suite (↓ PHONE, fichier coché suivant), ou null. */
+    private void download(final JSONObject entry, final Runnable then) {
+        if (acting || (then == null && entry != selected)) return;
         final String name = entry.optString("name");
         final long size = entry.optLong("size", -1);
         start("> asking " + agent.name + " for " + name);
@@ -429,6 +533,7 @@ public class FilesActivity extends NexusActivity {
                         @Override
                         public void done(JSONObject body) {
                             finish("> saved in " + Downloads.WHERE + " · " + name, "tap to download");
+                            if (then != null) then.run();
                         }
 
                         @Override
@@ -477,6 +582,366 @@ public class FilesActivity extends NexusActivity {
                             if (!handleRevoked(e)) FilesActivity.this.failed(null, e, hint);
                         }
                     });
+        });
+    }
+
+    // --- Barre d'outils : SEARCH, TRANSFER ------------------------------------------------
+
+    private View toolbar() {
+        LinearLayout bar = Ui.column(this);
+        int pad = Ui.dp(this, PAD_X_DP);
+        bar.setPadding(pad, Ui.dp(this, PAD_TOP_DP), pad, 0);
+        tools = Ui.row(this);
+        tools.setGravity(Gravity.CENTER_VERTICAL);
+        searchButton = tool("SEARCH", v -> openSearch());
+        tools.addView(searchButton, Ui.wrap());
+        transferButton = tool("TRANSFER", v -> setTransfer(true));
+        LinearLayout.LayoutParams gap = Ui.wrap();
+        gap.leftMargin = Ui.dp(this, TOOL_GAP_DP);
+        tools.addView(transferButton, gap);
+        Ui.gone(searchButton, !agent.commands.contains(CommandIds.FILE_SEARCH));
+        Ui.gone(transferButton, !agent.commands.contains(CommandIds.DROP_FILE) && !agent.commands.contains(CommandIds.FILE_GET));
+        direction = com.nexus.mobile.widget.DirectionToggle.small(this, Ui.pixel(this), "Transfer", "↓ PHONE", "↑ PC");
+        // La partie droite (↑ PC) est celle que setToPhone(true) allume
+        direction.setListener(right -> {
+            if (acting) return;
+            Sfx.select(this);
+            toPc = right;
+            list(path);
+        });
+        Ui.gone(direction, true);
+        tools.addView(direction, Ui.wrap());
+        bar.addView(tools, Ui.fill());
+
+        searchField = Ui.field(this, "name contains…", 100);
+        searchField.setTypeface(Ui.mono(this));
+        searchField.setSingleLine(true);
+        searchField.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        searchField.setOnEditorActionListener((v, action, event) -> {
+            search(searchField.getText().toString().trim());
+            return true;
+        });
+        Ui.gone(searchField, true);
+        bar.addView(searchField, Ui.margins(Ui.fill(), this, TOOL_GAP_DP, 0));
+        return bar;
+    }
+
+    /** Un bouton d'étiquette « \\NAME » (SEARCH, TRANSFER, RENAME, DELETE). */
+    private TextView tool(String name, View.OnClickListener click) {
+        TextView view = new TextView(this);
+        Tags.style(view, TOOL_SP);
+        view.setText(Tags.of(name));
+        view.setClickable(true);
+        view.setOnClickListener(click);
+        view.setContentDescription(name.toLowerCase(Locale.ROOT));
+        return view;
+    }
+
+    // --- TRANSFER : ↓ PHONE / ↑ PC ------------------------------------------------------
+
+    private void setTransfer(boolean on) {
+        if (acting) return;
+        Sfx.select(this);
+        transfer = on;
+        Ui.gone(searchButton, on || !agent.commands.contains(CommandIds.FILE_SEARCH));
+        Ui.gone(transferButton, on);
+        Ui.gone(direction, !on);
+        direction.setToPhone(toPc);
+        unselect();
+        list(path);
+    }
+
+    private void tick(JSONObject entry, Row row) {
+        if (acting) return;
+        Sfx.select(this);
+        String name = entry.optString("name");
+        boolean on = !ticked.containsKey(name);
+        if (on) ticked.put(name, entry);
+        else ticked.remove(name);
+        row.icon.setImageDrawable(box(on));
+        offerTransfer();
+    }
+
+    private void offerTransfer() {
+        details.removeAllViews();
+        Ui.gone(details, true);
+        if (toPc) {
+            if (!agent.commands.contains(CommandIds.DROP_FILE)) zone.explain("this PC cannot receive files yet · update its agent");
+            else zone.offer("SEND", "Send", false, "pick phone files · they go to " + shown(path));
+        } else if (ticked.isEmpty()) {
+            zone.explain("tick files to get them · to phone " + Downloads.WHERE);
+        } else {
+            zone.offer("GET " + ticked.size(), "Download", false, "to phone " + Downloads.WHERE);
+        }
+    }
+
+    private void actTransfer() {
+        if (acting) return;
+        if (toPc) {
+            pickFile(this::sendToPc);
+            return;
+        }
+        if (ticked.isEmpty()) return;
+        final List<JSONObject> queue = new ArrayList<>(ticked.values());
+        Downloads.whenAllowed(this, () -> getNext(queue, 0));
+    }
+
+    /** ↓ PHONE : un fichier après l'autre, dans l'ordre de la liste. */
+    private void getNext(final List<JSONObject> queue, final int at) {
+        if (at >= queue.size()) {
+            ticked.clear();
+            list(path);
+            toast(Format.plural(queue.size(), "file") + " saved in " + Downloads.WHERE);
+            return;
+        }
+        download(queue.get(at), () -> getNext(queue, at + 1));
+    }
+
+    /** ↑ PC : le fichier choisi part dans le dossier ouvert. */
+    private void sendToPc(final Upload.Picked file) {
+        if (acting || file == null) return;
+        if (file.size > Limits.FILE_BYTES) {
+            zone.say("> too big · " + Format.limit(Limits.FILE_BYTES) + " at most", true);
+            return;
+        }
+        Catalogue.Command def = Session.catalogue() == null ? null : Session.catalogue().command(CommandIds.DROP_FILE);
+        if (def == null) return;
+        start("> sending " + file.name);
+        final CommandRun[] run = new CommandRun[1];
+        final Runnable progress = new Runnable() {
+            @Override
+            public void run() {
+                if (run[0] == null || !acting) return;
+                float done = run[0].uploaded();
+                if (done >= 0) zone.progress(done);
+                zone.say("> " + run[0].status(), false);
+                handler.postDelayed(this, Timing.CLOCK_TICK_MS);
+            }
+        };
+        run[0] = CommandRun.upload(this, agent, def, file, path, new CommandRun.Listener() {
+            @Override
+            public void finished(Command command) {
+                handler.removeCallbacks(progress);
+                if (command.isFailed()) {
+                    FilesActivity.this.failed(command, null, "pick phone files · they go to " + shown(path));
+                    return;
+                }
+                JSONObject result = command.result instanceof JSONObject ? (JSONObject) command.result : new JSONObject();
+                finish("> sent · " + result.optString("name", file.name) + " in " + shown(path), "pick phone files · they go to " + shown(path));
+                list(path);
+            }
+
+            @Override
+            public void failed(String code, String message, Command command) {
+                handler.removeCallbacks(progress);
+                FilesActivity.this.failed(command, null, "pick phone files · they go to " + shown(path));
+                zone.say("> failed · " + (message == null ? code : message), true);
+            }
+        });
+        handler.post(progress);
+    }
+
+    /** Une case à cocher carrée, pleine quand elle est cochée. */
+    private android.graphics.drawable.Drawable box(boolean on) {
+        android.graphics.drawable.GradientDrawable box = new android.graphics.drawable.GradientDrawable();
+        int size = Ui.dp(this, BOX_DP);
+        box.setSize(size, size);
+        box.setStroke(Ui.dp(this, 1.5f), Palette.CRAIE);
+        box.setColor(on ? Palette.CRAIE : Palette.TRANSPARENT);
+        return box;
+    }
+
+    // --- SEARCH ------------------------------------------------------------------------
+
+    private void openSearch() {
+        if (acting) return;
+        Sfx.select(this);
+        searching = true;
+        Ui.gone(searchField, false);
+        searchField.requestFocus();
+        android.view.inputmethod.InputMethodManager keyboard = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (keyboard != null) keyboard.showSoftInput(searchField, 0);
+    }
+
+    private void closeSearch() {
+        hideKeyboard();
+        searchField.setText("");
+        list(path);
+    }
+
+    private void hideKeyboard() {
+        android.view.inputmethod.InputMethodManager keyboard = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (keyboard != null) keyboard.hideSoftInputFromWindow(searchField.getWindowToken(), 0);
+    }
+
+    private void search(final String query) {
+        if (query.isEmpty() || listing) return;
+        hideKeyboard();
+        listing = true;
+        final String from = path;
+        say("> searching " + shown(from) + " for " + query, false);
+        JSONObject parameters = pathParameter(CommandIds.FILE_SEARCH, from);
+        try {
+            parameters.put("query", query);
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+        Runner.run(this, agent.id, CommandIds.FILE_SEARCH, parameters, (Command command, ApiException error) -> {
+            listing = false;
+            if (error != null && handleRevoked(error)) return;
+            if (command == null || command.isFailed() || !(command.result instanceof JSONObject)) {
+                Sfx.failure(this);
+                say("> search failed\n> " + Runner.why(command, error), true);
+                return;
+            }
+            showResults((JSONObject) command.result);
+        });
+    }
+
+    private void showResults(JSONObject result) {
+        unselect();
+        list.removeAllViews();
+        rows.clear();
+        searching = true;
+        title.setText("Search");
+        JSONArray results = result.optJSONArray("results");
+        int count = results == null ? 0 : results.length();
+        TextView head = Ui.mono(this, (Format.plural(count, "result") + (result.optBoolean("truncated", false) ? "+" : "")
+                + " · in this folder and below · " + Format.tenths(result.optLong("elapsed_ms", 0))).toUpperCase(Locale.ROOT), TextSize.LEGEND, Palette.BRUME);
+        list.addView(head, Ui.margins(Ui.fill(), this, 0, TOOL_GAP_DP));
+        for (int i = 0; i < count; i++) {
+            final JSONObject found = results.optJSONObject(i);
+            if (found == null) continue;
+            final String where = found.optString("path");
+            boolean folder = FileTypes.FOLDER.equals(found.optString("kind"));
+            int cut = where.lastIndexOf(SEPARATOR);
+            final String parent = cut < 0 ? "" : where.substring(0, cut);
+            Row row = row(found.optString("name"), shown(parent), folder, folder);
+            row.meta.setEllipsize(TextUtils.TruncateAt.START);
+            row.view.setOnClickListener(v -> {
+                Sfx.select(this);
+                if (folder) {
+                    list(where);
+                } else {
+                    pendingSelect = found.optString("name");
+                    list(parent);
+                }
+            });
+        }
+        say(count == 0 ? "> nothing found" : "", false);
+        scroll.scrollTo(0, 0);
+    }
+
+    // --- RENAME ------------------------------------------------------------------------
+
+    private void showRename(final JSONObject entry) {
+        if (acting) return;
+        Sfx.select(this);
+        details.removeAllViews();
+        Blocks.addSlashesTight(details);
+        TextView label = Ui.mono(this, "RENAME", TextSize.LEGEND, Palette.BRUME);
+        details.addView(label, Ui.fill());
+        final android.widget.EditText field = Ui.field(this, entry.optString("name"), 200);
+        field.setTypeface(Ui.mono(this));
+        field.setSingleLine(true);
+        field.setText(entry.optString("name"));
+        // Le nom sans l'extension est choisi : on tape tout de suite le nouveau nom
+        String name = entry.optString("name");
+        int dot = name.lastIndexOf('.');
+        field.setSelection(0, dot > 0 ? dot : name.length());
+        details.addView(field, Ui.margins(Ui.fill(), this, TOOL_GAP_DP, 0));
+        LinearLayout buttons = Ui.row(this);
+        TextView cancel = Ui.button(this, "CANCEL", Ui.Kind.LINK);
+        cancel.setOnClickListener(v -> {
+            Sfx.select(this);
+            showDetails(entry);
+        });
+        buttons.addView(cancel, Ui.weight(1));
+        TextView ok = Ui.button(this, "RENAME", Ui.Kind.PRIMARY);
+        ok.setOnClickListener(v -> rename(entry, field.getText().toString().trim()));
+        LinearLayout.LayoutParams okParams = Ui.weight(1);
+        okParams.leftMargin = Ui.dp(this, TOOL_GAP_DP);
+        buttons.addView(ok, okParams);
+        details.addView(buttons, Ui.margins(Ui.fill(), this, TOOL_GAP_DP, 0));
+        field.requestFocus();
+    }
+
+    private void rename(final JSONObject entry, final String name) {
+        if (acting || name.isEmpty()) return;
+        if (name.equals(entry.optString("name"))) {
+            showDetails(entry);
+            return;
+        }
+        JSONObject parameters = pathParameter(CommandIds.FILE_RENAME, pathOf(entry));
+        try {
+            parameters.put("name", name);
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+        start("> renaming " + entry.optString("name"));
+        Runner.run(this, agent.id, CommandIds.FILE_RENAME, parameters, (Command command, ApiException error) -> {
+            if (error != null && handleRevoked(error)) return;
+            if (command == null || command.isFailed() || !(command.result instanceof JSONObject)) {
+                failed(command, error, "");
+                return;
+            }
+            finish("> renamed · " + ((JSONObject) command.result).optString("name", name), "");
+            pendingSelect = ((JSONObject) command.result).optString("name", name);
+            list(path);
+        });
+    }
+
+    // --- DELETE : tenu 0,5 s, vers la Corbeille -----------------------------------------
+
+    private void armDelete(JSONObject entry) {
+        if (acting) return;
+        Sfx.select(this);
+        deleteArmed = true;
+        zone.offer("DELETE", "Hold to delete", true, DELETE_HINT);
+    }
+
+    private boolean touchDelete(View v, android.view.MotionEvent event) {
+        if (!deleteArmed || selected == null || acting) return false;
+        switch (event.getActionMasked()) {
+            case android.view.MotionEvent.ACTION_DOWN:
+                holdStart = android.os.SystemClock.uptimeMillis();
+                holdSound = Sfx.hold(this);
+                zone.setBusy(true);
+                zone.hint("let go to cancel");
+                handler.post(holding);
+                return true;
+            case android.view.MotionEvent.ACTION_UP:
+            case android.view.MotionEvent.ACTION_CANCEL:
+                if (holdStart >= 0) {
+                    holdStart = -1;
+                    handler.removeCallbacks(holding);
+                    if (holdSound != null) holdSound.stop();
+                    zone.setBusy(false);
+                    zone.hideBar();
+                    zone.say("> delete cancelled", false);
+                    zone.hint(DELETE_HINT);
+                }
+                return true;
+            default:
+                return true;
+        }
+    }
+
+    private void delete(final JSONObject entry) {
+        acting = true;
+        final String name = entry.optString("name");
+        zone.view().performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+        zone.hint("");
+        Runner.run(this, agent.id, CommandIds.FILE_DELETE, pathParameter(CommandIds.FILE_DELETE, pathOf(entry)), (Command command, ApiException error) -> {
+            acting = false;
+            if (error != null && handleRevoked(error)) return;
+            if (command == null || command.isFailed()) {
+                failed(command, error, DELETE_HINT);
+                return;
+            }
+            Sfx.success(this);
+            toast(name + " moved to the Recycle Bin");
+            list(path);
         });
     }
 

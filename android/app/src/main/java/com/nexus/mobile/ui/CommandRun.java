@@ -68,10 +68,15 @@ final class CommandRun {
 
     /** TRANSFER vers le PC : le fichier part avec sa progression, puis on suit la commande. */
     static CommandRun upload(NexusActivity activity, Agent agent, Catalogue.Command def, final Upload.Picked file, Listener listener) {
+        return upload(activity, agent, def, file, null, listener);
+    }
+
+    /** folder : le dossier du PC choisi dans FILES, ou null pour Téléchargements\NEXUS. */
+    static CommandRun upload(NexusActivity activity, Agent agent, Catalogue.Command def, final Upload.Picked file, String folder, Listener listener) {
         final CommandRun run = new CommandRun(activity, listener);
         run.uploading = uploadLine(0, file.size);
         run.uploaded = 0;
-        Upload.send(activity, agent.id, def.id, file, (done, total) -> {
+        Upload.send(activity, agent.id, def.id, file, folder, (done, total) -> {
             if (run.over) return;
             // Le corps compte un tiers de plus que le fichier (base64)
             long ofFile = file.size > 0 ? Math.min(file.size, done * file.size / Math.max(1, total)) : done;

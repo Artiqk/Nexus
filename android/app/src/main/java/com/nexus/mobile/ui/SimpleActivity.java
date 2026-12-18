@@ -101,6 +101,19 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
     private CommandStage stage;
     private SimpleMenu menu;
 
+    // --- Now playing ---
+    /** Les commandes dont la page montre le bandeau « now playing ». */
+    private static final java.util.Set<String> MEDIA_CARDS = new java.util.HashSet<>(java.util.Arrays.asList(
+            "media_previous", "media_play_pause", "media_next", "mute", "volume_set"));
+    private static final long NOW_PLAYING_MS = 3000;
+    private static final long NOW_PLAYING_CHECK_MS = 500;
+    private static final long NOW_PLAYING_AFTER_MS = 400;
+    /** La dernière réponse de now_playing (null : rien ne joue), et quand on l'a demandée. */
+    private JSONObject nowPlaying;
+    private long nowPlayingAsked;
+    private boolean nowPlayingBusy;
+    private final Runnable nowPlayingTick = this::tickNowPlaying;
+
     // --- Minuterie d'alimentation ---
     /** La minuterie du PC : son action (shutdown, restart, sleep) ou null, son échéance (horloge du téléphone) et sa durée. */
     private String timerAction;
@@ -190,8 +203,11 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         stage.show(card, stateOf(card), index, cards.size(), glitch);
         showLastRun(card);
         if (timerFor(card)) tickTimer();
+        stage.nowPlaying(MEDIA_CARDS.contains(card.def.id), nowPlaying);
+        if (MEDIA_CARDS.contains(card.def.id)) askNowPlaying();
         Catalogue.Parameter param = card.input();
         if (param != null && param.is(Catalogue.Parameter.PERCENT)) showLevel(card);
+        if (param != null && param.is(Catalogue.Parameter.AUDIO_DEVICE)) loadOutputs(card);
         if (param != null && param.is(Catalogue.Parameter.SCREENS)) ScreenChoice.attach(this, agent, stage.screens(), this::needOneScreen);
     }
 
@@ -324,7 +340,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
     private void prefill(Card card, Command run) {
         Catalogue.Parameter param = card.input();
         if (param == null || param.is(Catalogue.Parameter.PERCENT) || param.is(Catalogue.Parameter.SCREENS)
-                || param.is(Catalogue.Parameter.MINUTES) || card.sendsClipboard()) return;
+                || param.is(Catalogue.Parameter.MINUTES) || param.is(Catalogue.Parameter.AUDIO_DEVICE) || card.sendsClipboard()) return;
         if (drafts.containsKey(card.key)) return;
         String value = run.parameters.optString(param.name, "");
         if (value.isEmpty()) return;
@@ -445,6 +461,10 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
             }
         } else if (param != null && param.is(Catalogue.Parameter.PERCENT)) {
             put(params, param.name, String.valueOf(stage.level().level()));
+        } else if (param != null && param.is(Catalogue.Parameter.AUDIO_DEVICE)) {
+            // OUTPUT : on choisit une ligne, pas l'icône
+            stage.notice("tap an output below");
+            return;
         } else if (param != null && param.is(Catalogue.Parameter.MINUTES)) {
             if (Boolean.TRUE.equals(timerOn.get(card.key))) put(params, param.name, String.valueOf(timerMinutes));
         } else if (param != null && param.is(Catalogue.Parameter.SCREENS)) {
@@ -536,6 +556,14 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
             return;
         }
         if (isPower(command.cmdId)) setTimer(null);
+        if (CommandIds.AUDIO_OUTPUT_SET.equals(command.cmdId) && card() != null) {
+            final Card shown = card();
+            handler.postDelayed(() -> {
+                if (card() == shown) loadOutputs(shown);
+            }, Timing.GRANTED_MS);
+        }
+        // Média : le nouveau morceau ou l'état se voient tout de suite
+        if (MEDIA_CARDS.contains(command.cmdId)) handler.postDelayed(this::askNowPlaying, NOW_PLAYING_AFTER_MS);
         // PROFILER, NETWORK SCAN, FILES, PROCESSES : le chargeur a tourné ici, leur écran
         // s'ouvre déjà rempli. TRANSFER vers le téléphone ouvre le navigateur, pour choisir.
         Card card = card();
@@ -565,6 +593,70 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         handler.postDelayed(() -> {
             if (mine == generation && !isFinishing()) sheet().show(command);
         }, Timing.AUTO_DETAILS_MS);
+    }
+
+    // --- Sortie audio ------------------------------------------------------------------------
+
+    /** OUTPUT : lit les sorties du PC, puis les montre ; toucher une ligne la choisit. */
+    private void loadOutputs(final Card card) {
+        if (!agent.commands.contains(CommandIds.AUDIO_OUTPUTS)) return;
+        Runner.run(this, agent.id, CommandIds.AUDIO_OUTPUTS, null, (command, error) -> {
+            if (card() != card || state == State.RUNNING) return;
+            if (command == null || command.isFailed() || !(command.result instanceof JSONObject)) {
+                stage.notice(command == null ? "server unreachable" : "cannot read the outputs");
+                return;
+            }
+            stage.outputs(((JSONObject) command.result).optJSONArray("outputs"), output -> pickOutput(card, output));
+        });
+    }
+
+    private void pickOutput(Card card, JSONObject output) {
+        if (card() != card || state == State.RUNNING || !agent.isOnline()) return;
+        if (output.optBoolean("default", false)) {
+            stage.notice("already the output");
+            return;
+        }
+        JSONObject params = new JSONObject();
+        put(params, "id", output.optString("id", ""));
+        send(card.def, params, null);
+    }
+
+    // --- Now playing -----------------------------------------------------------------------
+
+    @Override
+    public void mediaShown() {
+        askNowPlaying();
+    }
+
+    /** Le bandeau est-il à l'écran : onglet MEDIA du menu, ou page d'une commande média. */
+    private boolean nowPlayingShown() {
+        if (menuOpen()) return menu.onMedia();
+        Card card = card();
+        return card != null && MEDIA_CARDS.contains(card.def.id) && !stage.counting();
+    }
+
+    /** Toutes les 0,5 s : relit le PC toutes les 3 s, seulement quand le bandeau se voit. */
+    private void tickNowPlaying() {
+        handler.removeCallbacks(nowPlayingTick);
+        if (!resumed) return;
+        if (nowPlayingShown() && SystemClock.uptimeMillis() - nowPlayingAsked >= NOW_PLAYING_MS) askNowPlaying();
+        handler.postDelayed(nowPlayingTick, NOW_PLAYING_CHECK_MS);
+    }
+
+    private void askNowPlaying() {
+        if (nowPlayingBusy || !agent.isOnline() || !agent.commands.contains(CommandIds.NOW_PLAYING) || !nowPlayingShown()) return;
+        nowPlayingBusy = true;
+        nowPlayingAsked = SystemClock.uptimeMillis();
+        Runner.run(this, agent.id, CommandIds.NOW_PLAYING, null, (command, error) -> {
+            nowPlayingBusy = false;
+            if (command == null || command.isFailed() || !(command.result instanceof JSONObject)) return;
+            JSONObject result = (JSONObject) command.result;
+            String state = result.optString("state", "");
+            nowPlaying = state.isEmpty() || "null".equals(state) ? null : result;
+            menu.nowPlaying(nowPlaying);
+            Card card = card();
+            if (card != null && MEDIA_CARDS.contains(card.def.id)) stage.nowPlaying(true, nowPlaying);
+        });
     }
 
     // --- Minuterie d'alimentation -----------------------------------------------------------
@@ -722,6 +814,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         resumed = true;
         refreshAgents();
         readTimer();
+        tickNowPlaying();
     }
 
     /** CLIPBOARD : le presse-papiers du téléphone a pu changer pendant qu'on était ailleurs. */

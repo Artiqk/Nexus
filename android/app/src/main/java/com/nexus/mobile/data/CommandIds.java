@@ -16,6 +16,12 @@ public final class CommandIds {
     public static final String VOLUME_GET = "volume_get";
     public static final String LAUNCH_APP = "launch_app";
     public static final String SHELL = "shell";
+    public static final String NOW_PLAYING = "now_playing";
+    public static final String AUDIO_OUTPUTS = "audio_outputs";
+    public static final String AUDIO_OUTPUT_SET = "audio_output_set";
+    public static final String FILE_SEARCH = "file_search";
+    public static final String FILE_RENAME = "file_rename";
+    public static final String FILE_DELETE = "file_delete";
     /** La minuterie d'alimentation (shutdown, restart, sleep avec « delay »). */
     public static final String TIMER_STATUS = "timer_status";
     public static final String TIMER_ABORT = "timer_abort";

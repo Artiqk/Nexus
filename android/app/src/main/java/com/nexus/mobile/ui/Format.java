@@ -102,4 +102,14 @@ public final class Format {
         if (at <= 0) return "?";
         return new SimpleDateFormat("dd MMM yyyy · HH:mm", Locale.ENGLISH).format(new Date(at));
     }
+
+    /** « Realtek(R) Audio » → « Realtek », « NVIDIA High Definition Audio » → « HDMI »… pour la ligne d'une sortie audio. */
+    static String shortAdapter(String adapter) {
+        String low = adapter.toLowerCase(java.util.Locale.ROOT);
+        if (low.contains("nvidia") || low.contains("hdmi") || low.contains("display")) return "HDMI";
+        if (low.contains("usb")) return "USB Audio";
+        if (low.contains("bluetooth")) return "Bluetooth";
+        String first = adapter.replace("(R)", "").replace("(TM)", "").trim().split("\\s+")[0];
+        return first.length() > 14 ? first.substring(0, 14) : first;
+    }
 }

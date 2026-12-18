@@ -1,5 +1,13 @@
 # Changelog — Nexus Android app
 
+## 0.12.0 — 2026-12-18
+- Now playing: a strip under \\MEDIA in the menu and on the Previous, Play/Pause, Next, Mute and Volume pages. It shows playing or paused, the app, title, artist and progress, or a dashed "nothing playing". It refreshes every 3 s while it's on screen, and right after a media command.
+- New Output card in MEDIA: every audio output of the PC in a list, with the current one in white. Tap a row to switch to it.
+- New outline icons for Previous, Play/Pause, Next and the apps, plus Output (A · SWITCH).
+- Files: \\SEARCH finds names in this folder and below, and tapping a result opens its folder with the file chosen. \\RENAME uses a small box under the file's details. \\DELETE is held for 0.5 s like KILL and sends the file to the Recycle Bin.
+- Files: \\TRANSFER opens a sub-page. ↓ PHONE: tick files, then GET saves them to the phone's Downloads/NEXUS. ↑ PC: SEND picks a phone file and puts it in the folder you're in. The ↓/↑ choice is remembered.
+- The Transfer hexagon left the Intel menu, because Files covers it now.
+
 ## 0.11.0 — 2026-12-18
 - Fix: after opening a command and going back to its category, that command's hexagon no longer stays white. Only the cell you pick fills.
 - Haptics: a rising vibration while you hold a command (HACK, hold-to-run, KILL), a heavy click when access is granted, a double buzz on failure, and a light tick on each swipe between commands. They follow the Sounds setting.

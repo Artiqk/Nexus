@@ -1,5 +1,13 @@
 # Changelog — Nexus server
 
+## 0.11.0 — 2026-12-18
+- New hidden commands: `now_playing`, `audio_outputs`, `file_search`, `file_rename`, `file_delete` (to the Recycle Bin).
+- New command `audio_output_set` (media, `OUTPUT`, icon `audio_output`) with the new parameter type `audio_device`.
+- `drop_file` takes an optional `path` (a folder of the user folder) and is now hidden: Files' TRANSFER page uses it.
+- New outline icons: `media_previous`, `media_play_pause`, `media_next`, `media_launch`, `audio_output`, `headphones`, `search`, `rename`, `trash`.
+- Simulator: a Spotify-like player (play/pause and next change it), three audio outputs, and search, rename, delete and upload into a folder on the fake user folder.
+- Tests added (49 pass).
+
 ## 0.10.0 — 2026-12-18
 - New command `open_url` (media, `OPEN_URL`, icon `open_url`): parameter `url`, type `url`, only http or https, 2048 characters max. No `file:`, `javascript:`, `ms-settings:` or other link that would start a program.
 - Power timer: `shutdown`, `restart` and `sleep` take an optional `delay` (new type `minutes`: 5 to 180, steps of 5). New hidden commands `timer_status` and `timer_abort`. See PROTOCOLE.md, "Minuterie d'alimentation".

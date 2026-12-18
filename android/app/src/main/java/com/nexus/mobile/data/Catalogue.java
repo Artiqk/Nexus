@@ -43,6 +43,7 @@ public final class Catalogue {
         public static final String APP = "app";
         public static final String PERCENT = "percent";
         public static final String MINUTES = "minutes";
+        public static final String AUDIO_DEVICE = "audio_device";
         public static final String FILE = "file";
         public static final String SCREENS = "screens";
         public static final String PATH = "path";

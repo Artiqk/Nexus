@@ -30,6 +30,7 @@ import com.nexus.mobile.widget.DiamondButton;
 import com.nexus.mobile.widget.HexCheck;
 import com.nexus.mobile.widget.HexLoader;
 import com.nexus.mobile.widget.LevelSlider;
+import com.nexus.mobile.widget.NowPlayingView;
 import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.Pixels;
 import com.nexus.mobile.widget.ScreenPicker;
@@ -96,6 +97,11 @@ final class CommandStage {
     private static final float INPUT_SP = 19;
     private static final int STATUS_LINES = 2;
     private static final float CLOCK_SP = 44;
+    private static final float PLAYING_TOP_DP = 10;
+    private static final float OUTPUT_PAD_DP = 10;
+    private static final float OUTPUT_LINE_DP = 1;
+    private static final float OUTPUT_ICON_DP = 18;
+    private static final float OUTPUT_GAP_DP = 6;
     private static final float MINUTES_BIG_DP = 34;
     static final int MINUTES_MIN = 5;
     static final int MINUTES_MAX = 180;
@@ -161,6 +167,9 @@ final class CommandStage {
     private final TextView clockTime;
     private final TextView clockAt;
     private final DiamondButton abort;
+    private final NowPlayingView playing;
+    /** OUTPUT : une ligne par sortie audio du PC, celle par défaut en blanc. */
+    private final LinearLayout outputs;
     /** « replaces the sleep set for 03:17 », ou null. */
     private String timerWarning;
     private final ScreenPicker screens;
@@ -216,6 +225,10 @@ final class CommandStage {
         label = glitchTitle(LABEL_SP);
         Tags.style(label, LABEL_SP);
         column.addView(label, sided(Ui.margins(Ui.fill(), activity, LABEL_TOP_DP, 0)));
+        // Commandes média : ce qui joue sur le PC, sous le nom
+        playing = new NowPlayingView(activity, Ui.mono(activity), Ui.bold(activity));
+        playing.setVisibility(View.GONE);
+        column.addView(playing, sided(Ui.margins(Ui.fill(), activity, PLAYING_TOP_DP, 0)));
 
         // L'icône, et le chargeur dans la même case principale quand la réponse tarde
         FrameLayout middle = new FrameLayout(activity);
@@ -260,6 +273,10 @@ final class CommandStage {
         minutes.setVisibility(View.GONE);
         minutes.setListener(listener::onMinutes);
         column.addView(minutes, sided(Ui.margins(Ui.fill(), activity, LEVEL_TOP_DP, 0)));
+
+        outputs = Ui.column(activity);
+        outputs.setVisibility(View.GONE);
+        column.addView(outputs, sided(Ui.margins(Ui.fill(), activity, INPUT_TOP_DP, 0)));
 
         // CLIPBOARD, TRANSFER : le sens de l'échange
         direction = new DirectionToggle(activity, Ui.pixel(activity));
@@ -524,6 +541,10 @@ final class CommandStage {
             minutes.setLevel(state.minutes);
             minutes.setVisibility(state.timerOn ? View.VISIBLE : View.GONE);
             what = timerHint(card, state.timerOn, state.minutes);
+        } else if (param.is(Catalogue.Parameter.AUDIO_DEVICE)) {
+            outputs.removeAllViews();
+            outputs.setVisibility(View.VISIBLE);
+            what = "> reading the outputs";
         } else if (param.is(Catalogue.Parameter.SCREENS)) {
             // Le sélecteur apparaît s'il y a plusieurs écrans (ScreenChoice)
             what = TAP_TO_RUN;
@@ -600,6 +621,58 @@ final class CommandStage {
         else say("hold ABORT to cancel", Palette.ALERTE_TEXTE);
     }
 
+    /** Le bandeau « now playing » : montré sur les commandes média, avec la dernière lecture. */
+    void nowPlaying(boolean shown, org.json.JSONObject result) {
+        playing.setVisibility(shown ? View.VISIBLE : View.GONE);
+        if (shown) playing.set(result);
+    }
+
+    /** OUTPUT : la liste lue sur le PC ; toucher une ligne la choisit. */
+    void outputs(org.json.JSONArray list, final OutputPick pick) {
+        outputs.removeAllViews();
+        outputs.setVisibility(View.VISIBLE);
+        int pad = dp(OUTPUT_PAD_DP);
+        for (int i = 0; list != null && i < list.length(); i++) {
+            final org.json.JSONObject output = list.optJSONObject(i);
+            if (output == null) continue;
+            boolean on = output.optBoolean("default", false);
+            LinearLayout row = Ui.row(activity);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(pad, pad, pad, pad);
+            android.graphics.drawable.GradientDrawable box = new android.graphics.drawable.GradientDrawable();
+            box.setColor(on ? Palette.CRAIE : Palette.NOIR);
+            box.setStroke(dp(OUTPUT_LINE_DP), on ? Palette.CRAIE : Palette.TRAIT);
+            row.setBackground(box);
+            String kind = output.optString("kind", "speakers");
+            android.widget.ImageView glyph = Pixels.icon(activity, "headphones".equals(kind) ? "headphones" : "display".equals(kind) ? "screen" : "audio_high", OUTPUT_ICON_DP);
+            if (on) glyph.setColorFilter(Palette.NOIR, android.graphics.PorterDuff.Mode.SRC_IN);
+            row.addView(glyph, new LinearLayout.LayoutParams(glyph.getLayoutParams().width, glyph.getLayoutParams().height));
+            TextView name = Ui.text(activity, output.optString("name", "Output"), TextSize.LEAD, on ? Palette.NOIR : Palette.CRAIE);
+            name.setTypeface(Ui.bold(activity));
+            name.setSingleLine(true);
+            name.setEllipsize(TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams nameParams = Ui.weight(1);
+            nameParams.leftMargin = pad;
+            row.addView(name, nameParams);
+            String adapter = output.optString("adapter", "");
+            if (!adapter.isEmpty() && !"null".equals(adapter)) {
+                TextView side = Ui.mono(activity, Format.shortAdapter(adapter), TextSize.CAPTION, on ? Palette.ENCRE_DOUCE : Palette.BRUME);
+                side.setSingleLine(true);
+                row.addView(side, Ui.wrap());
+            }
+            row.setContentDescription(output.optString("name", "Output") + (on ? ", current output" : ", tap to switch"));
+            row.setOnClickListener(v -> pick.picked(output));
+            LinearLayout.LayoutParams rowParams = Ui.fill();
+            rowParams.bottomMargin = dp(OUTPUT_GAP_DP);
+            outputs.addView(row, rowParams);
+        }
+        say(list == null || list.length() == 0 ? "no audio output found" : "tap an output to switch to it", Palette.BRUME);
+    }
+
+    interface OutputPick {
+        void picked(org.json.JSONObject output);
+    }
+
     LevelSlider minutes() {
         return minutes;
     }
@@ -629,6 +702,7 @@ final class CommandStage {
         level.setVisibility(View.GONE);
         timerBox.setVisibility(View.GONE);
         minutes.setVisibility(View.GONE);
+        outputs.setVisibility(View.GONE);
         screens.setVisibility(View.GONE);
         fileRow.setVisibility(View.GONE);
     }

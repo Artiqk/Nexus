@@ -12,6 +12,7 @@ import com.nexus.mobile.data.Catalogue;
 import com.nexus.mobile.widget.GlitchTextView;
 import com.nexus.mobile.widget.HexBackdrop;
 import com.nexus.mobile.widget.HexMenuView;
+import com.nexus.mobile.widget.NowPlayingView;
 import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.Pixels;
 import com.nexus.mobile.widget.TabBar;
@@ -30,6 +31,9 @@ final class SimpleMenu {
 
     interface Listener {
         void picked(int index);
+
+        /** L'onglet MEDIA vient de paraître : relire ce qui joue tout de suite. */
+        void mediaShown();
     }
 
     private static final float AGENT_SP = 34;
@@ -42,6 +46,9 @@ final class SimpleMenu {
     private static final int HEADING_TOP_DP = 14;
     private static final int GRID_SIDE_DP = 8;
     private static final int GRID_TOP_DP = 10;
+    private static final int PLAYING_TOP_DP = 10;
+    /** L'identifiant de la catégorie qui porte le bandeau « now playing ». */
+    static final String MEDIA = "media";
 
     private final NexusActivity activity;
     private final Listener listener;
@@ -53,6 +60,9 @@ final class SimpleMenu {
     /** La fiche du PC, en haut de SETTINGS. */
     private final PcInfo info;
     private final TabBar tabs;
+    /** MEDIA : ce qui joue sur le PC, sous le titre de l'onglet. */
+    private final NowPlayingView playing;
+    private boolean media;
     /** L'onglet SETTINGS, par-dessus la grille. */
     private final View settings;
     private final List<Catalogue.Category> categories = new ArrayList<>();
@@ -90,6 +100,12 @@ final class SimpleMenu {
         pageParams.leftMargin = Ui.dp(activity, PAGE_GAP_DP);
         heading.addView(page, pageParams);
         column.addView(heading, Ui.margins(Ui.fill(), activity, HEADING_TOP_DP, 0));
+        playing = new NowPlayingView(activity, Ui.mono(activity), Ui.bold(activity));
+        playing.setVisibility(View.GONE);
+        LinearLayout.LayoutParams playingParams = Ui.margins(Ui.fill(), activity, PLAYING_TOP_DP, 0);
+        playingParams.leftMargin = side;
+        playingParams.rightMargin = side;
+        column.addView(playing, playingParams);
 
         grid = new HexMenuView(activity, Ui.pixel(activity), Ui.mono(activity));
         grid.setListener(picked -> {
@@ -193,6 +209,15 @@ final class SimpleMenu {
         grid.setAccent(index, left);
     }
 
+    /** Vrai quand le menu montre l'onglet MEDIA : le bandeau a besoin d'être relu. */
+    boolean onMedia() {
+        return isOpen() && media;
+    }
+
+    void nowPlaying(org.json.JSONObject result) {
+        playing.set(result);
+    }
+
     boolean isOpen() {
         return menu.getVisibility() == View.VISIBLE;
     }
@@ -210,6 +235,9 @@ final class SimpleMenu {
             title.glitch();
         }
         page.setText(String.format(Locale.ROOT, "%d/%d", shown + 1, total));
+        media = !onSettings && MEDIA.equals(categories.get(shown).id);
+        playing.setVisibility(media ? View.VISIBLE : View.GONE);
+        if (media) listener.mediaShown();
         tabs.setSelected(shown);
     }
 }

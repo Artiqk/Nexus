@@ -1,5 +1,11 @@
 # Changelog — Nexus agent (Windows)
 
+## 0.10.0 — 2026-12-18
+- `now_playing`: what Windows' media controls show (app, title, artist, position, duration), from the Windows media session API. The agent now targets Windows 10 2004 (build 19041) or later.
+- `audio_outputs` and `audio_output_set`: list the active outputs (name, adapter, kind) and make one the default for all three Windows roles.
+- `file_search` (names in a folder and below, 50 results, 8 s), `file_rename` (never moves or overwrites), `file_delete` (Recycle Bin only, never a permanent delete). Like the other file commands, they all stay inside the user folder.
+- `drop_file` takes an optional `path`, so Files can send into the folder you're in.
+
 ## 0.9.0 — 2026-12-18
 - New command `open_url`: opens an http or https link in the default browser (anything else is refused).
 - Power timer: `shutdown`, `restart` and `sleep` with `delay` (5 to 180 minutes) answer right away and act later. Shut down and restart are handed to Windows (`shutdown.exe /t`), so they still happen if the agent stops; sleep is counted by the agent and picked up again if the agent restarts. One timer at a time, kept in `%LOCALAPPDATA%\Nexus\timer.json`.
