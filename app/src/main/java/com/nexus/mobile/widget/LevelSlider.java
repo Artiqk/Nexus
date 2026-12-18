@@ -46,6 +46,12 @@ public class LevelSlider extends View {
     private final TextPaint small = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final Path marker = new Path();
     private int level = DEFAULT_LEVEL;
+    /** VOLUME : 0 à 100 %, par 5. La minuterie d'alimentation : 5 à 180 MIN, par 5. */
+    private int min = 0;
+    private int max = MAX;
+    private int step = STEP;
+    private String unit = "%";
+    private String name = "Volume";
     /** Niveau actuel du PC, ou -1 s'il n'est pas (encore) connu. */
     private int current = -1;
     private boolean inverted;
@@ -66,8 +72,19 @@ public class LevelSlider extends View {
         listener = value;
     }
 
+    /** Change l'échelle (la minuterie) ; unit s'affiche après le nombre, name sert à la lecture d'écran. */
+    public void setRange(int from, int to, int by, String suffix, String spoken, float bigDp) {
+        min = from;
+        max = to;
+        step = by;
+        unit = suffix;
+        name = spoken;
+        big.setTextSize(Pixels.dp(getContext(), bigDp));
+        setLevel(level);
+    }
+
     public void setLevel(int value) {
-        level = Math.max(0, Math.min(MAX, Math.round(value / (float) STEP) * STEP));
+        level = Math.max(min, Math.min(max, min + Math.round((value - min) / (float) step) * step));
         updateDescription();
         invalidate();
     }
@@ -88,7 +105,7 @@ public class LevelSlider extends View {
     }
 
     private void updateDescription() {
-        setContentDescription("Volume " + level + " percent, drag to change");
+        setContentDescription(name + " " + level + ("%".equals(unit) ? " percent" : " minutes") + ", drag to change");
     }
 
     private float left() {
@@ -109,7 +126,7 @@ public class LevelSlider extends View {
         int main = inverted ? Palette.NOIR : Palette.CRAIE;
         int off = inverted ? Palette.ACIER_SUR_BLANC : Palette.ACIER;
         big.setColor(main);
-        canvas.drawText(level + "%", getWidth() / 2f, Pixels.dp(getContext(), BIG_BASELINE_DP), big);
+        canvas.drawText(level + unit, getWidth() / 2f, Pixels.dp(getContext(), BIG_BASELINE_DP), big);
 
         float x0 = left();
         float w = getWidth() - 2 * x0;
@@ -117,7 +134,7 @@ public class LevelSlider extends View {
         float sw = (w - gap * (SEGMENTS - 1)) / SEGMENTS;
         float top = barTop();
         float h = Pixels.dp(getContext(), BAR_DP);
-        int filled = level / STEP;
+        int filled = Math.round(SEGMENTS * (level - min) / (float) (max - min));
         for (int i = 0; i < SEGMENTS; i++) {
             block.setColor(i < filled ? main : off);
             float x = x0 + i * (sw + gap);
@@ -126,7 +143,7 @@ public class LevelSlider extends View {
 
         // Le niveau actuel du PC : un petit triangle rouge au-dessus de la barre
         if (current >= 0) {
-            float mx = x0 + w * current / (float) MAX;
+            float mx = x0 + w * (current - min) / (float) (max - min);
             float s = Pixels.dp(getContext(), MARKER_HALF_DP);
             marker.reset();
             marker.moveTo(mx - s, top - Pixels.dp(getContext(), MARKER_TOP_DP));
@@ -144,10 +161,12 @@ public class LevelSlider extends View {
 
         small.setColor(inverted ? Palette.ENCRE_DOUCE : Palette.BRUME);
         float y = top + h + Pixels.dp(getContext(), SCALE_BELOW_DP);
-        canvas.drawText("0", x0, y, small);
-        String half = String.valueOf(MAX / 2);
-        canvas.drawText(half, x0 + w / 2 - small.measureText(half) / 2, y, small);
-        String all = String.valueOf(MAX);
+        canvas.drawText(String.valueOf(min), x0, y, small);
+        if (min == 0) {
+            String half = String.valueOf(max / 2);
+            canvas.drawText(half, x0 + w / 2 - small.measureText(half) / 2, y, small);
+        }
+        String all = String.valueOf(max);
         canvas.drawText(all, x0 + w - small.measureText(all), y, small);
     }
 
@@ -159,7 +178,7 @@ public class LevelSlider extends View {
                 // fall through
             case MotionEvent.ACTION_MOVE: {
                 float w = getWidth() - 2 * left();
-                int next = Math.round(Math.max(0, Math.min(1, (event.getX() - left()) / w)) * (MAX / STEP)) * STEP;
+                int next = min + Math.round(Math.max(0, Math.min(1, (event.getX() - left()) / w)) * ((max - min) / (float) step)) * step;
                 if (next != level) {
                     level = next;
                     updateDescription();

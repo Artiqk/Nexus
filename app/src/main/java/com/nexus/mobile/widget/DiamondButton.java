@@ -98,7 +98,8 @@ public class DiamondButton extends View {
             canvas.drawPath(shape, line);
         }
         boolean light = color == Palette.CRAIE;
-        text.setColor(busy || !light ? Palette.CRAIE : Palette.NOIR);
+        // Tracé en rouge (ABORT, KILL en cours) : le mot aussi
+        text.setColor(busy ? (color == Palette.ALERTE ? Palette.ALERTE_TEXTE : Palette.CRAIE) : !light ? Palette.CRAIE : Palette.NOIR);
         canvas.drawText(label, w / 2f, h / 2f - (text.descent() + text.ascent()) / 2f, text);
     }
 }

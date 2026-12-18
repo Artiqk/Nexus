@@ -16,6 +16,9 @@ public final class CommandIds {
     public static final String VOLUME_GET = "volume_get";
     public static final String LAUNCH_APP = "launch_app";
     public static final String SHELL = "shell";
+    /** La minuterie d'alimentation (shutdown, restart, sleep avec « delay »). */
+    public static final String TIMER_STATUS = "timer_status";
+    public static final String TIMER_ABORT = "timer_abort";
 
     /** CLIPBOARD : du téléphone vers le PC (la tuile), et l'inverse. */
     public static final String CLIPBOARD_SET = "clipboard_set";

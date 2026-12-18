@@ -1,5 +1,12 @@
 # Changelog — Nexus Android app
 
+## 0.11.0 — 2026-12-18
+- Fix: after opening a command and going back to its category, that command's hexagon no longer stays white. Only the cell you pick fills.
+- Haptics: a rising vibration while you hold a command (HACK, hold-to-run, KILL), a heavy click when access is granted, a double buzz on failure, and a light tick on each swipe between commands. They follow the Sounds setting.
+- Last input: a command with a text field (Ping, Traceroute, Message, Open URL…) is pre-filled with the last value sent from this phone, read from the logs. Your own typing always wins.
+- New command Open URL (MEDIA, "A · OUT" icon): opens an http or https link in the PC's default browser. A \\PASTE button under the field pastes your phone's clipboard.
+- Power timer on Shut down, Restart and Sleep: tick \\TIMER and choose 5 to 180 minutes on the slider, then run it as usual. The hexagon becomes the countdown (time left, "\\SLEEP AT 03:17" in cyan, the cyan edge draining). Hold the red ABORT diamond under it for 0.5 s to cancel. The Power menu shows the time left on that command, in cyan. One timer per PC: starting another one warns you that it replaces the first, and running a power command right away also cancels it.
+
 ## 0.10.5 — 2026-12-18
 - The server icon turns red when the server can't be reached: on the home network map (with "Unreachable" below) and in the phone → server → PC uplink of a command. The phone → server line goes dashed like an offline PC's. It turns white again once the server answers.
 

@@ -50,6 +50,9 @@ public class HexBackdrop extends Drawable {
     private final Paint crossPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     /** Commande réussie : case principale cyan pleine, coche noire, un court instant. */
     private boolean done;
+    /** Minuterie : la part du bord cyan qui reste (0 à 1), ou -1 sans minuterie. */
+    private float drain = -1;
+    private final Paint drainPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint donePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     /** Triangle pâle qui tourne dans la case principale pendant l'envoi ; -1 : aucun. */
@@ -87,6 +90,17 @@ public class HexBackdrop extends Drawable {
         crossPaint.setStrokeCap(Paint.Cap.SQUARE);
         crossPaint.setColor(Palette.NOIR);
         donePaint.setColor(Palette.CYAN);
+        drainPaint.setStyle(Paint.Style.STROKE);
+        drainPaint.setStrokeWidth(Hex.mainLine(context));
+        drainPaint.setStrokeCap(Paint.Cap.SQUARE);
+        drainPaint.setColor(Palette.CYAN);
+    }
+
+    /** Minuterie d'alimentation : le bord de la case principale en cyan, qui se vide jusqu'à 0. -1 l'efface. */
+    public void setDrain(float value) {
+        if (value == drain) return;
+        drain = value;
+        invalidateSelf();
     }
 
     /** La commande a réussi : la case principale devient cyan pleine, avec la coche noire. */
@@ -270,6 +284,12 @@ public class HexBackdrop extends Drawable {
             if (ghost >= 0 && !down) canvas.drawPath(Hex.slice(ox, oy, r, ghost), ghostPaint);
             canvas.drawPath(Hex.outline(ox, oy, r), down ? downPaint : done ? donePaint : main);
             if (done && !down) Hex.check(canvas, ox, oy, r, crossPaint);
+            if (drain > 0 && !done && !down) {
+                android.graphics.PathMeasure measure = new android.graphics.PathMeasure(Hex.outline(ox, oy, r), true);
+                Path left = new Path();
+                measure.getSegment(0, measure.getLength() * Math.min(1, drain), left, true);
+                canvas.drawPath(left, drainPaint);
+            }
             if (down) {
                 float u = r * DOWN_CROSS;
                 canvas.drawLine(ox - u, oy - u, ox + u, oy + u, crossPaint);

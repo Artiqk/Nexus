@@ -26,6 +26,7 @@ import com.nexus.mobile.widget.BigIconView;
 import com.nexus.mobile.widget.DirectionToggle;
 import com.nexus.mobile.widget.GlitchTextView;
 import com.nexus.mobile.widget.HexBackdrop;
+import com.nexus.mobile.widget.DiamondButton;
 import com.nexus.mobile.widget.HexCheck;
 import com.nexus.mobile.widget.HexLoader;
 import com.nexus.mobile.widget.LevelSlider;
@@ -64,6 +65,12 @@ final class CommandStage {
 
         /** La touche « Envoyer » du clavier. */
         void onSubmit();
+
+        /** Minuterie d'alimentation : la case \\TIMER. */
+        void onTimer(boolean on);
+
+        /** Minuterie d'alimentation : le curseur des minutes. */
+        void onMinutes(int minutes);
     }
 
     /** Ce qui change d'une carte à l'autre, gardé par SimpleActivity. */
@@ -76,6 +83,10 @@ final class CommandStage {
         boolean openPage;
         /** Le texte du presse-papiers du téléphone (CLIPBOARD), ou null. */
         String clipboard;
+        /** Minuterie d'alimentation : case cochée, minutes choisies, et l'avertissement « remplace » ou null. */
+        boolean timerOn;
+        int minutes;
+        String timerWarning;
     }
 
     // --- Tailles ---
@@ -84,6 +95,11 @@ final class CommandStage {
     private static final float LABEL_SP = 34;
     private static final float INPUT_SP = 19;
     private static final int STATUS_LINES = 2;
+    private static final float CLOCK_SP = 44;
+    private static final float MINUTES_BIG_DP = 34;
+    static final int MINUTES_MIN = 5;
+    static final int MINUTES_MAX = 180;
+    static final int MINUTES_STEP = 5;
     private static final int ICON_DP = 176;
     private static final int SIDE_DP = 20;
     private static final int HEADER_TOP_DP = 12;
@@ -92,6 +108,8 @@ final class CommandStage {
     private static final int CATEGORY_TOP_DP = 14;
     private static final int LABEL_TOP_DP = 4;
     private static final int INPUT_TOP_DP = 12;
+    private static final int PASTE_TOP_DP = 8;
+    private static final float PASTE_SP = 13;
     private static final int LEVEL_TOP_DP = 6;
     private static final int STATUS_TOP_DP = 8;
     private static final int BAR_TOP_DP = 8;
@@ -134,7 +152,17 @@ final class CommandStage {
     private final GlitchTextView label;
     private final DirectionToggle direction;
     private final EditText input;
+    /** OPEN_URL : colle le lien du presse-papiers du téléphone dans le champ. */
+    private final TextView paste;
     private final LevelSlider level;
+    private final HexCheck timerBox;
+    private final LevelSlider minutes;
+    private final View clock;
+    private final TextView clockTime;
+    private final TextView clockAt;
+    private final DiamondButton abort;
+    /** « replaces the sleep set for 03:17 », ou null. */
+    private String timerWarning;
     private final ScreenPicker screens;
     private final TextView fileRow;
     private final TextView status;
@@ -198,8 +226,40 @@ final class CommandStage {
         loader = new HexLoader(activity);
         loader.setVisibility(View.GONE);
         middle.addView(loader, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        // Minuterie : l'hexagone devient l'horloge (temps restant, puis l'heure prévue en cyan)
+        LinearLayout face = Ui.column(activity);
+        face.setGravity(Gravity.CENTER_HORIZONTAL);
+        clockTime = Ui.title(activity, "", CLOCK_SP, Palette.CRAIE);
+        face.addView(clockTime, Ui.wrap());
+        clockAt = Ui.mono(activity, "", TextSize.CAPTION, Palette.CYAN);
+        face.addView(clockAt, Ui.wrap());
+        face.setVisibility(View.GONE);
+        clock = face;
+        middle.addView(face, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         column.addView(middle, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
+
+        // Minuterie : ABORT dans un losange rouge sous l'hexagone, comme l'écran HACK (tenu 0,5 s)
+        abort = new DiamondButton(activity, Ui.pixel(activity));
+        abort.set("ABORT", Palette.ALERTE);
+        abort.setContentDescription("Hold to abort the power timer");
+        abort.setVisibility(View.GONE);
+        LinearLayout.LayoutParams abortParams = Ui.wrap();
+        abortParams.gravity = Gravity.CENTER_HORIZONTAL;
+        column.addView(abort, abortParams);
+
+        // SHUT DOWN, RESTART, SLEEP : la case \\TIMER, puis le curseur des minutes
+        timerBox = HexCheck.small(activity, Tags.of("TIMER"), Ui.pixel(activity));
+        timerBox.setListener(listener::onTimer);
+        timerBox.setVisibility(View.GONE);
+        LinearLayout.LayoutParams boxParams = Ui.margins(Ui.wrap(), activity, INPUT_TOP_DP, 0);
+        boxParams.gravity = Gravity.CENTER_HORIZONTAL;
+        column.addView(timerBox, boxParams);
+        minutes = new LevelSlider(activity, Ui.pixel(activity), Ui.mono(activity));
+        minutes.setRange(MINUTES_MIN, MINUTES_MAX, MINUTES_STEP, " MIN", "Timer", MINUTES_BIG_DP);
+        minutes.setVisibility(View.GONE);
+        minutes.setListener(listener::onMinutes);
+        column.addView(minutes, sided(Ui.margins(Ui.fill(), activity, LEVEL_TOP_DP, 0)));
 
         // CLIPBOARD, TRANSFER : le sens de l'échange
         direction = new DirectionToggle(activity, Ui.pixel(activity));
@@ -237,6 +297,20 @@ final class CommandStage {
         });
         input.setVisibility(View.GONE);
         column.addView(input, sided(Ui.margins(Ui.fill(), activity, INPUT_TOP_DP, 0)));
+
+        paste = new TextView(activity);
+        Tags.style(paste, PASTE_SP);
+        paste.setText(Tags.of("PASTE"));
+        paste.setVisibility(View.GONE);
+        paste.setOnClickListener(v -> {
+            String text = PhoneClipboard.read(activity);
+            if (text == null) return;
+            input.setText(text.trim());
+            input.setSelection(input.getText().length());
+        });
+        LinearLayout.LayoutParams pasteParams = Ui.margins(Ui.wrap(), activity, PASTE_TOP_DP, 0);
+        pasteParams.gravity = Gravity.CENTER_HORIZONTAL;
+        column.addView(paste, pasteParams);
 
         // VOLUME : le curseur remplace le champ
         level = new LevelSlider(activity, Ui.pixel(activity), Ui.mono(activity));
@@ -444,6 +518,12 @@ final class CommandStage {
         } else if (param.is(Catalogue.Parameter.PERCENT)) {
             level.setVisibility(View.VISIBLE);
             what = "drag to choose, then tap the icon";
+        } else if (param.is(Catalogue.Parameter.MINUTES)) {
+            timerBox.setVisibility(View.VISIBLE);
+            timerBox.setChecked(state.timerOn, false);
+            minutes.setLevel(state.minutes);
+            minutes.setVisibility(state.timerOn ? View.VISIBLE : View.GONE);
+            what = timerHint(card, state.timerOn, state.minutes);
         } else if (param.is(Catalogue.Parameter.SCREENS)) {
             // Le sélecteur apparaît s'il y a plusieurs écrans (ScreenChoice)
             what = TAP_TO_RUN;
@@ -455,6 +535,8 @@ final class CommandStage {
         }
         if (Prefs.holdToRun(activity, card.def)) what = param == null ? HOLD_TO_RUN : what.replace("tap the icon", "hold the icon");
         say(what, Palette.BRUME);
+        timerWarning = state.timerWarning;
+        if (timerWarning != null && state.timerOn) say(timerWarning + "\n" + what, Palette.ALERTE_TEXTE);
         boolean hasPage = Screens.has(card.def.id);
         pageToggle.setVisibility(hasPage ? View.VISIBLE : View.GONE);
         pageToggle.setToPhone(!state.openPage);
@@ -468,22 +550,85 @@ final class CommandStage {
         }
     }
 
+    /** « sleep in 45 min · tap the icon », ou l'invite habituelle sans minuterie. */
+    static String timerHint(Card card, boolean on, int minutes) {
+        return on ? card.def.label.toLowerCase(Locale.ROOT) + " in " + minutes + " min · tap the icon" : TAP_TO_RUN;
+    }
+
+    /** La case \\TIMER a changé : le curseur paraît ou disparaît, l'invite suit. */
+    void timerChanged(Card card, boolean on, int value, boolean hold) {
+        minutes.setVisibility(on ? View.VISIBLE : View.GONE);
+        String what = timerHint(card, on, value);
+        if (hold) what = what.replace("tap the icon", "hold the icon");
+        // Une autre minuterie tourne : celle-ci la remplacera
+        if (on && timerWarning != null) say(timerWarning + "\n" + what, Palette.ALERTE_TEXTE);
+        else say(what, Palette.BRUME);
+    }
+
+    /**
+     * La minuterie tourne pour cette carte : l'horloge prend la place de l'icône, le bord cyan
+     * se vide (left, de 1 à 0) et ABORT paraît. Rappelée chaque seconde.
+     */
+    void countdown(String time, String at, float left) {
+        if (clock.getVisibility() != View.VISIBLE) {
+            reset();
+            hideInputs();
+            icon.setVisibility(View.INVISIBLE);
+            clock.setVisibility(View.VISIBLE);
+            abort.setVisibility(View.VISIBLE);
+            abort.setBusy(true);
+            say("hold ABORT to cancel", Palette.ALERTE_TEXTE);
+        }
+        clockTime.setText(time);
+        clockAt.setText(at);
+        backdrop.setDrain(left);
+    }
+
+    boolean counting() {
+        return clock.getVisibility() == View.VISIBLE;
+    }
+
+    DiamondButton abort() {
+        return abort;
+    }
+
+    /** Pendant le maintien d'ABORT : le losange n'est plus que tracé, l'état dit où on en est. */
+    void aborting(float progress) {
+        // Au repos le losange n'est que tracé ; tenu, il se remplit de rouge
+        abort.setBusy(progress < 0);
+        if (progress >= 0) say(String.format(Locale.ROOT, "> aborting · %d %%", Math.round(progress * 100)), Palette.ALERTE_TEXTE);
+        else say("hold ABORT to cancel", Palette.ALERTE_TEXTE);
+    }
+
+    LevelSlider minutes() {
+        return minutes;
+    }
+
     private void showInput(Catalogue.Parameter param, String draft) {
         String text = draft == null ? "" : draft;
         if (!input.getText().toString().equals(text)) input.setText(text);
         input.setHint(param.placeholder.isEmpty() ? param.label : param.placeholder);
         input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(param.max > 0 ? param.max : INPUT_MAX)});
-        boolean host = param.is(Catalogue.Parameter.HOST);
+        boolean host = param.is(Catalogue.Parameter.HOST) || param.is(Catalogue.Parameter.URL);
+        paste.setVisibility(param.is(Catalogue.Parameter.URL) ? View.VISIBLE : View.GONE);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
                 | (host ? InputType.TYPE_TEXT_VARIATION_URI : InputType.TYPE_TEXT_FLAG_CAP_SENTENCES));
         input.setTypeface(Ui.mono(activity));
         input.setVisibility(View.VISIBLE);
     }
 
+    /** Dernière saisie arrivée du serveur : remplit le champ s'il est encore vide et pas en cours de frappe. */
+    void prefill(String text) {
+        if (input.getVisibility() == View.VISIBLE && input.getText().length() == 0 && !input.hasFocus()) input.setText(text);
+    }
+
     private void hideInputs() {
         direction.setVisibility(View.GONE);
         input.setVisibility(View.GONE);
+        paste.setVisibility(View.GONE);
         level.setVisibility(View.GONE);
+        timerBox.setVisibility(View.GONE);
+        minutes.setVisibility(View.GONE);
         screens.setVisibility(View.GONE);
         fileRow.setVisibility(View.GONE);
     }
@@ -648,6 +793,10 @@ final class CommandStage {
         backdrop.setDown(false);
         backdrop.setGhost(-1);
         backdrop.setDone(false);
+        backdrop.setDrain(-1);
+        clock.setVisibility(View.GONE);
+        abort.setVisibility(View.GONE);
+        icon.setVisibility(View.VISIBLE);
         paint(false);
     }
 

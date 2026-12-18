@@ -42,9 +42,11 @@ public final class Catalogue {
         public static final String HOST = "host";
         public static final String APP = "app";
         public static final String PERCENT = "percent";
+        public static final String MINUTES = "minutes";
         public static final String FILE = "file";
         public static final String SCREENS = "screens";
         public static final String PATH = "path";
+        public static final String URL = "url";
 
         public final String name;
         /** L'un des types ci-dessus. */

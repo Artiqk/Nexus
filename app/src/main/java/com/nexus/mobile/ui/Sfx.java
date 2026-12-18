@@ -19,7 +19,7 @@ import java.nio.ByteOrder;
  * Quatre sons seulement, jamais empilés : une confirmation brève (résultat reçu), la
  * montée du maintien, l'échec et ACCESS GRANTED. Les taps et l'envoi restent muets.
  * Fabriqués à l'avance (res/raw, PCM 16 bits mono 44,1 kHz) par
- * sons-v2/round5/gen_round5.py. Désactivables dans les réglages.
+ * sons-v2/round5/gen_round5.py. Désactivables dans les réglages, avec les vibrations (Haptics).
  */
 public final class Sfx {
 
@@ -66,15 +66,22 @@ public final class Sfx {
 
     public static void failure(Context context) {
         play(context, FAILURE);
+        Haptics.failure(context);
     }
 
     /** Le bouton HACK maintenu : une montée de 0,5 s, coupée si on relâche avant. */
     public static Playing hold(Context context) {
-        return play(context, HOLD);
+        final Playing sound = play(context, HOLD);
+        final Playing buzz = Haptics.rise(context);
+        return () -> {
+            sound.stop();
+            buzz.stop();
+        };
     }
 
     public static void granted(Context context) {
         play(context, GRANTED);
+        Haptics.granted(context);
     }
 
     private static short[] pcm(Context context, int which) {

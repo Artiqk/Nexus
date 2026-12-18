@@ -459,6 +459,10 @@ final class CommandSheet {
                 if (Catalogue.Parameter.HOST.equals(param.type)) {
                     field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
                     field.setTypeface(Ui.text(activity));
+                } else if (Catalogue.Parameter.MINUTES.equals(param.type)) {
+                    // Minuterie d'alimentation : des minutes, vide pour tout de suite
+                    field.setInputType(InputType.TYPE_CLASS_NUMBER);
+                    field.setTypeface(Ui.mono(activity));
                 } else if (SHELL_PARAMETER.equals(param.name)) {
                     field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
                     field.setTypeface(Ui.mono(activity));

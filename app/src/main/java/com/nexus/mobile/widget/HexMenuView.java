@@ -72,17 +72,33 @@ public class HexMenuView extends View {
 
     /** Une case du menu. index = sa position dans la liste de l'écran. */
     public static final class Entry {
-        final String label;
+        String label;
+        /** Le nom de la commande, que label reprend quand la minuterie s'arrête. */
+        final String name;
+        /** Minuterie en cours : l'hexagone en cyan, l'étiquette donne le temps restant. */
+        boolean accent;
         final String icon;
         final int index;
         final boolean enabled;
 
         public Entry(String label, String icon, int index, boolean enabled) {
             this.label = label;
+            this.name = label;
             this.icon = icon;
             this.index = index;
             this.enabled = enabled;
         }
+    }
+
+    /** La minuterie : l'entrée index prend label (le temps restant) et le cyan ; -1 ou null rend les noms. */
+    public void setAccent(int index, String label) {
+        for (List<Entry> page : pages) {
+            for (Entry e : page) {
+                e.accent = e.index == index && label != null;
+                e.label = e.accent ? label : e.name;
+            }
+        }
+        invalidate();
     }
 
     public interface Listener {
@@ -177,7 +193,9 @@ public class HexMenuView extends View {
         pages.clear();
         for (List<Entry> entries : list) pages.add(new ArrayList<>(entries));
         if (scroll.length != pages.size()) scroll = new float[pages.size()];
-        selected = selectedIndex;
+        // La page de la commande en cours s'ouvre, mais sa case n'est pas remplie : seul le
+        // toucher remplit une case, un instant (pick). Une case restée blanche ressemblait à un appui bloqué.
+        selected = -1;
         for (int p = 0; p < pages.size(); p++) for (Entry e : pages.get(p)) if (e.index == selectedIndex) page = p;
         page = Math.max(0, Math.min(page, pages() - 1));
         drag = 0;
@@ -342,7 +360,14 @@ public class HexMenuView extends View {
             if (cy + rowH < 0 || cy - r > getHeight()) continue;
             boolean on = e.index == selected;
             if (on) canvas.drawPath(Hex.outline(cx, cy, r), fill);
-            canvas.drawPath(Hex.outline(cx, cy, r), stroke);
+            if (e.accent && !on) {
+                int was = stroke.getColor();
+                stroke.setColor(Palette.CYAN);
+                canvas.drawPath(Hex.outline(cx, cy, r), stroke);
+                stroke.setColor(was);
+            } else {
+                canvas.drawPath(Hex.outline(cx, cy, r), stroke);
+            }
             // Liaisons vers les voisins de la ligne, qui ne se touchent pas
             boolean hasRight = c < COLUMNS - 1 && i + 1 < entries.size();
             if (hasRight) canvas.drawLine(cx + half + gapStub, cy, cx + col / 2 - gapStub, cy, stroke);

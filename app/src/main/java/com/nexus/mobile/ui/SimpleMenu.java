@@ -188,6 +188,11 @@ final class SimpleMenu {
         menu.setVisibility(View.GONE);
     }
 
+    /** Minuterie d'alimentation : la carte index montre le temps restant, en cyan ; -1 l'efface. */
+    void timer(int index, String left) {
+        grid.setAccent(index, left);
+    }
+
     boolean isOpen() {
         return menu.getVisibility() == View.VISIBLE;
     }

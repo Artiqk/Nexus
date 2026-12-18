@@ -46,6 +46,8 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
     /** Un nombre de 0 à 100 laissé dans le brouillon du curseur de volume. */
     private static final String LEVEL_DRAFT = "\\d{1,3}";
     private static final int DEFAULT_LEVEL = 50;
+    private static final int DEFAULT_MINUTES = 30;
+    private static final long SECOND_MS = 1000;
     /** Les champs du résultat lus ici. */
     private static final String VOLUME = "volume";
     private static final String TEXT = "text";
@@ -99,6 +101,33 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
     private CommandStage stage;
     private SimpleMenu menu;
 
+    // --- Minuterie d'alimentation ---
+    /** La minuterie du PC : son action (shutdown, restart, sleep) ou null, son échéance (horloge du téléphone) et sa durée. */
+    private String timerAction;
+    private long timerDue;
+    private long timerTotal;
+    /** \\TIMER coché, par carte, et les minutes choisies (les mêmes pour les trois cartes). */
+    private final Map<String, Boolean> timerOn = new HashMap<>();
+    private int timerMinutes = DEFAULT_MINUTES;
+    /** ABORT : début du maintien (-1 : rien). */
+    private long abortStart = -1;
+    private Sfx.Playing abortSound;
+    private final Runnable timerTick = this::tickTimer;
+    private final Runnable abortTick = new Runnable() {
+        @Override
+        public void run() {
+            if (abortStart < 0) return;
+            float p = Math.min(1, (SystemClock.uptimeMillis() - abortStart) / (float) Timing.HOLD_MS);
+            stage.aborting(p);
+            if (p < 1) {
+                handler.postDelayed(this, Timing.FRAME_MS);
+                return;
+            }
+            abortStart = -1;
+            abortTimer();
+        }
+    };
+
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -110,6 +139,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         }
         agent = Session.agent(agentId);
         stage = new CommandStage(this, this);
+        stage.abort().setOnTouchListener(this::touchAbort);
         stage.view().setOnTouchListener(new StageTouch(this, this));
         setPage(stage.view());
         menu = new SimpleMenu(this, stage.frame(), agent.name, this);
@@ -159,6 +189,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         }
         stage.show(card, stateOf(card), index, cards.size(), glitch);
         showLastRun(card);
+        if (timerFor(card)) tickTimer();
         Catalogue.Parameter param = card.input();
         if (param != null && param.is(Catalogue.Parameter.PERCENT)) showLevel(card);
         if (param != null && param.is(Catalogue.Parameter.SCREENS)) ScreenChoice.attach(this, agent, stage.screens(), this::needOneScreen);
@@ -172,6 +203,12 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         state.autoDetails = Prefs.autoDetails(this, card.key);
         state.openPage = Prefs.openPage(this, card.def.id);
         if (card.sendsClipboard() && !state.toPhone) state.clipboard = PhoneClipboard.read(this);
+        state.timerOn = Boolean.TRUE.equals(timerOn.get(card.key));
+        state.minutes = timerMinutes;
+        Catalogue.Parameter param = card.input();
+        if (param != null && param.is(Catalogue.Parameter.MINUTES) && timerAction != null && !timerFor(card)) {
+            state.timerWarning = "replaces the " + timerAction + " set for " + clock(timerDue);
+        }
         return state;
     }
 
@@ -190,6 +227,22 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
     @Override
     public void onLevel(int level) {
         if (card() != null) drafts.put(card().key, String.valueOf(level));
+    }
+
+    @Override
+    public void onTimer(boolean on) {
+        Card card = card();
+        if (card == null) return;
+        Sfx.select(this);
+        timerOn.put(card.key, on);
+        stage.timerChanged(card, on, timerMinutes, Prefs.holdToRun(this, card.def));
+    }
+
+    @Override
+    public void onMinutes(int minutes) {
+        Card card = card();
+        timerMinutes = minutes;
+        if (card != null) stage.timerChanged(card, true, minutes, Prefs.holdToRun(this, card.def));
     }
 
     @Override
@@ -236,6 +289,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         Command known = lastRuns.get(card.key);
         if (known != null) {
             stage.lastRun(known.isFailed());
+            prefill(card, known);
             return;
         }
         if (!card.key.equals(card.def.id) || !lastRunAsked.add(card.key)) return;
@@ -248,7 +302,10 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
                 List<Command> found = Command.list(body);
                 if (found.isEmpty() || !found.get(0).isFinished()) return;
                 if (!lastRuns.containsKey(card.key)) lastRuns.put(card.key, found.get(0));
-                if (mine == generation && state == State.IDLE && card() == card && !isFinishing()) stage.lastRun(lastRuns.get(card.key).isFailed());
+                if (mine == generation && state == State.IDLE && card() == card && !isFinishing()) {
+                    stage.lastRun(lastRuns.get(card.key).isFailed());
+                    prefill(card, lastRuns.get(card.key));
+                }
             }
 
             @Override
@@ -257,6 +314,22 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
                 handleRevoked(error);
             }
         });
+    }
+
+    /**
+     * Dernière saisie : une commande à saisir (hôte, message, lien…) repart de ce qui a été
+     * envoyé la dernière fois, lu dans son LAST RUN. Pas le volume ni les écrans (ils viennent
+     * du PC), ni Clipboard (le serveur n'en garde que la longueur). Ce qu'on a déjà tapé gagne.
+     */
+    private void prefill(Card card, Command run) {
+        Catalogue.Parameter param = card.input();
+        if (param == null || param.is(Catalogue.Parameter.PERCENT) || param.is(Catalogue.Parameter.SCREENS)
+                || param.is(Catalogue.Parameter.MINUTES) || card.sendsClipboard()) return;
+        if (drafts.containsKey(card.key)) return;
+        String value = run.parameters.optString(param.name, "");
+        if (value.isEmpty()) return;
+        drafts.put(card.key, value);
+        stage.prefill(value);
     }
 
     /** Une commande de cette carte vient de finir : c'est son nouveau LAST RUN. */
@@ -274,7 +347,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
 
     @Override
     public boolean canPress() {
-        return !Pixels.calm(this) && state != State.RUNNING && card() != null && agent.isOnline();
+        return !Pixels.calm(this) && state != State.RUNNING && card() != null && agent.isOnline() && !stage.counting();
     }
 
     @Override
@@ -327,6 +400,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
 
     @Override
     public void swipe(int step) {
+        Haptics.tick(stage.view());
         move(step);
     }
 
@@ -349,7 +423,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
             stage.glitch();
             return;
         }
-        if (state == State.RUNNING) return;
+        if (state == State.RUNNING || stage.counting()) return;
         if (!held && Prefs.holdToRun(this, card.def)) {
             stage.glitch();
             return;
@@ -371,6 +445,8 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
             }
         } else if (param != null && param.is(Catalogue.Parameter.PERCENT)) {
             put(params, param.name, String.valueOf(stage.level().level()));
+        } else if (param != null && param.is(Catalogue.Parameter.MINUTES)) {
+            if (Boolean.TRUE.equals(timerOn.get(card.key))) put(params, param.name, String.valueOf(timerMinutes));
         } else if (param != null && param.is(Catalogue.Parameter.SCREENS)) {
             String screens = ScreenChoice.value(stage.screens());
             if (!screens.isEmpty()) put(params, param.name, screens);
@@ -450,6 +526,16 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
             line = "> copied to your phone · " + Format.plural(text.length(), "char");
         }
         stage.done(line);
+        if (result != null && result.optJSONObject("timer") != null) {
+            // La minuterie est posée : après la case cyan, l'hexagone devient l'horloge
+            setTimer(result.optJSONObject("timer"));
+            final int mine = generation;
+            handler.postDelayed(() -> {
+                if (mine == generation && state == State.RESULT) show(false);
+            }, Timing.GRANTED_MS);
+            return;
+        }
+        if (isPower(command.cmdId)) setTimer(null);
         // PROFILER, NETWORK SCAN, FILES, PROCESSES : le chargeur a tourné ici, leur écran
         // s'ouvre déjà rempli. TRANSFER vers le téléphone ouvre le navigateur, pour choisir.
         Card card = card();
@@ -479,6 +565,122 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         handler.postDelayed(() -> {
             if (mine == generation && !isFinishing()) sheet().show(command);
         }, Timing.AUTO_DETAILS_MS);
+    }
+
+    // --- Minuterie d'alimentation -----------------------------------------------------------
+
+    private static boolean isPower(String cmdId) {
+        return "shutdown".equals(cmdId) || "restart".equals(cmdId) || "sleep".equals(cmdId);
+    }
+
+    /** Vrai si la minuterie en cours est celle de cette carte. */
+    private boolean timerFor(Card card) {
+        return card != null && timerAction != null && card.def.id.equals(timerAction) && timerDue > System.currentTimeMillis();
+    }
+
+    /** Lit la minuterie du PC (timer_status), au retour sur l'écran. */
+    private void readTimer() {
+        if (!agent.isOnline() || !agent.commands.contains(CommandIds.TIMER_STATUS)) return;
+        Runner.run(this, agent.id, CommandIds.TIMER_STATUS, null, (command, error) -> {
+            if (command == null || command.isFailed() || !(command.result instanceof JSONObject)) return;
+            String before = timerAction;
+            setTimer((JSONObject) command.result);
+            Card card = card();
+            boolean mine = card != null && isPower(card.def.id);
+            if (mine && state == State.IDLE && !menuOpen() && !java.util.Objects.equals(before, timerAction)) show(false);
+        });
+    }
+
+    /** Une description { action, remaining_s, total_s } du PC, ou null : plus de minuterie. */
+    private void setTimer(JSONObject timer) {
+        handler.removeCallbacks(timerTick);
+        String action = timer == null ? null : timer.optString("action", "");
+        long remaining = timer == null ? 0 : timer.optLong("remaining_s", 0);
+        if (action == null || action.isEmpty() || "null".equals(action) || remaining <= 0) {
+            timerAction = null;
+            menu.timer(-1, null);
+            return;
+        }
+        timerAction = action;
+        timerDue = System.currentTimeMillis() + remaining * SECOND_MS;
+        timerTotal = Math.max(remaining, timer.optLong("total_s", remaining)) * SECOND_MS;
+        tickTimer();
+    }
+
+    /** Chaque seconde : l'horloge de la carte, l'étiquette du menu ; à zéro, tout revient. */
+    private void tickTimer() {
+        handler.removeCallbacks(timerTick);
+        if (timerAction == null) return;
+        long left = timerDue - System.currentTimeMillis();
+        int cardIndex = -1;
+        for (int i = 0; i < cards.size(); i++) if (cards.get(i).def.id.equals(timerAction)) cardIndex = i;
+        if (left <= 0) {
+            boolean shown = stage.counting();
+            timerAction = null;
+            menu.timer(-1, null);
+            if (shown) show(false);
+            return;
+        }
+        String time = countdown(left);
+        menu.timer(cardIndex, Tags.of(time));
+        Card card = card();
+        if (timerFor(card) && state != State.RUNNING && abortStart < 0) {
+            stage.countdown(time, Tags.PREFIX + (timerAction + " at " + clock(timerDue)).toUpperCase(Locale.ROOT), timerTotal > 0 ? left / (float) timerTotal : 1);
+        }
+        handler.postDelayed(timerTick, (left % SECOND_MS) + 1);
+    }
+
+    /** 29:41, ou 1:05:00 au-delà d'une heure. */
+    private static String countdown(long ms) {
+        long s = (ms + SECOND_MS - 1) / SECOND_MS;
+        return s >= 3600 ? String.format(Locale.ROOT, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
+                : String.format(Locale.ROOT, "%02d:%02d", s / 60, s % 60);
+    }
+
+    private static String clock(long when) {
+        return new java.text.SimpleDateFormat("HH:mm", Locale.ROOT).format(new java.util.Date(when));
+    }
+
+    /** ABORT : seul le losange compte, tenu 0,5 s ; lâché avant, rien ne part. */
+    private boolean touchAbort(android.view.View v, android.view.MotionEvent event) {
+        switch (event.getActionMasked()) {
+            case android.view.MotionEvent.ACTION_DOWN:
+                if (!stage.abort().inside(event.getX(), event.getY()) || state == State.RUNNING) return false;
+                abortStart = SystemClock.uptimeMillis();
+                abortSound = Sfx.hold(this);
+                handler.post(abortTick);
+                return true;
+            case android.view.MotionEvent.ACTION_UP:
+            case android.view.MotionEvent.ACTION_CANCEL:
+                if (abortStart >= 0) {
+                    abortStart = -1;
+                    handler.removeCallbacks(abortTick);
+                    if (abortSound != null) abortSound.stop();
+                    stage.aborting(-1);
+                }
+                return true;
+            default:
+                return true;
+        }
+    }
+
+    private void abortTimer() {
+        state = State.RUNNING;
+        Runner.run(this, agent.id, CommandIds.TIMER_ABORT, null, (command, error) -> {
+            state = State.IDLE;
+            boolean gone = command != null && (!command.isFailed() || "NO_TIMER".equals(command.errorCode));
+            if (!gone) {
+                Sfx.failure(this);
+                stage.aborting(-1);
+                stage.notice(command == null ? "server unreachable" : command.errorCode + (command.errorMessage == null ? "" : " · " + command.errorMessage));
+                tickTimer();
+                return;
+            }
+            Sfx.granted(this);
+            setTimer(null);
+            show(false);
+            stage.notice("timer aborted");
+        });
     }
 
     private void cancelRun() {
@@ -519,6 +721,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         if (isFinishing()) return;
         resumed = true;
         refreshAgents();
+        readTimer();
     }
 
     /** CLIPBOARD : le presse-papiers du téléphone a pu changer pendant qu'on était ailleurs. */
@@ -594,6 +797,8 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         }
         stage.hideKeyboard();
         menu.open(Session.catalogue(), agent, cards, chosen ? index : -1, stage.agentStatus());
+        // La minuterie : le menu reconstruit ses cases, le temps restant y revient
+        tickTimer();
     }
 
     @Override
