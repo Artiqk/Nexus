@@ -147,7 +147,7 @@ public class NetworkMapView extends ViewGroup {
     public void show(String phoneName, String serverName, boolean reachable, List<Agent> list) {
         serverOk = reachable;
         nodes.get(PHONE).show("provisoires/phone", phoneName, "This phone", false);
-        nodes.get(SERVER).show("provisoires/server", serverName, reachable ? "Running" : "Unreachable", !reachable);
+        nodes.get(SERVER).show(reachable ? "provisoires/server" : "server_red", serverName, reachable ? "Running" : "Unreachable", !reachable);
 
         Set<String> seen = new HashSet<>();
         agents.clear();

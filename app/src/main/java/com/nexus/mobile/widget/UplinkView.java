@@ -36,6 +36,8 @@ public class UplinkView extends View {
     private final int scale;
     private String agentName = "PC";
     private boolean agentOffline;
+    /** Le serveur ne répond plus : son icône passe en rouge. */
+    private boolean serverDown;
     private int[] phone;
     private int[] server;
     private int[] agent;
@@ -49,6 +51,13 @@ public class UplinkView extends View {
         text.setColor(Palette.BRUME);
         text.setTextAlign(Paint.Align.CENTER);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+    }
+
+    public void setServerDown(boolean value) {
+        if (serverDown == value) return;
+        serverDown = value;
+        if (getWidth() > 0) buildRoutes(getWidth(), getHeight());
+        invalidate();
     }
 
     public void setAgent(String name, boolean offline) {
@@ -78,7 +87,7 @@ public class UplinkView extends View {
         server = new int[]{cells / 2, middle};
         agent = new int[]{cells - side - 2, middle};
         layer.clearRoutes();
-        layer.route(OUT, new int[]{phone[0] + side + 1, middle}, new int[]{server[0] - side - 1, middle}, PacketLayer.IDLE);
+        layer.route(OUT, new int[]{phone[0] + side + 1, middle}, new int[]{server[0] - side - 1, middle}, serverDown ? PacketLayer.OFFLINE : PacketLayer.IDLE);
         layer.route(RELAY, new int[]{server[0] + side + 1, middle}, new int[]{agent[0] - side - 1, middle}, agentOffline ? PacketLayer.OFFLINE : PacketLayer.IDLE);
     }
 
@@ -117,7 +126,7 @@ public class UplinkView extends View {
         boolean again = layer.draw(canvas);
         if (phone != null) {
             icon(canvas, "provisoires/phone", phone, "This phone");
-            icon(canvas, "provisoires/server", server, "Server");
+            icon(canvas, serverDown ? "server_red" : "provisoires/server", server, serverDown ? "Server unreachable" : "Server");
             icon(canvas, agentOffline ? "computer_off_red" : "computer", agent, agentName);
         }
         if (again) postInvalidateOnAnimation();

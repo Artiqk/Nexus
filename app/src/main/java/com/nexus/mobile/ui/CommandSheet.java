@@ -657,6 +657,7 @@ final class CommandSheet {
                 // revient du serveur seulement. Réseau coupé : rien n'est revenu du tout.
                 Sfx.failure(activity);
                 if (error.http > 0) run.uplink.finished(true, true);
+                else if (run.uplink != null) run.uplink.setServerDown(true);
                 run.status.setText("  refused · " + error.code);
                 run.status.setTextColor(Palette.ALERTE_TEXTE);
                 problem(run, error.getMessage());
@@ -705,12 +706,15 @@ final class CommandSheet {
         Session.api().get(activity, "/api/v1/commands/" + run.requestId, new Api.Callback() {
             @Override
             public void done(JSONObject json) {
-                if (!run.stale()) follow(run, new Command(json));
+                if (run.stale()) return;
+                if (run.uplink != null) run.uplink.setServerDown(false);
+                follow(run, new Command(json));
             }
 
             @Override
             public void failed(ApiException error) {
                 if (run.stale() || activity.handleRevoked(error)) return;
+                if (error.http == 0 && run.uplink != null) run.uplink.setServerDown(true);
                 if (SystemClock.elapsedRealtime() > run.deadline || "COMMAND_NOT_FOUND".equals(error.code)) {
                     run.status.setText("  lost · " + error.code);
                     run.status.setTextColor(Palette.ALERTE_TEXTE);

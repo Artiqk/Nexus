@@ -1,5 +1,8 @@
 # Changelog — Nexus Android app
 
+## 0.10.5 — 2026-12-18
+- The server icon turns red when the server can't be reached: on the home network map (with "Unreachable" below) and in the phone → server → PC uplink of a command. The phone → server line goes dashed like an offline PC's. It turns white again once the server answers.
+
 ## 0.10.4 — 2026-12-18
 - Fix: when the server can't be reached, the HACK screen no longer unlocks after the profile times out. The diamond says UNREACHABLE (gray, like OFFLINE), with "server unreachable" below, and HACK stays locked.
 - When the server comes back, the screen notices on its next refresh, asks for the profile again and unlocks HACK once it arrives.
