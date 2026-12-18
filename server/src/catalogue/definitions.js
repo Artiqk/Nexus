@@ -1,0 +1,149 @@
+/**
+ * La liste fermée des commandes. C'est le fichier à modifier pour en ajouter une.
+ *
+ * Seuls cmd_id, category, label et icon sont obligatoires : index.js complète le
+ * reste avec des valeurs par défaut. Le sens de chaque champ est décrit dans
+ * CommandDefinition (types.d.ts).
+ */
+
+/** @import { Category, CommandDefinition, ParameterDefinition } from '../types' */
+
+const { SECOND, FILE_BASE64_MAX, CLIPBOARD_CHARS_MAX, PATH_CHARS_MAX, PROCESS_NAME_CHARS_MAX } = require('../shared/limits')
+
+/** @type {Pick<ParameterDefinition, 'name' | 'type' | 'label' | 'placeholder' | 'max'>} */
+const HOST = { name: 'host', type: 'host', label: 'Host', placeholder: '192.168.1.1 or example.com', max: 253 }
+/** @type {Pick<ParameterDefinition, 'name' | 'type' | 'max'>} */
+const PATH = { name: 'path', type: 'path', max: PATH_CHARS_MAX }
+
+/** @type {Category[]} */
+const categories = [
+  { id: 'power', label: 'Power', icon: 'power' },
+  { id: 'network', label: 'Network', icon: 'router' },
+  { id: 'intel', label: 'Intel', icon: 'spider' },
+  { id: 'media', label: 'Media', icon: 'play' },
+]
+
+/**
+ * Minuterie d'alimentation : vide, la commande agit tout de suite ; sinon dans ce nombre de minutes.
+ * @type {ParameterDefinition}
+ */
+const DELAY = { name: 'delay', type: 'minutes', label: 'Delay', required: false, max: 3, hint: 'Minutes, 5 to 180. Empty: right now.' }
+
+/** @type {(Pick<CommandDefinition, 'cmd_id' | 'category' | 'label' | 'icon'> & Partial<CommandDefinition>)[]} */
+const commands = [
+  { cmd_id: 'shutdown', category: 'power', label: 'Shut down', icon: 'power', confirm: true, parameters: [DELAY] },
+  { cmd_id: 'restart', category: 'power', label: 'Restart', icon: 'reboot', confirm: true, parameters: [DELAY] },
+  { cmd_id: 'sleep', category: 'power', label: 'Sleep', icon: 'sleep', confirm: true, parameters: [DELAY] },
+  // La minuterie en cours (une seule par PC) et son annulation. Cachées : l'application les
+  // appelle depuis les cartes d'alimentation.
+  { cmd_id: 'timer_status', category: 'power', label: 'Power timer', icon: 'power', timeout: 5 * SECOND, volatile: true, hidden: true },
+  { cmd_id: 'timer_abort', category: 'power', label: 'Abort the power timer', icon: 'power', hidden: true },
+  { cmd_id: 'lock', category: 'power', label: 'Lock', icon: 'lock' },
+
+  // Les écrans du PC, pour choisir lesquels capturer. Cachée : plus de catégorie Screen.
+  { cmd_id: 'screen_list', category: 'intel', label: 'Screens', icon: 'screen', timeout: 5 * SECOND, hidden: true },
+  // Pas encore disponible : cachée tant qu'elle n'existe pas.
+  { cmd_id: 'live_feed', category: 'intel', label: 'Live screen', icon: 'live_desktop', planned: true, hidden: true },
+
+  // Appareils du réseau local du PC (son propre sous-réseau privé seulement), sans sonder de port.
+  { cmd_id: 'network_devices', category: 'network', label: 'Network scan', tag: 'DISCOVER', icon: 'devices', timeout: 30 * SECOND },
+
+  {
+    cmd_id: 'ping', category: 'network', label: 'Ping', icon: 'ping', timeout: 15 * SECOND,
+    parameters: [{ ...HOST, required: false, hint: 'Empty: only checks that the agent responds.' }],
+  },
+  {
+    cmd_id: 'traceroute', category: 'network', label: 'Traceroute', icon: 'traceroute', timeout: 90 * SECOND,
+    // Sans hôte : la route jusqu'à l'appareil qui envoie la commande (le téléphone, le navigateur).
+    parameters: [{ ...HOST, required: false, fallback: 'sender', hint: 'Empty: traces the route back to this device.' }],
+  },
+  // Liste les ports ouverts du PC lui-même : l'agent ne sonde aucune autre machine.
+  { cmd_id: 'port_scan', category: 'network', label: 'Port scan', tag: 'SMAP', icon: 'spying', timeout: 20 * SECOND },
+
+  // L'ordre du fichier est celui des menus : les pistes d'abord (une rangée), puis le son.
+  { cmd_id: 'media_previous', category: 'media', label: 'Previous track', tag: 'PREVIOUS', icon: 'provisoires/media_previous' },
+  { cmd_id: 'media_play_pause', category: 'media', label: 'Play or pause', tag: 'PLAY_PAUSE', icon: 'provisoires/media_play_pause' },
+  { cmd_id: 'media_next', category: 'media', label: 'Next track', tag: 'NEXT', icon: 'provisoires/media_next' },
+  { cmd_id: 'mute', category: 'media', label: 'Mute', icon: 'audio_mute' },
+  // Un niveau exact, de 0 à 100 : un seul envoi au lieu d'un appui par tranche de 5 %.
+  {
+    cmd_id: 'volume_set', category: 'media', label: 'Volume', icon: 'audio_high',
+    parameters: [{ name: 'level', type: 'percent', label: 'Level', required: true, max: 3 }],
+  },
+  // Lit le niveau actuel, pour placer le curseur de l'application. Cachée.
+  { cmd_id: 'volume_get', category: 'media', label: 'Read volume', icon: 'audio_high', hidden: true },
+
+  // Tout le profil d'un coup : système, session et réseau.
+  { cmd_id: 'profile', category: 'intel', label: 'Profiler', icon: 'profiler', timeout: 15 * SECOND },
+  // Mesures instantanées pour les jauges en direct du Profiler, interrogée toutes les secondes.
+  // Cachée : elle n'apparaît pas comme une commande dans les menus.
+  { cmd_id: 'live_stats', category: 'intel', label: 'Live stats', icon: 'hud', timeout: 5 * SECOND, hidden: true },
+
+  {
+    cmd_id: 'message_box', category: 'intel', label: 'Whisper', icon: 'popup',
+    parameters: [{ name: 'text', type: 'string', label: 'Message', required: true, max: 500 }],
+  },
+
+  // Le presse-papiers, dans les deux sens. Le texte n'est jamais gardé : seule sa longueur
+  // va dans l'historique, et la lecture reste en mémoire.
+  {
+    cmd_id: 'clipboard_set', category: 'intel', label: 'Clipboard', icon: 'clipboard',
+    parameters: [{ name: 'text', type: 'string', label: 'Text', required: true, max: CLIPBOARD_CHARS_MAX, private: true }],
+  },
+  { cmd_id: 'clipboard_get', category: 'intel', label: 'Read clipboard', icon: 'clipboard', volatile: true, hidden: true },
+
+  // TRANSFER, du téléphone vers le PC : le fichier est enregistré dans Téléchargements\NEXUS.
+  // Son contenu n'est jamais écrit sur le disque du serveur : voir « Fichiers » dans docs/PROTOCOLE.md.
+  {
+    cmd_id: 'drop_file', category: 'intel', label: 'Transfer', icon: 'transfer', timeout: 120 * SECOND,
+    parameters: [
+      { name: 'name', type: 'string', label: 'File name', required: true, max: 200 },
+      { name: 'data', type: 'file', label: 'File', required: true, max: FILE_BASE64_MAX },
+    ],
+  },
+  // TRANSFER, du PC vers le téléphone : l'application télécharge les octets à part (download).
+  {
+    cmd_id: 'file_get', category: 'intel', label: 'Get a file', icon: 'transfer', timeout: 120 * SECOND, volatile: true, download: true, hidden: true,
+    parameters: [{ ...PATH, label: 'File', required: true }],
+  },
+
+  // Navigateur de fichiers, limité au dossier de l'utilisateur. Les noms ne sont jamais gardés.
+  {
+    cmd_id: 'file_list', category: 'intel', label: 'Files', icon: 'files', timeout: 15 * SECOND, volatile: true,
+    parameters: [{ ...PATH, label: 'Folder', required: false, placeholder: 'empty for your user folder' }],
+  },
+  // Le contenu d'un fichier, pour le lire sans l'enregistrer : début d'un texte, ou image.
+  {
+    cmd_id: 'file_preview', category: 'intel', label: 'Open a file', icon: 'files', timeout: 60 * SECOND, volatile: true, download: true, hidden: true,
+    parameters: [{ ...PATH, label: 'File', required: true }],
+  },
+
+  // Les programmes ouverts, regroupés par nom. Fermer un programme les ferme tous.
+  { cmd_id: 'process_list', category: 'intel', label: 'Processes', icon: 'processes', timeout: 15 * SECOND },
+  {
+    cmd_id: 'process_kill', category: 'intel', label: 'Kill a process', icon: 'processes', timeout: 15 * SECOND, hidden: true,
+    parameters: [{ name: 'name', type: 'string', label: 'Program', required: true, max: PROCESS_NAME_CHARS_MAX }],
+  },
+
+  // Désactivée par défaut côté agent : voir « Règles pour l'agent » dans docs/PROTOCOLE.md.
+  {
+    cmd_id: 'shell', category: 'intel', label: 'Shell command', tag: 'SHELL', icon: 'cmd', timeout: 60 * SECOND, confirm: true,
+    parameters: [{ name: 'command', type: 'string', label: 'Command', required: true, max: 2000 }],
+  },
+
+  // Dans Intel depuis 0.9.0, en dernier. Sans « screens » : tous les écrans. Avec : seulement ceux-là, assemblés côte à côte.
+  {
+    cmd_id: 'screenshot', category: 'intel', label: 'Screenshot', icon: 'screenshot', timeout: 20 * SECOND, volatile: true,
+    parameters: [{ name: 'screens', type: 'screens', label: 'Screens', required: false, placeholder: 'all, or 1,2', max: 17 }],
+  },
+  {
+    cmd_id: 'launch_app', category: 'media', label: 'Launch an app', tag: 'LAUNCH', icon: 'provisoires/apps', timeout: 20 * SECOND,
+    parameters: [{ name: 'app_id', type: 'app', label: 'Application', required: true }],
+  },
+  {
+    cmd_id: 'open_url', category: 'media', label: 'Open a link', tag: 'OPEN_URL', icon: 'open_url', timeout: 15 * SECOND,
+    parameters: [{ name: 'url', type: 'url', label: 'Link', required: true, placeholder: 'https://…', max: 2048 }],
+  },
+]
+
+module.exports = { categories, commands }

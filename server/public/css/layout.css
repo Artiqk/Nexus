@@ -1,0 +1,33 @@
+/*
+ * Disposition générale. Sur grand écran : carte, activité et logs à gauche, panneau à
+ * droite. Les logs prennent la hauteur restante, pour que la dernière ligne soit visible.
+ */
+
+.console { display: grid; grid-template-columns: minmax(0, 1fr) 440px; grid-template-rows: auto auto auto minmax(0, 1fr); min-height: 100vh; }
+.top, .map, .activity, .terminal { grid-column: 1; }
+.inspector { grid-column: 2; grid-row: 1 / -1; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+
+.top { display: flex; align-items: center; gap: 24px; padding: 14px 32px; min-height: 72px; background: var(--noir); }
+.brand { font-size: 40px; }
+.summary { color: var(--brume); flex: 1; }
+.summary.alert { color: var(--alerte-texte); }
+.add { display: flex; align-items: center; gap: 10px; padding: 6px 16px 6px 8px; background: var(--acier); clip-path: var(--coin); }
+.add:hover:not(:disabled) { background: var(--craie); color: var(--noir); }
+.add:hover:not(:disabled) .icon { filter: invert(1) hue-rotate(180deg); }
+.add:disabled { opacity: .5; }
+
+
+/* Bouton « Agrandir » des logs */
+.logs-expanded .map, .logs-expanded .activity { display: none; }
+.logs-expanded .console { grid-template-rows: auto minmax(0, 1fr); }
+
+@media (max-width: 1099px) {
+  .console, .logs-expanded .console { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .inspector { grid-column: 1; grid-row: auto; position: static; height: auto; overflow: visible; }
+  .logs-expanded .inspector { display: none; }
+}
+@media (max-width: 640px) {
+  .top { flex-wrap: wrap; gap: 4px 16px; padding: 12px 20px; }
+  .summary { order: 3; flex: 1 0 100%; }
+  .brand { flex: 1; }
+}

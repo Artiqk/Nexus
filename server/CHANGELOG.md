@@ -1,0 +1,65 @@
+# Changelog — Nexus server
+
+## 0.10.0 — 2026-12-18
+- New command `open_url` (media, `OPEN_URL`, icon `open_url`): parameter `url`, type `url`, only http or https, 2048 characters max. No `file:`, `javascript:`, `ms-settings:` or other link that would start a program.
+- Power timer: `shutdown`, `restart` and `sleep` take an optional `delay` (new type `minutes`: 5 to 180, steps of 5). New hidden commands `timer_status` and `timer_abort`. See PROTOCOLE.md, "Minuterie d'alimentation".
+- LAST RUN (`GET /api/v1/commands`) now also returns each run's `parameters`, so the app can pre-fill the last input.
+- Simulator: `open_url`, and a timer that behaves like the agent (one per PC, `NO_TIMER` when there is none).
+- Tests added (47 pass).
+
+## 0.9.4 — 2026-12-18
+- Dashboard: download the Windows agent (`GET /api/agent/download`), stamped with the server's public address; from an agent pairing code, the code is stamped too, so a double-click on the PC pairs and installs it.
+- `agent/` holds the standalone `NexusAgent.exe` (not in git); `AGENT_EXE` in `.env` to put it elsewhere. Tests added.
+
+## 0.9.3 — 2026-12-17
+- Short names: Port scan is now `SMAP`, Network scan is now `DISCOVER`.
+- Processes and Kill a process use the new `processes` icon (stacked windows); the gear stays for Settings.
+- New "PC unavailable" icons (`computer_off`, `computer_off_red`): a dashed outline, no cross.
+- Demo: the simulated port scan takes 0.5 to 1.8 s, so the app's loader (after 1 s) can be seen.
+
+## 0.9.2 — 2026-12-17
+- `GET /api/v1/commands?agent_id=…&cmd_id=…[&limit=1..10]`: the latest runs of one command on one PC by this app, results included (the app's LAST RUN). Test added.
+
+## 0.9.1 — 2026-12-17
+- Catalogue: each command has a `tag`, a short upper-case name for the app's labels (`NET_SCAN`, `SHELL`, `PREVIOUS`, `PLAY_PAUSE`, `NEXT`, `LAUNCH`; otherwise the label in capitals).
+- Screenshot is last in Intel.
+
+## 0.9.0 — 2026-12-17
+- The Screen category is gone: `screenshot` moves to Intel; `screen_list` and `live_feed` are hidden.
+- Category icons: Network uses the router, Intel the spider. `network_devices` gets a new "devices" icon.
+
+## 0.8.2 — 2026-12-17
+- New phone icon (clean slab: plain outline, speaker slot and home bar, no waves).
+
+## 0.8.1 — 2026-12-17
+- `screen_list` is shown in the menu as "Screens".
+- Simulator: a `.env` file in Documents, screen positions (x, y) in `screen_list`.
+
+## 0.8.0 — 2026-12-16
+- `clipboard_set` (private text, only its length is kept) and `clipboard_get`.
+- `file_list`, `file_get`, `file_preview` on paths relative to the user folder.
+- Download commands: file bytes served on `GET /commands/:id/file`.
+- `process_list` and `process_kill`.
+- Shared limits module, documentation and tests.
+
+## 0.7.0 — 2026-12-16
+- Screenshot of chosen screens (`screens` parameter); `screen_list`.
+
+## 0.6.1 — 2026-12-16
+- MEDIA order: tracks first, then sound.
+
+## 0.6.0 — 2026-12-16
+- `volume_set` (exact level), hidden `volume_get`, `drop_file` from the phone (contents never stored).
+- Screen and Media tab icons; docs for files and volume.
+
+## 0.5.0 — 2026-12-16
+- Five categories (Power, Screen, Network, Intel, Media); Whisper; `live_stats` hidden; \NEXUS name.
+
+## 0.4.0 — 2026-12-16
+- `profile` command; Network scan with the spider icon; Lock.
+- Traceroute goes back to the sender by default (with a test).
+- Viewfinder screenshot icon; `network_devices` documents partial results and the PC itself.
+
+## Before 0.4.0 — 2026-12-16
+- Alerts, `live_stats`, `network_devices`, icons; support for the v0.6 app (wheel, profiler, HUD, home network, sounds).
+- Baseline server.

@@ -1,0 +1,246 @@
+/**
+ * Vocabulaire du projet : la forme des données qui circulent entre les modules.
+ *
+ * Ce fichier ne contient aucun code. Il sert de documentation de référence, et
+ * « npm run typecheck » vérifie que le code JavaScript le respecte.
+ */
+
+import type { WebSocket } from 'ws'
+
+// --- Appareils ---------------------------------------------------------------
+
+export type DeviceType = 'agent' | 'application'
+
+/** Une application lançable, déclarée par l'agent. Le chemin réel reste sur le PC. */
+export interface AgentApp {
+  id: string
+  name: string
+}
+
+/** Ce que l'agent dit de lui-même dans son message « hello ». */
+export interface AgentInfo {
+  hostname: string | null
+  os: string | null
+  agent_version: string | null
+  /** Les cmd_id que ce PC accepte d'exécuter. */
+  commands: string[]
+  apps: AgentApp[]
+}
+
+export interface Device {
+  device_id: string
+  type: DeviceType
+  name: string
+  /** null pour une application, ou pour un agent jamais connecté. */
+  info: AgentInfo | null
+  created_at: number
+  last_seen: number | null
+  revoked_at: number | null
+}
+
+/** État du lien WebSocket d'un agent. */
+export interface LinkStatus {
+  online: boolean
+  latency_ms: number | null
+  latency_history: number[]
+  connected_since: number | null
+}
+
+/** Un agent tel qu'il est montré à l'extérieur : ni jeton, ni WebSocket. */
+export interface AgentView extends AgentInfo {
+  device_id: string
+  name: string
+  /** « busy » = au moins une commande en cours. C'est une information, pas un verrou. */
+  status: 'offline' | 'online' | 'busy'
+  active_commands: number
+  latency_ms: number | null
+  connected_since: number | null
+  last_seen: number | null
+}
+
+// --- Commandes ---------------------------------------------------------------
+
+export interface ParameterDefinition {
+  name: string
+  /**
+   * file : contenu en base64, jamais gardé (seule sa taille l'est). percent : entier de 0 à 100.
+   * screens : numéros d'écrans séparés par des virgules (« 1,2 »), de 1 à 9, sans doublon.
+   * path : un chemin relatif au dossier de l'utilisateur sur le PC (« Downloads/NEXUS »), sans « .. ».
+   * url : un lien http ou https, sans espace.
+   */
+  type: 'string' | 'host' | 'app' | 'percent' | 'file' | 'screens' | 'path' | 'url' | 'minutes'
+  label: string
+  required: boolean
+  max?: number
+  placeholder?: string
+  hint?: string
+  /** Vide : remplacé par l'adresse de l'appareil qui envoie la commande ('sender'). */
+  fallback?: 'sender'
+  /** Contenu personnel (presse-papiers) : seule sa longueur est gardée dans l'historique. */
+  private?: boolean
+}
+
+export interface CommandDefinition {
+  cmd_id: string
+  category: string
+  label: string
+  /** Nom court en majuscules pour l'étiquette de l'application (« DISCOVER »). */
+  tag: string
+  icon: string
+  /** Délai maximal en millisecondes, compté dès la création. */
+  timeout: number
+  parameters: ParameterDefinition[]
+  /** L'interface demande une confirmation avant l'envoi. */
+  confirm: boolean
+  /** Le résultat reste en mémoire et n'est jamais écrit sur le disque. */
+  volatile: boolean
+  /** Affichée, mais pas encore utilisable. */
+  planned: boolean
+  /** Utilisable, mais jamais montrée comme une commande dans les menus. */
+  hidden: boolean
+  /**
+   * Le champ « data » (base64) du résultat est servi à part, en octets, sur
+   * GET /api/v1/commands/:id/file. Le résultat lu en JSON ne le contient plus.
+   */
+  download: boolean
+}
+
+export interface Category {
+  id: string
+  label: string
+  icon: string
+}
+
+export type CommandStatus = 'waiting' | 'running' | 'done' | 'failed'
+
+export interface CommandError {
+  code: string
+  message: string
+}
+
+export interface Command {
+  request_id: string
+  cmd_id: string
+  parameters: Record<string, string>
+  agent_id: string
+  /** device_id de l'application, ou « ADMIN » pour le tableau de bord. */
+  issued_by: string
+  status: CommandStatus
+  error: CommandError | null
+  created_at: number
+  started_at: number | null
+  finished_at: number | null
+  expires_at: number
+}
+
+/** Une commande avec son résultat, parfois volumineux : fournie seulement sur demande. */
+export interface CommandDetail extends Command {
+  result: unknown
+  /** Vrai si le résultat était temporaire et a déjà été effacé. */
+  result_expired: boolean
+}
+
+export type Outcome =
+  | { status: 'done'; result: unknown }
+  | { status: 'failed'; error: CommandError }
+
+// --- Appairage et journal ----------------------------------------------------
+
+export interface PairingCode {
+  code: string
+  type: DeviceType
+  name: string
+  created_at: number
+  expires_at: number
+}
+
+export type EventLevel = 'info' | 'warning' | 'error'
+
+export interface JournalEvent {
+  id: number
+  at: number
+  level: EventLevel
+  message: string
+  device_id: string | null
+}
+
+// --- Alertes pour le téléphone ----------------------------------------------
+
+export type AlertKind = 'online' | 'offline' | 'session'
+
+/** Ce qui s'est passé dans une session Windows, tel que l'agent le signale. */
+export type SessionEventName = 'logon' | 'logoff' | 'lock' | 'unlock' | 'remote_connect' | 'remote_disconnect'
+
+export interface SessionDetail {
+  event: SessionEventName
+  /** Nom d'utilisateur Windows, s'il est connu. */
+  user: string | null
+  session_id: number | null
+}
+
+export interface Alert {
+  id: number
+  at: number
+  kind: AlertKind
+  agent_id: string
+  /** Rempli pour « session ». */
+  detail: SessionDetail | null
+}
+
+/** Une alerte telle que l'application la reçoit. */
+export interface AlertView extends Alert {
+  agent_name: string
+}
+
+// --- Changements diffusés en direct ------------------------------------------
+
+/** Ce que les services publient, et la donnée qui accompagne chaque type. */
+export interface ChangeMap {
+  /** device_id d'un appareil créé ou modifié */
+  device: string
+  /** device_id d'un appareil révoqué */
+  revoked: string
+  command: Command
+  event: JournalEvent
+  codes: PairingCode[]
+}
+
+// --- WebSocket ---------------------------------------------------------------
+
+export interface Connection {
+  ws: WebSocket
+  name: string
+  /** Vrai une fois le « hello » reçu. */
+  ready: boolean
+  since: number
+  /** Remis à faux à chaque ping, à vrai à chaque pong. */
+  alive: boolean
+  latency: number | null
+  history: number[]
+}
+
+/** Un message reçu d'un agent. Rien n'est sûr à part « type » : tout le reste est à vérifier. */
+export interface AgentMessage {
+  type: string
+  [field: string]: unknown
+}
+
+// --- Configuration -----------------------------------------------------------
+
+/** Toutes les durées sont en millisecondes. */
+export interface Config {
+  host: string
+  port: number
+  adminPort: number
+  dbPath: string
+  publicUrl: string | null
+  /** NexusAgent.exe autonome, servi par le tableau de bord avec l'adresse du serveur. */
+  agentExe: string
+  pairingTtl: number
+  heartbeatInterval: number
+  helloTimeout: number
+  retention: number
+  volatileTtl: number
+  /** Un PC revenu avant ce délai ne déclenche ni alerte hors ligne ni alerte en ligne. */
+  offlineGrace: number
+}

@@ -1,0 +1,256 @@
+/**
+ * Cycle de vie d'une commande :
+ *
+ *   waiting ──► running ──► done
+ *      │           │
+ *      └───────────┴──────► failed   (erreur, délai dépassé, agent déconnecté)
+ *
+ * C'est le request_id qui relie la réponse de l'agent à la demande d'origine.
+ */
+
+/** @import { AgentMessage, Command, CommandDetail, Outcome } from '../types' */
+
+const crypto = require('node:crypto')
+const catalogue = require('../catalogue')
+const { NexusError } = require('../shared/errors')
+
+const HOUR = 60 * 60 * 1000
+
+/** @param {string} code @param {string} message @returns {Outcome} */
+const failure = (code, message) => ({ status: 'failed', error: { code, message } })
+
+/** @typedef {{ name: string, bytes: Buffer }} DownloadedFile */
+/** @typedef {{ result: unknown, file: DownloadedFile | null, expires_at: number }} KeptResult */
+
+/**
+ * Sépare le contenu d'un fichier (« data », en base64) du reste du résultat : le JSON
+ * reste léger, les octets sont servis à part.
+ * @param {unknown} result
+ * @returns {{ result: unknown, file: DownloadedFile | null }}
+ */
+function splitFile(result) {
+  const fields = /** @type {Record<string, unknown> | null} */ (result && typeof result === 'object' ? result : null)
+  if (typeof fields?.data !== 'string') return { result, file: null }
+  const { data, ...rest } = fields
+  const bytes = Buffer.from(/** @type {string} */ (data), 'base64')
+  return { result: { ...rest, download: true }, file: { name: String(rest.name ?? 'file'), bytes } }
+}
+
+/**
+ * Traduit le message « result » d'un agent. Ses champs ne sont pas sûrs : on les borne.
+ * @param {AgentMessage} message
+ * @returns {Outcome}
+ */
+function readOutcome(message) {
+  if (message.status === 'done') return { status: 'done', result: message.result ?? null }
+  const error = /** @type {{ code?: unknown, message?: unknown } | undefined} */ (message.error)
+  return failure(
+    String(error?.code ?? 'AGENT_ERROR').slice(0, 60),
+    String(error?.message ?? 'The agent reported an error.').slice(0, 500),
+  )
+}
+
+/**
+ * @param {{
+ *   table: import('../database').Database['commands'],
+ *   devices: import('./devices').Devices,
+ *   hub: import('../websocket/hub').Hub,
+ *   journal: import('./journal').Journal,
+ *   changes: import('./changes').Changes,
+ *   volatileTtl: number,
+ * }} deps
+ */
+function createCommands({ table, devices, hub, journal, changes, volatileTtl }) {
+  /** @type {Map<string, KeptResult>} résultats jamais écrits en base */
+  const volatileResults = new Map()
+
+  /**
+   * La commande, si elle existe et que le demandeur peut la lire.
+   * Même erreur si elle appartient à un autre : on ne confirme pas qu'elle existe.
+   * @param {string} id
+   * @param {string} [issuedBy]
+   */
+  function readable(id, issuedBy) {
+    const command = table.find(id)
+    if (!command || (issuedBy && command.issued_by !== issuedBy)) {
+      throw new NexusError('COMMAND_NOT_FOUND', 'This command does not exist.')
+    }
+    return command
+  }
+
+  /** @param {string} id */
+  const mustFind = (id) => /** @type {Command} */ (table.find(id))
+
+  /** @param {string} id */
+  function publish(id) {
+    const command = mustFind(id)
+    changes.publish('command', command)
+    changes.publish('device', command.agent_id) // son nombre de commandes en cours a pu changer
+  }
+
+  /**
+   * Termine une commande. Retourne false si elle l'était déjà.
+   * @param {Command} command
+   * @param {Outcome} outcome
+   */
+  function finish(command, outcome) {
+    const definition = catalogue.get(command.cmd_id)
+    const volatile = outcome.status === 'done' && definition?.volatile === true
+
+    const stored = volatile ? { status: /** @type {const} */ ('done'), result: null } : outcome
+    if (!table.finish(command.request_id, stored, Date.now())) return false
+
+    if (volatile) {
+      const kept = definition.download ? splitFile(outcome.result) : { result: outcome.result, file: null }
+      volatileResults.set(command.request_id, { ...kept, expires_at: Date.now() + volatileTtl })
+    }
+    if (outcome.status === 'failed') {
+      const agent = devices.get(command.agent_id)
+      journal.error(`${definition?.label ?? command.cmd_id} failed on ${agent?.name ?? command.agent_id}: ${outcome.error.message}`, command.agent_id)
+    }
+    publish(command.request_id)
+    return true
+  }
+
+  /** @param {string} agentId @param {AgentMessage} message */
+  function receive(agentId, message) {
+    // Les événements de session sont l'affaire de services/alerts.js
+    if (message.type === 'session_event') return
+    const command = typeof message.request_id === 'string' ? table.find(message.request_id) : null
+    // Un agent ne peut répondre qu'à ses propres commandes.
+    if (!command || command.agent_id !== agentId) {
+      return journal.warning('Reply received for an unknown command', agentId)
+    }
+    if (message.type === 'running') {
+      if (table.start(command.request_id, Date.now())) publish(command.request_id)
+    } else if (message.type === 'result') {
+      if (!finish(command, readOutcome(message))) journal.warning('Reply arrived too late, ignored', agentId)
+    }
+  }
+
+  hub.on('message', receive)
+
+  // L'agent parti, plus personne ne répondra : inutile d'attendre la fin du délai.
+  hub.on('offline', (agentId) => {
+    for (const command of table.listActiveOf(agentId)) {
+      finish(command, failure('AGENT_DISCONNECTED', 'The agent disconnected.'))
+    }
+  })
+
+  // Au démarrage, une commande encore active date d'avant l'arrêt du serveur.
+  for (const command of table.listActive()) {
+    finish(command, failure('SERVER_RESTARTED', 'The server restarted.'))
+  }
+
+  return {
+    /**
+     * Vérifie tout, enregistre la commande, puis l'envoie. N'attend pas la réponse.
+     *
+     * @param {{ cmdId: unknown, agentId: unknown, parameters?: unknown, issuedBy: string, sender?: string }} request
+     * @returns {Command}
+     */
+    create({ cmdId, agentId, parameters = {}, issuedBy, sender }) {
+      const definition = catalogue.get(cmdId)
+      if (!definition) throw new NexusError('UNKNOWN_COMMAND', 'This command does not exist.')
+      if (definition.planned) throw new NexusError('NOT_IMPLEMENTED', 'This command is not available yet.')
+
+      const agent = devices.get(agentId)
+      if (agent?.type !== 'agent') throw new NexusError('AGENT_NOT_FOUND', 'This agent does not exist.')
+      if (!agent.info || !hub.status(agent.device_id).online) {
+        throw new NexusError('AGENT_OFFLINE', `${agent.name} is offline.`)
+      }
+      if (!agent.info.commands.includes(definition.cmd_id)) {
+        throw new NexusError('COMMAND_NOT_ALLOWED', `${agent.name} does not accept this command.`)
+      }
+
+      const now = Date.now()
+      const checked = catalogue.checkParameters(definition, parameters, agent.info, sender)
+      const command = {
+        request_id: crypto.randomUUID(),
+        cmd_id: definition.cmd_id,
+        // Gardés sans le contenu des fichiers : l'agent seul reçoit les paramètres complets.
+        parameters: catalogue.storedParameters(definition, checked),
+        agent_id: agent.device_id,
+        issued_by: issuedBy,
+        created_at: now,
+        expires_at: now + definition.timeout,
+      }
+      table.insert(command)
+      publish(command.request_id)
+
+      const { request_id, cmd_id } = command
+      if (!hub.send(agent.device_id, { type: 'command', request_id, cmd_id, parameters: checked })) {
+        finish(mustFind(request_id), failure('SEND_FAILED', 'The command could not be sent.'))
+      }
+      return mustFind(request_id)
+    },
+
+    /**
+     * Une commande et son résultat.
+     *
+     * @param {string} id
+     * @param {string} [issuedBy] si fourni, seul l'auteur de la commande peut la lire
+     * @returns {CommandDetail}
+     */
+    get(id, issuedBy) {
+      const command = readable(id, issuedBy)
+      const kept = volatileResults.get(id)
+      const volatile = catalogue.get(command.cmd_id)?.volatile === true
+      return {
+        ...command,
+        result: kept ? kept.result : table.findResult(id),
+        result_expired: command.status === 'done' && volatile && !kept,
+      }
+    },
+
+    /**
+     * Les octets du fichier rendu par une commande « download ».
+     *
+     * @param {string} id
+     * @param {string} [issuedBy]
+     * @returns {DownloadedFile}
+     */
+    file(id, issuedBy) {
+      readable(id, issuedBy)
+      const file = volatileResults.get(id)?.file
+      if (!file) throw new NexusError('FILE_NOT_AVAILABLE', 'This file is no longer available. Ask for it again.')
+      return file
+    },
+
+    list: (limit = 200) => table.list(limit),
+    /** @param {string} deviceId */
+    listBy: (deviceId, limit = 50) => table.listByIssuer(deviceId, limit),
+    /**
+     * Les derniers lancements d'une commande sur un PC par cet appareil, résultat compris
+     * (comme GET /commands/:id) : l'application montre le dernier en LAST RUN.
+     *
+     * @param {string} deviceId
+     * @param {string} agentId
+     * @param {string} cmdId
+     * @param {number} limit
+     */
+    lastRuns(deviceId, agentId, cmdId, limit) {
+      return table.listByIssuerFor(deviceId, agentId, cmdId, limit).map((command) => this.get(command.request_id, deviceId))
+    },
+    /** @param {string} agentId */
+    activeCount: (agentId) => table.listActiveOf(agentId).length,
+    /** Commandes terminées depuis une heure, minute par minute. */
+    activity: () => table.activity(Date.now() - HOUR),
+
+    /** Fait échouer les commandes trop longues et oublie les résultats temporaires. */
+    sweep() {
+      const now = Date.now()
+      for (const command of table.listExpired(now)) {
+        finish(command, failure('TIMEOUT', 'The agent did not respond in time.'))
+      }
+      for (const [id, kept] of volatileResults) if (kept.expires_at < now) volatileResults.delete(id)
+    },
+
+    /** @param {number} date */
+    purge: (date) => table.removeBefore(date),
+  }
+}
+
+/** @typedef {ReturnType<typeof createCommands>} Commands */
+
+module.exports = { createCommands }

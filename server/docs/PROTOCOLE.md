@@ -1,0 +1,249 @@
+# Protocole Nexus, version 1
+
+Ce document est la référence pour écrire l'agent C# et l'application Android. Un test vérifie que les commandes et les codes d'erreur listés ici sont bien ceux du code.
+
+Tout est en JSON, encodé en UTF-8. Les dates sont des millisecondes depuis 1970.
+
+## 1. Appairage (agent et application)
+
+L'administrateur crée un code dans le tableau de bord. L'appareil l'échange une seule fois :
+
+```
+POST /api/v1/pairing
+{ "code": "K7QF-2M9X" }
+```
+
+```
+201
+{ "device_id": "AGENT-001", "type": "agent", "name": "PC Bureau", "token": "nxs_..." }
+```
+
+Le jeton n'est donné qu'à ce moment-là. À stocker chiffré : DPAPI (`ProtectedData`) sous Windows, une clé du Keystore sous Android.
+
+Toutes les requêtes suivantes portent l'en-tête :
+
+```
+Authorization: Bearer nxs_...
+```
+
+Jamais le jeton dans l'URL : les URL finissent dans les logs.
+
+## 2. API REST (application)
+
+| Route | Effet |
+|---|---|
+| `GET /api/v1/me` | L'appareil connecté (aussi ouverte aux agents) |
+| `GET /api/v1/catalogue` | Catégories et commandes : libellés, `tag` (nom court en majuscules, ex. `SMAP`, `DISCOVER`), icônes, paramètres, `confirm`, `planned`, `hidden` |
+| `GET /api/v1/agents` | Les agents, leur état, les commandes et applications de chacun |
+| `GET /api/v1/agents/:id` | Un agent |
+| `POST /api/v1/commands` | Envoie une commande, répond `202` tout de suite |
+| `GET /api/v1/commands/:request_id` | Son état, et son résultat une fois finie |
+| `GET /api/v1/commands/:request_id/file` | Le fichier rendu par `file_get` ou `file_preview`, en octets (voir « Fichiers ») |
+| `GET /api/v1/commands` | Les 50 dernières commandes de cette application |
+| `GET /api/v1/commands?agent_id=…&cmd_id=…[&limit=1..10]` | Les derniers lancements de cette commande sur ce PC par cette application, résultats compris (LAST RUN) |
+| `GET /api/v1/alerts` | Alertes : PC en ligne ou hors ligne, sessions Windows (voir plus bas) |
+
+Envoyer une commande :
+
+```
+POST /api/v1/commands
+{ "agent_id": "AGENT-001", "cmd_id": "ping", "parameters": { "host": "1.1.1.1" } }
+```
+
+```
+202
+{ "request_id": "f55fe7e1-...", "status": "waiting", ... }
+```
+
+Puis interroger `GET /api/v1/commands/:request_id` (toutes les 300 à 500 ms) jusqu'à `done` ou `failed`.
+
+`cmd_id` désigne le type de commande, `request_id` un envoi précis.
+
+### Alertes
+
+Le téléphone apprend sans le demander qu'un PC passe en ligne ou hors ligne, ou qu'une session Windows s'ouvre ou se déverrouille. Pas de service de notification extérieur : une requête longue.
+
+```
+GET /api/v1/alerts
+→ { "cursor": 41, "alerts": [] }
+
+GET /api/v1/alerts?after=41&wait=25
+→ { "cursor": 42, "alerts": [{ "id": 42, "at": 1765890000000, "kind": "session", "agent_id": "AGENT-001", "agent_name": "Desktop PC", "detail": { "event": "unlock", "user": "antoine", "session_id": 1 } }] }
+```
+
+Sans `after`, la réponse est immédiate et donne le curseur actuel : on écoute à partir de maintenant. Avec `after`, le serveur répond dès qu'une alerte arrive, ou au bout de `wait` secondes (25 au plus) avec une liste vide. Relancer aussitôt avec le nouveau `cursor`.
+
+`kind` vaut `online`, `offline` ou `session`. Une coupure de moins de 20 secondes ne produit aucune alerte, ni au départ ni au retour. Après un redémarrage du serveur, un PC déjà signalé en ligne revient sans alerte.
+
+### États
+
+| État | Sens |
+|---|---|
+| `waiting` | Envoyée à l'agent, qui n'a pas encore réagi |
+| `running` | L'agent a commencé |
+| `done` | Réussie, `result` est rempli |
+| `failed` | Échouée, `error` contient `code` et `message` |
+
+Un agent est `offline`, `online` ou `busy`. `busy` signifie « au moins une commande en cours ». Ce n'est pas un verrou : un agent peut en exécuter plusieurs à la fois.
+
+### Erreurs
+
+```
+{ "error": { "code": "AGENT_OFFLINE", "message": "Desktop PC is offline." } }
+```
+
+Se fier à `code`, le texte peut changer.
+
+| HTTP | Codes |
+|---|---|
+| 400 | `INVALID_JSON`, `INVALID_PARAMETER`, `UNKNOWN_COMMAND`, `INVALID_NAME`, `INVALID_TYPE` |
+| 401 | `UNAUTHORIZED`, `INVALID_CODE` |
+| 403 | `FORBIDDEN` |
+| 404 | `NOT_FOUND`, `AGENT_NOT_FOUND`, `COMMAND_NOT_FOUND`, `DEVICE_NOT_FOUND`, `FILE_NOT_AVAILABLE` |
+| 409 | `AGENT_OFFLINE`, `COMMAND_NOT_ALLOWED` |
+| 413 | `BODY_TOO_LARGE` |
+| 429 | `TOO_MANY_ATTEMPTS` |
+| 500 | `INTERNAL_ERROR` |
+| 501 | `NOT_IMPLEMENTED` |
+
+`INVALID_NAME`, `INVALID_TYPE` et `DEVICE_NOT_FOUND` ne concernent que l'API du tableau de bord.
+
+Une commande acceptée peut ensuite passer à `failed` avec : `TIMEOUT`, `AGENT_DISCONNECTED`, `SERVER_RESTARTED`, `SEND_FAILED`, ou un code choisi par l'agent.
+
+## 3. WebSocket (agent)
+
+Connexion à `/ws/agent`, avec l'en-tête `Authorization`. En C# : `ClientWebSocket.Options.SetRequestHeader`.
+
+### L'agent se présente, dans les 5 secondes
+
+```
+{
+  "type": "hello",
+  "protocol_version": 1,
+  "agent_version": "0.1.0",
+  "hostname": "PC-BUREAU",
+  "os": "Windows 11",
+  "commands": ["ping", "lock", "launch_app"],
+  "apps": [{ "id": "firefox", "name": "Firefox" }]
+}
+```
+
+`commands` est la liste de ce que **ce PC** accepte. `apps` est la liste des applications lançables, définie dans la configuration locale de l'agent : le serveur ne transmet qu'un identifiant, jamais un chemin.
+
+### Le serveur envoie une commande
+
+```
+{ "protocol_version": 1, "type": "command", "request_id": "f55fe7e1-...", "cmd_id": "ping", "parameters": {} }
+```
+
+### L'agent répond
+
+```
+{ "type": "running", "request_id": "f55fe7e1-..." }
+{ "type": "result", "request_id": "f55fe7e1-...", "status": "done", "result": { "reply": "pong" } }
+```
+
+En cas d'échec :
+
+```
+{ "type": "result", "request_id": "f55fe7e1-...", "status": "failed", "error": { "code": "HOST_UNREACHABLE", "message": "..." } }
+```
+
+Au-delà de 8 Mo par message, la connexion est coupée. Compresser les captures d'écran en JPEG.
+
+### L'agent signale les sessions Windows
+
+À tout moment après le `hello`, sans `request_id` :
+
+```
+{ "type": "session_event", "event": "unlock", "user": "antoine", "session_id": 1 }
+```
+
+`event` : `logon`, `logoff`, `lock`, `unlock`, `remote_connect`, `remote_disconnect`. `user` est facultatif (100 caractères au plus). Le serveur en garde 20 par minute et par agent au plus.
+
+### Codes de fermeture
+
+| Code | Raison | Que faire |
+|---|---|---|
+| 1001 | Le serveur s'arrête | Se reconnecter |
+| 4000 | Une autre connexion du même agent a pris la place | S'arrêter |
+| 4001 | Appareil révoqué | S'arrêter, effacer le jeton |
+| 4002 | Pas de `hello` à temps | Corriger l'agent |
+| 4003 | `protocol_version` non gérée | Mettre l'agent à jour |
+
+Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutile d'insister. Dans les autres cas, se reconnecter en doublant l'attente (1 s, 2 s, 4 s, jusqu'à 30 s).
+
+### Règles pour l'agent
+
+1. Vérifier `cmd_id` et les paramètres lui-même, sans faire confiance au serveur.
+2. Ne jamais construire une ligne de commande par concaténation : passer les arguments un par un (`ProcessStartInfo.ArgumentList`).
+3. Pour `shutdown`, `restart` et `sleep`, envoyer `done` **avant** d'agir. Sinon la commande finit en `AGENT_DISCONNECTED`.
+4. `shell` : absent de `commands` tant qu'il n'a pas été activé à la main sur le PC.
+
+## 4. Commandes
+
+| `cmd_id` | Paramètres | Délai max |
+|---|---|---|
+| `shutdown`, `restart`, `sleep` | `delay` facultatif : minutes, de 5 à 180 par pas de 5 ; vide, tout de suite | 10 s |
+| `timer_status` | | 5 s |
+| `timer_abort` | | 10 s |
+| `screenshot` | `screens` facultatif : numéros d'écrans séparés par des virgules (`1,2`) ; vide, tous les écrans | 20 s |
+| `screen_list` | | 5 s |
+| `profile` | | 15 s |
+| `live_stats` | | 5 s |
+| `network_devices` | | 30 s |
+| `ping` | `host` facultatif | 15 s |
+| `traceroute` | `host` facultatif : vide, la route vers l'appareil qui envoie la commande | 90 s |
+| `port_scan` | | 20 s |
+| `mute`, `volume_get` | | 10 s |
+| `volume_set` | `level`, entier de 0 à 100 | 10 s |
+| `drop_file` | `name` (200 caractères max), `data` : le fichier en base64, 25 Mo max une fois décodé | 120 s |
+| `file_get` | `path` : un fichier du dossier de l'utilisateur, 25 Mo max | 120 s |
+| `file_list` | `path` facultatif : un dossier du dossier de l'utilisateur ; vide, le dossier lui-même | 15 s |
+| `file_preview` | `path` : un fichier texte ou image du dossier de l'utilisateur | 60 s |
+| `clipboard_set` | `text`, 100 000 caractères max | 10 s |
+| `clipboard_get` | | 10 s |
+| `process_list` | | 15 s |
+| `process_kill` | `name` : le nom d'un programme (`chrome.exe`), 260 caractères max | 15 s |
+| `message_box` | `text`, 500 caractères max | 10 s |
+| `shell` | `command`, 2000 caractères max | 60 s |
+| `lock` | | 10 s |
+| `media_play_pause`, `media_previous`, `media_next` | | 10 s |
+| `launch_app` | `app_id` | 20 s |
+| `open_url` | `url` : un lien `http` ou `https`, 2048 caractères max | 15 s |
+| `live_feed` | pas encore disponible | |
+
+`screenshot` répond `{ "mime": "image/jpeg", "data": "<Base64>", "screens": "1,2", "width", "height" }` (PNG accepté) : les écrans choisis sont assemblés côte à côte, de gauche à droite, en une seule image. `screen_list` (cachée) répond `{ "screens": [{ "number": 1, "width": 2560, "height": 1440, "primary": true }] }`, numérotés de gauche à droite (puis de haut en bas). Les autres résultats sont des objets libres : le tableau de bord affiche leurs champs.
+
+`port_scan` liste les ports ouverts du PC lui-même, sans sonder d'autre machine : `{ "open": [{ "port": 445, "protocol": "tcp", "process": "System" }] }`.
+
+**Fichiers, du téléphone vers le PC** (`drop_file`) : le fichier part en base64 dans `parameters.data`, 25 Mo au plus une fois décodé. C'est le seul envoi dont le corps peut dépasser 16 Ko (34 Mo au plus, lu après l'authentification). Son contenu va à l'agent et n'est jamais écrit : la base, l'historique et les logs ne gardent que sa taille (`"data": "2.4 MB"`). L'agent l'enregistre dans Téléchargements\NEXUS sous le seul nom du fichier, sans jamais écraser. Le tableau de bord ne l'envoie pas (« Only from the phone »).
+
+**Chemins** (type `path`) : toujours relatifs au dossier de l'utilisateur Windows (`C:\Users\antoine`), avec `/` ou `\` : `Documents`, `Downloads/NEXUS/note.txt`. Le serveur refuse un lecteur (`C:`), un chemin qui commence par `/` ou `\`, un `.` ou `..` entre deux séparateurs, et les caractères interdits par Windows. L'agent vérifie à nouveau, sur le chemin complet résolu, et refuse tout ce qui sort du dossier de l'utilisateur, y compris par un raccourci ou une jonction (`OUTSIDE_USER_FOLDER`).
+
+`file_list` (FILES, et TRANSFER vers le téléphone) répond `{ "path": "Documents", "entries": [{ "name": "notes.txt", "kind": "text", "size": 1234, "modified": 1765890000000, "created": 1765800000000 }, { "name": "Photos", "kind": "folder", "items": 42, "modified": …, "created": … }], "truncated": false }`. `kind` vaut `folder`, `text`, `image` ou `other` ; les dossiers viennent d'abord, puis tout par nom. Les éléments cachés ou système et les liens sont omis, 500 éléments au plus (`truncated`). `items` s'arrête à 1000.
+
+**Fichiers, du PC vers le téléphone** (`file_get`, `file_preview`) : ces commandes sont `download`. L'agent répond le contenu en base64 dans `result.data` ; le serveur le retire du résultat JSON, qui reçoit `"download": true`, et le sert en octets sur `GET /api/v1/commands/:request_id/file` (`application/octet-stream`, avec sa taille : l'application affiche la progression). Comme une capture, il reste 5 minutes en mémoire et n'est jamais écrit ; ensuite `FILE_NOT_AVAILABLE`. Seule l'application qui l'a demandé peut le lire.
+
+- `file_get` répond `{ "name", "size", "mime", "modified" }` plus le fichier. Plus de 25 Mo : `FILE_TOO_BIG`.
+- `file_preview` répond, pour un texte, `{ "kind": "text", "name", "size", "text", "truncated" }` (le premier Mo, décodé en UTF-8 ou selon son BOM, sinon dans la page de code de Windows), et pour une image, `{ "kind": "image", "name", "size", "mime" }` plus le fichier (10 Mo au plus, sinon `FILE_TOO_BIG`). Un autre type : `NOT_PREVIEWABLE`.
+
+**Presse-papiers** : `clipboard_set` remplace le texte du presse-papiers du PC et répond `{ "length" }`. Le texte n'est jamais gardé : l'historique ne garde que sa longueur (`"text": "27 characters"`). `clipboard_get` (cachée, temporaire comme une capture) répond `{ "text", "length", "truncated" }`, 100 000 caractères au plus ; sans texte dans le presse-papiers : `CLIPBOARD_EMPTY`.
+
+**Minuterie d'alimentation** : avec `delay`, `shutdown`, `restart` et `sleep` répondent tout de suite `{ timer: { action, due, remaining_s, total_s } }` (`due` en ISO 8601, les durées en secondes) et agissent plus tard. Une seule minuterie par PC : la dernière remplace la précédente, une action immédiate l'annule. `timer_status` répond la même description `{ action, due, remaining_s, total_s }`, ou `{ action: null }` sans minuterie. `timer_abort` répond `{ aborted }` (l'action annulée), ou l'erreur `NO_TIMER`. L'agent confie l'arrêt et le redémarrage à Windows (`shutdown.exe /t`), qui tient même si l'agent s'arrête ; la mise en veille est comptée par l'agent.
+
+**Liens** : `open_url` ouvre `url` dans le navigateur par défaut du PC et répond `{ "url" }`. Le serveur puis l'agent n'acceptent que `http` et `https` : un lien ne peut pas lancer un programme ni ouvrir un fichier (`file:`, `ms-settings:`…).
+
+**Programmes** : `process_list` répond `{ "processes": [{ "name": "chrome.exe", "count": 14, "cpu_percent": 12.5, "ram_mb": 1830.4, "path": "C:\\Program Files\\…\\chrome.exe", "killable": true }] }`, regroupés par nom et triés par processeur. `cpu_percent` est mesuré sur une demi-seconde, rapporté à tout le processeur. `killable` vaut `false` pour Windows et ses services (autre session, dossier Windows, ou l'agent lui-même). `process_kill` ferme toutes les copies du programme `name` et répond `{ "name", "killed", "remaining" }` ; `NO_SUCH_PROCESS` s'il n'en reste aucune, `NOT_KILLABLE` si c'est un programme protégé.
+
+`volume_set` règle le volume à `level` (0 à 100) et rétablit le son ; `volume_get` (cachée) lit seulement le niveau. Les deux répondent `{ "volume", "muted" }`.
+
+`live_stats` est cachée (`hidden`) : elle n'apparaît pas dans les menus, mais alimente les jauges en direct de l'écran Profiler. Elle répond des mesures instantanées, interrogées environ toutes les secondes par l'application : `{ "cpu_percent": 12.5, "ram_used_mb": 9120, "ram_total_mb": 32768, "net_rx_kbps": 140.2, "net_tx_kbps": 12.0, "cpu_temp_c": 48 }`. `cpu_temp_c` vaut `null` si Windows ne la donne pas.
+
+`network_devices` liste les appareils du réseau local du PC : `{ "subnet": "192.168.1.0/24", "devices": [{ "ip": "192.168.1.1", "mac": "AA:BB:CC:DD:EE:FF", "name": "router.lan", "vendor": null, "self": false }], "partial": false }`. L'agent ne regarde que son propre sous-réseau privé (/24 au plus) et rien d'autre. Le balayage dure au plus 18 s environ ; `partial` vaut `true` si le temps a manqué et que des appareils peuvent manquer.
+
+`profile` répond tout le profil du PC d'un coup : `{ "system": { "hostname", "os", "cpu", "cores", "memory_gb", "memory_used_percent" }, "session": { "user", "domain", "locked", "idle_seconds", "uptime_seconds" }, "network": { "interface", "description", "ipv4", "gateway", "dns", "mac", "speed_mbps" } }`.
+
+`traceroute` sans `host` : le serveur le remplace par l'adresse IP de l'appareil qui envoie la commande, telle qu'il la voit (derrière Caddy, la vraie adresse du client). L'agent reçoit donc toujours un `host`.
+
+`message_box` doit répondre dès que la fenêtre est affichée, sans attendre que quelqu'un la ferme.

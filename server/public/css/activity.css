@@ -1,0 +1,22 @@
+/* Graphique de la dernière heure */
+
+.activity { padding: 14px 32px 0; }
+.activity-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+.activity-head h2, .legend { white-space: nowrap; }
+.legend { display: flex; align-items: center; gap: 8px; color: var(--brume); }
+.key { width: 10px; height: 10px; background: var(--craie); }
+.key.failed { background: var(--alerte); margin-left: 12px; }
+.chart { position: relative; margin-top: 8px; }
+.scale { position: absolute; top: -2px; left: 0; font-size: 14px; color: var(--brume); }
+.bars { display: flex; height: 40px; border-top: 1px solid var(--acier); border-bottom: 1px solid var(--brume); margin-left: 28px; }
+.bar { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; padding: 0 1px; }
+.bar i { display: block; background: var(--craie); min-height: 2px; max-width: 24px; width: 100%; margin: 0 auto; }
+.bar i.failed { background: var(--alerte); }
+.bar.on { background: var(--acier); }
+.axis { display: flex; justify-content: space-between; margin: 4px 0 0 28px; font-size: 14px; color: var(--brume); }
+.axis .reading { color: var(--craie); margin: 0 auto; }
+
+
+@media (max-width: 1099px) {
+  .activity { padding: 24px 20px 0; }
+}
