@@ -1,0 +1,882 @@
+package com.nexus.mobile.ui;
+
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.Editable;
+import android.text.InputFilter;
+import android.text.InputType;
+import android.text.TextUtils;
+import android.text.TextWatcher;
+import android.view.Gravity;
+import android.view.View;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import com.nexus.mobile.data.Agent;
+import com.nexus.mobile.data.Catalogue;
+import com.nexus.mobile.data.CommandIds;
+import com.nexus.mobile.data.Limits;
+import com.nexus.mobile.data.Prefs;
+import com.nexus.mobile.widget.BigIconView;
+import com.nexus.mobile.widget.DirectionToggle;
+import com.nexus.mobile.widget.GlitchTextView;
+import com.nexus.mobile.widget.HexBackdrop;
+import com.nexus.mobile.widget.DiamondButton;
+import com.nexus.mobile.widget.HexCheck;
+import com.nexus.mobile.widget.HexLoader;
+import com.nexus.mobile.widget.LevelSlider;
+import com.nexus.mobile.widget.Palette;
+import com.nexus.mobile.widget.Pixels;
+import com.nexus.mobile.widget.ScreenPicker;
+import com.nexus.mobile.widget.SegmentBar;
+import com.nexus.mobile.widget.Timing;
+
+import java.util.Locale;
+
+/**
+ * La page d'une commande en affichage simple : le PC visé, la catégorie, l'icône en très grand
+ * dans la case principale du fond (le chargeur prend sa place quand la réponse tarde), le nom
+ * de la commande, ce qu'il faut saisir, une seule ligne d'état, la poignée DETAILS, et en bas
+ * AUTO DETAILS et le compteur. Elle ne fait qu'afficher : SimpleActivity décide.
+ */
+final class CommandStage {
+
+    /** Ce que la page signale à l'écran qui la porte. */
+    interface Listener {
+        void onDraft(String text);
+
+        void onLevel(int level);
+
+        void onAutoDetails(boolean on);
+
+        /** PAGE (vrai) ou DETAILS (faux), pour une commande qui a sa propre page. */
+        void onOpenPage(boolean on);
+
+        void onDirection(boolean toPhone);
+
+        void onChooseFile();
+
+        void onDetails();
+
+        /** La touche « Envoyer » du clavier. */
+        void onSubmit();
+
+        /** Minuterie d'alimentation : la case \\TIMER. */
+        void onTimer(boolean on);
+
+        /** Minuterie d'alimentation : le curseur des minutes. */
+        void onMinutes(int minutes);
+    }
+
+    /** Ce qui change d'une carte à l'autre, gardé par SimpleActivity. */
+    static final class CardState {
+        String draft;
+        Upload.Picked file;
+        boolean toPhone;
+        boolean autoDetails;
+        /** Commande à page : l'ouvrir au résultat (PAGE) plutôt que rester sur DETAILS. */
+        boolean openPage;
+        /** Le texte du presse-papiers du téléphone (CLIPBOARD), ou null. */
+        String clipboard;
+        /** Minuterie d'alimentation : case cochée, minutes choisies, et l'avertissement « remplace » ou null. */
+        boolean timerOn;
+        int minutes;
+        String timerWarning;
+    }
+
+    // --- Tailles ---
+    private static final float PC_NAME_SP = 30;
+    private static final float CATEGORY_SP = 22;
+    private static final float LABEL_SP = 34;
+    private static final float INPUT_SP = 19;
+    private static final int STATUS_LINES = 2;
+    private static final float CLOCK_SP = 44;
+    private static final float MINUTES_BIG_DP = 34;
+    static final int MINUTES_MIN = 5;
+    static final int MINUTES_MAX = 180;
+    static final int MINUTES_STEP = 5;
+    private static final int ICON_DP = 176;
+    private static final int SIDE_DP = 20;
+    private static final int HEADER_TOP_DP = 12;
+    private static final int HEADER_END_DP = 16;
+    private static final int HEADER_BOTTOM_DP = 4;
+    private static final int CATEGORY_TOP_DP = 14;
+    private static final int LABEL_TOP_DP = 4;
+    private static final int INPUT_TOP_DP = 12;
+    private static final int PASTE_TOP_DP = 8;
+    private static final float PASTE_SP = 13;
+    private static final int LEVEL_TOP_DP = 6;
+    private static final int STATUS_TOP_DP = 8;
+    private static final int BAR_TOP_DP = 8;
+    private static final int FILE_PAD_DP = 14;
+    private static final int FILE_PAD_V_DP = 12;
+    /** Place de la ligne d'état et de la poignée : la page ne saute pas d'un état à l'autre. */
+    private static final int FEEDBACK_DP = 96;
+    private static final int BOTTOM_PAD_DP = 6;
+    /** La rangée du bas garde cette hauteur, quoi qu'elle montre. */
+    private static final int BOTTOM_ROW_DP = 34;
+    /** Un champ sans limite dans le catalogue. */
+    private static final int INPUT_MAX = 2000;
+    /** L'icône glisse d'autant quand on change de commande. */
+    private static final int SWAP_DP = 36;
+    private static final float OPAQUE = 1f;
+    /** Échec : nombre de changements d'état de l'icône rouge (deux clignements). */
+    private static final int FAILURE_BLINKS = 4;
+
+    private static final String TAP_TO_RUN = "tap the icon to run";
+    private static final String HOLD_TO_RUN = "hold the icon to run";
+    private static final String AUTO_DETAILS = "AUTO DETAILS";
+    private static final String AUTO = "AUTO";
+    private static final float TOGGLE_GAP_DP = 10;
+    private static final String DETAILS = "DETAILS";
+    private static final String FAILED_DETAILS = "FAILED · DETAILS";
+    private static final String LAST_RUN = "LAST RUN";
+    private static final String LAST_RUN_FAILED = "LAST RUN · FAILED";
+
+    private final NexusActivity activity;
+    private final Listener listener;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final FrameLayout root;
+    private final HexBackdrop backdrop;
+    private final GlitchTextView pcName;
+    private final TextView pcStatus;
+    private final TextView category;
+    private final View center;
+    private final BigIconView icon;
+    private final HexLoader loader;
+    private final GlitchTextView label;
+    private final DirectionToggle direction;
+    private final EditText input;
+    /** OPEN_URL : colle le lien du presse-papiers du téléphone dans le champ. */
+    private final TextView paste;
+    private final LevelSlider level;
+    private final HexCheck timerBox;
+    private final LevelSlider minutes;
+    private final View clock;
+    private final TextView clockTime;
+    private final TextView clockAt;
+    private final DiamondButton abort;
+    /** « replaces the sleep set for 03:17 », ou null. */
+    private String timerWarning;
+    private final ScreenPicker screens;
+    private final TextView fileRow;
+    private final TextView status;
+    private final SegmentBar bar;
+    private final View handle;
+    private final TextView handleArrow;
+    private final TextView handleTitle;
+    private final TextView handleHint;
+    private final HexCheck autoDetails;
+    /** PAGE | DETAILS, pour les commandes qui ont leur propre page. */
+    private final DirectionToggle pageToggle;
+    private final TextView counter;
+    /** Couleur normale de la ligne d'état (hors écran inversé). */
+    private int statusColor = Palette.BRUME;
+    /** La poignée des détails annonce un échec (en rouge). */
+    private boolean handleFailed;
+    private boolean online;
+    /** Change à chaque nouvel état : une animation d'un ancien état s'arrête. */
+    private int generation;
+
+    CommandStage(NexusActivity activity, Listener listener) {
+        this.activity = activity;
+        this.listener = listener;
+        root = new FrameLayout(activity);
+        LinearLayout column = Ui.column(activity);
+        column.setGravity(Gravity.CENTER_HORIZONTAL);
+        root.addView(column, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        int side = dp(SIDE_DP);
+
+        // En haut, sans fond (il s'inverse avec l'écran) : le PC visé.
+        // Pas de flèche : le geste retour d'Android ramène au menu.
+        LinearLayout top = Ui.row(activity);
+        top.setPadding(side, dp(HEADER_TOP_DP), dp(HEADER_END_DP), dp(HEADER_BOTTOM_DP));
+        LinearLayout who = Ui.column(activity);
+        pcName = glitchTitle(PC_NAME_SP);
+        pcName.setIdle(false);
+        pcName.setSingleLine(true);
+        pcName.setEllipsize(TextUtils.TruncateAt.END);
+        who.addView(pcName, Ui.wrap());
+        pcStatus = Ui.text(activity, "", TextSize.NOTE, Palette.BRUME);
+        who.addView(pcStatus, Ui.wrap());
+        top.addView(who, Ui.weight(1));
+        column.addView(top, Ui.fill());
+
+        // En haut : « \\NETWORK » en gris, puis le nom de la commande, noir sur blanc
+        category = Ui.title(activity, "", CATEGORY_SP, Palette.BRUME);
+        category.setGravity(Gravity.START);
+        column.addView(category, sided(Ui.margins(Ui.fill(), activity, CATEGORY_TOP_DP, 0)));
+        // La catégorie est maintenant dans l'étiquette (« \\NETWORK\SMAP ») : la ligne du dessus disparaît
+        category.setVisibility(View.GONE);
+        label = glitchTitle(LABEL_SP);
+        Tags.style(label, LABEL_SP);
+        column.addView(label, sided(Ui.margins(Ui.fill(), activity, LABEL_TOP_DP, 0)));
+
+        // L'icône, et le chargeur dans la même case principale quand la réponse tarde
+        FrameLayout middle = new FrameLayout(activity);
+        center = middle;
+        icon = new BigIconView(activity);
+        icon.setFill(OPAQUE);
+        middle.addView(icon, new FrameLayout.LayoutParams(dp(ICON_DP), dp(ICON_DP), Gravity.CENTER));
+        loader = new HexLoader(activity);
+        loader.setVisibility(View.GONE);
+        middle.addView(loader, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        // Minuterie : l'hexagone devient l'horloge (temps restant, puis l'heure prévue en cyan)
+        LinearLayout face = Ui.column(activity);
+        face.setGravity(Gravity.CENTER_HORIZONTAL);
+        clockTime = Ui.title(activity, "", CLOCK_SP, Palette.CRAIE);
+        face.addView(clockTime, Ui.wrap());
+        clockAt = Ui.mono(activity, "", TextSize.CAPTION, Palette.CYAN);
+        face.addView(clockAt, Ui.wrap());
+        face.setVisibility(View.GONE);
+        clock = face;
+        middle.addView(face, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        column.addView(middle, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+
+
+        // Minuterie : ABORT dans un losange rouge sous l'hexagone, comme l'écran HACK (tenu 0,5 s)
+        abort = new DiamondButton(activity, Ui.pixel(activity));
+        abort.set("ABORT", Palette.ALERTE);
+        abort.setContentDescription("Hold to abort the power timer");
+        abort.setVisibility(View.GONE);
+        LinearLayout.LayoutParams abortParams = Ui.wrap();
+        abortParams.gravity = Gravity.CENTER_HORIZONTAL;
+        column.addView(abort, abortParams);
+
+        // SHUT DOWN, RESTART, SLEEP : la case \\TIMER, puis le curseur des minutes
+        timerBox = HexCheck.small(activity, Tags.of("TIMER"), Ui.pixel(activity));
+        timerBox.setListener(listener::onTimer);
+        timerBox.setVisibility(View.GONE);
+        LinearLayout.LayoutParams boxParams = Ui.margins(Ui.wrap(), activity, INPUT_TOP_DP, 0);
+        boxParams.gravity = Gravity.CENTER_HORIZONTAL;
+        column.addView(timerBox, boxParams);
+        minutes = new LevelSlider(activity, Ui.pixel(activity), Ui.mono(activity));
+        minutes.setRange(MINUTES_MIN, MINUTES_MAX, MINUTES_STEP, " MIN", "Timer", MINUTES_BIG_DP);
+        minutes.setVisibility(View.GONE);
+        minutes.setListener(listener::onMinutes);
+        column.addView(minutes, sided(Ui.margins(Ui.fill(), activity, LEVEL_TOP_DP, 0)));
+
+        // CLIPBOARD, TRANSFER : le sens de l'échange
+        direction = new DirectionToggle(activity, Ui.pixel(activity));
+        direction.setVisibility(View.GONE);
+        direction.setListener(listener::onDirection);
+        LinearLayout.LayoutParams directionParams = Ui.margins(Ui.wrap(), activity, INPUT_TOP_DP, 0);
+        directionParams.gravity = Gravity.CENTER_HORIZONTAL;
+        column.addView(direction, directionParams);
+
+        // Le paramètre se saisit ici, puis on touche l'icône pour envoyer
+        input = Ui.field(activity, "", 0);
+        input.setTypeface(Ui.mono(activity));
+        input.setTextSize(INPUT_SP);
+        input.setGravity(Gravity.CENTER);
+        input.setSingleLine(true);
+        input.setImeOptions(EditorInfo.IME_ACTION_GO);
+        input.setOnEditorActionListener((v, action, event) -> {
+            hideKeyboard();
+            listener.onSubmit();
+            return true;
+        });
+        input.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence text, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence text, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable text) {
+                listener.onDraft(text.toString());
+            }
+        });
+        input.setVisibility(View.GONE);
+        column.addView(input, sided(Ui.margins(Ui.fill(), activity, INPUT_TOP_DP, 0)));
+
+        paste = new TextView(activity);
+        Tags.style(paste, PASTE_SP);
+        paste.setText(Tags.of("PASTE"));
+        paste.setVisibility(View.GONE);
+        paste.setOnClickListener(v -> {
+            String text = PhoneClipboard.read(activity);
+            if (text == null) return;
+            input.setText(text.trim());
+            input.setSelection(input.getText().length());
+        });
+        LinearLayout.LayoutParams pasteParams = Ui.margins(Ui.wrap(), activity, PASTE_TOP_DP, 0);
+        pasteParams.gravity = Gravity.CENTER_HORIZONTAL;
+        column.addView(paste, pasteParams);
+
+        // VOLUME : le curseur remplace le champ
+        level = new LevelSlider(activity, Ui.pixel(activity), Ui.mono(activity));
+        level.setVisibility(View.GONE);
+        level.setListener(listener::onLevel);
+        column.addView(level, sided(Ui.margins(Ui.fill(), activity, LEVEL_TOP_DP, 0)));
+
+        // SCREENSHOT : un hexagone numéroté par écran (caché s'il n'y en a qu'un)
+        screens = new ScreenPicker(activity, Ui.pixel(activity));
+        screens.setVisibility(View.GONE);
+        column.addView(screens, Ui.margins(Ui.fill(), activity, INPUT_TOP_DP, 0));
+
+        // TRANSFER vers le PC : le fichier choisi ; le toucher ouvre le sélecteur d'Android
+        fileRow = Ui.mono(activity, "", TextSize.LEAD, Palette.CRAIE);
+        fileRow.setBackgroundColor(Palette.GRAPHITE);
+        fileRow.setPadding(dp(FILE_PAD_DP), dp(FILE_PAD_V_DP), dp(FILE_PAD_DP), dp(FILE_PAD_V_DP));
+        fileRow.setSingleLine(true);
+        fileRow.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+        fileRow.setVisibility(View.GONE);
+        fileRow.setOnClickListener(v -> listener.onChooseFile());
+        column.addView(fileRow, sided(Ui.margins(Ui.fill(), activity, INPUT_TOP_DP, 0)));
+
+        // Une seule ligne d'état, puis la poignée des détails, dans une place fixe
+        LinearLayout feedback = Ui.column(activity);
+        feedback.setGravity(Gravity.CENTER_HORIZONTAL);
+        status = Ui.mono(activity, "", TextSize.BODY, Palette.BRUME);
+        status.setGravity(Gravity.CENTER);
+        status.setMaxLines(STATUS_LINES);
+        status.setPadding(side, dp(STATUS_TOP_DP), side, 0);
+        feedback.addView(status, Ui.fill());
+        bar = new SegmentBar(activity);
+        bar.setVisibility(View.GONE);
+        feedback.addView(bar, sided(Ui.margins(Ui.fill(), activity, BAR_TOP_DP, 0)));
+        // La poignée ne capte pas le toucher : le geste passe à StageTouch, qui sait si on a
+        // touché la poignée (onHandle) ou glissé vers le haut depuis elle
+        LinearLayout grip = new LinearLayout(activity) {
+            @Override
+            public boolean performAccessibilityAction(int action, android.os.Bundle arguments) {
+                if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) {
+                    listener.onDetails();
+                    return true;
+                }
+                return super.performAccessibilityAction(action, arguments);
+            }
+        };
+        grip.setOrientation(LinearLayout.VERTICAL);
+        grip.setGravity(Gravity.CENTER_HORIZONTAL);
+        handleArrow = Ui.text(activity, "▲", TextSize.CAPTION, Palette.CRAIE);
+        grip.addView(handleArrow, Ui.wrap());
+        handleTitle = Ui.title(activity, DETAILS, TextSize.LEAD, Palette.CRAIE);
+        grip.addView(handleTitle, Ui.wrap());
+        handleHint = Ui.mono(activity, "swipe up or tap", TextSize.CAPTION, Palette.BRUME);
+        grip.addView(handleHint, Ui.wrap());
+        grip.setContentDescription("Details");
+        grip.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        grip.setVisibility(View.GONE);
+        handle = grip;
+        feedback.addView(grip, Ui.margins(Ui.wrap(), activity, STATUS_TOP_DP, 0));
+        column.addView(feedback, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(FEEDBACK_DP)));
+
+        // En bas : PAGE | DETAILS (s'il y a une page) et AUTO DETAILS à gauche, le compteur à droite
+        LinearLayout bottom = Ui.row(activity);
+        bottom.setGravity(Gravity.CENTER_VERTICAL);
+        bottom.setPadding(0, 0, side, dp(BOTTOM_PAD_DP));
+        // Hauteur fixe : montrer ou cacher PAGE | DETAILS ou AUTO ne doit rien faire bouger
+        bottom.setMinimumHeight(dp(BOTTOM_ROW_DP));
+        pageToggle = DirectionToggle.small(activity, Ui.pixel(activity), "Result", "PAGE", "DETAILS");
+        pageToggle.setVisibility(View.GONE);
+        LinearLayout.LayoutParams toggleParams = Ui.wrap();
+        toggleParams.leftMargin = side;
+        toggleParams.rightMargin = dp(TOGGLE_GAP_DP);
+        bottom.addView(pageToggle, toggleParams);
+        autoDetails = HexCheck.small(activity, AUTO_DETAILS, Ui.pixel(activity));
+        autoDetails.setListener(listener::onAutoDetails);
+        bottom.addView(autoDetails, Ui.wrap());
+        final HexCheck auto = autoDetails;
+        pageToggle.setListener(details -> {
+            Sfx.select(activity);
+            listener.onOpenPage(!details);
+            auto.setVisibility(details ? View.VISIBLE : View.INVISIBLE);
+        });
+        // Un vide sans hauteur : une vue « wrap_content » prendrait toute la hauteur
+        bottom.addView(new View(activity), new LinearLayout.LayoutParams(0, 0, 1));
+        counter = Ui.mono(activity, "", TextSize.SMALL, Palette.BRUME);
+        bottom.addView(counter, Ui.wrap());
+        column.addView(bottom, Ui.fill());
+
+        root.setClickable(true);
+        root.setContentDescription("Tap the icon to run, swipe to change command, swipe up for details");
+        backdrop = new HexBackdrop(activity);
+        backdrop.follow(root, icon);
+    }
+
+    View view() {
+        return root;
+    }
+
+    FrameLayout frame() {
+        return root;
+    }
+
+    HexBackdrop backdrop() {
+        return backdrop;
+    }
+
+    ScreenPicker screens() {
+        return screens;
+    }
+
+    LevelSlider level() {
+        return level;
+    }
+
+    String inputText() {
+        return input.getText().toString().trim();
+    }
+
+
+    /** Vrai si y (coordonnées de la page) tombe sur l'icône ou son nom. */
+    /** Vrai si (x, y) tombe dans l'hexagone de l'icône : seul endroit qui inverse et envoie. */
+    boolean onIcon(float x, float y) {
+        return backdrop.insideMain(x, y);
+    }
+
+    /** Vrai si (x, y), coordonnées de la page, tombe sur la poignée des détails affichée. */
+    boolean onHandle(float x, float y) {
+        if (handle.getVisibility() != View.VISIBLE || handle.getWidth() == 0) return false;
+        android.graphics.Rect box = new android.graphics.Rect();
+        handle.getDrawingRect(box);
+        root.offsetDescendantRectToMyCoords(handle, box);
+        return box.contains((int) x, (int) y);
+    }
+
+    // --- Le PC ----------------------------------------------------------------------------
+
+    void setAgent(Agent agent) {
+        pcName.setText(agent.name);
+        online = agent.isOnline();
+        pcStatus.setText(!online ? "offline · seen " + Format.agoRounded(agent.lastSeen)
+                : agent.latencyMs >= 0 ? "online · " + Format.latency(agent.latencyMs) + " ms" : "online");
+        pcStatus.setTextColor(online ? Palette.BRUME : Palette.ALERTE_TEXTE);
+    }
+
+    void serverUnreachable() {
+        pcStatus.setText("server unreachable");
+        pcStatus.setTextColor(Palette.ALERTE_TEXTE);
+    }
+
+    String agentStatus() {
+        return pcStatus.getText().toString();
+    }
+
+    // --- Une carte, au repos -------------------------------------------------------------
+
+    /** Hors ligne, ou aucune commande : l'icône et le nom disent pourquoi. */
+    /** L'agent est tombé : case rouge pleine et croix noire à la place de l'icône. */
+    void down(String text) {
+        empty("computer_off_red", "Offline", text);
+        icon.setVisibility(View.INVISIBLE);
+        backdrop.setDown(true);
+    }
+
+    void empty(String iconName, String title, String text) {
+        reset();
+        category.setText("");
+        hideInputs();
+        autoDetails.setVisibility(View.INVISIBLE);
+        pageToggle.setVisibility(View.GONE);
+        icon.setIcon(iconName);
+        label.setText(Tags.of(title));
+        say(text, Palette.BRUME);
+        counter.setText("");
+        icon.glitch();
+    }
+
+    /** La carte au repos : son icône, son nom, sa saisie et ce qu'il faut faire. */
+    void show(Card card, CardState state, int position, int total, boolean glitch) {
+        reset();
+        category.setText(Tags.of(card.category));
+        icon.setIcon(card.icon);
+        label.setText(Tags.path(card.category, card.tag));
+        hideInputs();
+        Catalogue.Parameter param = card.input();
+        boolean twoWay = card.twoWay != null;
+        boolean toPhone = twoWay && state.toPhone;
+        if (twoWay) {
+            direction.setToPhone(toPhone);
+            direction.setVisibility(View.VISIBLE);
+        }
+        String what;
+        if (toPhone) {
+            what = card.sendsClipboard() ? "tap the icon to copy the PC clipboard"
+                    : "tap the icon to browse the PC\nyour user folder · up to " + Format.limit(Limits.FILE_BYTES);
+        } else if (card.sendsClipboard()) {
+            what = state.clipboard == null ? "your clipboard is empty"
+                    : "your clipboard: " + PhoneClipboard.preview(state.clipboard) + "\ntap the icon to paste it on the PC";
+        } else if (card.def.sendsFile()) {
+            fileRow.setVisibility(View.VISIBLE);
+            fileRow.setText(state.file == null ? "tap to choose a file" : state.file.describe());
+            fileRow.setTextColor(state.file == null ? Palette.BRUME : Palette.CRAIE);
+            what = state.file == null ? "choose a file, up to " + Format.limit(Limits.FILE_BYTES)
+                    : "tap the file to change it, then tap the icon";
+        } else if (param == null) {
+            what = card.is(CommandIds.FILE_LIST) ? "tap the icon to browse the PC" : TAP_TO_RUN;
+        } else if (param.is(Catalogue.Parameter.PERCENT)) {
+            level.setVisibility(View.VISIBLE);
+            what = "drag to choose, then tap the icon";
+        } else if (param.is(Catalogue.Parameter.MINUTES)) {
+            timerBox.setVisibility(View.VISIBLE);
+            timerBox.setChecked(state.timerOn, false);
+            minutes.setLevel(state.minutes);
+            minutes.setVisibility(state.timerOn ? View.VISIBLE : View.GONE);
+            what = timerHint(card, state.timerOn, state.minutes);
+        } else if (param.is(Catalogue.Parameter.SCREENS)) {
+            // Le sélecteur apparaît s'il y a plusieurs écrans (ScreenChoice)
+            what = TAP_TO_RUN;
+        } else {
+            showInput(param, state.draft);
+            what = !param.required && !param.hint.isEmpty()
+                    ? param.hint.toLowerCase(Locale.ROOT).replace(".", "") + "\nor type " + param.label.toLowerCase(Locale.ROOT) + ", then tap the icon"
+                    : param.label.toLowerCase(Locale.ROOT) + (param.required ? "" : " (optional)") + ", then tap the icon";
+        }
+        if (Prefs.holdToRun(activity, card.def)) what = param == null ? HOLD_TO_RUN : what.replace("tap the icon", "hold the icon");
+        say(what, Palette.BRUME);
+        timerWarning = state.timerWarning;
+        if (timerWarning != null && state.timerOn) say(timerWarning + "\n" + what, Palette.ALERTE_TEXTE);
+        boolean hasPage = Screens.has(card.def.id);
+        pageToggle.setVisibility(hasPage ? View.VISIBLE : View.GONE);
+        pageToggle.setToPhone(!state.openPage);
+        autoDetails.setLabel(hasPage ? AUTO : AUTO_DETAILS);
+        autoDetails.setVisibility(hasPage && state.openPage ? View.INVISIBLE : View.VISIBLE);
+        autoDetails.setChecked(state.autoDetails, false);
+        counter.setText(String.format(Locale.ROOT, "%02d/%02d", position + 1, total));
+        if (glitch) {
+            icon.glitch();
+            label.glitch();
+        }
+    }
+
+    /** « sleep in 45 min · tap the icon », ou l'invite habituelle sans minuterie. */
+    static String timerHint(Card card, boolean on, int minutes) {
+        return on ? card.def.label.toLowerCase(Locale.ROOT) + " in " + minutes + " min · tap the icon" : TAP_TO_RUN;
+    }
+
+    /** La case \\TIMER a changé : le curseur paraît ou disparaît, l'invite suit. */
+    void timerChanged(Card card, boolean on, int value, boolean hold) {
+        minutes.setVisibility(on ? View.VISIBLE : View.GONE);
+        String what = timerHint(card, on, value);
+        if (hold) what = what.replace("tap the icon", "hold the icon");
+        // Une autre minuterie tourne : celle-ci la remplacera
+        if (on && timerWarning != null) say(timerWarning + "\n" + what, Palette.ALERTE_TEXTE);
+        else say(what, Palette.BRUME);
+    }
+
+    /**
+     * La minuterie tourne pour cette carte : l'horloge prend la place de l'icône, le bord cyan
+     * se vide (left, de 1 à 0) et ABORT paraît. Rappelée chaque seconde.
+     */
+    void countdown(String time, String at, float left) {
+        if (clock.getVisibility() != View.VISIBLE) {
+            reset();
+            hideInputs();
+            icon.setVisibility(View.INVISIBLE);
+            clock.setVisibility(View.VISIBLE);
+            abort.setVisibility(View.VISIBLE);
+            abort.setBusy(true);
+            say("hold ABORT to cancel", Palette.ALERTE_TEXTE);
+        }
+        clockTime.setText(time);
+        clockAt.setText(at);
+        backdrop.setDrain(left);
+    }
+
+    boolean counting() {
+        return clock.getVisibility() == View.VISIBLE;
+    }
+
+    DiamondButton abort() {
+        return abort;
+    }
+
+    /** Pendant le maintien d'ABORT : le losange n'est plus que tracé, l'état dit où on en est. */
+    void aborting(float progress) {
+        // Au repos le losange n'est que tracé ; tenu, il se remplit de rouge
+        abort.setBusy(progress < 0);
+        if (progress >= 0) say(String.format(Locale.ROOT, "> aborting · %d %%", Math.round(progress * 100)), Palette.ALERTE_TEXTE);
+        else say("hold ABORT to cancel", Palette.ALERTE_TEXTE);
+    }
+
+    LevelSlider minutes() {
+        return minutes;
+    }
+
+    private void showInput(Catalogue.Parameter param, String draft) {
+        String text = draft == null ? "" : draft;
+        if (!input.getText().toString().equals(text)) input.setText(text);
+        input.setHint(param.placeholder.isEmpty() ? param.label : param.placeholder);
+        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(param.max > 0 ? param.max : INPUT_MAX)});
+        boolean host = param.is(Catalogue.Parameter.HOST) || param.is(Catalogue.Parameter.URL);
+        paste.setVisibility(param.is(Catalogue.Parameter.URL) ? View.VISIBLE : View.GONE);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                | (host ? InputType.TYPE_TEXT_VARIATION_URI : InputType.TYPE_TEXT_FLAG_CAP_SENTENCES));
+        input.setTypeface(Ui.mono(activity));
+        input.setVisibility(View.VISIBLE);
+    }
+
+    /** Dernière saisie arrivée du serveur : remplit le champ s'il est encore vide et pas en cours de frappe. */
+    void prefill(String text) {
+        if (input.getVisibility() == View.VISIBLE && input.getText().length() == 0 && !input.hasFocus()) input.setText(text);
+    }
+
+    private void hideInputs() {
+        direction.setVisibility(View.GONE);
+        input.setVisibility(View.GONE);
+        paste.setVisibility(View.GONE);
+        level.setVisibility(View.GONE);
+        timerBox.setVisibility(View.GONE);
+        minutes.setVisibility(View.GONE);
+        screens.setVisibility(View.GONE);
+        fileRow.setVisibility(View.GONE);
+    }
+
+    /** L'icône glisse en place depuis le côté d'où vient la commande. */
+    void slideIn(int step) {
+        if (Pixels.calm(activity)) return;
+        icon.setTranslationX(step * dp(SWAP_DP));
+        icon.animate().translationX(0).setDuration(Timing.COMMAND_SWAP_MS).start();
+    }
+
+    // --- Pendant l'envoi ----------------------------------------------------------------
+
+    /** Action dangereuse armée : tout passe au rouge, avec le compte à rebours. */
+    /** HOLD TO RUN : l'hexagone se remplit en rouge ; 0 l'efface. */
+    void holding(float progress, String text) {
+        backdrop.setFill(progress);
+        if (text != null) say(text, Palette.ALERTE_TEXTE);
+    }
+
+    void glitch() {
+        icon.glitch();
+    }
+
+    /** Parti : l'icône bat, la poignée disparaît. */
+    void sending() {
+        reset();
+        say("> sending", Palette.BRUME);
+        ghost(generation);
+    }
+
+    /** Dès l'envoi : un triangle pâle tourne derrière l'icône, du pas du chargeur. */
+    private void ghost(final int mine) {
+        backdrop.setGhost(HexLoader.sharedStep());
+        if (Pixels.calm(activity)) return;
+        handler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (mine != generation || loader.getVisibility() == View.VISIBLE) return;
+                HexLoader.advanceShared();
+                backdrop.setGhost(HexLoader.sharedStep());
+                handler.postDelayed(this, Timing.LOADER_STEP_MS);
+            }
+        }, Timing.LOADER_STEP_MS);
+    }
+
+    /** La réponse tarde : le chargeur prend la place de l'icône. */
+    void showLoader() {
+        if (loader.getVisibility() == View.VISIBLE) return;
+        backdrop.setGhost(-1);
+        icon.setVisibility(View.INVISIBLE);
+        loader.setVisibility(View.VISIBLE);
+    }
+
+    /** La ligne d'état pendant l'attente ; upload de 0 à 1 pendant l'envoi d'un fichier, sinon -1. */
+    void waiting(String line, float upload) {
+        status.setText("> " + line);
+        bar.setVisibility(upload >= 0 ? View.VISIBLE : View.GONE);
+        if (upload >= 0) bar.setProgress(upload);
+    }
+
+    // --- Après ------------------------------------------------------------------------------
+
+    /** Réussie : la poignée DETAILS, et une ligne s'il y a quelque chose à dire. */
+    void done(String line) {
+        reset();
+        if (line != null) say(line, Palette.CRAIE);
+        else status.setVisibility(View.GONE);
+        showHandle(false);
+        label.glitch();
+        flashDone(generation);
+    }
+
+    /** Réussie : la case cyan et la coche (comme ACCESS GRANTED), puis l'icône revient. */
+    private void flashDone(final int mine) {
+        icon.setVisibility(View.INVISIBLE);
+        backdrop.setDone(true);
+        handler.postDelayed(() -> {
+            if (mine != generation) return;
+            backdrop.setDone(false);
+            icon.setVisibility(View.VISIBLE);
+        }, Timing.DONE_FLASH_MS);
+    }
+
+    /**
+     * Échouée : l'icône rouge clignote. Avec des détails (la commande existe), la poignée
+     * rouge ; sans (refus du serveur, réseau coupé), le code et le message à la place.
+     */
+    void failed(String code, String message, boolean details) {
+        reset();
+        icon.setTone(BigIconView.RED);
+        if (details) {
+            status.setVisibility(View.GONE);
+            showHandle(true);
+        } else {
+            say(code + (message == null ? "" : "\n" + message), Palette.ALERTE_TEXTE);
+        }
+        icon.glitch();
+        blinkRed(generation);
+    }
+
+    /** VOLUME : le repère suit le niveau actuel du PC. */
+    void currentLevel(int value) {
+        level.setCurrent(value);
+    }
+
+    /** Un message passager en rouge (« at least one screen »), puis la ligne d'avant revient. */
+    void notice(String text) {
+        final CharSequence before = status.getText();
+        final int color = statusColor;
+        final boolean shown = status.getVisibility() == View.VISIBLE;
+        final int mine = generation;
+        say(text, Palette.ALERTE_TEXTE);
+        icon.glitch();
+        handler.postDelayed(() -> {
+            if (mine != generation) return;
+            say(before.toString(), color);
+            if (!shown) status.setVisibility(View.GONE);
+        }, Timing.NOTICE_MS);
+    }
+
+    /** Au repos : la poignée ouvre le dernier lancement de la commande (LAST RUN). */
+    void lastRun(boolean failure) {
+        handleFailed = failure;
+        handleTitle.setText(failure ? LAST_RUN_FAILED : LAST_RUN);
+        paintHandle(false);
+        handle.setVisibility(View.VISIBLE);
+    }
+
+    private void showHandle(boolean failure) {
+        handleFailed = failure;
+        handleTitle.setText(failure ? FAILED_DETAILS : DETAILS);
+        paintHandle(false);
+        handle.setVisibility(View.VISIBLE);
+    }
+
+    /** La poignée suit l'écran inversé ; un échec reste rouge. */
+    private void paintHandle(boolean inverted) {
+        int color = handleFailed ? (inverted ? Palette.ALERTE_SUR_BLANC : Palette.ALERTE_TEXTE) : inverted ? Palette.NOIR : Palette.CRAIE;
+        handleArrow.setTextColor(color);
+        handleTitle.setTextColor(color);
+        handleHint.setTextColor(inverted ? Palette.ENCRE_DOUCE : Palette.BRUME);
+    }
+
+    private void say(String text, int color) {
+        statusColor = color;
+        status.setText(text);
+        status.setTextColor(color);
+        status.setVisibility(View.VISIBLE);
+    }
+
+    /** Retour à un état propre : icône blanche et visible, pas de chargeur, de barre, de poignée. */
+    private void reset() {
+        generation++;
+        handler.removeCallbacksAndMessages(null);
+        icon.setTone(BigIconView.WHITE);
+        icon.setAlpha(OPAQUE);
+        icon.setVisibility(View.VISIBLE);
+        loader.setVisibility(View.GONE);
+        bar.setVisibility(View.GONE);
+        handle.setVisibility(View.GONE);
+        backdrop.setDown(false);
+        backdrop.setGhost(-1);
+        backdrop.setDone(false);
+        backdrop.setDrain(-1);
+        clock.setVisibility(View.GONE);
+        abort.setVisibility(View.GONE);
+        icon.setVisibility(View.VISIBLE);
+        paint(false);
+    }
+
+    /** L'icône rouge clignote deux fois. */
+    private void blinkRed(final int mine) {
+        final int[] left = {FAILURE_BLINKS};
+        handler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (mine != generation) return;
+                icon.setVisibility(icon.getVisibility() == View.VISIBLE ? View.INVISIBLE : View.VISIBLE);
+                if (--left[0] > 0) handler.postDelayed(this, Timing.FAILURE_BLINK_MS);
+                else icon.setVisibility(View.VISIBLE);
+            }
+        }, Timing.FAILURE_BLINK_FIRST_MS);
+    }
+
+    // --- Écran inversé sous le doigt ------------------------------------------------------
+
+    /** Écran normal (blanc sur noir) ou inversé (noir sur blanc), le pavage restant en place. */
+    void paint(boolean inverted) {
+        backdrop.setInverted(inverted);
+        if (root.getBackground() != backdrop) root.setBackground(backdrop);
+        int main = inverted ? Palette.NOIR : Palette.CRAIE;
+        int soft = inverted ? Palette.ENCRE_DOUCE : Palette.BRUME;
+        if (icon.tone() != BigIconView.RED || inverted) icon.setTone(inverted ? BigIconView.BLACK : BigIconView.WHITE);
+        Tags.paint(label, inverted);
+        category.setTextColor(soft);
+        pcName.setTextColor(main);
+        pcStatus.setTextColor(inverted ? Palette.ENCRE_DOUCE : online ? Palette.BRUME : Palette.ALERTE_TEXTE);
+        autoDetails.setInverted(inverted);
+        pageToggle.setInverted(inverted);
+        level.setInverted(inverted);
+        screens.setInverted(inverted);
+        direction.setInverted(inverted);
+        status.setTextColor(inverted ? Palette.NOIR : statusColor);
+        paintHandle(inverted);
+        counter.setTextColor(soft);
+    }
+
+    // --- Clavier ----------------------------------------------------------------------------
+
+    /** Rien de tapé alors qu'il le faut : le champ prend le focus, en rouge. */
+    void needInput(String text) {
+        input.requestFocus();
+        InputMethodManager keyboard = (InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (keyboard != null) keyboard.showSoftInput(input, 0);
+        say(text, Palette.ALERTE_TEXTE);
+        icon.glitch();
+    }
+
+    void hideKeyboard() {
+        InputMethodManager keyboard = (InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (keyboard != null) keyboard.hideSoftInputFromWindow(root.getWindowToken(), 0);
+        input.clearFocus();
+    }
+
+    void stop() {
+        generation++;
+        handler.removeCallbacksAndMessages(null);
+    }
+
+    // --- Outils -------------------------------------------------------------------------------
+
+    private GlitchTextView glitchTitle(float sp) {
+        GlitchTextView view = new GlitchTextView(activity);
+        view.setTypeface(Ui.pixel(activity));
+        view.setTextSize(sp);
+        view.setTextColor(Palette.CRAIE);
+        view.setIncludeFontPadding(false);
+        return view;
+    }
+
+    private LinearLayout.LayoutParams sided(LinearLayout.LayoutParams params) {
+        params.leftMargin = dp(SIDE_DP);
+        params.rightMargin = dp(SIDE_DP);
+        return params;
+    }
+
+    private int dp(float value) {
+        return Ui.dp(activity, value);
+    }
+}

@@ -1,0 +1,118 @@
+# Changelog — Nexus Android app
+
+## 0.11.0 — 2026-12-18
+- Fix: after opening a command and going back to its category, that command's hexagon no longer stays white. Only the cell you pick fills.
+- Haptics: a rising vibration while you hold a command (HACK, hold-to-run, KILL), a heavy click when access is granted, a double buzz on failure, and a light tick on each swipe between commands. They follow the Sounds setting.
+- Last input: a command with a text field (Ping, Traceroute, Message, Open URL…) is pre-filled with the last value sent from this phone, read from the logs. Your own typing always wins.
+- New command Open URL (MEDIA, "A · OUT" icon): opens an http or https link in the PC's default browser. A \\PASTE button under the field pastes your phone's clipboard.
+- Power timer on Shut down, Restart and Sleep: tick \\TIMER and choose 5 to 180 minutes on the slider, then run it as usual. The hexagon becomes the countdown (time left, "\\SLEEP AT 03:17" in cyan, the cyan edge draining). Hold the red ABORT diamond under it for 0.5 s to cancel. The Power menu shows the time left on that command, in cyan. One timer per PC: starting another one warns you that it replaces the first, and running a power command right away also cancels it.
+
+## 0.10.5 — 2026-12-18
+- The server icon turns red when the server can't be reached: on the home network map (with "Unreachable" below) and in the phone → server → PC uplink of a command. The phone → server line goes dashed like an offline PC's. It turns white again once the server answers.
+
+## 0.10.4 — 2026-12-18
+- Fix: when the server can't be reached, the HACK screen no longer unlocks after the profile times out. The diamond says UNREACHABLE (gray, like OFFLINE), with "server unreachable" below, and HACK stays locked.
+- When the server comes back, the screen notices on its next refresh, asks for the profile again and unlocks HACK once it arrives.
+- OFFLINE stays for a PC the server reports as gone ("seen 2 h ago"). UNREACHABLE means the phone can't reach the server, so the PC's state is unknown.
+
+## 0.10.3 — 2026-12-17
+- The confirm sound now plays when you lift your finger (or when a hold-to-run finishes), not when the result comes back. A successful result is silent; failure keeps its sound.
+- A command that succeeds flashes the hexagon solid cyan with the black check (the ACCESS GRANTED look) for 0.4 s, then the icon comes back.
+
+## 0.10.2 — 2026-12-17
+- New "PC unavailable" icon: a dashed, fading outline instead of the cross (target screen, network map, uplink).
+- New Processes icon: stacked windows. Settings keeps the gear.
+- Offline target: the diamond says OFFLINE, with "seen 12 min ago" / "2 h ago" / "3 days ago" below (one unit, rounded down).
+- Agent drops while you're on a command: the hexagon turns solid red with a black X (square ends), instead of the red PC icon.
+- Thicker marks: the black X and the cyan ACCESS GRANTED check are both 20 dp.
+- Command title in one tag: \\NETWORK\SMAP, category in gray, command in black. The small category line above is gone.
+- Loading: right after the tap, a faint triangle circles behind the icon; the white loader only takes over after 1 s (was 0.4 s), from the same spot.
+- Background texture: every other triangle slightly lighter (facets) plus thin scanlines.
+- Needs server 0.9.3 for the SMAP / DISCOVER names and the Processes icon.
+
+## 0.10.1 — 2026-12-17
+- New sound set, drier and more cyber: pulsed square waves and digital chirps, almost no echo, same volume for all.
+- Only 4 sounds now, and never stacked: a short confirm (once, when a result comes back OK), the HACK / hold-to-run rise, failure, and ACCESS GRANTED.
+- Sending a command and plain taps (menus, tabs, rows, toggles) are silent: no more select + send + success chaining.
+- Sounds setting text updated. Generator script: `sons-v2/round5/gen_round5.py` in the project files.
+
+## 0.10.0 — 2026-12-17
+- Files and Processes: the hexagon background no longer jumps when you pick a file or a program (it lines up with the hidden action button from the start; captions keep a fixed height).
+- Processes: a \\FREEZE tag next to LIVE stops the 3 s refresh so rows stay still; it turns into \\RESUME, and LIVE into FROZEN.
+- Version 0.10.0 sums up 0.9.3 to 0.9.8: single display, \\NAME tags, aligned menu grid, details panel with a grab bar, LAST RUN.
+
+## 0.9.8 — 2026-12-17
+- LAST RUN: back on a command, the handle at the bottom shows LAST RUN (in red if it failed); swipe up or tap to see that run's details, with the time since it ran (« done · 471 ms · 05:16:40 · 2 h ago »). Needs server 0.9.2. Apps (Launch) are not included: they share one command.
+
+## 0.9.7 — 2026-12-17
+- Details panel: no more cross or Close link; a bar at the top that you drag down to close it (it follows the finger; let go low enough, or flick, and it slides away). Tapping outside and the back gesture still close it.
+- Swiping up now works when it starts on the DETAILS handle too; a tap on it still opens the details.
+- Switching PAGE / DETAILS no longer moves the page: the bottom row keeps a fixed height.
+
+## 0.9.6 — 2026-12-17
+- Menu grid: columns are half a background hexagon apart, and the background lines up with the first row, so the left and right buttons sit on the centers of the big hexagons.
+
+## 0.9.5 — 2026-12-17
+- Black-on-white \\NAME tags replace the lines of slashes: tab titles (\\INTEL), the command name (once, at the top of the command page, under \\NETWORK), under each menu hexagon (as wide as the hexagon) and in the bottom tab bar.
+- Short names from the server (\\NET_SCAN, \\SHELL, \\PLAY_PAUSE…); apps use their own name.
+- Command page: name at the top, the icon in the middle, the DETAILS handle at the bottom.
+
+## 0.9.4 — 2026-12-17
+- The ADV display is gone, with its SIMPLE / ADV button: the app has a single display.
+- Settings tab: the PC's facts (hostname, system, agent, connected for, device, apps) and the recent commands from this phone, at the top.
+- Result pages (Port scan, Profiler, Network scan…) and Hold to run have no cross: Android's back gesture closes them. Files and Transfer keep a red cross, alone in the top-right corner.
+
+## 0.9.3 — 2026-12-17
+- New "devices" icon for Network scan (with server 0.9.0, which also removes the Screen tab, moves Screenshot to Intel, and gives Network the router and Intel the spider).
+
+## 0.9.2 — 2026-12-17
+- New phone icon (clean slab: plain outline, speaker slot and home bar, no waves).
+
+## 0.9.1 — 2026-12-17
+- Processes: the info block stays fixed outside the list; CPU and RAM sorting fixed (tap again to flip the order); USER PROGRAMS ONLY filter, on by default; the list refreshes live every 3 s (LIVE dot).
+- Files: same fixed info block; quick exit button; any file that is text or an image can be opened (`.env`, files without an extension…).
+- Hold to run: sensitive commands (Shut down, Restart, Sleep, Shell by default) are held 0.5 s while the hexagon fills. The list is set in Settings › Hold to run. KILL is always held.
+- The screen only inverts when the press starts inside the hexagon; sliding out cancels and sends nothing.
+- New result pages: Port scan, Traceroute, Screens.
+- PAGE | DETAILS toggle at the bottom of commands that have a page, with AUTO next to it when DETAILS is chosen. Swipe up for details still works everywhere.
+
+## 0.9.0 — 2026-12-16
+- New commands: CLIPBOARD and TRANSFER, with a phone ↔ PC direction toggle.
+- FILES browser with a text viewer and the image viewer.
+- PROCESSES grouped by program, sortable, with a held KILL and a loading bar.
+- Simple view: FLASH removed, inversion only while holding, details handle and swipe up.
+- Clean-code pass: named sizes, timings, limits and command ids; one shared hexagon cross.
+
+## 0.8.4 — 2026-12-16
+- Solid main hexagon; BLINK holds while the finger moves; details slide up before filling in.
+
+## 0.8.3 — 2026-12-16
+- SCREENSHOT: choose which screens to capture (numbered hexagons, at least one).
+
+## 0.8.2 — 2026-12-16
+- Whole-screen BLINK under the finger; SETTINGS tab; cyan check on the simple HACK screen.
+- The loader stays on the command page; instant details; screenshot shown in details only.
+- 4 dp main hexagon; no flash in the advanced view.
+
+## 0.8.1 — 2026-12-16
+- Simple-view HACK screen; VOLUME slider; DROP a file to the PC; AUTO DETAILS; Send effect setting.
+- No more "again" buttons; new Screen and Media tab icons.
+
+## 0.8.0 — 2026-12-16
+- One menu page per category with a bottom tab bar; a single SIMPLE/ADV button.
+- Profiler with live gauges; flash before its own screens; loader after 0.4 s; full-screen screenshot viewer; \NEXUS name.
+
+## 0.7.2 — 2026-12-16
+- PROFILER screen; Network scan with the spider icon; glass + cyber sounds; glitched N app icon; traceroute hint.
+
+## 0.7.1 — 2026-12-16
+- Faster steady loader; 0.5 s HACK; favourites removed; viewfinder screenshot icon; simple view lands on the command menu.
+
+## 0.7.0 — 2026-12-16
+- Target screen with HACK; hexagon menu, backdrop and loader; plain home network list.
+
+## 0.6 — 2026-12-16
+- Full-screen wheel, alerts, profiler, HUD, home network list, sounds.
+
+## Baseline — 2026-12-16
+- First version of the app.

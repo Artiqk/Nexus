@@ -1,0 +1,28 @@
+package com.nexus.mobile.data;
+
+/**
+ * Une erreur du serveur ou du réseau. Se fier à {@link #code}, le texte peut changer
+ * (docs/PROTOCOLE.md, « Erreurs »).
+ */
+public class ApiException extends Exception {
+
+    /** Le serveur est injoignable : pas de réseau, mauvaise adresse, serveur arrêté. */
+    public static final String NETWORK = "NETWORK";
+    /** La réponse n'est pas du JSON Nexus : souvent un proxy ou une mauvaise adresse. */
+    public static final String BAD_RESPONSE = "BAD_RESPONSE";
+
+    public final String code;
+    /** Code HTTP, ou 0 si la requête n'a pas abouti. */
+    public final int http;
+
+    public ApiException(String code, String message, int http) {
+        super(message);
+        this.code = code;
+        this.http = http;
+    }
+
+    /** Le jeton n'est plus valable : appareil révoqué depuis le tableau de bord. */
+    public boolean isUnauthorized() {
+        return "UNAUTHORIZED".equals(code);
+    }
+}

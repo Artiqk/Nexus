@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Alertes en arrière-plan (désactivées tant qu'on ne les active pas dans les réglages). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Enregistrer une capture avant Android 10 seulement -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
+
+    <!--
+        allowBackup="false" : le jeton ne doit pas partir dans une sauvegarde.
+        usesCleartextTraffic : le serveur de développement répond en http:// sur le réseau
+        local. L'application signale en rouge toute adresse http:// qui n'est pas locale.
+    -->
+    <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="false"
+        android:theme="@style/Theme.Nexus"
+        android:usesCleartextTraffic="true">
+
+        <activity
+            android:name=".ui.BootActivity"
+            android:exported="true"
+            android:screenOrientation="portrait">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".ui.PairingActivity"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ui.SimpleActivity"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ui.HomeActivity"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".ui.TargetActivity"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".ui.ProfileActivity"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".ui.LanActivity"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".ui.FilesActivity"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".ui.ProcessesActivity"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".ui.HoldSettingsActivity"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".ui.PortsActivity"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".ui.TraceActivity"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".ui.ScreensActivity"
+            android:screenOrientation="portrait" />
+
+        <!-- Requête longue vers le serveur pour les alertes : aucun type standard ne convient. -->
+        <service
+            android:name=".alerts.AlertService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Long-polling the user's own self-hosted Nexus server for PC online/offline and sign-in alerts" />
+        </service>
+
+        <receiver
+            android:name=".alerts.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

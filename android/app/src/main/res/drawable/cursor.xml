@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Curseur en bloc, comme dans un terminal. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/craie" />
+    <size android:width="9dp" />
+</shape>
