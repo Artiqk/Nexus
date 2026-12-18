@@ -100,3 +100,22 @@ test('minuterie : de 5 à 180 minutes par pas de 5, facultative', () => {
   assert.deepEqual(check('timer_status', {}), {})
   assert.throws(() => check('timer_abort', { delay: '5' }), refused)
 })
+
+test('sortie audio : seulement un identifiant de Windows', () => {
+  const id = '{0.0.0.00000000}.{6b0f3c2e-1d4a-4c55-9a51-2f1e8c7d9a01}'
+  assert.deepEqual(check('audio_output_set', { id }), { id })
+  for (const bad of ['speakers', '{0.0.0.00000000}', `${id};calc`, '../x']) {
+    assert.throws(() => check('audio_output_set', { id: bad }), refused, bad)
+  }
+})
+
+test('fichiers : recherche, renommage et suppression restent dans le dossier de l\'utilisateur', () => {
+  assert.deepEqual(check('file_search', { path: 'Documents', query: 'invoice' }), { path: 'Documents', query: 'invoice' })
+  assert.throws(() => check('file_search', { path: 'Documents' }), refused)
+  assert.deepEqual(check('file_rename', { path: 'Downloads\\a.zip', name: 'b.zip' }), { path: 'Downloads\\a.zip', name: 'b.zip' })
+  for (const path of ['..\\Windows', 'C:\\Windows', '\\Windows']) {
+    assert.throws(() => check('file_delete', { path }), refused, path)
+    assert.throws(() => check('file_rename', { path, name: 'x' }), refused, path)
+  }
+  assert.deepEqual(check('drop_file', { name: 'a.txt', data: 'QQ==', path: 'Documents' }), { name: 'a.txt', data: 'QQ==', path: 'Documents' })
+})

@@ -197,9 +197,14 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 | `port_scan` | | 20 s |
 | `mute`, `volume_get` | | 10 s |
 | `volume_set` | `level`, entier de 0 à 100 | 10 s |
-| `drop_file` | `name` (200 caractères max), `data` : le fichier en base64, 25 Mo max une fois décodé | 120 s |
+| `now_playing`, `audio_outputs` | | 5 s |
+| `audio_output_set` | `id` : l'identifiant d'une sortie donné par `audio_outputs` | 10 s |
+| `drop_file` | `name` (200 caractères max), `data` : le fichier en base64, 25 Mo max une fois décodé ; `path` facultatif : un dossier du dossier de l'utilisateur (vide, Téléchargements\NEXUS) | 120 s |
 | `file_get` | `path` : un fichier du dossier de l'utilisateur, 25 Mo max | 120 s |
 | `file_list` | `path` facultatif : un dossier du dossier de l'utilisateur ; vide, le dossier lui-même | 15 s |
+| `file_search` | `path` facultatif (dossier de départ), `query` : une partie du nom, 100 caractères max | 15 s |
+| `file_rename` | `path` : un fichier ou un dossier, `name` : son nouveau nom (200 caractères max, sans dossier) | 15 s |
+| `file_delete` | `path` : un fichier ou un dossier, envoyé à la Corbeille | 30 s |
 | `file_preview` | `path` : un fichier texte ou image du dossier de l'utilisateur | 60 s |
 | `clipboard_set` | `text`, 100 000 caractères max | 10 s |
 | `clipboard_get` | | 10 s |
@@ -221,6 +226,8 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 
 **Chemins** (type `path`) : toujours relatifs au dossier de l'utilisateur Windows (`C:\Users\antoine`), avec `/` ou `\` : `Documents`, `Downloads/NEXUS/note.txt`. Le serveur refuse un lecteur (`C:`), un chemin qui commence par `/` ou `\`, un `.` ou `..` entre deux séparateurs, et les caractères interdits par Windows. L'agent vérifie à nouveau, sur le chemin complet résolu, et refuse tout ce qui sort du dossier de l'utilisateur, y compris par un raccourci ou une jonction (`OUTSIDE_USER_FOLDER`).
 
+**Gérer les fichiers** (FILES, toujours dans le dossier de l'utilisateur) : `file_search` cherche les noms qui contiennent `query` dans `path` et ses sous-dossiers, les plus proches d'abord, et répond `{ "path", "query", "results": [{ "path": "Documents\\Invoices\\invoice-2026-11.pdf", "name", "kind", "size" }], "truncated", "elapsed_ms" }` (50 résultats, 8 s au plus). `file_rename` répond `{ "path", "name" }` avec le nouveau chemin, ou `ALREADY_EXISTS` ; il ne déplace jamais. `file_delete` envoie à la Corbeille (récupérable, jamais d'effacement définitif) et répond `{ "path", "recycled": true }`. Le dossier de l'utilisateur lui-même ne peut être ni renommé ni supprimé (`OUTSIDE_USER_FOLDER`).
+
 `file_list` (FILES, et TRANSFER vers le téléphone) répond `{ "path": "Documents", "entries": [{ "name": "notes.txt", "kind": "text", "size": 1234, "modified": 1765890000000, "created": 1765800000000 }, { "name": "Photos", "kind": "folder", "items": 42, "modified": …, "created": … }], "truncated": false }`. `kind` vaut `folder`, `text`, `image` ou `other` ; les dossiers viennent d'abord, puis tout par nom. Les éléments cachés ou système et les liens sont omis, 500 éléments au plus (`truncated`). `items` s'arrête à 1000.
 
 **Fichiers, du PC vers le téléphone** (`file_get`, `file_preview`) : ces commandes sont `download`. L'agent répond le contenu en base64 dans `result.data` ; le serveur le retire du résultat JSON, qui reçoit `"download": true`, et le sert en octets sur `GET /api/v1/commands/:request_id/file` (`application/octet-stream`, avec sa taille : l'application affiche la progression). Comme une capture, il reste 5 minutes en mémoire et n'est jamais écrit ; ensuite `FILE_NOT_AVAILABLE`. Seule l'application qui l'a demandé peut le lire.
@@ -235,6 +242,10 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 **Liens** : `open_url` ouvre `url` dans le navigateur par défaut du PC et répond `{ "url" }`. Le serveur puis l'agent n'acceptent que `http` et `https` : un lien ne peut pas lancer un programme ni ouvrir un fichier (`file:`, `ms-settings:`…).
 
 **Programmes** : `process_list` répond `{ "processes": [{ "name": "chrome.exe", "count": 14, "cpu_percent": 12.5, "ram_mb": 1830.4, "path": "C:\\Program Files\\…\\chrome.exe", "killable": true }] }`, regroupés par nom et triés par processeur. `cpu_percent` est mesuré sur une demi-seconde, rapporté à tout le processeur. `killable` vaut `false` pour Windows et ses services (autre session, dossier Windows, ou l'agent lui-même). `process_kill` ferme toutes les copies du programme `name` et répond `{ "name", "killed", "remaining" }` ; `NO_SUCH_PROCESS` s'il n'en reste aucune, `NOT_KILLABLE` si c'est un programme protégé.
+
+**Média en cours** : `now_playing` (cachée) répond ce que Windows montre dans ses contrôles média : `{ "state": "playing", "app": "Spotify", "title", "artist", "position_s", "duration_s" }`, ou `{ "state": null }` quand rien ne joue ni n'est en pause. `state` vaut `playing` ou `paused` ; les durées sont en secondes, ou `null` quand l'application ne les donne pas.
+
+**Sorties audio** : `audio_outputs` (cachée) répond `{ "outputs": [{ "id": "{0.0.0.00000000}.{…}", "name": "Speakers", "adapter": "Realtek(R) Audio", "kind": "speakers", "default": true }] }`, les sorties actives seulement, celle par défaut d'abord. `kind` vaut `headphones`, `speakers` ou `display` (HDMI, DisplayPort), pour l'icône. `audio_output_set` en fait la sortie par défaut de Windows (les trois rôles) et répond `{ "id", "name" }`, ou `NO_SUCH_OUTPUT` si elle n'est plus branchée.
 
 `volume_set` règle le volume à `level` (0 à 100) et rétablit le son ; `volume_get` (cachée) lit seulement le niveau. Les deux répondent `{ "volume", "muted" }`.
 

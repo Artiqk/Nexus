@@ -4,8 +4,8 @@ using System.Text.Json;
 namespace Nexus.Agent.Commands;
 
 /// <summary>
-/// drop_file : enregistre un fichier envoyé par le téléphone dans Téléchargements\NEXUS.
-/// Le téléphone ne choisit que le nom, jamais le dossier : on garde seulement le nom du
+/// drop_file : enregistre un fichier envoyé par le téléphone dans Téléchargements\NEXUS, ou,
+/// depuis FILES (« path »), dans un dossier du dossier de l'utilisateur. On garde seulement le nom du
 /// fichier, nettoyé, et on n'écrase jamais un fichier existant (« nom (2).ext »).
 /// </summary>
 internal sealed class DropFileCommand : ICommand
@@ -24,12 +24,22 @@ internal sealed class DropFileCommand : ICommand
 
     public async Task<object> RunAsync(JsonElement? parameters, CancellationToken cancel)
     {
-        var read = Parameters.Read(parameters, "name", "data");
+        var read = Parameters.Read(parameters, "name", "data", "path");
         var name = CleanName(read.OptionalText("name", Limits.FileNameMaxChars) ?? throw CommandError.InvalidParameter("name is required."));
         var bytes = read.RequiredBase64("data", Limits.FileMaxBytes);
 
-        var folder = Path.Combine(Downloads(), Folder);
-        Directory.CreateDirectory(folder);
+        var relative = read.OptionalText("path", Limits.PathMaxChars);
+        string folder;
+        if (relative is null)
+        {
+            folder = Path.Combine(Downloads(), Folder);
+            Directory.CreateDirectory(folder);
+        }
+        else
+        {
+            folder = UserFolder.Resolve(relative);
+            if (!Directory.Exists(folder)) throw UserFolder.NotFound(relative);
+        }
         var path = FreePath(folder, name);
         // CreateNew : si un fichier apparaît entre-temps sous ce nom, on échoue plutôt que d'écraser.
         await using (var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
@@ -37,7 +47,8 @@ internal sealed class DropFileCommand : ICommand
             await file.WriteAsync(bytes, cancel);
         }
         Log.Info($"drop_file: {bytes.Length} bytes saved as {path}");
-        return new { name = Path.GetFileName(path), folder = $"Downloads\\{Folder}", size = bytes.Length };
+        var shown = relative is null ? $"Downloads\\{Folder}" : UserFolder.Relative(folder);
+        return new { name = Path.GetFileName(path), folder = shown, size = bytes.Length };
     }
 
     /// <summary>Le nom seul, sans dossier, sans caractère interdit, jamais vide ni réservé.</summary>

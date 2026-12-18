@@ -25,6 +25,15 @@ function createFakeCommands(agent) {
   let load = 20
   let clipboard = 'Text copied on the PC.'
   const processes = fakeProcesses()
+  /** Le lecteur imaginaire : Spotify en pause au départ, comme un PC qu'on retrouve. */
+  const TRACKS = ['Midnight City', 'Wait', 'Outro']
+  const media = { track: 0, title: TRACKS[0], playing: false, position: 134, duration: 243, at: Date.now() }
+  const outputs = [
+    { id: '{0.0.0.00000000}.{6b0f3c2e-1d4a-4c55-9a51-2f1e8c7d9a01}', name: 'Headphones', adapter: 'USB Audio', kind: 'headphones' },
+    { id: '{0.0.0.00000000}.{a7c2d1e4-5b6f-4a3c-8d2e-9f0a1b2c3d4e}', name: 'Speakers', adapter: 'Realtek(R) Audio', kind: 'speakers' },
+    { id: '{0.0.0.00000000}.{c3d4e5f6-0718-4a29-b3c4-d5e6f7a8b9c0}', name: 'LG ULTRAGEAR', adapter: 'NVIDIA High Definition Audio', kind: 'display' },
+  ]
+  let output = outputs[0].id
   /** La minuterie d'alimentation, comme l'agent : une seule, la dernière remplace la précédente. */
   let timer = /** @type {{ action: string, due: number, total: number } | null} */ (null)
   async function power(action, parameters) {
@@ -68,9 +77,22 @@ function createFakeCommands(agent) {
       return { simulated: true, aborted }
     },
     lock: simulated,
-    media_previous: simulated,
-    media_play_pause: simulated,
-    media_next: simulated,
+    media_previous: async () => { media.position = 0; media.at = Date.now(); return simulated() },
+    async media_play_pause() {
+      const now = Date.now()
+      if (media.playing) media.position = Math.min(media.duration, media.position + (now - media.at) / 1000)
+      media.playing = !media.playing
+      media.at = now
+      return simulated()
+    },
+    async media_next() {
+      media.track = (media.track + 1) % TRACKS.length
+      media.title = TRACKS[media.track]
+      media.position = 0
+      media.playing = true
+      media.at = Date.now()
+      return simulated()
+    },
     mute: async () => ({ ...(await simulated()), muted: true }),
     async volume_set(parameters) {
       volume = Math.max(0, Math.min(100, Number(parameters?.level) || 0))
@@ -82,6 +104,8 @@ function createFakeCommands(agent) {
       await wait(between(200, 600))
       const name = String(parameters?.name ?? 'file').split(/[\\/]/).pop() || 'file'
       const size = Math.floor(String(parameters?.data ?? '').length / 4) * 3
+      // Depuis FILES : le fichier apparaît dans le dossier ouvert du PC imaginaire
+      if (parameters?.path) return { simulated: true, name: files.add(parameters.path, name, size), folder: parameters.path, size }
       return { simulated: true, name, folder: 'Downloads\\NEXUS', size }
     },
     message_box: async ({ text }) => ({ ...(await simulated()), text }),
@@ -96,6 +120,37 @@ function createFakeCommands(agent) {
     async file_list({ path } = {}) {
       await wait(between(150, 400))
       return { simulated: true, ...files.list(path) }
+    },
+    async file_search({ path, query }) {
+      await wait(between(200, 600))
+      return { simulated: true, ...files.search(path, query) }
+    },
+    async file_rename({ path, name }) {
+      await wait(between(100, 300))
+      return { simulated: true, ...files.rename(path, name) }
+    },
+    async file_delete({ path }) {
+      await wait(between(200, 500))
+      return { simulated: true, ...files.remove(path) }
+    },
+    async now_playing() {
+      await wait(between(40, 150))
+      if (!media.playing && media.position === 0) return { simulated: true, state: null }
+      const now = Date.now()
+      if (media.playing) media.position = Math.min(media.duration, media.position + (now - media.at) / 1000)
+      media.at = now
+      return { simulated: true, state: media.playing ? 'playing' : 'paused', app: 'Spotify', title: media.title, artist: 'M83', position_s: Math.round(media.position), duration_s: media.duration }
+    },
+    async audio_outputs() {
+      await wait(between(60, 200))
+      return { simulated: true, outputs: outputs.map((o) => ({ ...o, default: o.id === output })) }
+    },
+    async audio_output_set({ id }) {
+      await wait(between(150, 400))
+      const chosen = outputs.find((o) => o.id === id)
+      if (!chosen) throw new CommandError('NO_SUCH_OUTPUT', 'This audio output is not connected any more.')
+      output = id
+      return { simulated: true, id, name: chosen.name }
     },
     async file_get({ path }) {
       await wait(between(600, 1500))

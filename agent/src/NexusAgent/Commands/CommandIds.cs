@@ -22,6 +22,9 @@ internal static class CommandIds
     public const string MediaPlayPause = "media_play_pause";
     public const string MediaNext = "media_next";
     public const string Mute = "mute";
+    public const string NowPlaying = "now_playing";
+    public const string AudioOutputs = "audio_outputs";
+    public const string AudioOutputSet = "audio_output_set";
     public const string VolumeSet = "volume_set";
     public const string VolumeGet = "volume_get";
     public const string LaunchApp = "launch_app";
@@ -35,6 +38,9 @@ internal static class CommandIds
     public const string DropFile = "drop_file";
     public const string FileGet = "file_get";
     public const string FileList = "file_list";
+    public const string FileSearch = "file_search";
+    public const string FileRename = "file_rename";
+    public const string FileDelete = "file_delete";
     public const string FilePreview = "file_preview";
     public const string ProcessList = "process_list";
     public const string ProcessKill = "process_kill";

@@ -4,7 +4,7 @@
     <!-- Application sans fenêtre : l'agent tourne en arrière-plan, sans console.
          Les sous-commandes (pair, install, status…) se rattachent à la console qui les lance (Terminal.cs). -->
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <!-- Permet de compiler depuis Linux ou macOS ; l'exécution reste réservée à Windows. -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Nullable>enable</Nullable>

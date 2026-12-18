@@ -61,9 +61,9 @@ const commands = [
   { cmd_id: 'port_scan', category: 'network', label: 'Port scan', tag: 'SMAP', icon: 'spying', timeout: 20 * SECOND },
 
   // L'ordre du fichier est celui des menus : les pistes d'abord (une rangée), puis le son.
-  { cmd_id: 'media_previous', category: 'media', label: 'Previous track', tag: 'PREVIOUS', icon: 'provisoires/media_previous' },
-  { cmd_id: 'media_play_pause', category: 'media', label: 'Play or pause', tag: 'PLAY_PAUSE', icon: 'provisoires/media_play_pause' },
-  { cmd_id: 'media_next', category: 'media', label: 'Next track', tag: 'NEXT', icon: 'provisoires/media_next' },
+  { cmd_id: 'media_previous', category: 'media', label: 'Previous track', tag: 'PREVIOUS', icon: 'media_previous' },
+  { cmd_id: 'media_play_pause', category: 'media', label: 'Play or pause', tag: 'PLAY_PAUSE', icon: 'media_play_pause' },
+  { cmd_id: 'media_next', category: 'media', label: 'Next track', tag: 'NEXT', icon: 'media_next' },
   { cmd_id: 'mute', category: 'media', label: 'Mute', icon: 'audio_mute' },
   // Un niveau exact, de 0 à 100 : un seul envoi au lieu d'un appui par tranche de 5 %.
   {
@@ -72,6 +72,14 @@ const commands = [
   },
   // Lit le niveau actuel, pour placer le curseur de l'application. Cachée.
   { cmd_id: 'volume_get', category: 'media', label: 'Read volume', icon: 'audio_high', hidden: true },
+  // Ce que Windows montre dans ses contrôles média, pour le bandeau de l'onglet Media. Cachée.
+  { cmd_id: 'now_playing', category: 'media', label: 'Now playing', icon: 'audio_high', timeout: 5 * SECOND, volatile: true, hidden: true },
+  // Les sorties audio du PC, puis le choix de celle par défaut (la carte OUTPUT de l'application).
+  { cmd_id: 'audio_outputs', category: 'media', label: 'Audio outputs', icon: 'audio_output', timeout: 5 * SECOND, volatile: true, hidden: true },
+  {
+    cmd_id: 'audio_output_set', category: 'media', label: 'Audio output', tag: 'OUTPUT', icon: 'audio_output', timeout: 10 * SECOND,
+    parameters: [{ name: 'id', type: 'audio_device', label: 'Output', required: true, max: 200 }],
+  },
 
   // Tout le profil d'un coup : système, session et réseau.
   { cmd_id: 'profile', category: 'intel', label: 'Profiler', icon: 'profiler', timeout: 15 * SECOND },
@@ -95,10 +103,12 @@ const commands = [
   // TRANSFER, du téléphone vers le PC : le fichier est enregistré dans Téléchargements\NEXUS.
   // Son contenu n'est jamais écrit sur le disque du serveur : voir « Fichiers » dans docs/PROTOCOLE.md.
   {
-    cmd_id: 'drop_file', category: 'intel', label: 'Transfer', icon: 'transfer', timeout: 120 * SECOND,
+    cmd_id: 'drop_file', category: 'intel', label: 'Transfer', icon: 'transfer', timeout: 120 * SECOND, hidden: true,
     parameters: [
       { name: 'name', type: 'string', label: 'File name', required: true, max: 200 },
       { name: 'data', type: 'file', label: 'File', required: true, max: FILE_BASE64_MAX },
+      // Depuis FILES : le dossier ouvert ; vide, Téléchargements\NEXUS
+      { ...PATH, label: 'Folder', required: false },
     ],
   },
   // TRANSFER, du PC vers le téléphone : l'application télécharge les octets à part (download).
@@ -111,6 +121,20 @@ const commands = [
   {
     cmd_id: 'file_list', category: 'intel', label: 'Files', icon: 'files', timeout: 15 * SECOND, volatile: true,
     parameters: [{ ...PATH, label: 'Folder', required: false, placeholder: 'empty for your user folder' }],
+  },
+  // Recherche par nom dans un dossier et ses sous-dossiers (50 résultats, 8 s au plus).
+  {
+    cmd_id: 'file_search', category: 'intel', label: 'Search files', icon: 'files', timeout: 15 * SECOND, volatile: true, hidden: true,
+    parameters: [{ ...PATH, label: 'Folder', required: false }, { name: 'query', type: 'string', label: 'Name', required: true, max: 100 }],
+  },
+  {
+    cmd_id: 'file_rename', category: 'intel', label: 'Rename a file', icon: 'files', timeout: 15 * SECOND, volatile: true, hidden: true,
+    parameters: [{ ...PATH, label: 'File', required: true }, { name: 'name', type: 'string', label: 'New name', required: true, max: 200 }],
+  },
+  // Vers la Corbeille, jamais d'effacement définitif.
+  {
+    cmd_id: 'file_delete', category: 'intel', label: 'Delete a file', icon: 'files', timeout: 30 * SECOND, volatile: true, hidden: true,
+    parameters: [{ ...PATH, label: 'File', required: true }],
   },
   // Le contenu d'un fichier, pour le lire sans l'enregistrer : début d'un texte, ou image.
   {
@@ -137,7 +161,7 @@ const commands = [
     parameters: [{ name: 'screens', type: 'screens', label: 'Screens', required: false, placeholder: 'all, or 1,2', max: 17 }],
   },
   {
-    cmd_id: 'launch_app', category: 'media', label: 'Launch an app', tag: 'LAUNCH', icon: 'provisoires/apps', timeout: 20 * SECOND,
+    cmd_id: 'launch_app', category: 'media', label: 'Launch an app', tag: 'LAUNCH', icon: 'media_launch', timeout: 20 * SECOND,
     parameters: [{ name: 'app_id', type: 'app', label: 'Application', required: true }],
   },
   {

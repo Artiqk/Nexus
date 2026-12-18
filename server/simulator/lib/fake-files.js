@@ -106,4 +106,61 @@ function preview(path) {
   return { kind, name: entry.name, size: entry.size, mime: 'image/png', data: fakeScreen(640, 400) }
 }
 
-module.exports = { list, get, preview }
+/** Comme l'agent : les noms qui contiennent query, en largeur d'abord, 50 au plus. */
+function search(path, query) {
+  const root = find(path)
+  if (!root.children) throw new FileError('NOT_A_FOLDER', `${root.name} is a file.`)
+  const results = []
+  const queue = [[root, path ? String(path).split(/[\\/]/).filter(Boolean).join('\\') : '']]
+  while (queue.length && results.length < 50) {
+    const [folder, at] = /** @type {[any, string]} */ (queue.shift())
+    for (const child of [...folder.children].sort((a, b) => a.name.localeCompare(b.name))) {
+      const where = at ? `${at}\\${child.name}` : child.name
+      if (child.children) queue.push([child, where])
+      if (child.name.startsWith('.') || !child.name.toLowerCase().includes(String(query).toLowerCase())) continue
+      if (results.length < 50) results.push({ path: where, name: child.name, kind: kindOf(child), size: child.children ? null : child.size })
+    }
+  }
+  return { path: path ?? '', query, results, truncated: false, elapsed_ms: 12 }
+}
+
+/** Le dossier parent et l'élément visé ; jamais le dossier de l'utilisateur lui-même. */
+function parentOf(path) {
+  const parts = String(path ?? '').split(/[\\/]/).filter(Boolean)
+  if (!parts.length) throw new FileError('OUTSIDE_USER_FOLDER', 'Your user folder itself cannot be changed.')
+  const parent = find(parts.slice(0, -1).join('\\'))
+  const entry = find(parts.join('\\'))
+  return { parent, entry, parts }
+}
+
+function rename(path, name) {
+  const { parent, entry, parts } = parentOf(path)
+  if (/[\\/]/.test(name)) throw new FileError('INVALID_PARAMETER', 'name must not contain a folder.')
+  if (parent.children.some((child) => child !== entry && child.name.toLowerCase() === name.toLowerCase())) {
+    throw new FileError('ALREADY_EXISTS', `${name} already exists here.`)
+  }
+  entry.name = name
+  return { path: [...parts.slice(0, -1), name].join('\\'), name }
+}
+
+/** Comme la Corbeille : l'élément disparaît du dossier. */
+function remove(path) {
+  const { parent, entry } = parentOf(path)
+  parent.children.splice(parent.children.indexOf(entry), 1)
+  return { path, recycled: true }
+}
+
+/** TRANSFER vers un dossier de FILES : un fichier de cette taille apparaît, sans écraser. */
+function add(path, name, size) {
+  const folder = find(path)
+  if (!folder.children) throw new FileError('NOT_A_FOLDER', `${folder.name} is a file.`)
+  const dot = name.lastIndexOf('.')
+  const stem = dot > 0 ? name.slice(0, dot) : name
+  const extension = dot > 0 ? name.slice(dot) : ''
+  let free = name
+  for (let i = 2; folder.children.some((child) => child.name.toLowerCase() === free.toLowerCase()); i++) free = `${stem} (${i})${extension}`
+  folder.children.push(file(free, size, 0))
+  return free
+}
+
+module.exports = { list, get, preview, search, rename, remove, add }

@@ -68,7 +68,7 @@ export interface ParameterDefinition {
    * path : un chemin relatif au dossier de l'utilisateur sur le PC (« Downloads/NEXUS »), sans « .. ».
    * url : un lien http ou https, sans espace.
    */
-  type: 'string' | 'host' | 'app' | 'percent' | 'file' | 'screens' | 'path' | 'url' | 'minutes'
+  type: 'string' | 'host' | 'app' | 'percent' | 'file' | 'screens' | 'path' | 'url' | 'minutes' | 'audio_device'
   label: string
   required: boolean
   max?: number

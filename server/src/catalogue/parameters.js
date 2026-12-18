@@ -54,6 +54,10 @@ const RULES = {
   file(value, label) {
     if (!BASE64_PATTERN.test(value) || value.length % 4 !== 0) throw invalid(`“${label}” is not valid base64.`)
   },
+  // Identifiant d'une sortie audio de Windows : {0.0.0.00000000}.{guid}
+  audio_device(value, label) {
+    if (!/^\{[0-9.]+\}\.\{[0-9a-fA-F-]{36}\}$/.test(value)) throw invalid(`“${label}” is not an audio output.`)
+  },
   url(value, label) {
     let parsed
     try {
