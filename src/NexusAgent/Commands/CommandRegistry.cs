@@ -18,6 +18,8 @@ internal sealed class CommandRegistry
             PowerCommand.Shutdown(),
             PowerCommand.Restart(),
             PowerCommand.Sleep(),
+            new TimerStatusCommand(),
+            new TimerAbortCommand(),
             new ScreenshotCommand(),
             new ScreenListCommand(),
             new PingCommand(),
@@ -42,6 +44,7 @@ internal sealed class CommandRegistry
             MediaKeyCommand.PlayPause(),
             MediaKeyCommand.Previous(),
             MediaKeyCommand.Next(),
+            new OpenUrlCommand(),
         ];
 
         // Sans application configurée, launch_app n'aurait rien à lancer : on ne l'annonce pas.

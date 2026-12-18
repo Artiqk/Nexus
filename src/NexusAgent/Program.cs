@@ -221,6 +221,7 @@ static async Task<int> RunAgent(bool reportLogon, bool console)
 
     Log.Info($"Nexus agent {Watchdog.AgentVersion()} ({config.DeviceId}) started{(console ? "" : " in the background")}. Logs: {AgentPaths.Log}");
     var connection = new AgentConnection(config, token, CommandRegistry.Create(config));
+    PowerTimer.Resume();
     // Lancé par la clé Run, l'agent arrive après l'ouverture de session et ne la voit pas passer :
     // son démarrage en tient lieu. Une relance après plantage ou un « start » ne compte pas.
     if (reportLogon) connection.ReportSession("logon");

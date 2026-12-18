@@ -1,5 +1,10 @@
 # Changelog — Nexus agent (Windows)
 
+## 0.9.0 — 2026-12-18
+- New command `open_url`: opens an http or https link in the default browser (anything else is refused).
+- Power timer: `shutdown`, `restart` and `sleep` with `delay` (5 to 180 minutes) answer right away and act later. Shut down and restart are handed to Windows (`shutdown.exe /t`), so they still happen if the agent stops; sleep is counted by the agent and picked up again if the agent restarts. One timer at a time, kept in `%LOCALAPPDATA%\Nexus\timer.json`.
+- New commands `timer_status` (action, due time, seconds left, total) and `timer_abort` (`NO_TIMER` when there is none). A power command run right away cancels the timer first.
+
 ## 0.8.1 — 2026-12-18
 - Standalone exe: `dotnet publish -r win-x64` gives one `NexusAgent.exe` (about 37 MB, .NET included).
 - Reads the server address (and pairing code) that the server appends to the exe when downloaded from the dashboard.

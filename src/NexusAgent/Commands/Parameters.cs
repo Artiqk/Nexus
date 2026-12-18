@@ -63,6 +63,20 @@ internal sealed partial class Parameters
         return value;
     }
 
+    /// <summary>
+    /// Minuterie d'alimentation : un nombre de minutes facultatif, de 5 à 180, par pas de 5
+    /// (le curseur de l'application). Null s'il est absent.
+    /// </summary>
+    public int? OptionalMinutes(string name)
+    {
+        var text = OptionalText(name, 3);
+        if (text is null) return null;
+        if (!int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var value)
+            || value < 5 || value > 180 || value % 5 != 0)
+            throw CommandError.InvalidParameter($"{name} must be 5 to 180 minutes, in steps of 5.");
+        return value;
+    }
+
     /// <summary>Un contenu en base64, obligatoire, de maxBytes octets au plus une fois décodé.</summary>
     public byte[] RequiredBase64(string name, int maxBytes)
     {

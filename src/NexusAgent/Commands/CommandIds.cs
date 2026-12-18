@@ -7,6 +7,8 @@ internal static class CommandIds
     public const string Restart = "restart";
     public const string Sleep = "sleep";
     public const string Lock = "lock";
+    public const string TimerStatus = "timer_status";
+    public const string TimerAbort = "timer_abort";
 
     public const string Screenshot = "screenshot";
     public const string ScreenList = "screen_list";
@@ -23,6 +25,7 @@ internal static class CommandIds
     public const string VolumeSet = "volume_set";
     public const string VolumeGet = "volume_get";
     public const string LaunchApp = "launch_app";
+    public const string OpenUrl = "open_url";
 
     public const string Profile = "profile";
     public const string LiveStats = "live_stats";
