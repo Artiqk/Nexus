@@ -1,0 +1,48 @@
+# Changelog — Nexus agent (Windows)
+
+## 0.9.0 — 2026-12-18
+- New command `open_url`: opens an http or https link in the default browser (anything else is refused).
+- Power timer: `shutdown`, `restart` and `sleep` with `delay` (5 to 180 minutes) answer right away and act later. Shut down and restart are handed to Windows (`shutdown.exe /t`), so they still happen if the agent stops; sleep is counted by the agent and picked up again if the agent restarts. One timer at a time, kept in `%LOCALAPPDATA%\Nexus\timer.json`.
+- New commands `timer_status` (action, due time, seconds left, total) and `timer_abort` (`NO_TIMER` when there is none). A power command run right away cancels the timer first.
+
+## 0.8.1 — 2026-12-18
+- Standalone exe: `dotnet publish -r win-x64` gives one `NexusAgent.exe` (about 37 MB, .NET included).
+- Reads the server address (and pairing code) that the server appends to the exe when downloaded from the dashboard.
+- `setup`, and a double-click on the downloaded exe: pairs (asking only for what is missing, 3 tries), copies itself to `%LOCALAPPDATA%\Nexus\bin`, adds itself to Windows startup and starts. Run again on a newer download to update; the pairing is kept.
+
+## 0.8.0 — 2026-12-18
+- Runs silently in the background: no console window (WinExe).
+- Starts at each Windows logon (`install`), with no admin rights, in the user's session so screenshots, lock, volume and clipboard keep working.
+- Watchdog: restarts the agent if it crashes (5 s, then doubling up to 5 min); does not restart after a revoked token, a missing pairing or a protocol mismatch, and shows a Windows message if the agent cannot start.
+- New commands: `install`, `uninstall`, `start`, `stop`, `status`; `console` runs it the old way, in a window with the live log. `autostart on|off` still works.
+- The `logon` session event is only sent on a real logon, never on a restart after a crash.
+- Crashes are written to agent.log.
+
+## 0.7.1 — 2026-12-17
+- `file_preview` opens files by their content: text (`.env`, files without an extension…) or images (PNG, JPEG, GIF, BMP, WEBP).
+- `screen_list` returns each screen's position (x, y).
+
+## 0.7.0 — 2026-12-16
+- `clipboard_set` and `clipboard_get` (Win32, message-only window).
+- `file_list`, `file_get`, `file_preview` inside the user folder only; links refused.
+- `process_list` grouped by name with CPU over 0.5 s; `process_kill`.
+- Command ids and size limits in one place.
+
+## 0.6.1 — 2026-12-16
+- `volume_set` no longer fails when the sound was not muted (S_FALSE is not an error).
+
+## 0.6.0 — 2026-12-16
+- Screenshot of chosen screens (stitched); `screen_list`.
+
+## 0.5.0 — 2026-12-16
+- `volume_set` (exact level), `volume_get`, `drop_file` into Downloads\NEXUS.
+
+## 0.4.0 — 2026-12-16
+- `profile` command: system, session and network at once.
+
+## 0.3.1 — 2026-12-16
+- Home network: dedicated ARP threads, 18 s budget, physical adapter preferred.
+
+## Before 0.3.1 — 2026-12-16
+- `live_stats`, `network_devices`, session events; support for the v0.6 app.
+- Baseline agent.

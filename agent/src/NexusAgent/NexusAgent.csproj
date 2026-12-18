@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Application sans fenêtre : l'agent tourne en arrière-plan, sans console.
+         Les sous-commandes (pair, install, status…) se rattachent à la console qui les lance (Terminal.cs). -->
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- Permet de compiler depuis Linux ou macOS ; l'exécution reste réservée à Windows. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AssemblyName>NexusAgent</AssemblyName>
+    <RootNamespace>Nexus.Agent</RootNamespace>
+    <Version>0.9.0</Version>
+    <Product>Nexus Agent</Product>
+  </PropertyGroup>
+
+  <!-- Exécutable autonome (dotnet publish -r win-x64) : un seul fichier, .NET inclus. -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- DPAPI : chiffre le jeton avec la session Windows de l'utilisateur. -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.*" />
+    <!-- Capture d'écran et encodage JPEG. -->
+    <PackageReference Include="System.Drawing.Common" Version="10.0.*" />
+    <!-- Température (compteur « Thermal Zone Information ») pour live_stats. -->
+    <PackageReference Include="System.Diagnostics.PerformanceCounter" Version="10.0.*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Fabricants des cartes réseau (liste publique de l'IEEE), pour network_devices. -->
+    <EmbeddedResource Include="Resources/oui.txt.gz" LogicalName="Nexus.Agent.oui.txt.gz" />
+    <None Include="Resources/OUI-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
+    <!-- Dans l'exécutable autonome, la licence voyage à l'intérieur. -->
+    <EmbeddedResource Include="Resources/OUI-LICENSE.txt" LogicalName="Nexus.Agent.OUI-LICENSE.txt" />
+  </ItemGroup>
+
+</Project>
