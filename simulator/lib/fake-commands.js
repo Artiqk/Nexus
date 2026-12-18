@@ -25,6 +25,18 @@ function createFakeCommands(agent) {
   let load = 20
   let clipboard = 'Text copied on the PC.'
   const processes = fakeProcesses()
+  /** La minuterie d'alimentation, comme l'agent : une seule, la dernière remplace la précédente. */
+  let timer = /** @type {{ action: string, due: number, total: number } | null} */ (null)
+  async function power(action, parameters) {
+    const result = await simulated()
+    if (!parameters?.delay) { timer = null; return result }
+    const total = Number(parameters.delay) * 60
+    timer = { action, due: Date.now() + total * 1000, total }
+    return { ...result, timer: describe(timer) }
+  }
+  function describe({ action, due, total }) {
+    return { action, due: new Date(due).toISOString(), remaining_s: Math.ceil((due - Date.now()) / 1000), total_s: total }
+  }
   async function networkInfo() {
     await wait(between(80, 200))
     return { simulated: true, interface: 'Ethernet', ipv4: agent.ip, gateway: '192.168.1.1', dns: '192.168.1.1' }
@@ -38,9 +50,23 @@ function createFakeCommands(agent) {
     return { simulated: true, user: 'user', domain: 'HOME', locked: false, idle_seconds: Math.round(between(0, 600)), uptime_seconds: Math.round(between(3600, 5 * 86400)) }
   }
   return {
-    shutdown: simulated,
-    restart: simulated,
-    sleep: simulated,
+    shutdown: (parameters) => power('shutdown', parameters),
+    restart: (parameters) => power('restart', parameters),
+    sleep: (parameters) => power('sleep', parameters),
+    async timer_status() {
+      await wait(between(40, 120))
+      if (timer && timer.due <= Date.now()) timer = null
+      if (!timer) return { simulated: true, action: null }
+      return { simulated: true, ...describe(timer) }
+    },
+    async timer_abort() {
+      await wait(between(80, 200))
+      if (timer && timer.due <= Date.now()) timer = null
+      if (!timer) throw new CommandError('NO_TIMER', 'No power timer is set.')
+      const aborted = timer.action
+      timer = null
+      return { simulated: true, aborted }
+    },
     lock: simulated,
     media_previous: simulated,
     media_play_pause: simulated,
@@ -93,6 +119,7 @@ function createFakeCommands(agent) {
       return { simulated: true, name: killed.name, killed: killed.count, remaining: 0 }
     },
     launch_app: async ({ app_id }) => ({ ...(await simulated()), app_id }),
+    open_url: async ({ url }) => ({ ...(await simulated()), url }),
 
     async ping({ host }) {
       if (!host) return { reply: 'pong' }

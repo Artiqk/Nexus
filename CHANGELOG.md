@@ -1,5 +1,12 @@
 # Changelog — Nexus server
 
+## 0.10.0 — 2026-12-18
+- New command `open_url` (media, `OPEN_URL`, icon `open_url`): parameter `url`, type `url`, only http or https, 2048 characters max. No `file:`, `javascript:`, `ms-settings:` or other link that would start a program.
+- Power timer: `shutdown`, `restart` and `sleep` take an optional `delay` (new type `minutes`: 5 to 180, steps of 5). New hidden commands `timer_status` and `timer_abort`. See PROTOCOLE.md, "Minuterie d'alimentation".
+- LAST RUN (`GET /api/v1/commands`) now also returns each run's `parameters`, so the app can pre-fill the last input.
+- Simulator: `open_url`, and a timer that behaves like the agent (one per PC, `NO_TIMER` when there is none).
+- Tests added (47 pass).
+
 ## 0.9.4 — 2026-12-18
 - Dashboard: download the Windows agent (`GET /api/agent/download`), stamped with the server's public address; from an agent pairing code, the code is stamped too, so a double-click on the PC pairs and installs it.
 - `agent/` holds the standalone `NexusAgent.exe` (not in git); `AGENT_EXE` in `.env` to put it elsewhere. Tests added.

@@ -66,8 +66,9 @@ export interface ParameterDefinition {
    * file : contenu en base64, jamais gardé (seule sa taille l'est). percent : entier de 0 à 100.
    * screens : numéros d'écrans séparés par des virgules (« 1,2 »), de 1 à 9, sans doublon.
    * path : un chemin relatif au dossier de l'utilisateur sur le PC (« Downloads/NEXUS »), sans « .. ».
+   * url : un lien http ou https, sans espace.
    */
-  type: 'string' | 'host' | 'app' | 'percent' | 'file' | 'screens' | 'path'
+  type: 'string' | 'host' | 'app' | 'percent' | 'file' | 'screens' | 'path' | 'url' | 'minutes'
   label: string
   required: boolean
   max?: number

@@ -184,7 +184,9 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 
 | `cmd_id` | Paramètres | Délai max |
 |---|---|---|
-| `shutdown`, `restart`, `sleep` | | 10 s |
+| `shutdown`, `restart`, `sleep` | `delay` facultatif : minutes, de 5 à 180 par pas de 5 ; vide, tout de suite | 10 s |
+| `timer_status` | | 5 s |
+| `timer_abort` | | 10 s |
 | `screenshot` | `screens` facultatif : numéros d'écrans séparés par des virgules (`1,2`) ; vide, tous les écrans | 20 s |
 | `screen_list` | | 5 s |
 | `profile` | | 15 s |
@@ -208,6 +210,7 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 | `lock` | | 10 s |
 | `media_play_pause`, `media_previous`, `media_next` | | 10 s |
 | `launch_app` | `app_id` | 20 s |
+| `open_url` | `url` : un lien `http` ou `https`, 2048 caractères max | 15 s |
 | `live_feed` | pas encore disponible | |
 
 `screenshot` répond `{ "mime": "image/jpeg", "data": "<Base64>", "screens": "1,2", "width", "height" }` (PNG accepté) : les écrans choisis sont assemblés côte à côte, de gauche à droite, en une seule image. `screen_list` (cachée) répond `{ "screens": [{ "number": 1, "width": 2560, "height": 1440, "primary": true }] }`, numérotés de gauche à droite (puis de haut en bas). Les autres résultats sont des objets libres : le tableau de bord affiche leurs champs.
@@ -226,6 +229,10 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 - `file_preview` répond, pour un texte, `{ "kind": "text", "name", "size", "text", "truncated" }` (le premier Mo, décodé en UTF-8 ou selon son BOM, sinon dans la page de code de Windows), et pour une image, `{ "kind": "image", "name", "size", "mime" }` plus le fichier (10 Mo au plus, sinon `FILE_TOO_BIG`). Un autre type : `NOT_PREVIEWABLE`.
 
 **Presse-papiers** : `clipboard_set` remplace le texte du presse-papiers du PC et répond `{ "length" }`. Le texte n'est jamais gardé : l'historique ne garde que sa longueur (`"text": "27 characters"`). `clipboard_get` (cachée, temporaire comme une capture) répond `{ "text", "length", "truncated" }`, 100 000 caractères au plus ; sans texte dans le presse-papiers : `CLIPBOARD_EMPTY`.
+
+**Minuterie d'alimentation** : avec `delay`, `shutdown`, `restart` et `sleep` répondent tout de suite `{ timer: { action, due, remaining_s, total_s } }` (`due` en ISO 8601, les durées en secondes) et agissent plus tard. Une seule minuterie par PC : la dernière remplace la précédente, une action immédiate l'annule. `timer_status` répond la même description `{ action, due, remaining_s, total_s }`, ou `{ action: null }` sans minuterie. `timer_abort` répond `{ aborted }` (l'action annulée), ou l'erreur `NO_TIMER`. L'agent confie l'arrêt et le redémarrage à Windows (`shutdown.exe /t`), qui tient même si l'agent s'arrête ; la mise en veille est comptée par l'agent.
+
+**Liens** : `open_url` ouvre `url` dans le navigateur par défaut du PC et répond `{ "url" }`. Le serveur puis l'agent n'acceptent que `http` et `https` : un lien ne peut pas lancer un programme ni ouvrir un fichier (`file:`, `ms-settings:`…).
 
 **Programmes** : `process_list` répond `{ "processes": [{ "name": "chrome.exe", "count": 14, "cpu_percent": 12.5, "ram_mb": 1830.4, "path": "C:\\Program Files\\…\\chrome.exe", "killable": true }] }`, regroupés par nom et triés par processeur. `cpu_percent` est mesuré sur une demi-seconde, rapporté à tout le processeur. `killable` vaut `false` pour Windows et ses services (autre session, dossier Windows, ou l'agent lui-même). `process_kill` ferme toutes les copies du programme `name` et répond `{ "name", "killed", "remaining" }` ; `NO_SUCH_PROCESS` s'il n'en reste aucune, `NOT_KILLABLE` si c'est un programme protégé.
 

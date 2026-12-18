@@ -36,6 +36,12 @@ const RULES = {
   percent(value, label) {
     if (!/^\d{1,3}$/.test(value) || Number(value) > 100) throw invalid(`“${label}” must be a whole number from 0 to 100.`)
   },
+  // Minuterie d'alimentation : de 5 à 180 minutes, par pas de 5 (le curseur de l'application)
+  minutes(value, label) {
+    if (!/^\d{1,3}$/.test(value) || Number(value) < 5 || Number(value) > 180 || Number(value) % 5 !== 0) {
+      throw invalid(`“${label}” must be 5 to 180 minutes, in steps of 5.`)
+    }
+  },
   screens(value, label) {
     const numbers = value.split(',')
     if (!/^[1-9](,[1-9])*$/.test(value) || new Set(numbers).size !== numbers.length) {
@@ -47,6 +53,18 @@ const RULES = {
   },
   file(value, label) {
     if (!BASE64_PATTERN.test(value) || value.length % 4 !== 0) throw invalid(`“${label}” is not valid base64.`)
+  },
+  url(value, label) {
+    let parsed
+    try {
+      parsed = new URL(value)
+    } catch {
+      throw invalid(`“${label}” is not a valid link.`)
+    }
+    // Seulement des pages web : pas de file:, javascript:, ms-settings: ni d'autre programme lancé par un lien
+    if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || hasControl(value) || /\s/.test(value)) {
+      throw invalid(`“${label}” must be an http or https link.`)
+    }
   },
   app(value, label, agent) {
     if (!agent.apps.some((app) => app.id === value)) {

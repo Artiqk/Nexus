@@ -23,11 +23,21 @@ const categories = [
   { id: 'media', label: 'Media', icon: 'play' },
 ]
 
+/**
+ * Minuterie d'alimentation : vide, la commande agit tout de suite ; sinon dans ce nombre de minutes.
+ * @type {ParameterDefinition}
+ */
+const DELAY = { name: 'delay', type: 'minutes', label: 'Delay', required: false, max: 3, hint: 'Minutes, 5 to 180. Empty: right now.' }
+
 /** @type {(Pick<CommandDefinition, 'cmd_id' | 'category' | 'label' | 'icon'> & Partial<CommandDefinition>)[]} */
 const commands = [
-  { cmd_id: 'shutdown', category: 'power', label: 'Shut down', icon: 'power', confirm: true },
-  { cmd_id: 'restart', category: 'power', label: 'Restart', icon: 'reboot', confirm: true },
-  { cmd_id: 'sleep', category: 'power', label: 'Sleep', icon: 'sleep', confirm: true },
+  { cmd_id: 'shutdown', category: 'power', label: 'Shut down', icon: 'power', confirm: true, parameters: [DELAY] },
+  { cmd_id: 'restart', category: 'power', label: 'Restart', icon: 'reboot', confirm: true, parameters: [DELAY] },
+  { cmd_id: 'sleep', category: 'power', label: 'Sleep', icon: 'sleep', confirm: true, parameters: [DELAY] },
+  // La minuterie en cours (une seule par PC) et son annulation. Cachées : l'application les
+  // appelle depuis les cartes d'alimentation.
+  { cmd_id: 'timer_status', category: 'power', label: 'Power timer', icon: 'power', timeout: 5 * SECOND, volatile: true, hidden: true },
+  { cmd_id: 'timer_abort', category: 'power', label: 'Abort the power timer', icon: 'power', hidden: true },
   { cmd_id: 'lock', category: 'power', label: 'Lock', icon: 'lock' },
 
   // Les écrans du PC, pour choisir lesquels capturer. Cachée : plus de catégorie Screen.
@@ -129,6 +139,10 @@ const commands = [
   {
     cmd_id: 'launch_app', category: 'media', label: 'Launch an app', tag: 'LAUNCH', icon: 'provisoires/apps', timeout: 20 * SECOND,
     parameters: [{ name: 'app_id', type: 'app', label: 'Application', required: true }],
+  },
+  {
+    cmd_id: 'open_url', category: 'media', label: 'Open a link', tag: 'OPEN_URL', icon: 'open_url', timeout: 15 * SECOND,
+    parameters: [{ name: 'url', type: 'url', label: 'Link', required: true, placeholder: 'https://…', max: 2048 }],
   },
 ]
 

@@ -80,3 +80,23 @@ test('application : seulement celles que l’agent a déclarées', () => {
   assert.deepEqual(check('launch_app', { app_id: 'firefox' }), { app_id: 'firefox' })
   assert.throws(() => check('launch_app', { app_id: 'C:\\Windows\\cmd.exe' }), refused)
 })
+
+test('lien : seulement http et https, jamais un programme ni un fichier', () => {
+  assert.deepEqual(check('open_url', { url: 'https://example.com/a?b=1' }), { url: 'https://example.com/a?b=1' })
+  assert.deepEqual(check('open_url', { url: '  http://192.168.1.10:8080/  ' }), { url: 'http://192.168.1.10:8080/' })
+  for (const url of ['file:///C:/Windows/System32/cmd.exe', 'javascript:alert(1)', 'ms-settings:privacy', 'example.com', 'https://exa mple.com', 'https://a.com/\u0007']) {
+    assert.throws(() => check('open_url', { url }), refused, url)
+  }
+  assert.throws(() => check('open_url', { url: `https://a.com/${'x'.repeat(2048)}` }), refused)
+})
+
+test('minuterie : de 5 à 180 minutes par pas de 5, facultative', () => {
+  assert.deepEqual(check('shutdown', {}), {})
+  assert.deepEqual(check('sleep', { delay: '30' }), { delay: '30' })
+  assert.deepEqual(check('restart', { delay: '180' }), { delay: '180' })
+  for (const delay of ['0', '3', '7', '185', '-5', '1e2', '30.0', 'soon']) {
+    assert.throws(() => check('shutdown', { delay }), refused, delay)
+  }
+  assert.deepEqual(check('timer_status', {}), {})
+  assert.throws(() => check('timer_abort', { delay: '5' }), refused)
+})

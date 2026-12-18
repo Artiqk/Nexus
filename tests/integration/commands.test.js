@@ -115,7 +115,7 @@ test('drop_file : l’agent reçoit le fichier, le serveur ne garde que sa taill
   assert.equal(received.parameters.data, data)
 })
 
-test('LAST RUN : le dernier lancement d’une commande sur ce PC, résultat compris', async (t) => {
+test('LAST RUN : le dernier lancement d’une commande sur ce PC, résultat et saisie compris', async (t) => {
   const { command, agent, api, app, agentId } = await scene(t)
   const first = (await command('ping', { host: '1.1.1.1' })).body.request_id
   await until(() => agent.inbox.length === 1)
@@ -129,6 +129,8 @@ test('LAST RUN : le dernier lancement d’une commande sur ce PC, résultat comp
   const runs = await last(`agent_id=${agentId}&cmd_id=ping&limit=5`)
   assert.deepEqual(runs.map((c) => c.request_id), [second, first])
   assert.equal(runs[1].result.n, 1)
+  // La dernière saisie revient avec : l'application la propose à nouveau
+  assert.deepEqual(runs[0].parameters, { host: '8.8.8.8' })
   assert.deepEqual(await last(`agent_id=${agentId}&cmd_id=traceroute`), [])
   assert.deepEqual(await last('agent_id=nope&cmd_id=ping'), [])
 })
