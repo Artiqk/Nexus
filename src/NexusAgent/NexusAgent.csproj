@@ -13,8 +13,16 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AssemblyName>NexusAgent</AssemblyName>
     <RootNamespace>Nexus.Agent</RootNamespace>
-    <Version>0.8.0</Version>
+    <Version>0.8.1</Version>
     <Product>Nexus Agent</Product>
+  </PropertyGroup>
+
+  <!-- Exécutable autonome (dotnet publish -r win-x64) : un seul fichier, .NET inclus. -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
 
   <ItemGroup>
@@ -29,7 +37,9 @@
   <ItemGroup>
     <!-- Fabricants des cartes réseau (liste publique de l'IEEE), pour network_devices. -->
     <EmbeddedResource Include="Resources/oui.txt.gz" LogicalName="Nexus.Agent.oui.txt.gz" />
-    <None Include="Resources/OUI-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Resources/OUI-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
+    <!-- Dans l'exécutable autonome, la licence voyage à l'intérieur. -->
+    <EmbeddedResource Include="Resources/OUI-LICENSE.txt" LogicalName="Nexus.Agent.OUI-LICENSE.txt" />
   </ItemGroup>
 
 </Project>

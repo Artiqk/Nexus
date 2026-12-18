@@ -1,5 +1,10 @@
 # Changelog — Nexus agent (Windows)
 
+## 0.8.1 — 2026-12-18
+- Standalone exe: `dotnet publish -r win-x64` gives one `NexusAgent.exe` (about 37 MB, .NET included).
+- Reads the server address (and pairing code) that the server appends to the exe when downloaded from the dashboard.
+- `setup`, and a double-click on the downloaded exe: pairs (asking only for what is missing, 3 tries), copies itself to `%LOCALAPPDATA%\Nexus\bin`, adds itself to Windows startup and starts. Run again on a newer download to update; the pairing is kept.
+
 ## 0.8.0 — 2026-12-18
 - Runs silently in the background: no console window (WinExe).
 - Starts at each Windows logon (`install`), with no admin rights, in the user's session so screenshots, lock, volume and clipboard keep working.

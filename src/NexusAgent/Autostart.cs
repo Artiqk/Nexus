@@ -13,10 +13,11 @@ internal static class Autostart
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string ValueName = "NexusAgent";
 
-    public static void Enable()
+    /// <param name="executable">L'exécutable à lancer, celui-ci par défaut.</param>
+    public static void Enable(string? executable = null)
     {
         using var key = Registry.CurrentUser.CreateSubKey(RunKey);
-        key.SetValue(ValueName, $"\"{AgentPaths.Executable}\" {Watchdog.LogonArgument}");
+        key.SetValue(ValueName, $"\"{executable ?? AgentPaths.Executable}\" {Watchdog.LogonArgument}");
     }
 
     public static void Disable()

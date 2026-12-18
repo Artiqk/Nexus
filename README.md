@@ -2,7 +2,7 @@
 
 L'agent C# qui relie un PC Windows au serveur Nexus. Il suit `docs/PROTOCOLE.md` du serveur (protocole version 1).
 
-Version 0.8.0. Appairage, connexion WebSocket, et tout le catalogue du serveur sauf `live_feed` (pas encore défini côté serveur).
+Version 0.8.1. Appairage, connexion WebSocket, et tout le catalogue du serveur sauf `live_feed` (pas encore défini côté serveur).
 
 ## Comment il tourne
 
@@ -13,6 +13,25 @@ Depuis 0.8.0, l'agent est une application sans fenêtre : il tourne en arrière-
 - **Pourquoi pas un service Windows** : un service tourne dans la session 0, sans bureau. Captures d'écran, verrouillage, volume, presse-papiers et messages n'y marchent pas. Une tâche planifiée « à l'ouverture de session » aurait demandé les droits administrateur, et sa relance après échec ne voit pas un plantage du programme. La clé `Run` + la surveillance font la même chose, sans droits particuliers. Conséquence, comme avant : rien ne marche avant l'ouverture de session.
 - **Faux réveils évités** : seul le lancement à l'ouverture de session envoie l'événement `logon` au téléphone ; une relance après plantage ou un `start` n'en envoient pas.
 - Tout est écrit dans `%LOCALAPPDATA%\Nexus\agent.log` (les lignes de la surveillance commencent par `Watchdog:`).
+
+## Le plus simple : télécharger depuis le tableau de bord
+
+Le serveur (0.9.4 et plus) propose l'agent au téléchargement : un seul `NexusAgent.exe` d'environ 37 Mo, .NET inclus, rien d'autre à installer. Il contient déjà l'adresse du serveur, et le code d'appairage s'il a été téléchargé depuis la fenêtre d'un code agent.
+
+1. Dans le tableau de bord : **Add a device** > Agent > **Download the agent with this code** (ou **Download the Windows agent** sur la fiche du serveur, le code sera alors demandé).
+2. Double-cliquer sur le fichier. Une fenêtre appaire le PC, copie l'agent dans `%LOCALAPPDATA%\Nexus\bin`, l'ajoute au démarrage de Windows et le lance. Le fichier téléchargé peut ensuite être supprimé.
+3. SmartScreen (« Éditeur inconnu ») : **Informations complémentaires** > **Exécuter quand même**. L'exécutable n'est pas signé ; Defender peut aussi demander une exclusion.
+
+Mise à jour : télécharger la nouvelle version et double-cliquer dessus. L'appairage est gardé, l'ancienne version est arrêtée et remplacée. `NexusAgent.exe setup` fait la même chose en ligne de commande.
+
+Construire l'exécutable autonome (à déposer dans `agent/` du serveur) :
+
+```powershell
+cd src\NexusAgent
+dotnet publish -c Release -r win-x64 -o publish
+```
+
+Ça marche aussi depuis Linux ou macOS.
 
 ## Prérequis
 
@@ -52,9 +71,10 @@ L'agent étant une application sans fenêtre, PowerShell n'attend pas sa répons
 
 | Commande | Effet |
 |---|---|
+| `setup` | Appaire si besoin, copie l'exécutable dans `%LOCALAPPDATA%\Nexus\bin`, l'installe et le lance. Ce que fait un double-clic sur l'exécutable téléchargé. |
 | `install` | Démarrage à chaque ouverture de session + lancement tout de suite. Arrête d'abord une version qui tournerait déjà (mise à jour). |
 | `uninstall` | Arrête l'agent et le retire du démarrage. L'appairage et `config.json` restent dans `%LOCALAPPDATA%\Nexus` ; supprimer ce dossier pour tout effacer. |
-| `start` / `stop` | Démarre / arrête l'agent en arrière-plan, sans toucher au démarrage automatique. Double-cliquer sur `NexusAgent.exe` revient à `start`. |
+| `start` / `stop` | Démarre / arrête l'agent en arrière-plan, sans toucher au démarrage automatique. Double-cliquer sur `NexusAgent.exe` revient à `start` (ou à `setup` si le PC n'est pas appairé, ou pour un exécutable téléchargé lancé hors de son dossier d'installation). |
 | `status` | Appairage, état, démarrage automatique et dernières lignes du journal. |
 | `console` | Lance l'agent dans sa propre fenêtre avec le journal en direct, comme avant 0.8.0 (arrêter d'abord l'agent en arrière-plan avec `stop`). Ctrl+C ou fermer la fenêtre l'arrête. |
 | `pair <serveur> <code>` | Appaire ce PC. |
@@ -117,6 +137,7 @@ Tout est dans `%LOCALAPPDATA%\Nexus` :
 | `SessionWatcher.cs` | Événements de session Windows envoyés au serveur |
 | `Autostart.cs` | Démarrage avec la session, par la clé `Run` de l'utilisateur |
 | `Watchdog.cs` | La surveillance : lance l'agent, le relance s'il plante, signal d'arrêt partagé |
+| `Setup.cs`, `Embedded.cs` | Installation en un double-clic ; réglages ajoutés par le serveur à la fin de l'exécutable |
 | `Terminal.cs` | Rattache les sous-commandes à la console qui les lance (l'agent n'a pas de fenêtre) |
 
 Ajouter une commande : écrire une classe qui implémente `ICommand` dans `Commands/`, puis l'ajouter dans `CommandRegistry.Create()`. Ses paramètres se lisent avec `Parameters.Read(parameters, "nom1", …)`, qui refuse toute clé non déclarée.

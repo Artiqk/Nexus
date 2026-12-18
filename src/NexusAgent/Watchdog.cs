@@ -134,9 +134,9 @@ internal static class Watchdog
     }
 
     /// <summary>Lance la surveillance, détachée : elle survit à la fermeture du terminal.</summary>
-    public static void StartDetached()
+    public static void StartDetached(string? executable = null)
     {
-        using var _ = Process.Start(new ProcessStartInfo(AgentPaths.Executable) { UseShellExecute = false });
+        using var _ = Process.Start(new ProcessStartInfo(executable ?? AgentPaths.Executable) { UseShellExecute = false });
     }
 
     public static string AgentVersion() =>

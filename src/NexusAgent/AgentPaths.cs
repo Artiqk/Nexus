@@ -21,5 +21,8 @@ internal static class AgentPaths
     public static string Executable =>
         Environment.ProcessPath ?? throw new InvalidOperationException("Cannot find the agent executable.");
 
+    /// <summary>Emplacement de l'agent installé par « setup » (exécutable téléchargé).</summary>
+    public static string InstalledExecutable => Path.Combine(Folder, "bin", "NexusAgent.exe");
+
     public static void EnsureFolder() => Directory.CreateDirectory(Folder);
 }

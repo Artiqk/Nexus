@@ -5,7 +5,9 @@ using Nexus.Agent.Commands;
 
 // Point d'entrée de l'agent. Depuis 0.8.0 c'est une application sans fenêtre :
 //
-//   NexusAgent.exe                          démarre l'agent en arrière-plan, sous surveillance (relancé s'il plante)
+//   NexusAgent.exe                          démarre l'agent en arrière-plan, sous surveillance (relancé s'il plante) ;
+//                                           installe d'abord si besoin (exécutable téléchargé, PC pas appairé)
+//   NexusAgent.exe setup                    appaire, copie dans %LOCALAPPDATA%\Nexus\bin et installe
 //   NexusAgent.exe install                  démarrage à chaque ouverture de session + lancement tout de suite
 //   NexusAgent.exe uninstall                arrête l'agent et retire le démarrage automatique
 //   NexusAgent.exe start | stop | status    démarrer, arrêter, voir l'état
@@ -21,6 +23,10 @@ System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Inst
 
 switch (args)
 {
+    case [] when Setup.IsNeeded():
+        // Double-clic sur l'exécutable téléchargé : installation dans une fenêtre.
+        Terminal.Open(ownWindow: true);
+        return Terminal.Close(await Setup.RunAsync());
     case []:
         return Watchdog.Run(logon: false);
     case [Watchdog.LogonArgument]:
@@ -33,11 +39,12 @@ switch (args)
 
 // Sous-commandes : la sortie va dans la console qui les a lancées (Terminal.cs) ;
 // le mode console ouvre toujours sa propre fenêtre.
-Terminal.Open(ownWindow: args is ["console"]);
+Terminal.Open(ownWindow: args is ["console"] or ["setup"]);
 return Terminal.Close(args switch
 {
     ["console"] => await RunAgent(reportLogon: false, console: true),
     ["pair", var server, var code] => await Pairing.RunAsync(server, code) ? 0 : 1,
+    ["setup"] => await Setup.RunAsync(),
     ["install"] => Install(),
     ["uninstall"] => Uninstall(),
     ["start"] => Start(),
@@ -53,6 +60,7 @@ static int Usage()
 {
     Console.WriteLine("""
         Usage:
+          NexusAgent.exe setup                   pair if needed, copy to %LOCALAPPDATA%\Nexus\bin and install
           NexusAgent.exe pair <server> <code>    pair this PC, e.g. pair https://nexus.example.com K7QF-2M9X
           NexusAgent.exe install                 run silently at each Windows logon, and start now
           NexusAgent.exe uninstall               stop the agent and remove it from Windows startup
