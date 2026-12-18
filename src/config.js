@@ -20,6 +20,7 @@ const config = {
   adminPort: Number(process.env.ADMIN_PORT ?? 3001),
   dbPath: path.resolve(root, process.env.DB_PATH ?? './data/nexus.db'),
   publicUrl: process.env.PUBLIC_URL ?? null, // null : l'adresse locale
+  agentExe: path.resolve(root, process.env.AGENT_EXE ?? './agent/NexusAgent.exe'), // agent Windows à télécharger
 
   pairingTtl: 10 * MINUTE, // durée de vie d'un code d'appairage
   heartbeatInterval: 10 * SECOND, // fréquence des pings envoyés aux agents

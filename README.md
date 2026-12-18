@@ -31,6 +31,10 @@ npm run app AGENT-001 ping                 envoie une commande, attend le résul
 npm run app AGENT-001 traceroute host=exemple.fr
 ```
 
+### Le vrai agent Windows
+
+Dépose `NexusAgent.exe` (l'exécutable autonome) dans `agent/` (voir `agent/README.md`). Le tableau de bord le propose alors au téléchargement : bouton **Download the Windows agent** sur la fiche du serveur, ou **Download the agent with this code** dans la fenêtre d'un code agent. Le fichier téléchargé contient déjà l'adresse du serveur (et le code) : sur le PC, un double-clic l'installe.
+
 Le simulateur ne touche jamais à ta machine : « Éteindre » ou « Verrouiller » répondent seulement que c'est fait.
 
 ## Développer

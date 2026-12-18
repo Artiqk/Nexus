@@ -61,7 +61,7 @@ function createNexus(overrides = {}) {
   const alerts = createAlerts({ table: database.alerts, devices, journal, hub, offlineGrace: options.offlineGrace })
   const views = createViews({ devices, pairing, commands, journal, hub, publicUrl: () => publicUrl })
 
-  const admin = createAdmin({ devices, pairing, commands, views, changes })
+  const admin = createAdmin({ devices, pairing, commands, views, changes, agentExe: options.agentExe, publicUrl: () => publicUrl })
   const apiServer = http.createServer(createApi({ devices, pairing, commands, views, alerts }))
   const adminServer = http.createServer(admin.app)
   hub.attach(apiServer)

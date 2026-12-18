@@ -233,6 +233,8 @@ export interface Config {
   adminPort: number
   dbPath: string
   publicUrl: string | null
+  /** NexusAgent.exe autonome, servi par le tableau de bord avec l'adresse du serveur. */
+  agentExe: string
   pairingTtl: number
   heartbeatInterval: number
   helloTimeout: number

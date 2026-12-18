@@ -1,5 +1,9 @@
 # Changelog — Nexus server
 
+## 0.9.4 — 2026-12-18
+- Dashboard: download the Windows agent (`GET /api/agent/download`), stamped with the server's public address; from an agent pairing code, the code is stamped too, so a double-click on the PC pairs and installs it.
+- `agent/` holds the standalone `NexusAgent.exe` (not in git); `AGENT_EXE` in `.env` to put it elsewhere. Tests added.
+
 ## 0.9.3 — 2026-12-17
 - Short names: Port scan is now `SMAP`, Network scan is now `DISCOVER`.
 - Processes and Kill a process use the new `processes` icon (stacked windows); the gear stays for Settings.

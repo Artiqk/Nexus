@@ -60,6 +60,8 @@ export function renderPairing(force = false) {
     ] : waiting ? [
       h('p', { class: 'code' }, pending.code),
       h('p', {}, `Enter this code on the device. It expires in ${Math.floor(left / 60)} min ${String(left % 60).padStart(2, '0')} s.`),
+      // L'agent téléchargé d'ici connaît déjà le serveur et ce code : un double-clic l'installe.
+      pending.type === 'agent' && h('a', { class: 'button wide', href: `/api/agent/download?code=${pending.code}`, download: 'NexusAgent.exe' }, 'Download the agent with this code'),
       h('p', { class: 'hint' }, 'To try it with the simulator, in another terminal:', h('code', {}, `npm run ${script} ${pending.code}`)),
     ] : [
       h('p', {}, 'This code is no longer valid.'),

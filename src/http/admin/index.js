@@ -9,6 +9,7 @@ const path = require('node:path')
 const express = require('express')
 const { errorHandler, notFound } = require('../middleware/errors')
 const { localOnly } = require('../middleware/local-only')
+const { agentRoutes } = require('./routes/agent')
 const { adminCommandRoutes } = require('./routes/commands')
 const { deviceRoutes } = require('./routes/devices')
 const { pairingCodeRoutes } = require('./routes/pairing-codes')
@@ -23,9 +24,11 @@ const PUBLIC_FOLDER = path.join(__dirname, '..', '..', '..', 'public')
  *   commands: import('../../services/commands').Commands,
  *   views: import('../../services/views').Views,
  *   changes: import('../../services/changes').Changes,
+ *   agentExe: string,
+ *   publicUrl: () => string,
  * }} deps
  */
-function createAdmin({ devices, pairing, commands, views, changes }) {
+function createAdmin({ devices, pairing, commands, views, changes, agentExe, publicUrl }) {
   const app = express()
   app.disable('x-powered-by')
   app.use(localOnly)
@@ -37,6 +40,7 @@ function createAdmin({ devices, pairing, commands, views, changes }) {
   app.use('/api/pairing-codes', pairingCodeRoutes({ pairing }))
   app.use('/api/devices', deviceRoutes({ devices, views }))
   app.use('/api/commands', adminCommandRoutes({ commands }))
+  app.use('/api/agent', agentRoutes({ agentExe, publicUrl }))
 
   app.use(notFound)
   app.use(errorHandler)

@@ -30,5 +30,6 @@ export function serverView() {
       ? h('ul', { class: 'codes' }, state.codes.map(codeRow))
       : h('p', {}, 'None. A code can be used only once and expires after 10 minutes.'),
     h('button', { class: 'primary wide', onclick: openPairing }, 'Add a device'),
+    h('a', { class: 'button wide', href: '/api/agent/download', download: 'NexusAgent.exe' }, 'Download the Windows agent'),
   ]
 }
