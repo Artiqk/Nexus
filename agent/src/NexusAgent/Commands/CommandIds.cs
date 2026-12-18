@@ -23,6 +23,7 @@ internal static class CommandIds
     public const string MediaNext = "media_next";
     public const string Mute = "mute";
     public const string NowPlaying = "now_playing";
+    public const string EventLog = "event_log";
     public const string AudioOutputs = "audio_outputs";
     public const string AudioOutputSet = "audio_output_set";
     public const string VolumeSet = "volume_set";

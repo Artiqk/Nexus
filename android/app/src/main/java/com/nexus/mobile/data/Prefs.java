@@ -25,6 +25,15 @@ public final class Prefs {
     }
 
     /** Sons d'interface (envoi, succès, échec). Actifs par défaut. */
+    /** Animation d'ouverture (HACK → menu) : activée par défaut. */
+    public static boolean openingAnimation(Context context) {
+        return prefs(context).getBoolean("opening_animation", true);
+    }
+
+    public static void setOpeningAnimation(Context context, boolean on) {
+        prefs(context).edit().putBoolean("opening_animation", on).apply();
+    }
+
     public static boolean sounds(Context context) {
         return prefs(context).getBoolean("sounds", true);
     }

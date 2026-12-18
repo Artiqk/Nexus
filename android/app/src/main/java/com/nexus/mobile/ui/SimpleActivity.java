@@ -43,6 +43,8 @@ import java.util.Map;
 public class SimpleActivity extends NexusActivity implements CommandStage.Listener, StageTouch.Actions, SimpleMenu.Listener {
 
     public static final String EXTRA_ID = NexusActivity.EXTRA_AGENT;
+    /** Arrivée depuis HACK : l'animation d'ouverture (si elle n'est pas coupée). */
+    public static final String EXTRA_INTRO = "intro";
     /** Un nombre de 0 à 100 laissé dans le brouillon du curseur de volume. */
     private static final String LEVEL_DRAFT = "\\d{1,3}";
     private static final int DEFAULT_LEVEL = 50;
@@ -100,6 +102,8 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
     private final java.util.Set<String> lastRunAsked = new java.util.HashSet<>();
     private CommandStage stage;
     private SimpleMenu menu;
+    /** \\ROUTINES : les routines de ce PC, relues à chaque retour sur l'écran. */
+    private final List<com.nexus.mobile.data.Routine> routines = new ArrayList<>();
 
     // --- Now playing ---
     /** Les commandes dont la page montre le bandeau « now playing ». */
@@ -160,6 +164,22 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         show(true);
         // On arrive sur le menu des commandes ; une commande choisie ouvre sa page
         openMenu();
+        if (saved == null && getIntent().getBooleanExtra(EXTRA_INTRO, false) && Prefs.openingAnimation(this) && !Pixels.calm(this) && menu.isOpen()) {
+            playIntro();
+        }
+    }
+
+    /** Animation d'ouverture A : la déchirure et le noir par-dessus, puis le menu se déchiffre. */
+    private void playIntro() {
+        final com.nexus.mobile.widget.IntroOverlay intro = new com.nexus.mobile.widget.IntroOverlay(this, agent.name, Ui.pixel(this));
+        // Fini pendant un dessin : on retire la vue juste après
+        intro.setDone(() -> root.post(() -> {
+            root.removeView(intro);
+            menu.intro();
+        }));
+        root.addView(intro, new android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT));
+        // Au cas où aucune image ne serait dessinée (écran éteint) : le menu vient quand même
+        handler.postDelayed(intro::finish, com.nexus.mobile.widget.IntroOverlay.REVEAL_MS + Timing.FRAME_MS * 2);
     }
 
     // --- Les cartes ---------------------------------------------------------------------------
@@ -815,6 +835,41 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         refreshAgents();
         readTimer();
         tickNowPlaying();
+        loadRoutines();
+    }
+
+    // --- Routines -------------------------------------------------------------------------------
+
+    /** Relit les routines du PC (une routine a pu être créée, changée ou supprimée). */
+    private void loadRoutines() {
+        Session.api().get(this, com.nexus.mobile.data.Routine.PATH + "?agent_id=" + android.net.Uri.encode(agentId), new Api.Callback() {
+            @Override
+            public void done(JSONObject body) {
+                routines.clear();
+                routines.addAll(com.nexus.mobile.data.Routine.list(body));
+                List<String> names = new ArrayList<>();
+                List<Boolean> held = new ArrayList<>();
+                for (com.nexus.mobile.data.Routine routine : routines) {
+                    names.add(routine.name);
+                    held.add(routine.held(SimpleActivity.this, Session.catalogue()));
+                }
+                menu.setRoutines(names, held);
+            }
+
+            @Override
+            public void failed(ApiException error) {
+                handleRevoked(error);
+            }
+        });
+    }
+
+    @Override
+    public void routinePicked(int position) {
+        if (position < 0) {
+            RoutineEditActivity.open(this, new com.nexus.mobile.data.Routine(agentId));
+        } else if (position < routines.size()) {
+            RoutineActivity.open(this, routines.get(position));
+        }
     }
 
     /** CLIPBOARD : le presse-papiers du téléphone a pu changer pendant qu'on était ailleurs. */

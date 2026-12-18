@@ -33,7 +33,7 @@ Jamais le jeton dans l'URL : les URL finissent dans les logs.
 | Route | Effet |
 |---|---|
 | `GET /api/v1/me` | L'appareil connecté (aussi ouverte aux agents) |
-| `GET /api/v1/catalogue` | Catégories et commandes : libellés, `tag` (nom court en majuscules, ex. `SMAP`, `DISCOVER`), icônes, paramètres, `confirm`, `planned`, `hidden` |
+| `GET /api/v1/catalogue` | Catégories et commandes : libellés, `tag` (nom court en majuscules, ex. `SMAP`, `DISCOVER`), icônes, paramètres, `confirm`, `planned`, `hidden`, `routine` |
 | `GET /api/v1/agents` | Les agents, leur état, les commandes et applications de chacun |
 | `GET /api/v1/agents/:id` | Un agent |
 | `POST /api/v1/commands` | Envoie une commande, répond `202` tout de suite |
@@ -42,6 +42,10 @@ Jamais le jeton dans l'URL : les URL finissent dans les logs.
 | `GET /api/v1/commands` | Les 50 dernières commandes de cette application |
 | `GET /api/v1/commands?agent_id=…&cmd_id=…[&limit=1..10]` | Les derniers lancements de cette commande sur ce PC par cette application, résultats compris (LAST RUN) |
 | `GET /api/v1/alerts` | Alertes : PC en ligne ou hors ligne, sessions Windows (voir plus bas) |
+| `GET /api/v1/routines?agent_id=…` | Les routines d'un PC (voir plus bas) |
+| `POST /api/v1/routines` | Crée une routine, répond `201` |
+| `PUT /api/v1/routines/:id` | La remplace (nom, étapes, options) |
+| `DELETE /api/v1/routines/:id` | La supprime, répond `204` |
 
 Envoyer une commande :
 
@@ -75,6 +79,23 @@ Sans `after`, la réponse est immédiate et donne le curseur actuel : on écoute
 
 `kind` vaut `online`, `offline` ou `session`. Une coupure de moins de 20 secondes ne produit aucune alerte, ni au départ ni au retour. Après un redémarrage du serveur, un PC déjà signalé en ligne revient sans alerte.
 
+### Routines
+
+Une suite de commandes d'un PC, enregistrée sur le serveur et jouée par le téléphone : il envoie chaque étape avec `POST /api/v1/commands`, attend sa fin, puis passe à la suivante. Le serveur ne lance rien lui-même.
+
+```
+POST /api/v1/routines
+{ "agent_id": "AGENT-001", "name": "Movie", "stop_on_failure": true, "wait_between": false,
+  "steps": [{ "cmd_id": "volume_set", "parameters": { "level": "30" } }, { "cmd_id": "launch_app", "parameters": { "app_id": "vlc" } }] }
+→ 201 { "id": 3, "agent_id": "AGENT-001", "name": "Movie", "steps": [...], "stop_on_failure": true, "wait_between": false, "held": false, "created_at": ..., "updated_at": ... }
+```
+
+- Seules les commandes marquées `routine: true` dans le catalogue servent d'étape : celles qui n'ont pas de page de résultat. Leurs paramètres sont vérifiés à l'enregistrement.
+- Une étape peut porter `note` (40 caractères au plus) : le texte que le téléphone affiche à côté d'elle, comme le nom d'une sortie audio.
+- Nom de 1 à 24 caractères, 1 à 12 étapes, 30 routines par PC au plus (`TOO_MANY_ROUTINES`).
+- `held` vaut `true` si une étape demande une confirmation (`confirm`) : toute la routine se lance alors en tenant le bouton.
+- `stop_on_failure` (par défaut `true`) arrête la routine à la première étape en échec ; `wait_between` attend 2 secondes entre deux étapes.
+
 ### États
 
 | État | Sens |
@@ -99,8 +120,8 @@ Se fier à `code`, le texte peut changer.
 | 400 | `INVALID_JSON`, `INVALID_PARAMETER`, `UNKNOWN_COMMAND`, `INVALID_NAME`, `INVALID_TYPE` |
 | 401 | `UNAUTHORIZED`, `INVALID_CODE` |
 | 403 | `FORBIDDEN` |
-| 404 | `NOT_FOUND`, `AGENT_NOT_FOUND`, `COMMAND_NOT_FOUND`, `DEVICE_NOT_FOUND`, `FILE_NOT_AVAILABLE` |
-| 409 | `AGENT_OFFLINE`, `COMMAND_NOT_ALLOWED` |
+| 404 | `NOT_FOUND`, `AGENT_NOT_FOUND`, `COMMAND_NOT_FOUND`, `DEVICE_NOT_FOUND`, `FILE_NOT_AVAILABLE`, `ROUTINE_NOT_FOUND` |
+| 409 | `AGENT_OFFLINE`, `COMMAND_NOT_ALLOWED`, `TOO_MANY_ROUTINES` |
 | 413 | `BODY_TOO_LARGE` |
 | 429 | `TOO_MANY_ATTEMPTS` |
 | 500 | `INTERNAL_ERROR` |
@@ -190,6 +211,7 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 | `screenshot` | `screens` facultatif : numéros d'écrans séparés par des virgules (`1,2`) ; vide, tous les écrans | 20 s |
 | `screen_list` | | 5 s |
 | `profile` | | 15 s |
+| `event_log` | | 15 s |
 | `live_stats` | | 5 s |
 | `network_devices` | | 30 s |
 | `ping` | `host` facultatif | 15 s |
@@ -252,6 +274,8 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 `live_stats` est cachée (`hidden`) : elle n'apparaît pas dans les menus, mais alimente les jauges en direct de l'écran Profiler. Elle répond des mesures instantanées, interrogées environ toutes les secondes par l'application : `{ "cpu_percent": 12.5, "ram_used_mb": 9120, "ram_total_mb": 32768, "net_rx_kbps": 140.2, "net_tx_kbps": 12.0, "cpu_temp_c": 48 }`. `cpu_temp_c` vaut `null` si Windows ne la donne pas.
 
 `network_devices` liste les appareils du réseau local du PC : `{ "subnet": "192.168.1.0/24", "devices": [{ "ip": "192.168.1.1", "mac": "AA:BB:CC:DD:EE:FF", "name": "router.lan", "vendor": null, "self": false }], "partial": false }`. L'agent ne regarde que son propre sous-réseau privé (/24 au plus) et rien d'autre. Le balayage dure au plus 18 s environ ; `partial` vaut `true` si le temps a manqué et que des appareils peuvent manquer.
+
+**Journal du PC** : `event_log` (cachée, jamais écrite sur le disque) répond les 7 derniers jours lus dans les journaux System et Application de Windows, sans droits d'administrateur : `{ "up_since": 1765890000000, "crashes_7d": 2, "pending_restart": true, "pending_reason": "Windows Update", "events": [{ "at", "kind", "title", "details": { "SOURCE": "Application Error · 1000", "APP": "Discord.exe 1.0.9175", "MODULE": "ntdll.dll", "CODE": "0xc0000374" } }] }`. `kind` vaut `boot`, `shutdown`, `sleep`, `crash` ou `update` ; les plus récents d'abord, 200 au plus. Pas d'échecs de connexion : le journal Security demande les droits d'administrateur.
 
 `profile` répond tout le profil du PC d'un coup : `{ "system": { "hostname", "os", "cpu", "cores", "memory_gb", "memory_used_percent" }, "session": { "user", "domain", "locked", "idle_seconds", "uptime_seconds" }, "network": { "interface", "description", "ipv4", "gateway", "dns", "mac", "speed_mbps" } }`.
 

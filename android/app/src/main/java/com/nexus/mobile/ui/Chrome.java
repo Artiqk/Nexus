@@ -37,8 +37,8 @@ final class Chrome {
 
     /** Une croix rouge, seule dans le coin de l'en-tête : quitte l'écran d'un coup (FILES). */
     static void addExit(NexusActivity activity, LinearLayout header) {
-        ImageView exit = Pixels.icon(activity, "cross_circled", EXIT_DP);
-        exit.setColorFilter(Palette.ALERTE, android.graphics.PorterDuff.Mode.SRC_IN);
+        // 0.13 : un carré rouge plein, croix noire (déjà en couleur dans l'icône)
+        ImageView exit = Pixels.icon(activity, "close_square", EXIT_DP);
         exit.setContentDescription("Close");
         exit.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         exit.setOnClickListener(v -> {

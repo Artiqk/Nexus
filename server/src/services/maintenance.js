@@ -1,4 +1,4 @@
-/** Tâches périodiques : expirations chaque seconde, historique ancien chaque heure. */
+/** Tâches périodiques : expirations chaque seconde, historique ancien et sauvegarde chaque heure. */
 
 const SECOND = 1000
 const HOUR = 60 * 60 * SECOND
@@ -9,11 +9,12 @@ const HOUR = 60 * 60 * SECOND
  *   commands: import('./commands').Commands,
  *   journal: import('./journal').Journal,
  *   alerts: import('./alerts').Alerts,
+ *   backups: import('./backups').Backups | null,
  *   retention: number,
  * }} deps
  * @returns {() => void} à appeler pour tout arrêter
  */
-function startMaintenance({ pairing, commands, journal, alerts, retention }) {
+function startMaintenance({ pairing, commands, journal, alerts, backups, retention }) {
   const sweep = () => {
     commands.sweep()
     pairing.sweep()
@@ -25,8 +26,13 @@ function startMaintenance({ pairing, commands, journal, alerts, retention }) {
     alerts.purge(date)
   }
 
-  purge()
-  const timers = [setInterval(sweep, SECOND), setInterval(purge, HOUR)]
+  const hourly = () => {
+    purge()
+    backups?.run()
+  }
+
+  hourly()
+  const timers = [setInterval(sweep, SECOND), setInterval(hourly, HOUR)]
   return () => timers.forEach((timer) => clearInterval(timer))
 }
 

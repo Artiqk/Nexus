@@ -594,8 +594,10 @@ public class FilesActivity extends NexusActivity {
         tools = Ui.row(this);
         tools.setGravity(Gravity.CENTER_VERTICAL);
         searchButton = tool("SEARCH", v -> openSearch());
+        withIcon(searchButton, "search");
         tools.addView(searchButton, Ui.wrap());
         transferButton = tool("TRANSFER", v -> setTransfer(true));
+        withIcon(transferButton, "transfer");
         LinearLayout.LayoutParams gap = Ui.wrap();
         gap.leftMargin = Ui.dp(this, TOOL_GAP_DP);
         tools.addView(transferButton, gap);
@@ -635,6 +637,17 @@ public class FilesActivity extends NexusActivity {
         view.setOnClickListener(click);
         view.setContentDescription(name.toLowerCase(Locale.ROOT));
         return view;
+    }
+
+    /** L'icône 16 px devant le mot (SEARCH, TRANSFER), noire sur l'étiquette blanche, nette. */
+    private void withIcon(TextView view, String name) {
+        int size = Math.round(view.getTextSize());
+        android.graphics.drawable.BitmapDrawable glyph = new android.graphics.drawable.BitmapDrawable(getResources(), Pixels.bitmap(this, name));
+        glyph.setFilterBitmap(false);
+        glyph.setBounds(0, 0, size, size);
+        glyph.setColorFilter(view.getCurrentTextColor(), android.graphics.PorterDuff.Mode.SRC_IN);
+        view.setCompoundDrawables(glyph, null, null, null);
+        view.setCompoundDrawablePadding(Ui.dp(this, 4));
     }
 
     // --- TRANSFER : ↓ PHONE / ↑ PC ------------------------------------------------------

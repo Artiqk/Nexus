@@ -13,7 +13,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AssemblyName>NexusAgent</AssemblyName>
     <RootNamespace>Nexus.Agent</RootNamespace>
-    <Version>0.10.0</Version>
+    <Version>0.11.0</Version>
     <Product>Nexus Agent</Product>
   </PropertyGroup>
 
@@ -32,6 +32,8 @@
     <PackageReference Include="System.Drawing.Common" Version="10.0.*" />
     <!-- Température (compteur « Thermal Zone Information ») pour live_stats. -->
     <PackageReference Include="System.Diagnostics.PerformanceCounter" Version="10.0.*" />
+    <!-- Journaux de Windows (System, Application) pour event_log. -->
+    <PackageReference Include="System.Diagnostics.EventLog" Version="10.0.*" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,5 +1,12 @@
 # Changelog — Nexus server
 
+## 0.12.0 — 2026-12-18
+- Routines: `GET/POST /api/v1/routines`, `PUT/DELETE /api/v1/routines/:id`, stored per PC (migration 003). Steps are checked when saved; only catalogue commands marked `routine: true` (no result page) are allowed. 1 to 12 steps, 30 routines per PC, `held` when a step asks for confirmation. New error codes `ROUTINE_NOT_FOUND` and `TOO_MANY_ROUTINES`.
+- New hidden command `event_log` (never written to disk) for the Profiler's \\LOGS page.
+- Daily SQLite backup: a consistent copy (`VACUUM INTO`) in `data/backups/` at start and then once a day, 7 kept. `BACKUP_DIR` and `BACKUP_KEEP` change that.
+- New icons: `routine`, `close_square`, and the new `transfer`.
+- Simulator: two ready-made routines on Desktop PC (Movie, Leaving) and a fake 7-day event log.
+
 ## 0.11.0 — 2026-12-18
 - New hidden commands: `now_playing`, `audio_outputs`, `file_search`, `file_rename`, `file_delete` (to the Recycle Bin).
 - New command `audio_output_set` (media, `OUTPUT`, icon `audio_output`) with the new parameter type `audio_device`.

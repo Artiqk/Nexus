@@ -46,7 +46,7 @@ final class TextViewer {
         facts = Ui.mono(activity, "", TextSize.CAPTION, Palette.ALERTE_TEXTE);
         names.addView(facts, Ui.fill());
         top.addView(names, Ui.weight(1));
-        ImageView close = Pixels.icon(activity, "cross_circled", CLOSE_DP);
+        ImageView close = Pixels.icon(activity, "close_square", CLOSE_DP);
         close.setContentDescription("Close");
         close.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         close.setOnClickListener(v -> close());

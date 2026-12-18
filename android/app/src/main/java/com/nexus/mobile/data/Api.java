@@ -90,6 +90,14 @@ public final class Api {
         call(owner, "POST", path, body, callback);
     }
 
+    public void put(Activity owner, String path, JSONObject body, Callback callback) {
+        call(owner, "PUT", path, body, callback);
+    }
+
+    public void delete(Activity owner, String path, Callback callback) {
+        call(owner, "DELETE", path, null, callback);
+    }
+
     /**
      * Envoi d'un gros corps JSON déjà encodé (un fichier) : il est fabriqué hors du fil
      * principal, puis envoyé par morceaux en signalant l'avancement.

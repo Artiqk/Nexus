@@ -103,6 +103,8 @@ export interface CommandDefinition {
    * GET /api/v1/commands/:id/file. Le résultat lu en JSON ne le contient plus.
    */
   download: boolean
+  /** Peut servir d'étape de routine : rien à lire au retour (pas de page de résultat). */
+  routine: boolean
 }
 
 export interface Category {
@@ -178,6 +180,31 @@ export interface SessionDetail {
   session_id: number | null
 }
 
+export interface RoutineStep {
+  cmd_id: string
+  parameters: Record<string, string>
+  /** Ce que le téléphone affiche à côté de l'étape (« Speakers »), facultatif. */
+  note?: string
+}
+
+export interface Routine {
+  id: number
+  agent_id: string
+  name: string
+  steps: RoutineStep[]
+  /** S'arrêter dès qu'une étape échoue. */
+  stop_on_failure: boolean
+  /** Attendre 2 s entre deux étapes. */
+  wait_between: boolean
+  created_at: number
+  updated_at: number
+}
+
+export interface RoutineView extends Routine {
+  /** Une étape au moins demande une confirmation : toute la routine est tenue. */
+  held: boolean
+}
+
 export interface Alert {
   id: number
   at: number
@@ -236,6 +263,10 @@ export interface Config {
   publicUrl: string | null
   /** NexusAgent.exe autonome, servi par le tableau de bord avec l'adresse du serveur. */
   agentExe: string
+  /** Dossier des sauvegardes quotidiennes ; null : « backups » à côté de la base. */
+  backupDir: string | null
+  /** Nombre de sauvegardes gardées ; 0 n'en fait aucune. */
+  backupKeep: number
   pairingTtl: number
   heartbeatInterval: number
   helloTimeout: number

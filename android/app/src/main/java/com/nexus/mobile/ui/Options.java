@@ -43,6 +43,8 @@ final class Options {
         box.addView(toggle(activity, "Alerts",
                 "Notify when a PC goes online or offline, or someone signs in or unlocks it. Keeps a small notification while listening.",
                 Prefs.alerts(activity), on -> setAlerts(activity, on)), Ui.fill());
+        box.addView(toggle(activity, "Opening animation", "Glitch and decrypt from HACK to the menu, 0.6 s. A tap skips it. Android's \"remove animations\" turns it off too.",
+                Prefs.openingAnimation(activity), on -> Prefs.setOpeningAnimation(activity, on)), Ui.fill());
         box.addView(link(activity, "Hold to run", "Choose which commands you hold 0.5 s before they run",
                 () -> activity.startActivity(new android.content.Intent(activity, HoldSettingsActivity.class))), Ui.fill());
         return box;
