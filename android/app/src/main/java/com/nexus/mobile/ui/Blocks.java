@@ -76,6 +76,28 @@ final class Blocks {
         parent.addView(rule(c), Ui.margins(ruleParams(c), c, RULE_TOP_DP, RULE_BOTTOM_DP));
     }
 
+    /** La taille des étiquettes « \\LIVE » des blocs (noir sur blanc, comme le menu). */
+    static final float TAG_SP = 20;
+    private static final float TAG_TOP_DP = 22;
+    private static final float TAG_BOTTOM_DP = 6;
+
+    /**
+     * Le haut d'un bloc à la manière du menu : l'étiquette « \\NAME » noir sur blanc sur la
+     * moitié gauche, et à droite ce qu'on veut y ajouter (side peut être null).
+     */
+    static void tagSection(LinearLayout parent, String name, View side) {
+        Context c = parent.getContext();
+        LinearLayout row = Ui.row(c);
+        TextView tag = new TextView(c);
+        Tags.style(tag, TAG_SP);
+        tag.setText(Tags.of(name));
+        row.addView(tag, Ui.weight(1));
+        LinearLayout right = Ui.row(c);
+        if (side != null) right.addView(side, Ui.wrap());
+        row.addView(right, Ui.weight(1));
+        parent.addView(row, Ui.margins(Ui.fill(), c, TAG_TOP_DP, TAG_BOTTOM_DP));
+    }
+
     /** Une fiche : des lignes clé (petite, grise) / valeur. */
     static TableLayout facts(Context c) {
         TableLayout table = new TableLayout(c);

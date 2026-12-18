@@ -1,5 +1,8 @@
 # Changelog — Nexus server
 
+## 0.12.1 — 2026-12-18
+- `media_previous`, `media_play_pause` and `media_next` icons are back to the earlier ones.
+
 ## 0.12.0 — 2026-12-18
 - Routines: `GET/POST /api/v1/routines`, `PUT/DELETE /api/v1/routines/:id`, stored per PC (migration 003). Steps are checked when saved; only catalogue commands marked `routine: true` (no result page) are allowed. 1 to 12 steps, 30 routines per PC, `held` when a step asks for confirmation. New error codes `ROUTINE_NOT_FOUND` and `TOO_MANY_ROUTINES`.
 - New hidden command `event_log` (never written to disk) for the Profiler's \\LOGS page.

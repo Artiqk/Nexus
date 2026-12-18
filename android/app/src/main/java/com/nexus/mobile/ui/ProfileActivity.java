@@ -120,7 +120,6 @@ public class ProfileActivity extends NexusActivity {
         // LIVE : un point rouge qui bat à chaque mesure, et la période
         LinearLayout liveTitle = Ui.row(this);
         liveTitle.setGravity(Gravity.CENTER_VERTICAL);
-        liveTitle.addView(Ui.title(this, "LIVE", Blocks.TITLE_SP, Palette.CRAIE), Ui.wrap());
         dot = new View(this);
         dot.setBackgroundColor(Palette.ALERTE);
         LinearLayout.LayoutParams dotParams = new LinearLayout.LayoutParams(Ui.dp(this, DOT_DP), Ui.dp(this, DOT_DP));
@@ -128,7 +127,7 @@ public class ProfileActivity extends NexusActivity {
         dotParams.rightMargin = Ui.dp(this, DOT_RIGHT_DP);
         liveTitle.addView(dot, dotParams);
         liveTitle.addView(Ui.mono(this, "1 s", TextSize.CAPTION, Palette.ALERTE_TEXTE), Ui.wrap());
-        Blocks.section(content, liveTitle);
+        Blocks.tagSection(content, "Live", liveTitle);
         cpu = new LiveMeter(this, "CPU", Ui.pixel(this), Ui.mono(this));
         ram = new LiveMeter(this, "RAM", Ui.pixel(this), Ui.mono(this));
         net = new LiveMeter(this, "NET", Ui.pixel(this), Ui.mono(this));
@@ -221,7 +220,7 @@ public class ProfileActivity extends NexusActivity {
         JSONObject system = profile.optJSONObject("system");
         if (system != null) cores = system.optInt("cores", cores);
         for (Profiler.Section section : Profiler.sections(agent, profile)) {
-            Blocks.section(blocks, Ui.title(this, section.title, Blocks.TITLE_SP, Palette.CRAIE));
+            Blocks.tagSection(blocks, section.title, null);
             TableLayout table = Blocks.facts(this);
             for (Profiler.Fact fact : section.facts) Blocks.fact(table, fact.key, fact.value, fact.alert);
             blocks.addView(table, Ui.fill());

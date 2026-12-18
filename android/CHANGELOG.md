@@ -1,5 +1,10 @@
 # Changelog — Nexus Android app
 
+## 0.13.1 — 2026-12-18
+- Power timer: ABORT sits right under the hexagon, on the background grid like HACK. Holding it fills the hexagon in red, triangle by triangle, and the diamond turns to an outline.
+- Previous, Play/Pause and Next have their earlier icons back.
+- Profiler: the block headings are tags now, black on white with two slashes (\\LIVE, \\SYSTEM…), like the rest of the app.
+
 ## 0.13.0 — 2026-12-18
 - Routines: a 6th tab, \\ROUTINES (icon B · SCRIPT; tab labels shrink a bit to fit). Each routine is a hexagon, with a HOLD tag when a step is held; \\NEW creates one.
 - A routine's page: the big hexagon and its steps. Tap the icon to run (hold it 0.5 s if any step is held), long-press or EDIT to change it. Steps run one after the other; the edge fills in cyan, each row ticks off, a failure turns it red. Leaving the page stops the steps not yet sent.

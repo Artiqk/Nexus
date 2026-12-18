@@ -233,6 +233,20 @@ public class HexBackdrop extends Drawable {
         followed = target;
     }
 
+    /** Le rayon d'une case du pavage. */
+    public float radius() {
+        return r;
+    }
+
+    /** Le centre de la case principale, coordonnées du dessin, ou NaN s'il n'y en a pas. */
+    public float mainX() {
+        return hasMain ? mainX : Float.NaN;
+    }
+
+    public float mainY() {
+        return hasMain ? mainY : Float.NaN;
+    }
+
     public void clearMain() {
         hasMain = false;
         invalidateSelf();
