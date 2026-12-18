@@ -1,5 +1,20 @@
 # Changelog — Nexus Android app
 
+## 0.13.1 — 2026-12-18
+- Power timer: ABORT sits right under the hexagon, on the background grid like HACK. Holding it fills the hexagon in red, triangle by triangle, and the diamond turns to an outline.
+- Previous, Play/Pause and Next have their earlier icons back.
+- Profiler: the block headings are tags now, black on white with two slashes (\\LIVE, \\SYSTEM…), like the rest of the app.
+
+## 0.13.0 — 2026-12-18
+- Routines: a 6th tab, \\ROUTINES (icon B · SCRIPT; tab labels shrink a bit to fit). Each routine is a hexagon, with a HOLD tag when a step is held; \\NEW creates one.
+- A routine's page: the big hexagon and its steps. Tap the icon to run (hold it 0.5 s if any step is held), long-press or EDIT to change it. Steps run one after the other; the edge fills in cyan, each row ticks off, a failure turns it red. Leaving the page stops the steps not yet sent.
+- Editor: name, steps (≡ moves a step up, × removes it), + ADD STEP, "stop at the first failure", "wait 2 s between steps", DELETE (tap twice) and SAVE. A held step is outlined in red with HELD, and a red line says the whole routine is held.
+- Add a step: the same icons as the menus, grouped by tab, only commands without a result page. Volume asks for a level, Output lists the PC's outputs, Whisper/Clipboard/Open URL ask for their text, each app is its own case.
+- Profiler: \\LIVE | \\LOGS at the top. \\LOGS shows up since, uptime, crashes over 7 days and a pending restart, then the last 7 days by day (boot, shutdown, sleep, crash, update) with ALL/BOOT/SLEEP/CRASH/UPDATE filters. Tap a row for what Windows said, in plain words.
+- Opening animation from HACK to the menu (0.6 s): the screen tears, then black with the hex grid growing and the PC name typing itself, then the menu title decrypts and the tabs slide up. A tap skips it; Settings › Opening animation turns it off, and so does Android's "remove animations".
+- Close buttons are now a filled red square with a black cross.
+- Files: \\SEARCH and \\TRANSFER have their icons, and TRANSFER uses the new transfer icon.
+
 ## 0.12.0 — 2026-12-18
 - Now playing: a strip under \\MEDIA in the menu and on the Previous, Play/Pause, Next, Mute and Volume pages. It shows playing or paused, the app, title, artist and progress, or a dashed "nothing playing". It refreshes every 3 s while it's on screen, and right after a media command.
 - New Output card in MEDIA: every audio output of the PC in a list, with the current one in white. Tap a row to switch to it.

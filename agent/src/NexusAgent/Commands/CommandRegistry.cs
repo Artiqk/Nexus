@@ -43,6 +43,7 @@ internal sealed class CommandRegistry
             new ProcessListCommand(),
             new ProcessKillCommand(),
             new ProfileCommand(),
+            new EventLogCommand(),
             new LiveStatsCommand(),
             new NetworkDevicesCommand(),
             new MessageBoxCommand(),

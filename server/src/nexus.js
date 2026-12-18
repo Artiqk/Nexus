@@ -7,11 +7,14 @@
 /** @import { Config } from './types' */
 
 const http = require('node:http')
+const path = require('node:path')
 const config = require('./config')
 const { openDatabase } = require('./database')
 const { createAdmin } = require('./http/admin')
 const { createApi } = require('./http/api')
 const { createAlerts } = require('./services/alerts')
+const { createBackups } = require('./services/backups')
+const { createRoutines } = require('./services/routines')
 const { createChanges } = require('./services/changes')
 const { createCommands } = require('./services/commands')
 const { createDevices } = require('./services/devices')
@@ -59,10 +62,11 @@ function createNexus(overrides = {}) {
   const hub = createHub({ devices, journal, heartbeatInterval: options.heartbeatInterval, helloTimeout: options.helloTimeout })
   const commands = createCommands({ table: database.commands, devices, hub, journal, changes, volatileTtl: options.volatileTtl })
   const alerts = createAlerts({ table: database.alerts, devices, journal, hub, offlineGrace: options.offlineGrace })
+  const routines = createRoutines({ table: database.routines, devices, journal })
   const views = createViews({ devices, pairing, commands, journal, hub, publicUrl: () => publicUrl })
 
   const admin = createAdmin({ devices, pairing, commands, views, changes, agentExe: options.agentExe, publicUrl: () => publicUrl })
-  const apiServer = http.createServer(createApi({ devices, pairing, commands, views, alerts }))
+  const apiServer = http.createServer(createApi({ devices, pairing, commands, views, alerts, routines }))
   const adminServer = http.createServer(admin.app)
   hub.attach(apiServer)
 
@@ -74,7 +78,10 @@ function createNexus(overrides = {}) {
     if (type === 'revoked') hub.disconnect(/** @type {string} */ (data))
   })
 
-  const stopMaintenance = startMaintenance({ pairing, commands, journal, alerts, retention: options.retention })
+  // Pas de sauvegarde pour une base en mémoire (tests) ni si BACKUP_KEEP vaut 0
+  const backups = options.dbPath === ':memory:' || options.backupKeep <= 0 ? null
+    : createBackups({ backup: database.backup, folder: options.backupDir ?? path.join(path.dirname(options.dbPath), 'backups'), keep: options.backupKeep, journal })
+  const stopMaintenance = startMaintenance({ pairing, commands, journal, alerts, backups, retention: options.retention })
 
   return {
     async start() {

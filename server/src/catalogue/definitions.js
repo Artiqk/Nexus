@@ -31,14 +31,14 @@ const DELAY = { name: 'delay', type: 'minutes', label: 'Delay', required: false,
 
 /** @type {(Pick<CommandDefinition, 'cmd_id' | 'category' | 'label' | 'icon'> & Partial<CommandDefinition>)[]} */
 const commands = [
-  { cmd_id: 'shutdown', category: 'power', label: 'Shut down', icon: 'power', confirm: true, parameters: [DELAY] },
-  { cmd_id: 'restart', category: 'power', label: 'Restart', icon: 'reboot', confirm: true, parameters: [DELAY] },
-  { cmd_id: 'sleep', category: 'power', label: 'Sleep', icon: 'sleep', confirm: true, parameters: [DELAY] },
+  { cmd_id: 'shutdown', routine: true, category: 'power', label: 'Shut down', icon: 'power', confirm: true, parameters: [DELAY] },
+  { cmd_id: 'restart', routine: true, category: 'power', label: 'Restart', icon: 'reboot', confirm: true, parameters: [DELAY] },
+  { cmd_id: 'sleep', routine: true, category: 'power', label: 'Sleep', icon: 'sleep', confirm: true, parameters: [DELAY] },
   // La minuterie en cours (une seule par PC) et son annulation. Cachées : l'application les
   // appelle depuis les cartes d'alimentation.
   { cmd_id: 'timer_status', category: 'power', label: 'Power timer', icon: 'power', timeout: 5 * SECOND, volatile: true, hidden: true },
   { cmd_id: 'timer_abort', category: 'power', label: 'Abort the power timer', icon: 'power', hidden: true },
-  { cmd_id: 'lock', category: 'power', label: 'Lock', icon: 'lock' },
+  { cmd_id: 'lock', routine: true, category: 'power', label: 'Lock', icon: 'lock' },
 
   // Les écrans du PC, pour choisir lesquels capturer. Cachée : plus de catégorie Screen.
   { cmd_id: 'screen_list', category: 'intel', label: 'Screens', icon: 'screen', timeout: 5 * SECOND, hidden: true },
@@ -61,13 +61,13 @@ const commands = [
   { cmd_id: 'port_scan', category: 'network', label: 'Port scan', tag: 'SMAP', icon: 'spying', timeout: 20 * SECOND },
 
   // L'ordre du fichier est celui des menus : les pistes d'abord (une rangée), puis le son.
-  { cmd_id: 'media_previous', category: 'media', label: 'Previous track', tag: 'PREVIOUS', icon: 'media_previous' },
-  { cmd_id: 'media_play_pause', category: 'media', label: 'Play or pause', tag: 'PLAY_PAUSE', icon: 'media_play_pause' },
-  { cmd_id: 'media_next', category: 'media', label: 'Next track', tag: 'NEXT', icon: 'media_next' },
-  { cmd_id: 'mute', category: 'media', label: 'Mute', icon: 'audio_mute' },
+  { cmd_id: 'media_previous', routine: true, category: 'media', label: 'Previous track', tag: 'PREVIOUS', icon: 'media_previous' },
+  { cmd_id: 'media_play_pause', routine: true, category: 'media', label: 'Play or pause', tag: 'PLAY_PAUSE', icon: 'media_play_pause' },
+  { cmd_id: 'media_next', routine: true, category: 'media', label: 'Next track', tag: 'NEXT', icon: 'media_next' },
+  { cmd_id: 'mute', routine: true, category: 'media', label: 'Mute', icon: 'audio_mute' },
   // Un niveau exact, de 0 à 100 : un seul envoi au lieu d'un appui par tranche de 5 %.
   {
-    cmd_id: 'volume_set', category: 'media', label: 'Volume', icon: 'audio_high',
+    cmd_id: 'volume_set', routine: true, category: 'media', label: 'Volume', icon: 'audio_high',
     parameters: [{ name: 'level', type: 'percent', label: 'Level', required: true, max: 3 }],
   },
   // Lit le niveau actuel, pour placer le curseur de l'application. Cachée.
@@ -77,25 +77,28 @@ const commands = [
   // Les sorties audio du PC, puis le choix de celle par défaut (la carte OUTPUT de l'application).
   { cmd_id: 'audio_outputs', category: 'media', label: 'Audio outputs', icon: 'audio_output', timeout: 5 * SECOND, volatile: true, hidden: true },
   {
-    cmd_id: 'audio_output_set', category: 'media', label: 'Audio output', tag: 'OUTPUT', icon: 'audio_output', timeout: 10 * SECOND,
+    cmd_id: 'audio_output_set', routine: true, category: 'media', label: 'Audio output', tag: 'OUTPUT', icon: 'audio_output', timeout: 10 * SECOND,
     parameters: [{ name: 'id', type: 'audio_device', label: 'Output', required: true, max: 200 }],
   },
 
   // Tout le profil d'un coup : système, session et réseau.
   { cmd_id: 'profile', category: 'intel', label: 'Profiler', icon: 'profiler', timeout: 15 * SECOND },
+  // Les 7 derniers jours du PC (démarrages, arrêts, veilles, plantages, mises à jour), pour la
+  // page \\LOGS du Profiler. Cachée ; jamais écrite sur le disque (noms de programmes, utilisateur).
+  { cmd_id: 'event_log', category: 'intel', label: 'Event log', icon: 'logs', timeout: 15 * SECOND, volatile: true, hidden: true },
   // Mesures instantanées pour les jauges en direct du Profiler, interrogée toutes les secondes.
   // Cachée : elle n'apparaît pas comme une commande dans les menus.
   { cmd_id: 'live_stats', category: 'intel', label: 'Live stats', icon: 'hud', timeout: 5 * SECOND, hidden: true },
 
   {
-    cmd_id: 'message_box', category: 'intel', label: 'Whisper', icon: 'popup',
+    cmd_id: 'message_box', routine: true, category: 'intel', label: 'Whisper', icon: 'popup',
     parameters: [{ name: 'text', type: 'string', label: 'Message', required: true, max: 500 }],
   },
 
   // Le presse-papiers, dans les deux sens. Le texte n'est jamais gardé : seule sa longueur
   // va dans l'historique, et la lecture reste en mémoire.
   {
-    cmd_id: 'clipboard_set', category: 'intel', label: 'Clipboard', icon: 'clipboard',
+    cmd_id: 'clipboard_set', routine: true, category: 'intel', label: 'Clipboard', icon: 'clipboard',
     parameters: [{ name: 'text', type: 'string', label: 'Text', required: true, max: CLIPBOARD_CHARS_MAX, private: true }],
   },
   { cmd_id: 'clipboard_get', category: 'intel', label: 'Read clipboard', icon: 'clipboard', volatile: true, hidden: true },
@@ -161,11 +164,11 @@ const commands = [
     parameters: [{ name: 'screens', type: 'screens', label: 'Screens', required: false, placeholder: 'all, or 1,2', max: 17 }],
   },
   {
-    cmd_id: 'launch_app', category: 'media', label: 'Launch an app', tag: 'LAUNCH', icon: 'media_launch', timeout: 20 * SECOND,
+    cmd_id: 'launch_app', routine: true, category: 'media', label: 'Launch an app', tag: 'LAUNCH', icon: 'media_launch', timeout: 20 * SECOND,
     parameters: [{ name: 'app_id', type: 'app', label: 'Application', required: true }],
   },
   {
-    cmd_id: 'open_url', category: 'media', label: 'Open a link', tag: 'OPEN_URL', icon: 'open_url', timeout: 15 * SECOND,
+    cmd_id: 'open_url', routine: true, category: 'media', label: 'Open a link', tag: 'OPEN_URL', icon: 'open_url', timeout: 15 * SECOND,
     parameters: [{ name: 'url', type: 'url', label: 'Link', required: true, placeholder: 'https://…', max: 2048 }],
   },
 ]

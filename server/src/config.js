@@ -21,6 +21,8 @@ const config = {
   dbPath: path.resolve(root, process.env.DB_PATH ?? './data/nexus.db'),
   publicUrl: process.env.PUBLIC_URL ?? null, // null : l'adresse locale
   agentExe: path.resolve(root, process.env.AGENT_EXE ?? './agent/NexusAgent.exe'), // agent Windows à télécharger
+  backupDir: process.env.BACKUP_DIR ? path.resolve(root, process.env.BACKUP_DIR) : null, // null : « backups » à côté de la base
+  backupKeep: Number(process.env.BACKUP_KEEP ?? 7), // sauvegardes quotidiennes gardées ; 0 les arrête
 
   pairingTtl: 10 * MINUTE, // durée de vie d'un code d'appairage
   heartbeatInterval: 10 * SECOND, // fréquence des pings envoyés aux agents

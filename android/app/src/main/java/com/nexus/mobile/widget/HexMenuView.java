@@ -39,6 +39,8 @@ public class HexMenuView extends View {
     private static final float TAG_PAD_Y_DP = 2;
     private static final float TAG_BELOW_DP = 8;
     private static final float SMALL_DP = 13;
+    private static final float BADGE_DP = 10;
+    private static final float BADGE_PAD_DP = 2;
     /** La place des traits de liaison entre deux cases d'une ligne. */
     private static final float LINKS_DP = 22;
     private static final float MAX_RADIUS_DP = 54;
@@ -80,6 +82,8 @@ public class HexMenuView extends View {
         final String icon;
         final int index;
         final boolean enabled;
+        /** Petite étiquette au-dessus de l'hexagone (« HOLD »), ou null. */
+        String badge;
 
         public Entry(String label, String icon, int index, boolean enabled) {
             this.label = label;
@@ -87,6 +91,10 @@ public class HexMenuView extends View {
             this.icon = icon;
             this.index = index;
             this.enabled = enabled;
+        }
+
+        public void setBadge(String value) {
+            badge = value;
         }
     }
 
@@ -119,6 +127,7 @@ public class HexMenuView extends View {
     private final Paint block = new Paint();
     private final TextPaint label = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint small = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private final TextPaint badge = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final Rect box = new Rect();
     private final int slop;
     private Listener listener;
@@ -155,6 +164,9 @@ public class HexMenuView extends View {
         small.setColor(Palette.BRUME);
         small.setTextAlign(Paint.Align.CENTER);
         small.setTextSize(Pixels.dp(context, SMALL_DP));
+        badge.setTypeface(pixel);
+        badge.setColor(Palette.NOIR);
+        badge.setTextSize(Pixels.dp(context, BADGE_DP));
         slop = ViewConfiguration.get(context).getScaledTouchSlop();
         setClickable(true);
     }
@@ -393,7 +405,19 @@ public class HexMenuView extends View {
             Paint.FontMetrics metrics = label.getFontMetrics();
             float baseline = (tagTop + tagBottom) / 2 - (metrics.ascent + metrics.descent) / 2;
             canvas.drawText(fitted, 0, fitted.length(), cx - half + padX, baseline, label);
+            if (e.badge != null) drawBadge(canvas, e.badge, cx + half, cy - r);
         }
+    }
+
+    /** Une étiquette blanche (« HOLD ») posée sur le sommet de l'hexagone, à droite. */
+    private void drawBadge(Canvas canvas, String text, float right, float top) {
+        float pad = Pixels.dp(getContext(), BADGE_PAD_DP);
+        float w = badge.measureText(text) + 2 * pad;
+        float h = badge.getTextSize() + 2 * pad;
+        block.setColor(Palette.CRAIE);
+        canvas.drawRect(right - w, top - h / 2, right, top + h / 2, block);
+        Paint.FontMetrics metrics = badge.getFontMetrics();
+        canvas.drawText(text, right - w + pad, top - (metrics.ascent + metrics.descent) / 2, badge);
     }
 
     // --- Toucher ------------------------------------------------------------------------

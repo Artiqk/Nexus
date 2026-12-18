@@ -7,7 +7,7 @@ const { checkParameters, storedParameters } = require('./parameters')
 
 const { SECOND } = require('../shared/limits')
 
-const DEFAULTS = { timeout: 10 * SECOND, parameters: [], confirm: false, volatile: false, planned: false, hidden: false, download: false }
+const DEFAULTS = { timeout: 10 * SECOND, parameters: [], confirm: false, volatile: false, planned: false, hidden: false, download: false, routine: false }
 
 /**
  * L'étiquette courte affichée par l'application (« \\DISCOVER ») : le libellé en

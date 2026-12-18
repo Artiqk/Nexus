@@ -33,6 +33,17 @@ async function main() {
   }
   const apps = [await pair('application', 'Phone'), await pair('application', 'Tablet')]
 
+  // Deux routines toutes faites sur le PC de bureau, une fois qu'il s'est présenté.
+  await wait(500)
+  const speakers = '{0.0.0.00000000}.{a7c2d1e4-5b6f-4a3c-8d2e-9f0a1b2c3d4e}'
+  for (const routine of [
+    { name: 'Movie', steps: [['volume_set', { level: '30' }, '30 %'], ['launch_app', { app_id: 'spotify' }, 'Spotify'], ['audio_output_set', { id: speakers }, 'Speakers']] },
+    { name: 'Leaving', wait_between: true, steps: [['mute'], ['media_play_pause'], ['lock'], ['shutdown']] },
+  ]) {
+    const steps = routine.steps.map(([cmd_id, parameters = {}, note]) => ({ cmd_id, parameters, note }))
+    await request(`${apiUrl}/api/v1/routines`, { ...routine, steps, agent_id: agents[0].device_id }, { authorization: `Bearer ${apps[0].token}` })
+  }
+
   console.log(`
   Demo running, Ctrl+C to stop
 

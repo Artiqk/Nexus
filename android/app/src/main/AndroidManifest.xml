@@ -89,6 +89,18 @@
             android:name=".ui.ScreensActivity"
             android:screenOrientation="portrait" />
 
+        <activity
+            android:name=".ui.RoutineActivity"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".ui.RoutineEditActivity"
+            android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ui.RoutineStepActivity"
+            android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" />
+
         <!-- Requête longue vers le serveur pour les alertes : aucun type standard ne convient. -->
         <service
             android:name=".alerts.AlertService"

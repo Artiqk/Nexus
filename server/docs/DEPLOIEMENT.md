@@ -39,3 +39,5 @@ Puis http://127.0.0.1:3001, tant que la connexion SSH reste ouverte.
 ## Sauvegarde
 
 Tout est dans le dossier `data/`. Arrête le serveur avant de le copier : SQLite y garde plusieurs fichiers qui vont ensemble.
+
+Le serveur fait aussi lui-même une copie cohérente de la base une fois par jour (au démarrage, puis il vérifie chaque heure), dans `data/backups/nexus-AAAA-MM-JJ.db`, et garde les 7 dernières. `BACKUP_DIR` choisit un autre dossier (un disque à part, c'est mieux), `BACKUP_KEEP` le nombre gardé (0 les arrête). Pour revenir à une copie : arrête le serveur, remplace `data/nexus.db` par elle (et supprime `nexus.db-wal` et `nexus.db-shm`), relance.

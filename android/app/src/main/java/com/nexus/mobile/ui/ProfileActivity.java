@@ -84,6 +84,10 @@ public class ProfileActivity extends NexusActivity {
     private LinearLayout blocks;
     private TextView status;
     private boolean busy;
+    /** \\LOGS, la 2e page : la chronologie des 7 derniers jours. */
+    private ProfilerLogs logs;
+    private LinearLayout live;
+    private boolean logsLoaded;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -99,6 +103,14 @@ public class ProfileActivity extends NexusActivity {
         LinearLayout top = Chrome.header(this, "Profiler", agent.name.toUpperCase(Locale.ROOT) + " · LIVE");
         subtitle = Chrome.subtitle(top);
         page.addView(top, Ui.fill());
+        // \\LIVE | \\LOGS : la page du direct et du profil, ou la chronologie
+        int side = Ui.dp(this, SIDE_DP);
+        com.nexus.mobile.widget.DirectionToggle pages = com.nexus.mobile.widget.DirectionToggle.wide(this, Ui.pixel(this), "Page", "\\\\LIVE", "\\\\LOGS");
+        LinearLayout.LayoutParams pagesParams = Ui.fill();
+        pagesParams.leftMargin = side;
+        pagesParams.rightMargin = side;
+        page.addView(pages, pagesParams);
+        pages.setListener(this::showLogs);
 
         results = new ScrollView(this);
         LinearLayout content = Ui.column(this);
@@ -108,7 +120,6 @@ public class ProfileActivity extends NexusActivity {
         // LIVE : un point rouge qui bat à chaque mesure, et la période
         LinearLayout liveTitle = Ui.row(this);
         liveTitle.setGravity(Gravity.CENTER_VERTICAL);
-        liveTitle.addView(Ui.title(this, "LIVE", Blocks.TITLE_SP, Palette.CRAIE), Ui.wrap());
         dot = new View(this);
         dot.setBackgroundColor(Palette.ALERTE);
         LinearLayout.LayoutParams dotParams = new LinearLayout.LayoutParams(Ui.dp(this, DOT_DP), Ui.dp(this, DOT_DP));
@@ -116,7 +127,7 @@ public class ProfileActivity extends NexusActivity {
         dotParams.rightMargin = Ui.dp(this, DOT_RIGHT_DP);
         liveTitle.addView(dot, dotParams);
         liveTitle.addView(Ui.mono(this, "1 s", TextSize.CAPTION, Palette.ALERTE_TEXTE), Ui.wrap());
-        Blocks.section(content, liveTitle);
+        Blocks.tagSection(content, "Live", liveTitle);
         cpu = new LiveMeter(this, "CPU", Ui.pixel(this), Ui.mono(this));
         ram = new LiveMeter(this, "RAM", Ui.pixel(this), Ui.mono(this));
         net = new LiveMeter(this, "NET", Ui.pixel(this), Ui.mono(this));
@@ -141,7 +152,14 @@ public class ProfileActivity extends NexusActivity {
         content.addView(blocks, Ui.fill());
         status = Ui.mono(this, "", TextSize.CAPTION, Palette.BRUME);
         content.addView(status, Ui.margins(Ui.fill(), this, STATUS_TOP_DP, STATUS_BOTTOM_DP));
-        results.addView(content);
+        live = content;
+        logs = new ProfilerLogs(this, agent);
+        logs.view().setPadding(pad, Ui.dp(this, CONTENT_TOP_DP), pad, Ui.dp(this, CONTENT_BOTTOM_DP));
+        logs.view().setVisibility(View.GONE);
+        LinearLayout both = Ui.column(this);
+        both.addView(content, Ui.fill());
+        both.addView(logs.view(), Ui.fill());
+        results.addView(both);
         page.addView(results, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
         new HexBackdrop(this).follow(page, loader);
@@ -154,6 +172,19 @@ public class ProfileActivity extends NexusActivity {
             Ui.gone(status, true);
         } else {
             load();
+        }
+    }
+
+    /** Passe d'une page à l'autre ; \\LOGS se lit à sa première ouverture. */
+    private void showLogs(boolean on) {
+        Sfx.select(this);
+        live.setVisibility(on ? View.GONE : View.VISIBLE);
+        logs.view().setVisibility(on ? View.VISIBLE : View.GONE);
+        subtitle.setText(agent.name.toUpperCase(Locale.ROOT) + (on ? " · LOGS · LAST 7 DAYS" : " · LIVE"));
+        results.scrollTo(0, 0);
+        if (on && !logsLoaded) {
+            logsLoaded = true;
+            logs.load();
         }
     }
 
@@ -189,7 +220,7 @@ public class ProfileActivity extends NexusActivity {
         JSONObject system = profile.optJSONObject("system");
         if (system != null) cores = system.optInt("cores", cores);
         for (Profiler.Section section : Profiler.sections(agent, profile)) {
-            Blocks.section(blocks, Ui.title(this, section.title, Blocks.TITLE_SP, Palette.CRAIE));
+            Blocks.tagSection(blocks, section.title, null);
             TableLayout table = Blocks.facts(this);
             for (Profiler.Fact fact : section.facts) Blocks.fact(table, fact.key, fact.value, fact.alert);
             blocks.addView(table, Ui.fill());

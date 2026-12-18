@@ -208,6 +208,24 @@ function createFakeCommands(agent) {
       ...(await simulated()),
       screens: [{ number: 1, x: 0, y: 0, width: 2560, height: 1440, primary: true }, { number: 2, x: 2560, y: 180, width: 1920, height: 1080, primary: false }],
     }),
+    async event_log() {
+      await wait(between(300, 900))
+      const now = Date.now()
+      const at = (hours, minutes = 0) => now - hours * 3_600_000 - minutes * 60_000
+      const events = [
+        { at: at(0, 12), kind: 'boot', title: 'Windows started', details: { SOURCE: 'Kernel-General · 12' } },
+        { at: at(8, 21), kind: 'shutdown', title: 'power off · by antoine', details: { SOURCE: 'User32 · 1074', BY: 'Explorer.EXE' } },
+        { at: at(11, 37), kind: 'crash', title: 'Discord.exe stopped', details: { SOURCE: 'Application Error · 1000', APP: 'Discord.exe 1.0.9175', MODULE: 'ntdll.dll', CODE: '0xc0000374' } },
+        { at: at(15, 54), kind: 'update', title: 'KB5048685', details: { SOURCE: 'WindowsUpdateClient · 19', UPDATE: '2024-12 Cumulative Update for Windows 11 (KB5048685)' } },
+        { at: at(19, 22), kind: 'sleep', title: 'woke up', details: { SOURCE: 'Power-Troubleshooter · 1', WOKE: '14:40' } },
+        { at: at(21, 10), kind: 'sleep', title: 'went to sleep', details: { SOURCE: 'Kernel-Power · 42' } },
+        { at: at(24, 19), kind: 'boot', title: 'Windows started', details: { SOURCE: 'Kernel-General · 12' } },
+        { at: at(33, 26), kind: 'crash', title: 'unexpected shutdown', details: { SOURCE: 'Kernel-Power · 41' } },
+        { at: at(47, 13), kind: 'update', title: 'NVIDIA driver 566.36', details: { SOURCE: 'WindowsUpdateClient · 19', UPDATE: 'NVIDIA - Display - 32.0.15.6636' } },
+        { at: at(80), kind: 'boot', title: 'Windows started', details: { SOURCE: 'Kernel-General · 12' } },
+      ]
+      return { simulated: true, up_since: at(0, 12), crashes_7d: 2, pending_restart: true, pending_reason: 'Windows Update', events }
+    },
     async profile() {
       const [system, session, network] = await Promise.all([systemInfo(), sessionInfo(), networkInfo()])
       for (const part of [system, session, network]) delete part.simulated

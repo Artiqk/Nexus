@@ -95,6 +95,8 @@ public final class Catalogue {
         public final boolean download;
         /** Nom court en majuscules pour l'étiquette « \\NET_SCAN » (calculé si le serveur n'en donne pas). */
         public final String tag;
+        /** Peut servir d'étape de routine : rien à lire au retour. */
+        public final boolean routine;
 
         Command(JSONObject json) {
             id = json.optString("cmd_id");
@@ -106,6 +108,7 @@ public final class Catalogue {
             planned = json.optBoolean("planned", false);
             hidden = json.optBoolean("hidden", false);
             download = json.optBoolean("download", false);
+            routine = json.optBoolean("routine", false);
             String given = json.optString("tag", "");
             tag = given.isEmpty() ? tagOf(label) : given;
             JSONArray list = json.optJSONArray("parameters");

@@ -101,6 +101,12 @@ public class TabBar extends View {
         int n = labels.size();
         if (n == 0) return;
         float w = getWidth() / (float) n;
+        // Six onglets et plus : les noms rapetissent pour tenir dans leur case
+        text.setTextSize(Pixels.dp(getContext(), TEXT_DP));
+        float widest = 0;
+        for (String label : labels) widest = Math.max(widest, text.measureText(label.toUpperCase(Locale.ROOT)));
+        float room = w - 2 * Pixels.dp(getContext(), INSET_DP);
+        if (widest > room) text.setTextSize(text.getTextSize() * room / widest);
         int inset = Pixels.dp(getContext(), INSET_DP);
         int scale = Pixels.scale(getContext(), ICON_DP);
         int size = Pixels.GRID * scale;

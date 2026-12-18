@@ -1,5 +1,8 @@
 # Changelog — Nexus agent (Windows)
 
+## 0.11.0 — 2026-12-18
+- New command `event_log`: the last 7 days from the System and Application logs (boots, shutdowns and who asked, sleep and wake, unexpected shutdowns, blue screens, program crashes and hangs, Windows updates), plus up-since time, crashes over 7 days and a pending restart (read from the registry). No admin rights needed; the Security log (failed sign-ins) is not read.
+
 ## 0.10.0 — 2026-12-18
 - `now_playing`: what Windows' media controls show (app, title, artist, position, duration), from the Windows media session API. The agent now targets Windows 10 2004 (build 19041) or later.
 - `audio_outputs` and `audio_output_set`: list the active outputs (name, adapter, kind) and make one the default for all three Windows roles.

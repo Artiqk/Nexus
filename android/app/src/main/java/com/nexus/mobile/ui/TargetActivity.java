@@ -454,6 +454,7 @@ public class TargetActivity extends NexusActivity {
         if (isFinishing()) return;
         Intent intent = new Intent(this, SimpleActivity.class);
         intent.putExtra(EXTRA_ID, agent.id);
+        intent.putExtra(SimpleActivity.EXTRA_INTRO, true);
         startActivity(intent);
         overridePendingTransition(0, 0);
         finish();

@@ -41,6 +41,8 @@ public class DirectionToggle extends View {
     private float widthDp = WIDTH_DP;
     private float heightDp = HEIGHT_DP;
     private boolean inverted;
+    /** Toute la largeur donnée par le parent (\\LIVE | \\LOGS du Profiler). */
+    private boolean wide;
     private Listener listener;
 
     public DirectionToggle(Context context, Typeface pixel) {
@@ -63,6 +65,13 @@ public class DirectionToggle extends View {
         toggle.heightDp = SMALL_HEIGHT_DP;
         toggle.text.setTextSize(Pixels.dp(context, SMALL_TEXT_DP));
         toggle.describe();
+        return toggle;
+    }
+
+    /** Deux onglets sur toute la largeur : left est l'état « faux ». */
+    public static DirectionToggle wide(Context context, Typeface pixel, String what, String left, String right) {
+        DirectionToggle toggle = small(context, pixel, what, left, right);
+        toggle.wide = true;
         return toggle;
     }
 
@@ -92,7 +101,8 @@ public class DirectionToggle extends View {
 
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
-        setMeasuredDimension(Pixels.dp(getContext(), widthDp), Pixels.dp(getContext(), TOUCH_HEIGHT_DP));
+        int width = wide ? MeasureSpec.getSize(widthSpec) : Pixels.dp(getContext(), widthDp);
+        setMeasuredDimension(width, Pixels.dp(getContext(), TOUCH_HEIGHT_DP));
     }
 
     @Override

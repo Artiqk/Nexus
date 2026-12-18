@@ -34,7 +34,18 @@ final class SimpleMenu {
 
         /** L'onglet MEDIA vient de paraître : relire ce qui joue tout de suite. */
         void mediaShown();
+
+        /** Une routine touchée dans \\ROUTINES (son rang), ou NEW_ROUTINE pour en créer une. */
+        void routinePicked(int position);
     }
+
+    /** Les cases de \\ROUTINES : ROUTINE_BASE + rang de la routine, et la case \\NEW. */
+    static final int ROUTINE_BASE = 100_000;
+    static final int NEW_ROUTINE = ROUTINE_BASE - 1;
+    static final String ROUTINES_LABEL = "Routines";
+    static final String ROUTINE_ICON = "routine";
+    private static final String NEW_ICON = "plus_circled";
+    private static final String HOLD_BADGE = "HOLD";
 
     private static final float AGENT_SP = 34;
     private static final float TITLE_SP = 34;
@@ -49,6 +60,9 @@ final class SimpleMenu {
     private static final int PLAYING_TOP_DP = 10;
     /** L'identifiant de la catégorie qui porte le bandeau « now playing ». */
     static final String MEDIA = "media";
+    /** Le menu de l'animation d'ouverture : 0,25 s après le noir (0,6 s en tout). */
+    private static final long INTRO_MS = 250;
+    private static final float TABS_RISE_DP = 66;
 
     private final NexusActivity activity;
     private final Listener listener;
@@ -66,6 +80,9 @@ final class SimpleMenu {
     /** L'onglet SETTINGS, par-dessus la grille. */
     private final View settings;
     private final List<Catalogue.Category> categories = new ArrayList<>();
+    /** Les pages telles que données à la grille : \\ROUTINES se remplace seule. */
+    private final List<List<HexMenuView.Entry>> pages = new ArrayList<>();
+    private List<HexMenuView.Entry> routinePage = new ArrayList<>();
 
     SimpleMenu(NexusActivity activity, FrameLayout host, String agentName, Listener listener) {
         this.activity = activity;
@@ -110,6 +127,12 @@ final class SimpleMenu {
         grid = new HexMenuView(activity, Ui.pixel(activity), Ui.mono(activity));
         grid.setListener(picked -> {
             Sfx.select(activity);
+            if (picked >= NEW_ROUTINE) {
+                // Une routine s'ouvre dans son propre écran : le menu reste derrière
+                listener.routinePicked(picked == NEW_ROUTINE ? -1 : picked - ROUTINE_BASE);
+                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> grid.setSelected(-1), Timing.MENU_PICKED_MS);
+                return;
+            }
             listener.picked(picked);
             // Laisse voir la case remplie un instant, puis revient à la commande
             new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(this::close, Pixels.calm(activity) ? 0 : Timing.MENU_PICKED_MS);
@@ -164,7 +187,7 @@ final class SimpleMenu {
     void open(Catalogue catalogue, Agent agent, List<Card> cards, int chosen, String agentStatus) {
         categories.clear();
         categories.addAll(catalogue.categories);
-        List<List<HexMenuView.Entry>> pages = new ArrayList<>();
+        pages.clear();
         List<String> labels = new ArrayList<>();
         List<String> icons = new ArrayList<>();
         for (Catalogue.Category category : categories) {
@@ -177,6 +200,11 @@ final class SimpleMenu {
             labels.add(Tags.of(category.label));
             icons.add(category.icon);
         }
+        // Avant-dernier : ROUTINES (remplie par setRoutines, \\NEW en attendant)
+        if (routinePage.isEmpty()) routinePage.add(new HexMenuView.Entry(Tags.of("New"), NEW_ICON, NEW_ROUTINE, true));
+        pages.add(routinePage);
+        labels.add(Tags.of(ROUTINES_LABEL));
+        icons.add(ROUTINE_ICON);
         // Dernier onglet : SETTINGS, une page vide de la grille recouverte par les options
         pages.add(new ArrayList<>());
         labels.add(Tags.of(Options.TAB_LABEL));
@@ -188,6 +216,53 @@ final class SimpleMenu {
         setStatus(agentStatus);
         menu.setVisibility(View.VISIBLE);
         menu.bringToFront();
+        grid.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
+    }
+
+    /**
+     * Les routines du PC, dans \\ROUTINES : leurs noms, et HOLD au-dessus de celles qui se
+     * lancent en maintenant. \\NEW vient en dernier.
+     */
+    void setRoutines(List<String> names, List<Boolean> held) {
+        List<HexMenuView.Entry> entries = new ArrayList<>();
+        for (int i = 0; i < names.size(); i++) {
+            HexMenuView.Entry entry = new HexMenuView.Entry(Tags.of(names.get(i)), ROUTINE_ICON, ROUTINE_BASE + i, true);
+            if (held.get(i)) entry.setBadge(HOLD_BADGE);
+            entries.add(entry);
+        }
+        entries.add(new HexMenuView.Entry(Tags.of("New"), NEW_ICON, NEW_ROUTINE, true));
+        routinePage = entries;
+        int at = categories.size();
+        if (pages.size() > at) {
+            pages.set(at, entries);
+            grid.set(pages, -1);
+        }
+    }
+
+    /** La fin de l'animation d'ouverture : le titre se déchiffre, les cases et les onglets arrivent. */
+    void intro() {
+        final String clear = title.getText().toString();
+        final long start = android.os.SystemClock.uptimeMillis();
+        final java.util.Random random = new java.util.Random();
+        final String noise = "#%&@$*/<>01X";
+        final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+        handler.post(new Runnable() {
+            @Override
+            public void run() {
+                float p = Math.min(1, (android.os.SystemClock.uptimeMillis() - start) / (float) INTRO_MS);
+                // Les lettres se posent de gauche à droite ; les autres restent brouillées
+                int settled = Math.round(clear.length() * p);
+                StringBuilder text = new StringBuilder(clear.substring(0, settled));
+                for (int i = settled; i < clear.length(); i++) text.append(clear.charAt(i) == '\\' ? '\\' : noise.charAt(random.nextInt(noise.length())));
+                title.setText(text);
+                if (p < 1) handler.postDelayed(this, Timing.FRAME_MS * 2);
+                else title.setText(clear);
+            }
+        });
+        grid.setAlpha(0f);
+        grid.animate().alpha(1f).setDuration(INTRO_MS).start();
+        tabs.setTranslationY(Ui.dp(activity, TABS_RISE_DP));
+        tabs.animate().translationY(0).setDuration(INTRO_MS).start();
         grid.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
     }
 
@@ -226,16 +301,17 @@ final class SimpleMenu {
     private void pageShown(int shown, int total) {
         // Pas encore ouvert : aucune catégorie à montrer
         if (categories.isEmpty()) return;
-        boolean onSettings = shown >= categories.size();
+        boolean onRoutines = shown == categories.size();
+        boolean onSettings = shown > categories.size();
         if (onSettings && settings.getVisibility() != View.VISIBLE) info.refreshRecent();
         settings.setVisibility(onSettings ? View.VISIBLE : View.GONE);
-        String text = Tags.of(onSettings ? Options.TAB_LABEL : categories.get(shown).label);
+        String text = Tags.of(onSettings ? Options.TAB_LABEL : onRoutines ? ROUTINES_LABEL : categories.get(shown).label);
         if (!text.equals(title.getText().toString())) {
             title.setText(text);
             title.glitch();
         }
         page.setText(String.format(Locale.ROOT, "%d/%d", shown + 1, total));
-        media = !onSettings && MEDIA.equals(categories.get(shown).id);
+        media = !onSettings && !onRoutines && MEDIA.equals(categories.get(shown).id);
         playing.setVisibility(media ? View.VISIBLE : View.GONE);
         if (media) listener.mediaShown();
         tabs.setSelected(shown);

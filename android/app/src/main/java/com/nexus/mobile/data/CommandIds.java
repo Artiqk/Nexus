@@ -7,6 +7,7 @@ package com.nexus.mobile.data;
 public final class CommandIds {
 
     public static final String PROFILE = "profile";
+    public static final String EVENT_LOG = "event_log";
     public static final String LIVE_STATS = "live_stats";
     public static final String NETWORK_DEVICES = "network_devices";
     public static final String SCREEN_LIST = "screen_list";
@@ -19,6 +20,7 @@ public final class CommandIds {
     public static final String NOW_PLAYING = "now_playing";
     public static final String AUDIO_OUTPUTS = "audio_outputs";
     public static final String AUDIO_OUTPUT_SET = "audio_output_set";
+    public static final String VOLUME_SET = "volume_set";
     public static final String FILE_SEARCH = "file_search";
     public static final String FILE_RENAME = "file_rename";
     public static final String FILE_DELETE = "file_delete";

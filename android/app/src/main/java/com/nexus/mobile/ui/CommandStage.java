@@ -252,14 +252,12 @@ final class CommandStage {
         column.addView(middle, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
 
-        // Minuterie : ABORT dans un losange rouge sous l'hexagone, comme l'écran HACK (tenu 0,5 s)
+        // Minuterie : ABORT dans un losange rouge collé sous l'hexagone, sur les deux triangles du
+        // pavage, comme l'écran HACK (tenu 0,5 s). Placé par-dessus la page : voir placeAbort().
         abort = new DiamondButton(activity, Ui.pixel(activity));
         abort.set("ABORT", Palette.ALERTE);
         abort.setContentDescription("Hold to abort the power timer");
         abort.setVisibility(View.GONE);
-        LinearLayout.LayoutParams abortParams = Ui.wrap();
-        abortParams.gravity = Gravity.CENTER_HORIZONTAL;
-        column.addView(abort, abortParams);
 
         // SHUT DOWN, RESTART, SLEEP : la case \\TIMER, puis le curseur des minutes
         timerBox = HexCheck.small(activity, Tags.of("TIMER"), Ui.pixel(activity));
@@ -419,6 +417,21 @@ final class CommandStage {
         root.setContentDescription("Tap the icon to run, swipe to change command, swipe up for details");
         backdrop = new HexBackdrop(activity);
         backdrop.follow(root, icon);
+        root.addView(abort, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT));
+        root.getViewTreeObserver().addOnPreDrawListener(() -> {
+            placeAbort();
+            return true;
+        });
+    }
+
+    /** ABORT : son sommet haut sur le sommet bas de la case principale, aligné sur le pavage. */
+    private void placeAbort() {
+        if (abort.getVisibility() != View.VISIBLE || abort.getWidth() == 0) return;
+        float x = backdrop.mainX();
+        float y = backdrop.mainY();
+        if (Float.isNaN(x)) return;
+        abort.setTranslationX(x - abort.getWidth() / 2f);
+        abort.setTranslationY(y + backdrop.radius());
     }
 
     View view() {
@@ -597,7 +610,8 @@ final class CommandStage {
             icon.setVisibility(View.INVISIBLE);
             clock.setVisibility(View.VISIBLE);
             abort.setVisibility(View.VISIBLE);
-            abort.setBusy(true);
+            abort.setBusy(false);
+            backdrop.setFill(0);
             say("hold ABORT to cancel", Palette.ALERTE_TEXTE);
         }
         clockTime.setText(time);
@@ -615,8 +629,10 @@ final class CommandStage {
 
     /** Pendant le maintien d'ABORT : le losange n'est plus que tracé, l'état dit où on en est. */
     void aborting(float progress) {
-        // Au repos le losange n'est que tracé ; tenu, il se remplit de rouge
-        abort.setBusy(progress < 0);
+        // Comme HACK : au repos le losange est plein ; tenu, il n'est plus que tracé et
+        // l'hexagone se remplit de rouge, triangle par triangle
+        abort.setBusy(progress >= 0);
+        backdrop.setFill(Math.max(0, progress));
         if (progress >= 0) say(String.format(Locale.ROOT, "> aborting · %d %%", Math.round(progress * 100)), Palette.ALERTE_TEXTE);
         else say("hold ABORT to cancel", Palette.ALERTE_TEXTE);
     }
@@ -868,6 +884,7 @@ final class CommandStage {
         backdrop.setGhost(-1);
         backdrop.setDone(false);
         backdrop.setDrain(-1);
+        backdrop.setFill(0);
         clock.setVisibility(View.GONE);
         abort.setVisibility(View.GONE);
         icon.setVisibility(View.VISIBLE);
