@@ -1,7 +1,7 @@
 # Nexus UI conventions
 
 Approved by Antoine on 20/12/2026, item by item, with the sheets in `ui-conventions/`.
-Every new command or screen follows these rules. A rule marked **(to build)** is decided but not in the app yet (state at app 0.15.1).
+Every new command or screen follows these rules. A rule marked **(to build)** is decided but not in the app yet (state at app 0.15.2).
 
 Sheets:
 1. `conventions-1-main-hex.png`: main hex placement and states
@@ -99,6 +99,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 ## 3. Timer bar (sheet 3)
 
 - Any job longer than 1 s shows the timer bar under the main hex (under the diamond if there is one), centred vertically in the gap between the hex (or diamond) and the rail at the bottom. Never for quick commands.
+- Input fields hide while the timer bar shows (the caption already names the target) and come back with the result.
 - Unknown length (scan): a cyan segment bounces left and right along the line, slowing at each end (about 1.6 s there and back).
 - Known progress (trace, ports, transfer): the line fills cyan, % on the right.
 - Steps (routines): fills step by step, the caption names the step.

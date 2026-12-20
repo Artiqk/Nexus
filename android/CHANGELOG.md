@@ -1,5 +1,8 @@
 # Changelog — Nexus Android app
 
+## 0.15.2 — 2026-12-20
+- Timer bar no longer overlaps input fields (Traceroute, Ping, Whisper…): the field hides while the command runs, since the bar's caption already shows what was typed, and comes back with the result.
+
 ## 0.15.1 — 2026-12-20
 - Timer bar: centred in the space between the main hex (or ABORT) and the rail at the bottom, instead of low on the page.
 - Unknown length: the cyan segment bounces right then back left, slowing at each end, instead of jumping back to the start.
