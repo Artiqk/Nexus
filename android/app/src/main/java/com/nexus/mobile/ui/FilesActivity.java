@@ -196,7 +196,8 @@ public class FilesActivity extends NexusActivity {
         zone.onTap(this::act);
         zone.onHold(this::touchDelete);
         page.addView(zone.view(), Ui.fill());
-        new HexBackdrop(this).alignAbove(page, zone.diamond());
+        // Pavage fixe autour du centre de l'écran, comme toutes les pages
+        page.setBackground(new HexBackdrop(this));
         setPage(page);
         textViewer = new TextViewer(this, root);
 

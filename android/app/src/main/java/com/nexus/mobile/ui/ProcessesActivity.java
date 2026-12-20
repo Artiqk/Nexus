@@ -160,7 +160,8 @@ public class ProcessesActivity extends NexusActivity {
         zone = new ActionZone(this);
         zone.onHold(this::touchKill);
         page.addView(zone.view(), Ui.fill());
-        new HexBackdrop(this).alignAbove(page, zone.diamond());
+        // Pavage fixe autour du centre de l'écran, comme toutes les pages
+        page.setBackground(new HexBackdrop(this));
         setPage(page);
 
         // Lancé depuis la page de la commande : la liste est déjà là

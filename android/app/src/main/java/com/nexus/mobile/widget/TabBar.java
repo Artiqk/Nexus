@@ -25,13 +25,14 @@ public class TabBar extends View {
     private static final float HEIGHT_DP = 66;
     private static final float RULE_DP = 1;
     private static final float INSET_DP = 4;
-    /** Le bloc de l'onglet choisi descend un peu plus en haut, sous le trait. */
-    private static final float TOP_INSET = 1.5f;
     private static final float ICON_DP = 24;
     private static final float ICON_TOP_DP = 9;
     private static final float LABEL_BOTTOM_DP = 10;
     private static final int OPAQUE = 255;
-    private static final int DIM_ALPHA = 170;
+    private static final int DIM_ALPHA = 140;
+    /** Le trait cyan au-dessus de l'onglet choisi. */
+    private static final float ACTIVE_RULE_DP = 3;
+    private static final android.graphics.PorterDuffColorFilter CYAN_ICON = new android.graphics.PorterDuffColorFilter(Palette.CYAN, android.graphics.PorterDuff.Mode.SRC_IN);
 
     public interface Listener {
         void onTab(int index);
@@ -113,17 +114,18 @@ public class TabBar extends View {
         for (int i = 0; i < n; i++) {
             boolean on = i == selected;
             float left = i * w;
+            // 0.14 : l'onglet choisi n'est plus un bloc blanc, mais en cyan avec un trait cyan en haut
             if (on) {
-                block.setColor(Palette.CRAIE);
-                canvas.drawRect(left + inset, inset * TOP_INSET, left + w - inset, getHeight() - inset, block);
+                block.setColor(Palette.CYAN);
+                canvas.drawRect(left + 2 * inset, 0, left + w - 2 * inset, Pixels.dp(getContext(), ACTIVE_RULE_DP), block);
             }
             int x = Math.round(left + w / 2 - size / 2f);
             int y = Pixels.dp(getContext(), ICON_TOP_DP);
             box.set(x, y, x + size, y + size);
-            pixels.setColorFilter(on ? Pixels.ON_LIGHT : null);
+            pixels.setColorFilter(on ? CYAN_ICON : null);
             pixels.setAlpha(on ? OPAQUE : DIM_ALPHA);
             canvas.drawBitmap(Pixels.bitmap(getContext(), icons.get(i)), null, box, pixels);
-            text.setColor(on ? Palette.NOIR : Palette.BRUME);
+            text.setColor(on ? Palette.CYAN : Palette.BRUME);
             canvas.drawText(labels.get(i).toUpperCase(Locale.ROOT), left + w / 2, getHeight() - Pixels.dp(getContext(), LABEL_BOTTOM_DP), text);
         }
     }

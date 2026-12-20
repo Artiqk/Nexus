@@ -11,6 +11,8 @@ public final class Palette {
     public static final int NOIR = 0xFF000000;
     /** Presque noir : les traits fins du pavage du fond. */
     public static final int FOND = 0xFF181B1E;
+    /** Les traits du pavage du fond (0.14 : plus visibles, comme les écrans de référence). */
+    public static final int GRILLE = 0xFF272B2F;
     /** Panneaux et lignes de fichier sur le noir. */
     public static final int GRAPHITE = 0xFF1F2326;
     /** Contours, séparateurs, segments éteints. */

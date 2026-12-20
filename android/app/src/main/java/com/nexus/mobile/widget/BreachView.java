@@ -24,6 +24,14 @@ public class BreachView extends View {
     /** Largeur utile du mot dans le losange, en part de sa demi-largeur. */
     private static final float WORD_ROOM = 1.1f;
     private static final float LINE_HEIGHT_DP = 18;
+    /** Lignes à puces : carré de BULLET_DP, marge de page, capitales espacées. */
+    private static final float BULLET_DP = 4;
+    private static final float BULLET_SIDE_DP = 20;
+    private static final float BULLET_GAP_DP = 10;
+    private static final float BULLET_TEXT_DP = 11;
+    private static final float BULLET_SPACING = 0.2f;
+    /** Milieu des capitales, en part de la hauteur au-dessus de la ligne de base. */
+    private static final float CAP_MIDDLE = 0.36f;
     /** Entre les lignes de texte et le sommet de l'hexagone. */
     private static final float TEXT_GAP_DP = 22;
     /** Sous l'hexagone : le bouton et la ligne d'état. */
@@ -51,6 +59,7 @@ public class BreachView extends View {
     private final TextPaint small = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint word = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final Path diamond = new Path();
+    private final int[] here = new int[2];
     private final Paint checkLine = new Paint(Paint.ANTI_ALIAS_FLAG);
     private boolean granted;
     private final String[] lines = new String[LINES];
@@ -156,7 +165,8 @@ public class BreachView extends View {
         return Pixels.dp(getContext(), LINE_HEIGHT_DP);
     }
 
-    /** Centre de l'hexagone : le bloc entier (lignes, hexagone, bouton, statut) est centré. */
+    /** Centre de l'hexagone : au centre de l'écran (la case du centre du pavage fixe), si les
+     *  lignes au-dessus et le bouton en dessous ont la place ; sinon le bloc est centré. */
     public float hexX() {
         return getWidth() / 2f;
     }
@@ -165,6 +175,13 @@ public class BreachView extends View {
         float text = LINES * lineHeight();
         float gap = Pixels.dp(getContext(), TEXT_GAP_DP);
         float below = r + Pixels.dp(getContext(), BELOW_DP);
+        float lo = Pixels.dp(getContext(), MIN_TOP_DP) + text + gap + r;
+        float hi = getHeight() - below - r;
+        if (getWindowToken() != null && lo <= hi) {
+            getLocationInWindow(here);
+            float want = getRootView().getHeight() / 2f - here[1];
+            return Math.max(lo, Math.min(hi, want));
+        }
         float block = text + gap + 2 * r + below;
         float top = Math.max(Pixels.dp(getContext(), MIN_TOP_DP), (getHeight() - block) / 2);
         return top + text + gap + r;
@@ -200,17 +217,32 @@ public class BreachView extends View {
         float cy = hexY();
         float w = r * (float) Math.sqrt(3) / 2;
 
-        // Les lignes discrètes : à mi-chemin entre le bord et l'hexagone, et centrées en hauteur
-        // entre la barre du haut et le sommet de l'hexagone. Hôte et IP en blanc.
-        float textX = (cx - w) / 2;
+        // Les lignes à puces, en capitales espacées, sur la marge de la page, centrées en hauteur
+        // entre la barre du haut et le sommet de l'hexagone. Les deux premières en blanc.
+        float side = Pixels.dp(getContext(), BULLET_SIDE_DP);
+        float dot = Pixels.dp(getContext(), BULLET_DP);
+        float textX = side + dot + Pixels.dp(getContext(), BULLET_GAP_DP);
         float y = (cy - r - LINES * lineHeight()) / 2 + small.getTextSize();
+        small.setLetterSpacing(BULLET_SPACING);
+        float smallSize = small.getTextSize();
+        small.setTextSize(Pixels.dp(getContext(), BULLET_TEXT_DP));
         for (int i = 0; i < LINES; i++) {
             if (lines[i] != null && !lines[i].isEmpty()) {
                 small.setColor(i < WHITE_LINES ? Palette.CRAIE : Palette.BRUME);
-                canvas.drawText(lines[i], textX, y, small);
+                String text = lines[i].toUpperCase(java.util.Locale.ROOT);
+                // Raccourcie si elle déborde
+                float room = getWidth() - textX - side;
+                while (text.length() > 1 && small.measureText(text) > room) text = text.substring(0, text.length() - 2) + "…";
+                float mid = y + small.ascent() * CAP_MIDDLE;
+                fill.setColor(i < WHITE_LINES ? Palette.CRAIE : Palette.BRUME);
+                canvas.drawRect(side, mid - dot / 2, side + dot, mid + dot / 2, fill);
+                fill.setColor(Palette.CRAIE);
+                canvas.drawText(text, textX, y, small);
             }
             y += lineHeight();
         }
+        small.setLetterSpacing(0);
+        small.setTextSize(smallSize);
 
         // L'hexagone : parts remplies dans le sens des aiguilles d'une montre
         int filled = (int) Math.floor(progress * SLICES + ROUNDING);
