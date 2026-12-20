@@ -24,7 +24,7 @@ import com.nexus.mobile.data.CommandIds;
 import com.nexus.mobile.data.Limits;
 import com.nexus.mobile.data.Prefs;
 import com.nexus.mobile.widget.BigIconView;
-import com.nexus.mobile.widget.DirectionToggle;
+import com.nexus.mobile.widget.RailSwitch;
 import com.nexus.mobile.widget.GlitchTextView;
 import com.nexus.mobile.widget.HexBackdrop;
 import com.nexus.mobile.widget.DiamondButton;
@@ -45,7 +45,7 @@ import java.util.Locale;
  * La page d'une commande en affichage simple : le PC visé, la catégorie, l'icône en très grand
  * dans la case principale du fond (le chargeur prend sa place quand la réponse tarde), le nom
  * de la commande, ce qu'il faut saisir, une seule ligne d'état, la poignée DETAILS, et en bas
- * AUTO DETAILS et le compteur. Elle ne fait qu'afficher : SimpleActivity décide.
+ * le rail RESULT IN : SCREEN | PANEL (avec AUTO), ou AUTO PANEL, et le compteur. Elle ne fait qu'afficher : SimpleActivity décide.
  */
 final class CommandStage {
 
@@ -57,7 +57,7 @@ final class CommandStage {
 
         void onAutoDetails(boolean on);
 
-        /** PAGE (vrai) ou DETAILS (faux), pour une commande qui a sa propre page. */
+        /** SCREEN (vrai) ou PANEL (faux), pour une commande qui a sa propre page. */
         void onOpenPage(boolean on);
 
         void onDirection(boolean toPhone);
@@ -82,7 +82,7 @@ final class CommandStage {
         Upload.Picked file;
         boolean toPhone;
         boolean autoDetails;
-        /** Commande à page : l'ouvrir au résultat (PAGE) plutôt que rester sur DETAILS. */
+        /** Commande à page : l'ouvrir au résultat (SCREEN) plutôt que rester sur le volet (PANEL). */
         boolean openPage;
         /** Le texte du presse-papiers du téléphone (CLIPBOARD), ou null. */
         String clipboard;
@@ -98,7 +98,9 @@ final class CommandStage {
     private static final float LABEL_SP = 34;
     private static final float INPUT_SP = 19;
     private static final int STATUS_LINES = 2;
-    private static final float CLOCK_SP = 44;
+    /** Le temps restant dans l'hexagone : gros, il doit se lire de loin (plus petit au-delà d'une heure). */
+    private static final float CLOCK_SP = 84;
+    private static final float CLOCK_LONG_SP = 60;
     private static final float PLAYING_TOP_DP = 10;
     private static final float OUTPUT_PAD_DP = 10;
     private static final float OUTPUT_LINE_DP = 1;
@@ -129,7 +131,7 @@ final class CommandStage {
     private static final int FEEDBACK_DP = 96;
     private static final int BOTTOM_PAD_DP = 6;
     /** La rangée du bas garde cette hauteur, quoi qu'elle montre. */
-    private static final int BOTTOM_ROW_DP = 34;
+    private static final int BOTTOM_ROW_DP = 46;
     /** Un champ sans limite dans le catalogue. */
     private static final int INPUT_MAX = 2000;
     /** L'icône glisse d'autant quand on change de commande. */
@@ -140,9 +142,13 @@ final class CommandStage {
 
     private static final String TAP_TO_RUN = "tap the icon to run";
     private static final String HOLD_TO_RUN = "hold the icon to run";
-    private static final String AUTO_DETAILS = "AUTO DETAILS";
+    private static final String AUTO_DETAILS = "AUTO PANEL";
+    /** Le mot de la barre-minuteur pendant une minuterie d'alimentation. */
+    private static final String COUNTDOWN = "COUNTDOWN";
     private static final String AUTO = "AUTO";
     private static final float TOGGLE_GAP_DP = 10;
+    /** Le rail du sens de l'échange (CLIPBOARD, TRANSFER). */
+    private static final float DIRECTION_DP = 220;
     private static final String DETAILS = "DETAILS";
     private static final String FAILED_DETAILS = "FAILED · DETAILS";
     private static final String LAST_RUN = "LAST RUN";
@@ -160,7 +166,7 @@ final class CommandStage {
     private final BigIconView icon;
     private final HexLoader loader;
     private final GlitchTextView label;
-    private final DirectionToggle direction;
+    private final RailSwitch direction;
     private final EditText input;
     /** OPEN_URL : colle le lien du presse-papiers du téléphone dans le champ. */
     private final TextView paste;
@@ -186,8 +192,8 @@ final class CommandStage {
     private final TextView handleTitle;
     private final TextView handleHint;
     private final HexCheck autoDetails;
-    /** PAGE | DETAILS, pour les commandes qui ont leur propre page. */
-    private final DirectionToggle pageToggle;
+    /** RESULT IN : SCREEN | PANEL, pour les commandes qui ont leur propre page. */
+    private final RailSwitch pageToggle;
     private final TextView counter;
     /** Couleur normale de la ligne d'état (hors écran inversé). */
     private int statusColor = Palette.BRUME;
@@ -249,7 +255,7 @@ final class CommandStage {
         face.setGravity(Gravity.CENTER_HORIZONTAL);
         clockTime = Ui.title(activity, "", CLOCK_SP, Palette.CRAIE);
         face.addView(clockTime, Ui.wrap());
-        clockAt = Ui.mono(activity, "", TextSize.CAPTION, Palette.CYAN);
+        clockAt = Ui.mono(activity, "", TextSize.NOTE, Palette.CYAN);
         face.addView(clockAt, Ui.wrap());
         face.setVisibility(View.GONE);
         clock = face;
@@ -282,7 +288,7 @@ final class CommandStage {
         column.addView(outputs, sided(Ui.margins(Ui.fill(), activity, INPUT_TOP_DP, 0)));
 
         // CLIPBOARD, TRANSFER : le sens de l'échange
-        direction = new DirectionToggle(activity, Ui.pixel(activity));
+        direction = new RailSwitch(activity, Ui.pixel(activity), Ui.mono(activity), "Direction", "DIRECTION", "PHONE > PC", "PC > PHONE").width(DIRECTION_DP);
         direction.setVisibility(View.GONE);
         direction.setListener(listener::onDirection);
         LinearLayout.LayoutParams directionParams = Ui.margins(Ui.wrap(), activity, INPUT_TOP_DP, 0);
@@ -396,13 +402,13 @@ final class CommandStage {
         feedback.addView(grip, Ui.margins(Ui.wrap(), activity, STATUS_TOP_DP, 0));
         column.addView(feedback, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(FEEDBACK_DP)));
 
-        // En bas : PAGE | DETAILS (s'il y a une page) et AUTO DETAILS à gauche, le compteur à droite
+        // En bas : le rail SCREEN | PANEL (s'il y a une page) et AUTO à gauche, le compteur à droite
         LinearLayout bottom = Ui.row(activity);
         bottom.setGravity(Gravity.CENTER_VERTICAL);
         bottom.setPadding(0, 0, side, dp(BOTTOM_PAD_DP));
-        // Hauteur fixe : montrer ou cacher PAGE | DETAILS ou AUTO ne doit rien faire bouger
+        // Hauteur fixe : montrer ou cacher le rail ou AUTO ne doit rien faire bouger
         bottom.setMinimumHeight(dp(BOTTOM_ROW_DP));
-        pageToggle = DirectionToggle.small(activity, Ui.pixel(activity), "Result", "PAGE", "DETAILS");
+        pageToggle = new RailSwitch(activity, Ui.pixel(activity), Ui.mono(activity), "Result in", "RESULT IN", "SCREEN", "PANEL");
         pageToggle.setVisibility(View.GONE);
         LinearLayout.LayoutParams toggleParams = Ui.wrap();
         toggleParams.leftMargin = side;
@@ -412,8 +418,8 @@ final class CommandStage {
         autoDetails.setListener(listener::onAutoDetails);
         bottom.addView(autoDetails, Ui.wrap());
         final HexCheck auto = autoDetails;
+        // Rail : un tick, pas de son (conventions, feuille 5)
         pageToggle.setListener(details -> {
-            Sfx.select(activity);
             listener.onOpenPage(!details);
             auto.setVisibility(details ? View.VISIBLE : View.INVISIBLE);
         });
@@ -538,7 +544,7 @@ final class CommandStage {
         boolean twoWay = card.twoWay != null;
         boolean toPhone = twoWay && state.toPhone;
         if (twoWay) {
-            direction.setToPhone(toPhone);
+            direction.setRight(toPhone);
             direction.setVisibility(View.VISIBLE);
         }
         String what;
@@ -585,7 +591,7 @@ final class CommandStage {
         if (timerWarning != null && state.timerOn) say(timerWarning + "\n" + what, Palette.ALERTE_TEXTE);
         boolean hasPage = Screens.has(card.def.id);
         pageToggle.setVisibility(hasPage ? View.VISIBLE : View.GONE);
-        pageToggle.setToPhone(!state.openPage);
+        pageToggle.setRight(!state.openPage);
         autoDetails.setLabel(hasPage ? AUTO : AUTO_DETAILS);
         autoDetails.setVisibility(hasPage && state.openPage ? View.INVISIBLE : View.VISIBLE);
         autoDetails.setChecked(state.autoDetails, false);
@@ -613,9 +619,10 @@ final class CommandStage {
 
     /**
      * La minuterie tourne pour cette carte : l'horloge prend la place de l'icône, le bord cyan
-     * se vide (left, de 1 à 0) et ABORT paraît. Rappelée chaque seconde.
+     * se vide (left, de 1 à 0) et ABORT paraît. Sous ABORT, la barre-minuteur d'un état en
+     * direct : le temps écoulé depuis la pose, sans remplissage. Rappelée chaque seconde.
      */
-    void countdown(String time, String at, float left) {
+    void countdown(String time, String at, float left, String legend, long elapsed) {
         if (clock.getVisibility() != View.VISIBLE) {
             reset();
             hideInputs();
@@ -624,9 +631,12 @@ final class CommandStage {
             abort.setVisibility(View.VISIBLE);
             abort.setBusy(false);
             backdrop.setFill(0);
-            say("hold ABORT to cancel", Palette.ALERTE_TEXTE);
+            status.setVisibility(View.GONE);
+            timerBar.setVisibility(View.VISIBLE);
         }
+        timerBar.live(COUNTDOWN, legend + " · HOLD ABORT TO CANCEL", elapsed);
         clockTime.setText(time);
+        clockTime.setTextSize(time.length() > 5 ? CLOCK_LONG_SP : CLOCK_SP);
         clockAt.setText(at);
         backdrop.setDrain(left);
     }
@@ -645,8 +655,14 @@ final class CommandStage {
         // l'hexagone se remplit de rouge, triangle par triangle
         abort.setBusy(progress >= 0);
         backdrop.setFill(Math.max(0, progress));
-        if (progress >= 0) say(String.format(Locale.ROOT, "> aborting · %d %%", Math.round(progress * 100)), Palette.ALERTE_TEXTE);
-        else say("hold ABORT to cancel", Palette.ALERTE_TEXTE);
+        // Tenu : la ligne d'état dit l'avancement à la place de la barre-minuteur ; lâché, la barre revient
+        if (progress >= 0) {
+            timerBar.setVisibility(View.GONE);
+            say(String.format(Locale.ROOT, "> aborting · %d %%", Math.round(progress * 100)), Palette.ALERTE_TEXTE);
+        } else if (counting()) {
+            status.setVisibility(View.GONE);
+            timerBar.setVisibility(View.VISIBLE);
+        }
     }
 
     /** Le bandeau « now playing » : montré sur les commandes média, avec la dernière lecture. */
@@ -876,13 +892,17 @@ final class CommandStage {
         final CharSequence before = status.getText();
         final int color = statusColor;
         final boolean shown = status.getVisibility() == View.VISIBLE;
+        // La barre-minuteur (minuterie) laisse la place au message, puis revient
+        final boolean timed = timerBar.getVisibility() == View.VISIBLE;
         final int mine = generation;
+        timerBar.setVisibility(View.GONE);
         say(text, Palette.ALERTE_TEXTE);
         icon.glitch();
         handler.postDelayed(() -> {
             if (mine != generation) return;
             say(before.toString(), color);
             if (!shown) status.setVisibility(View.GONE);
+            if (timed) timerBar.setVisibility(View.VISIBLE);
         }, Timing.NOTICE_MS);
     }
 

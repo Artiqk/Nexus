@@ -786,7 +786,8 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         menu.timer(cardIndex, Tags.of(time));
         Card card = card();
         if (timerFor(card) && state != State.RUNNING && abortStart < 0) {
-            stage.countdown(time, Tags.PREFIX + (timerAction + " at " + clock(timerDue)).toUpperCase(Locale.ROOT), timerTotal > 0 ? left / (float) timerTotal : 1);
+            String at = (timerAction + " at " + clock(timerDue)).toUpperCase(Locale.ROOT);
+            stage.countdown(time, Tags.PREFIX + at, timerTotal > 0 ? left / (float) timerTotal : 1, at, Math.max(0, timerTotal - left));
         }
         handler.postDelayed(timerTick, (left % SECOND_MS) + 1);
     }
