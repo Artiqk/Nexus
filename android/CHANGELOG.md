@@ -1,5 +1,9 @@
 # Changelog — Nexus Android app
 
+## Unreleased
+- Output: the main hexagon works now. Tapping it switches to the output with the cyan border, which is the next one after the current one, so tapping again and again cycles through them. Tapping a row only picks it (cyan border); the hexagon does the switch, like every other command. Hold to run applies too.
+- Output: the page and the hex background no longer jump up when the list arrives. The last list read from the PC is shown right away and refreshed in place; the very first time, three empty rows hold the space.
+
 ## 0.13.1 — 2026-12-18
 - Power timer: ABORT sits right under the hexagon, on the background grid like HACK. Holding it fills the hexagon in red, triangle by triangle, and the diamond turns to an outline.
 - Previous, Play/Pause and Next have their earlier icons back.
