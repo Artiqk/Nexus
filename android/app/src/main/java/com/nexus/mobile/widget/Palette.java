@@ -47,7 +47,11 @@ public final class Palette {
     /** Rouge adouci pour un texte sur le noir. */
     public static final int ALERTE_TEXTE = 0xFFFF7A70;
 
-    /** Cyan : l'accès accordé (HACK). Seule couleur hors du noir, du blanc et du rouge. */
+    /**
+     * Cyan : l'accès accordé (HACK), la réussite (coche cyan) et l'état actif (bord cyan : une
+     * commande lancée tourne encore sur le PC). Jamais pour un danger. Seule couleur hors du
+     * noir, du blanc et du rouge. Voir docs/UI-CONVENTIONS.md.
+     */
     public static final int CYAN = 0xFF00E5FF;
 
     // --- La carte du réseau ---

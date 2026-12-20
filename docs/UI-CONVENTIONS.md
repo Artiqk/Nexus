@@ -1,0 +1,147 @@
+# Nexus UI conventions
+
+Approved by Antoine on 20/12/2026, item by item, with the sheets in `ui-conventions/`.
+Every new command or screen follows these rules. A rule marked **(to build)** is decided but not in the app yet (state at app 0.14.0).
+
+Sheets:
+1. `conventions-1-main-hex.png`: main hex placement and states
+2. `conventions-2-diamond.png`: diamond, tap vs hold
+3. `conventions-3-timer-bar.png`: timer bar
+4. `conventions-4-text-parts-colours.png` + `conventions-4b-check-switch.png`: text, small parts, colours, check hex
+5. `conventions-5-result-switch.png`: rail switch, SCREEN | PANEL, switching animation
+
+---
+
+## 0. Vocabulary (the words we both use)
+
+Use these words in messages, mockups, changelogs and code comments. A word names a role, not an exact look.
+
+### Screens
+| Word | What it is | Code |
+|---|---|---|
+| **HACK screen** | First screen: target PC, bullet info, the HACK diamond | TargetActivity, BreachView |
+| **Menu** | Category pages with the small hexagons | SimpleMenu, HexMenuView |
+| **Command page** | One command at a time, swipe left/right to the next | SimpleActivity, CommandStage |
+| **Result screen** | Full screen opened by a command (Port scan, Profiler, Screens…) | one Activity per tool |
+| **Tool screen** | A result screen you work in (Files, Transfer, Processes): the only kind with a close square | FilesActivity… |
+| **Panel** | The sheet that slides up from the bottom (was "details sheet") | CommandSheet |
+| **Agent map** | The PC selection page | HomeActivity, NetworkMapView |
+
+### Background and shapes
+| Word | What it is | Code |
+|---|---|---|
+| **Backdrop** | The grid of big hexagons with their triangles, facets and scan lines. Same on every page, built around the screen centre. Discreet: it must never compete with the text | HexBackdrop |
+| **Tile** | One hexagon of the backdrop | – |
+| **Centre tile** | The tile at the screen centre. The main hex always sits on it | HexBackdrop.setMain |
+| **Main hex** | The big hexagon of a command page or of HACK: thick grey edge, plain triangle lines inside (no fill, no texture), and the **cross** | HexBackdrop |
+| **Cross** | The thick grey ±30° cross inside the main hex. **Always there**, in every state (under the icon, the loader, the fills). Only the done check and the agent-down X replace it | HexBackdrop |
+| **Menu hex** | A small hexagon in the menu, one per command | HexMenuView |
+| **Check hex** | A small main hex used as an option box (thick edge + cross) | HexCheck |
+| **Diamond** | Two grid triangles under the bottom tip of the main hex: the one extra action of a screen | DiamondButton |
+| **Rail** | The switch between two options: a line, a white block under the chosen one | DirectionToggle → rail **(to build)** |
+| **Timer bar** | Big thin word + caption + line + elapsed time, for any job over 1 s | TimerBar |
+| **Close square** | Red filled square with a black cross | close_square |
+| **Tab bar** | Bottom nav bar; the active tab is cyan | TabBar |
+
+### States
+| Word | Look |
+|---|---|
+| **Idle** | Grey edge, white icon, cross behind it |
+| **Loader** | One white grid triangle in the main hex, cross on top, after 1 s |
+| **Done flash** | Cyan fill + black **check**, 0.4 s |
+| **Fail blink** | Red icon blinking |
+| **Down** | Red fill + black X along the cross lines: the agent dropped |
+| **Active** | **Cyan edge** that stays: something you started still runs on the PC |
+| **Drain** | The cyan edge empties as a countdown runs |
+| **Hold fill** | The main hex fills one triangle at a time while you hold: red for hold to run and ABORT, white for HACK |
+| **Busy** | A diamond shown as an outline while its action runs or while it is held |
+| **Inverted** | The whole screen flips to black on white while the icon is pressed |
+
+### Text
+| Word | What it is | Example |
+|---|---|---|
+| **Tag** | Black on white label, pixel font, `\\NAME` | `\\INTEL`, `\\NET_SCAN` |
+| **Path tag** | Page title, category grey | `\\NETWORK\SMAP` |
+| **Status tag** | Line under the main hex: cyan when active, grey when idle, red if the PC changed it | `\\SCREENS OFF · 2:14` |
+| **Hint line** | Lowercase, says what the next tap does | `hold to run` |
+| **Bullet info** | HACK page facts: square bullet, spaced caps, 3 lines max | `▪ 2 SCREENS · UNLOCKED` |
+| **Caption** | Small grey spaced caps above a rail or under a timer bar word | `RESULT IN` |
+
+### Gestures and feedback
+| Word | Meaning |
+|---|---|
+| **Tap** | Short touch: runs or toggles |
+| **Hold** | Touch kept 0.5 s (`Timing.HOLD_MS`), with rising sound and vibration |
+| **Swipe** | Left/right between commands, up/down for the panel |
+| **Tick** | Light vibration (swipe, rail switch) |
+| **Granted** | ACCESS GRANTED sound + strong vibration |
+
+---
+
+## 1. Main hex (sheet 1)
+
+- Always on the **centre tile**; the backdrop is built around it, so it never jumps between pages. The menu has no main hex but keeps the same grid.
+- Inside: plain triangle lines and the cross, always. No fill, no texture.
+- **Hold to run**: the main hex fills red, one triangle at a time. Release early = nothing happens.
+- **Active**: cyan edge as long as the state lasts (Blackout screens off, BSOD up, Eavesdrop listening, timer). Tap the hex again to stop. A command that is active keeps its **menu hex** cyan too.
+- **Drain**: countdowns (power timer) empty the cyan edge; the hex shows the time left.
+- Under the hex: status tag, then hint line.
+
+## 2. Diamond (sheet 2)
+
+- Two grid triangles under the main hex bottom tip. **One diamond per screen, max.**
+- The main hex is the command; the diamond is the one extra action (HACK, ABORT, GET, KILL, DELETE, REC).
+- **Rest**: filled. White = normal, red = dangerous (ABORT, KILL, DELETE).
+- **Held or busy**: outline only. Holding fills the **main hex**, never the diamond.
+- Dangerous diamonds are always held.
+- Label: one short verb in caps. A diamond can change label while busy (REC → STOP, text only, no dot).
+
+## 3. Timer bar (sheet 3)
+
+- Any job longer than 1 s shows the timer bar under the main hex (under the diamond if there is one). Never for quick commands.
+- Unknown length (scan): a cyan segment sweeps the line.
+- Known progress (trace, ports, transfer): the line fills cyan, % on the right.
+- Steps (routines): fills step by step, the caption names the step.
+- Live states (Eavesdrop, BSOD, Blackout, power timer): elapsed time only, no fill. **(to build)**
+
+## 4. Text, small parts, colours (sheets 4, 4b)
+
+- **All UI text in English.** Code in English, comments in French.
+- Tags: black on white, pixel font, caps, `_` for spaces, short (server `tag` field for long names). Section headers use tags; the old `////` lines go when a screen is touched.
+- Hint line in lowercase; status after `·`.
+- Close: Android back everywhere, close square only on tool screens.
+- Tab bar: active tab cyan (icon + bar). No page number on category pages.
+- Check hex: a small main hex; on = filled white, cross turns black.
+- **Colours** (from `Palette` only):
+  - black, grey, white: everything by default. The backdrop stays dim so the interface reads first.
+  - **cyan = good or still running**: access granted, done check, active edge, drain, timer bar, active tab, active menu hex. Never danger.
+  - **red = danger or failure**: failure, agent down, danger diamond, hold-to-run fill, close square, the LIVE recording light. Never success.
+
+## 5. Rail and the result switch (sheet 5) **(to build)**
+
+- Every two-option switch is a **rail**: two labels, a grey line, a white block under the chosen one; chosen label white, other grey. A grey caption above says what it is about.
+- Switching: the block stretches to the new side, spans both, labels swap halfway, then the tail snaps in (about 160 ms), light tick, no sound.
+- PAGE | DETAILS becomes **`RESULT IN` SCREEN | PANEL**: where a command's result opens. When PANEL is chosen, an **AUTO** check hex sits next to it (the panel slides up by itself).
+- Same rail for `\\LIVE | \\LOGS` (Profiler) and ↓ PHONE | ↑ PC (Transfer).
+
+## 6. Feedback
+
+- Four sounds only: release confirmation, hold rise, failure, ACCESS GRANTED. Taps, sends and success are silent (the done flash says it).
+- Vibrations follow the Sounds setting: tick on swipe and rail switch, rise on hold, double on failure, strong on granted.
+- A new sound needs a mockup round first.
+
+## 7. Checklist for a new command
+
+1. Catalogue entry: category, short `tag`, icon, `confirm` if dangerous, `routine: true` if no result page.
+2. Icon: 16 px pixel art, same style as the others.
+3. One-shot or toggle? Toggle → active cyan edge + status tag, tap the hex again to stop.
+4. Over 1 s? → timer bar.
+5. An extra action? → one diamond (red + held if destructive).
+6. Status tag and hint line in English (§4).
+7. Mockup with these rules, Antoine's go, then code.
+
+## Decisions on the v0.14 commands
+
+- Eavesdrop live: main hex edge cyan, red dot + red "LIVE" as the recording light.
+- REC diamond: filled white "REC" at rest; outline + "STOP" while recording. STOP saves to Downloads\NEXUS.
+- Blackout: tap toggle. BSOD: held.
