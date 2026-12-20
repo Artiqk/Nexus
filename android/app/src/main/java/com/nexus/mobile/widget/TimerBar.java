@@ -30,7 +30,7 @@ public class TimerBar extends View {
     private static final float TIME_GAP_DP = 6;
     private static final float WORD_SPACING = 0.08f;
     private static final float CAPTION_SPACING = 0.2f;
-    /** Le segment qui glisse quand la fin n'est pas connue : sa part de la largeur, et un tour en ms. */
+    /** Le segment qui glisse quand la fin n'est pas connue : sa part de la largeur, et un aller-retour en ms. */
     private static final float SLIDER_PART = 0.2f;
     private static final long SLIDE_MS = 1600;
     private static final long TENTHS_MS = 100;
@@ -139,7 +139,9 @@ public class TimerBar extends View {
             canvas.drawRect(left, y, left + span * Math.min(1, progress), y + thick, cyan);
         } else {
             float part = span * SLIDER_PART;
-            float phase = calm ? 0 : (SystemClock.uptimeMillis() % SLIDE_MS) / (float) SLIDE_MS;
+            // Aller-retour : à droite puis à gauche, en ralentissant à chaque bout
+            float t = calm ? 0 : (SystemClock.uptimeMillis() % SLIDE_MS) / (float) SLIDE_MS * 2;
+            float phase = (float) (1 - Math.cos(Math.PI * (t < 1 ? t : 2 - t))) / 2;
             float start = left + (span - part) * phase;
             canvas.drawRect(start, y, start + part, y + thick, cyan);
             if (!calm && isShown()) postInvalidateOnAnimation();

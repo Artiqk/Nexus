@@ -1,5 +1,10 @@
 # Changelog — Nexus Android app
 
+## 0.15.1 — 2026-12-20
+- Timer bar: centred in the space between the main hex (or ABORT) and the rail at the bottom, instead of low on the page.
+- Unknown length: the cyan segment bounces right then back left, slowing at each end, instead of jumping back to the start.
+- AUTO sits on the right, its text on the same line as SCREEN and PANEL. The 08/24 counter moves to the top right, next to the PC name.
+
 ## 0.15.0 — 2026-12-20
 - Rail switch: every two-option switch is now a rail, two labels over a grey line with a white block under the chosen one (chosen label white, the other grey), and a small grey caption above when it helps. Switching takes about 160 ms: the block stretches to the new side, spans both, the labels swap halfway, then the tail snaps in, with a light tick and no sound. Used for the result switch, PHONE > PC | PC > PHONE (Clipboard), ↓ PHONE | ↑ PC (Transfer) and \\LIVE | \\LOGS (Profiler).
 - PAGE | DETAILS is now RESULT IN: SCREEN | PANEL. When PANEL is chosen, the AUTO check hex sits next to it (the panel slides up by itself). On commands without a result screen, AUTO DETAILS is now AUTO PANEL.

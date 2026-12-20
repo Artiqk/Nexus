@@ -195,6 +195,8 @@ final class CommandStage {
     /** RESULT IN : SCREEN | PANEL, pour les commandes qui ont leur propre page. */
     private final RailSwitch pageToggle;
     private final TextView counter;
+    /** La rangée du bas (rail, AUTO) : la barre-minuteur se centre au-dessus. */
+    private final View bottomRow;
     /** Couleur normale de la ligne d'état (hors écran inversé). */
     private int statusColor = Palette.BRUME;
     /** La poignée des détails annonce un échec (en rouge). */
@@ -225,6 +227,9 @@ final class CommandStage {
         pcStatus = Ui.text(activity, "", TextSize.NOTE, Palette.BRUME);
         who.addView(pcStatus, Ui.wrap());
         top.addView(who, Ui.weight(1));
+        // Le compteur (08/24) tout en haut à droite, sur la ligne du nom du PC
+        counter = Ui.mono(activity, "", TextSize.SMALL, Palette.BRUME);
+        top.addView(counter, Ui.wrap());
         column.addView(top, Ui.fill());
 
         // En haut : « \\NETWORK » en gris, puis le nom de la commande, noir sur blanc
@@ -361,6 +366,9 @@ final class CommandStage {
 
         // Une seule ligne d'état, puis la poignée des détails, dans une place fixe
         LinearLayout feedback = Ui.column(activity);
+        // La barre-minuteur se déplace hors de cette zone (placeTimerBar) : ne pas la couper
+        feedback.setClipChildren(false);
+        column.setClipChildren(false);
         feedback.setGravity(Gravity.CENTER_HORIZONTAL);
         status = Ui.mono(activity, "", TextSize.BODY, Palette.BRUME);
         status.setGravity(Gravity.CENTER);
@@ -402,7 +410,7 @@ final class CommandStage {
         feedback.addView(grip, Ui.margins(Ui.wrap(), activity, STATUS_TOP_DP, 0));
         column.addView(feedback, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(FEEDBACK_DP)));
 
-        // En bas : le rail SCREEN | PANEL (s'il y a une page) et AUTO à gauche, le compteur à droite
+        // En bas : le rail SCREEN | PANEL (s'il y a une page) à gauche, AUTO à droite
         LinearLayout bottom = Ui.row(activity);
         bottom.setGravity(Gravity.CENTER_VERTICAL);
         bottom.setPadding(0, 0, side, dp(BOTTOM_PAD_DP));
@@ -414,20 +422,23 @@ final class CommandStage {
         toggleParams.leftMargin = side;
         toggleParams.rightMargin = dp(TOGGLE_GAP_DP);
         bottom.addView(pageToggle, toggleParams);
+        // Un vide sans hauteur : une vue « wrap_content » prendrait toute la hauteur
+        bottom.addView(new View(activity), new LinearLayout.LayoutParams(0, 0, 1));
         autoDetails = HexCheck.small(activity, AUTO_DETAILS, Ui.pixel(activity));
         autoDetails.setListener(listener::onAutoDetails);
         bottom.addView(autoDetails, Ui.wrap());
         final HexCheck auto = autoDetails;
+        final RailSwitch rail = pageToggle;
+        // Le texte AUTO sur la ligne de SCREEN et PANEL (sous la légende du rail)
+        bottom.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> auto.setTranslationY(rail.getVisibility() == View.VISIBLE
+                ? rail.getTop() + rail.labelCenterY() - (auto.getTop() + auto.getHeight() / 2f) : 0));
         // Rail : un tick, pas de son (conventions, feuille 5)
         pageToggle.setListener(details -> {
             listener.onOpenPage(!details);
             auto.setVisibility(details ? View.VISIBLE : View.INVISIBLE);
         });
-        // Un vide sans hauteur : une vue « wrap_content » prendrait toute la hauteur
-        bottom.addView(new View(activity), new LinearLayout.LayoutParams(0, 0, 1));
-        counter = Ui.mono(activity, "", TextSize.SMALL, Palette.BRUME);
-        bottom.addView(counter, Ui.wrap());
         column.addView(bottom, Ui.fill());
+        bottomRow = bottom;
 
         root.setClickable(true);
         root.setContentDescription("Tap the icon to run, swipe to change command, swipe up for details");
@@ -437,8 +448,30 @@ final class CommandStage {
         root.addView(abort, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT));
         root.getViewTreeObserver().addOnPreDrawListener(() -> {
             placeAbort();
+            placeTimerBar();
             return true;
         });
+    }
+
+    /**
+     * La barre-minuteur : centrée dans le vide entre le bas de la case principale (ou d'ABORT)
+     * et la rangée du bas (le rail).
+     */
+    private void placeTimerBar() {
+        if (timerBar.getVisibility() != View.VISIBLE || timerBar.getHeight() == 0) return;
+        float y = backdrop.mainY();
+        if (Float.isNaN(y)) return;
+        float above = y + backdrop.radius() + (abort.getVisibility() == View.VISIBLE ? abort.getHeight() : 0);
+        float below = topIn(bottomRow);
+        float natural = topIn(timerBar) - timerBar.getTranslationY() + timerBar.getHeight() / 2f;
+        timerBar.setTranslationY((above + below) / 2f - natural);
+    }
+
+    /** Le haut d'une vue, compté depuis le haut de la page (root). */
+    private float topIn(View view) {
+        float y = 0;
+        for (View v = view; v != root && v != null; v = (View) v.getParent()) y += v.getTop() + v.getTranslationY();
+        return y;
     }
 
     /** ABORT : son sommet haut sur le sommet bas de la case principale, aligné sur le pavage. */
