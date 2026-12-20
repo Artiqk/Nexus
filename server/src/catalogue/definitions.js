@@ -155,7 +155,11 @@ const commands = [
   // Désactivée par défaut côté agent : voir « Règles pour l'agent » dans docs/PROTOCOLE.md.
   {
     cmd_id: 'shell', category: 'intel', label: 'Shell command', tag: 'SHELL', icon: 'cmd', timeout: 60 * SECOND, confirm: true,
-    parameters: [{ name: 'command', type: 'string', label: 'Command', required: true, max: 2000 }],
+    parameters: [
+      { name: 'command', type: 'string', label: 'Command', required: true, max: 2000 },
+      // Console (app 0.16) : le dossier gardé entre deux commandes ; l'agent renvoie le nouveau dans « cwd »
+      { name: 'cwd', type: 'string', label: 'Folder', required: false, max: 260 },
+    ],
   },
 
   // Dans Intel depuis 0.9.0, en dernier. Sans « screens » : tous les écrans. Avec : seulement ceux-là, assemblés côte à côte.

@@ -1,5 +1,8 @@
 # Changelog — Nexus server
 
+## 0.13.0 — 2026-12-20
+- `shell`: new optional parameter `cwd` (260 characters max), the folder the command starts in, for the app's console.
+
 ## 0.12.1 — 2026-12-18
 - `media_previous`, `media_play_pause` and `media_next` icons are back to the earlier ones.
 

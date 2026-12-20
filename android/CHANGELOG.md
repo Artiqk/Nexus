@@ -1,5 +1,10 @@
 # Changelog — Nexus Android app
 
+## 0.16.0 — 2026-12-20
+- Shell: a MODE rail under the title, RUN | CONSOLE (kept between launches). RUN works as before: type one command, hold the icon, RESULT IN and AUTO at the bottom.
+- CONSOLE hides the input, RESULT IN and AUTO. A tap (or a hold) on the icon opens the console page.
+- Console page: the session history, with each command, its output in grey, errors in red, and a cyan or red square for the exit code. The prompt at the bottom shows the folder, which is kept from one command to the next, so `cd` works. The chips `ipconfig`, `tasklist`, `systeminfo`, `dir` and `↑ last` fill the prompt. The session lasts as long as the app runs, one per PC. Output over 200 lines is cut. Needs agent 0.12.0 and server 0.13.0.
+
 ## 0.15.1 — 2026-12-20
 - Timer bar: centred in the space between the main hex (or ABORT) and the rail at the bottom, instead of low on the page.
 - Unknown length: the cyan segment bounces right then back left, slowing at each end, instead of jumping back to the start.

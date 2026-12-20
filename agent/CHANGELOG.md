@@ -1,5 +1,8 @@
 # Changelog — Nexus agent (Windows)
 
+## 0.12.0 — 2026-12-20
+- `shell` takes an optional `cwd`: the command starts in that folder (or the user folder if it does not exist), and the result carries `cwd`, the folder after the command, so the app's console keeps the folder between commands. Without `cwd`, nothing changes.
+
 ## 0.11.0 — 2026-12-18
 - New command `event_log`: the last 7 days from the System and Application logs (boots, shutdowns and who asked, sleep and wake, unexpected shutdowns, blue screens, program crashes and hangs, Windows updates), plus up-since time, crashes over 7 days and a pending restart (read from the registry). No admin rights needed; the Security log (failed sign-ins) is not read.
 

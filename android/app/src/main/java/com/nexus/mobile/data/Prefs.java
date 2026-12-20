@@ -100,6 +100,15 @@ public final class Prefs {
         prefs(context).edit().putBoolean("page." + cmdId, on).apply();
     }
 
+    /** SHELL : le rail MODE sur CONSOLE. */
+    public static boolean shellConsole(Context context) {
+        return prefs(context).getBoolean("shell.console", false);
+    }
+
+    public static void setShellConsole(Context context, boolean on) {
+        prefs(context).edit().putBoolean("shell.console", on).apply();
+    }
+
     /** PROCESSES : seulement les programmes de l'utilisateur (Windows et ses services masqués). */
     public static boolean userProgramsOnly(Context context) {
         return prefs(context).getBoolean("processes.user_only", true);
