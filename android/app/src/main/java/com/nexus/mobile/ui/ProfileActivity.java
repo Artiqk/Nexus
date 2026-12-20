@@ -162,7 +162,8 @@ public class ProfileActivity extends NexusActivity {
         results.addView(both);
         page.addView(results, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
-        new HexBackdrop(this).follow(page, loader);
+        // Le chargeur est dans la page qui défile, avec les mesures : il reste à sa place
+        new HexBackdrop(this).follow(page, loader, wait, wait);
         setPage(page);
         // Lancé depuis la page de la commande : le profil est déjà là, pas de chargeur
         Command ready = Screens.ready(CommandIds.PROFILE, agent.id);

@@ -19,6 +19,7 @@ import android.widget.TextView;
 
 import com.nexus.mobile.data.Agent;
 import com.nexus.mobile.data.Catalogue;
+import org.json.JSONObject;
 import com.nexus.mobile.data.CommandIds;
 import com.nexus.mobile.data.Limits;
 import com.nexus.mobile.data.Prefs;
@@ -28,6 +29,7 @@ import com.nexus.mobile.widget.GlitchTextView;
 import com.nexus.mobile.widget.HexBackdrop;
 import com.nexus.mobile.widget.DiamondButton;
 import com.nexus.mobile.widget.HexCheck;
+import com.nexus.mobile.widget.TimerBar;
 import com.nexus.mobile.widget.HexLoader;
 import com.nexus.mobile.widget.LevelSlider;
 import com.nexus.mobile.widget.NowPlayingView;
@@ -176,6 +178,7 @@ final class CommandStage {
     private final TextView fileRow;
     private final TextView status;
     private final SegmentBar bar;
+    private final TimerBar timerBar;
     private final View handle;
     private final TextView handleArrow;
     private final TextView handleTitle;
@@ -359,6 +362,11 @@ final class CommandStage {
         bar = new SegmentBar(activity);
         bar.setVisibility(View.GONE);
         feedback.addView(bar, sided(Ui.margins(Ui.fill(), activity, BAR_TOP_DP, 0)));
+        // La barre-minuteur des longues tâches, à la place de la ligne d'état
+        timerBar = new TimerBar(activity, Ui.text(activity), Ui.mono(activity), Ui.bold(activity));
+        timerBar.setVisibility(View.GONE);
+        timerBar.setPadding(side, 0, side, 0);
+        feedback.addView(timerBar, Ui.fill());
         // La poignée ne capte pas le toucher : le geste passe à StageTouch, qui sait si on a
         // touché la poignée (onHandle) ou glissé vers le haut depuis elle
         LinearLayout grip = new LinearLayout(activity) {
@@ -416,7 +424,8 @@ final class CommandStage {
         root.setClickable(true);
         root.setContentDescription("Tap the icon to run, swipe to change command, swipe up for details");
         backdrop = new HexBackdrop(activity);
-        backdrop.follow(root, icon);
+        // L'icône (et le chargeur, l'horloge) va sur la case du centre de l'écran, si la place le permet
+        backdrop.follow(root, icon, center, center);
         root.addView(abort, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT));
         root.getViewTreeObserver().addOnPreDrawListener(() -> {
             placeAbort();
@@ -773,11 +782,16 @@ final class CommandStage {
         loader.setVisibility(View.VISIBLE);
     }
 
-    /** La ligne d'état pendant l'attente ; upload de 0 à 1 pendant l'envoi d'un fichier, sinon -1. */
-    void waiting(String line, float upload) {
-        status.setText("> " + line);
-        bar.setVisibility(upload >= 0 ? View.VISIBLE : View.GONE);
-        if (upload >= 0) bar.setProgress(upload);
+    /**
+     * Pendant l'attente (après 1 s) : la barre-minuteur remplace la ligne d'état. Le mot dit ce
+     * qui se passe, la légende la commande, sa cible et l'étape ; upload de 0 à 1 pendant
+     * l'envoi d'un fichier (le trait se remplit), sinon -1 (un segment glisse).
+     */
+    void waiting(Catalogue.Command def, JSONObject params, long elapsed, String phase, float upload) {
+        status.setVisibility(View.GONE);
+        bar.setVisibility(View.GONE);
+        timerBar.setVisibility(View.VISIBLE);
+        timerBar.set(Waiting.word(def, upload >= 0), Waiting.legend(def, params, phase), elapsed, upload);
     }
 
     // --- Après ------------------------------------------------------------------------------
@@ -872,6 +886,7 @@ final class CommandStage {
 
     /** Retour à un état propre : icône blanche et visible, pas de chargeur, de barre, de poignée. */
     private void reset() {
+        timerBar.setVisibility(View.GONE);
         generation++;
         handler.removeCallbacksAndMessages(null);
         icon.setTone(BigIconView.WHITE);

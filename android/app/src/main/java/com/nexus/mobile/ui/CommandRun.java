@@ -91,6 +91,16 @@ final class CommandRun {
     }
 
     /** La ligne d'état : « uploading 1.1 / 2.4 MB », ou « running 1.2 s ». */
+    /** Temps écoulé depuis l'envoi, en ms. */
+    long elapsed() {
+        return SystemClock.elapsedRealtime() - started;
+    }
+
+    /** « uploading 1.1 / 2.4 MB » pendant l'envoi d'un fichier, sinon l'étape (pending, running…). */
+    String phase() {
+        return uploading != null ? uploading : phase;
+    }
+
     String status() {
         if (uploading != null) return uploading;
         return phase + " " + Format.tenths(SystemClock.elapsedRealtime() - started);

@@ -1,5 +1,14 @@
 # Changelog — Nexus Android app
 
+## 0.14.0 — 2026-12-20
+- One background everywhere: the hex grid is now built around the centre of the screen, so it sits in the same place on every page (HACK, menu, commands, Files, Processes…). The main hexagon goes on the centre tile. Only when a page has no room for it there (Sleep with the timer open, for example) does it move up, with the grid following it.
+- More visible grid, inspired by the reference phone screens: brighter lines, and facets that are grey, light grey or hatched. A given tile always keeps the same facets.
+- Main hexagon: plain inside (no facets or texture), with its three diagonals like the grid, a thick grey edge, and the ±30° cross always there in the same thick grey (behind the icon, while holding, while active, during a timer). The loader keeps its white triangle. When the agent drops, the black X follows the same ±30° lines.
+- Timer bar for long jobs: after 1 s, a big SCANNING... / TRACING... / PINGING... / TRANSFERRING / RUNNING... with a caption (command, target, step), a line that fills in cyan (or a cyan segment sliding when the end isn't known), and the elapsed time 00:00:01.5. It replaces the small "> running 1.5 s" line on command pages. Routines show it too: RUNNING..., step 2 / 4 and the step's name, filled by steps done.
+- HACK screen: the PC facts are now three bullet lines in spaced capitals (host · IP, agent · user, locked/unlocked · idle · uptime), and the hexagon sits on the centre tile.
+- Tab bar: the active tab is cyan (icon, name and a thin cyan line on top) instead of a white block.
+- Menu: no more "1/6" page number, the tab bar already shows where you are. The first row of hexagons snaps onto a row of the grid.
+
 ## 0.13.1 — 2026-12-18
 - Power timer: ABORT sits right under the hexagon, on the background grid like HACK. Holding it fills the hexagon in red, triangle by triangle, and the diamond turns to an outline.
 - Previous, Play/Pause and Next have their earlier icons back.

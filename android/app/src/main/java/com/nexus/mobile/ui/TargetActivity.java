@@ -301,14 +301,45 @@ public class TargetActivity extends NexusActivity {
         });
     }
 
+    /** Les morceaux non vides, séparés par « · ». */
+    private static String join(String... parts) {
+        StringBuilder out = new StringBuilder();
+        for (String part : parts) {
+            if (part == null || part.isEmpty()) continue;
+            if (out.length() > 0) out.append(" · ");
+            out.append(part);
+        }
+        return out.toString();
+    }
+
+    /** « idle 2 min » à partir d'une minute, sinon rien. */
+    private static String idle(long seconds) {
+        return seconds < 60 ? null : "idle " + (seconds / 60 >= 60 ? seconds / 3600 + " h" : seconds / 60 + " min");
+    }
+
+    /** « up 1d 4h », « up 3h », ou rien. */
+    private static String uptime(long seconds) {
+        if (seconds < 0) return null;
+        long days = seconds / 86400;
+        long hours = seconds % 86400 / 3600;
+        return days > 0 ? "up " + days + "d " + hours + "h" : "up " + Math.max(1, hours) + "h";
+    }
+
     private void showProfile(JSONObject profile, String note) {
         JSONObject network = profile == null ? null : profile.optJSONObject("network");
         ip = network == null ? null : network.optString("ipv4", null);
         if (breachView != null) {
             JSONObject system = profile == null ? null : profile.optJSONObject("system");
             String host = system != null ? system.optString("hostname", agent.hostname) : agent.hostname;
-            breachView.setLines(host == null ? "" : host.toUpperCase(Locale.ROOT), ip == null ? "" : ip,
-                    agent.name + (agent.version == null || agent.version.isEmpty() ? "" : " · agent " + agent.version));
+            // Trois lignes à puces, en capitales espacées (comme « • 3 NEW MSGS ») : machine,
+            // agent et utilisateur, état de la session
+            JSONObject session = profile == null ? null : profile.optJSONObject("session");
+            String first = join(host == null ? null : host.toUpperCase(Locale.ROOT), ip);
+            String second = join(agent.version == null || agent.version.isEmpty() ? agent.name : "agent " + agent.version,
+                    session == null || session.optString("user", "").isEmpty() ? null : "user " + session.optString("user"));
+            String third = session == null ? null : join(session.has("locked") ? (session.optBoolean("locked") ? "locked" : "unlocked") : null,
+                    idle(session.optLong("idle_seconds", -1)), uptime(session.optLong("uptime_seconds", -1)));
+            breachView.setLines(first, second, third);
             breachView.setLoading(false);
             this.profile = breachView;
             paintAgent();

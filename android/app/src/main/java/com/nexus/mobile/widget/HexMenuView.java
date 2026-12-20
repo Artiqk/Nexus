@@ -118,6 +118,8 @@ public class HexMenuView extends View {
     }
 
     public static final int COLUMNS = 3;
+    /** Voir setTopShift. */
+    private float topShift;
 
     private final List<List<Entry>> pages = new ArrayList<>();
     private float[] scroll = new float[0];
@@ -274,7 +276,19 @@ public class HexMenuView extends View {
     }
 
     private float gridTop() {
-        return Pixels.dp(getContext(), GRID_TOP_DP);
+        return Pixels.dp(getContext(), GRID_TOP_DP) + topShift;
+    }
+
+    /** Décalage vers le bas de la grille, pour que sa première ligne tombe sur le pavage fixe. */
+    public void setTopShift(float value) {
+        if (Math.abs(value - topShift) < 1) return;
+        topShift = value;
+        clampScroll();
+        invalidate();
+    }
+
+    public float topShift() {
+        return topShift;
     }
 
     private int rows(int p) {

@@ -94,7 +94,7 @@ public class LanActivity extends NexusActivity {
         page.addView(body, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
         backdrop = new HexBackdrop(this);
-        backdrop.follow(page, loader);
+        backdrop.follow(page, loader, wait, body);
         setPage(page);
         // Lancé depuis la page de la commande : la liste est déjà là, pas de chargeur
         Command ready = Screens.ready(CommandIds.NETWORK_DEVICES, agent.id);

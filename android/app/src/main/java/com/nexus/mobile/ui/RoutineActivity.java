@@ -19,6 +19,7 @@ import com.nexus.mobile.data.Command;
 import com.nexus.mobile.data.Routine;
 import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.GlitchTextView;
+import com.nexus.mobile.widget.TimerBar;
 import com.nexus.mobile.widget.HexBackdrop;
 import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.Pixels;
@@ -72,6 +73,18 @@ public class RoutineActivity extends NexusActivity {
     private final List<TextView> values = new ArrayList<>();
     private final List<Mark> marks = new ArrayList<>();
     private boolean running;
+    private TimerBar timerBar;
+    private long startedAt;
+    /** La barre-minuteur suit le temps, tous les dixièmes de seconde. */
+    private final Runnable tickBar = new Runnable() {
+        @Override
+        public void run() {
+            if (!running) return;
+            paintBar();
+            handler.postDelayed(this, TICK_MS);
+        }
+    };
+    private static final long TICK_MS = 100;
     private int step;
     private CommandRun run;
     private boolean held;
@@ -134,6 +147,10 @@ public class RoutineActivity extends NexusActivity {
         hex.setOnTouchListener(this::touch);
         box.addView(hex, Ui.margins(Ui.fill(), this, HEX_TOP_DP, 0));
 
+        // Pendant la course : la barre-minuteur (étapes faites, temps écoulé)
+        timerBar = new TimerBar(this, Ui.text(this), Ui.mono(this), Ui.bold(this));
+        timerBar.setVisibility(View.GONE);
+        box.addView(timerBar, Ui.margins(Ui.fill(), this, LIST_TOP_DP, 0));
         list = Ui.column(this);
         box.addView(list, Ui.margins(Ui.fill(), this, LIST_TOP_DP, 0));
         hint = Ui.mono(this, "", TextSize.SMALL, Palette.BRUME);
@@ -293,6 +310,9 @@ public class RoutineActivity extends NexusActivity {
         hex.setDim(true);
         for (int i = 0; i < marks.size(); i++) marks.set(i, Mark.WAITING);
         step = 0;
+        startedAt = android.os.SystemClock.elapsedRealtime();
+        timerBar.setVisibility(View.VISIBLE);
+        handler.post(tickBar);
         next();
     }
 
@@ -304,7 +324,8 @@ public class RoutineActivity extends NexusActivity {
         }
         marks.set(step, Mark.RUNNING);
         paintMarks();
-        status.setText(String.format(Locale.ROOT, "> step %d of %d", step + 1, routine.steps.size()));
+        status.setText("");
+        paintBar();
         Routine.Step s = routine.steps.get(step);
         Catalogue.Command def = Session.catalogue().command(s.cmdId);
         if (def == null) {
@@ -342,7 +363,23 @@ public class RoutineActivity extends NexusActivity {
         handler.postDelayed(this::next, routine.waitBetween && !last ? WAIT_BETWEEN_MS : 0);
     }
 
+    /** « RUNNING... », « STEP 2 / 4 · VOLUME 30 % », la part des étapes finies. */
+    private void paintBar() {
+        int total = routine.steps.size();
+        int shown = Math.min(step + 1, total);
+        String what = "";
+        if (step < total) {
+            Routine.Step s = routine.steps.get(step);
+            Catalogue.Command def = Session.catalogue().command(s.cmdId);
+            what = s.note != null && !s.note.isEmpty() ? s.note : def != null ? def.tag : s.cmdId;
+        }
+        timerBar.set("RUNNING...", String.format(Locale.ROOT, "step %d / %d", shown, total) + (what.isEmpty() ? "" : " · " + what),
+                android.os.SystemClock.elapsedRealtime() - startedAt, step / (float) Math.max(1, total));
+    }
+
     private void finishRun(boolean allGood) {
+        handler.removeCallbacks(tickBar);
+        timerBar.setVisibility(View.GONE);
         running = false;
         hex.setDim(false);
         boolean anyFailed = marks.contains(Mark.FAILED);

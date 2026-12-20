@@ -15,11 +15,12 @@ import android.view.View;
 import android.view.ViewTreeObserver;
 
 /**
- * Fond des écrans : un pavage sans espace de grands hexagones très sombres, chacun divisé
- * en six par ses diagonales. Une case « principale » (le chargeur, ou l'icône de la
- * commande) peut être placée : le pavage s'aligne sur elle et elle reste vide, son contour
- * en évidence. Le pavage peut aussi s'aligner sans case principale (alignAbove : un bouton
- * en losange posé sous la pointe d'une case).
+ * Fond des écrans : un pavage sans espace de grands hexagones, chacun divisé en six par ses
+ * diagonales, avec des facettes grises ou hachurées tirées au sort (toujours les mêmes pour
+ * une même case). Depuis 0.14, le pavage est construit autour du centre de l'écran : il est
+ * au même endroit sur toutes les pages. La case « principale » (l'icône de la commande, le
+ * chargeur, l'hexagone HACK) est posée sur la case du centre (follow), et seulement si la
+ * page n'a pas la place, le pavage la suit ailleurs.
  */
 public class HexBackdrop extends Drawable {
 
@@ -43,7 +44,11 @@ public class HexBackdrop extends Drawable {
     private View followed;
     /** Texture : une part sur deux un peu plus claire (facettes), et des lignes de balayage. */
     private final Paint facetPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint facetLight = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint hatchPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint blackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint scanPaint = new Paint();
+    private final int[] here = new int[2];
     /** L'agent est tombé : case principale rouge pleine, grande croix noire. */
     private boolean down;
     private final Paint downPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -60,24 +65,43 @@ public class HexBackdrop extends Drawable {
     private final Paint ghostPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final int GHOST_ALPHA = 34;
 
-    /** Facettes et balayage : à peine visibles, pour que textes et icônes restent lisibles. */
-    private static final int FACET_ALPHA = 9;
+    /** Facettes : grises (deux tons) ou hachurées, tirées au sort ; le reste reste noir. */
+    private static final int FACET_ALPHA = 11;
+    private static final int FACET_LIGHT_ALPHA = 22;
+    /** Parts du tirage (sur 100) : au-dessus de DIM grise, de LIGHT gris clair, de HATCH hachurée. */
+    private static final int DIM_FROM = 55;
+    private static final int LIGHT_FROM = 80;
+    private static final int HATCH_FROM = 91;
+    private static final float HATCH_PERIOD_DP = 4;
+    private static final int HATCH_DEGREES = 30;
+    private static final int HATCH_COLOR = 0xFF2E3338;
     private static final int SCAN_ALPHA = 10;
     private static final float SCAN_PERIOD_DP = 3;
-    /** Demi-taille de la croix de la case rouge, en part du rayon (sur chaque axe). */
-    private static final float DOWN_CROSS = 0.3f;
 
     public HexBackdrop(Context context) {
         r = Hex.tile(context);
         line.setStyle(Paint.Style.STROKE);
         line.setStrokeWidth(Hex.line(context));
-        line.setColor(Palette.FOND);
+        line.setColor(Palette.GRILLE);
         main.setStyle(Paint.Style.STROKE);
         main.setStrokeWidth(Hex.mainLine(context));
         main.setColor(Palette.TRAIT);
         fillPaint.setColor(Palette.ALERTE);
         facetPaint.setColor(Palette.BLANC);
         facetPaint.setAlpha(FACET_ALPHA);
+        facetLight.setColor(Palette.BLANC);
+        facetLight.setAlpha(FACET_LIGHT_ALPHA);
+        blackPaint.setColor(Palette.NOIR);
+        // Hachures : des traits fins tous les quelques dp, inclinés comme les côtés des cases
+        int hp = Math.max(3, Math.round(Pixels.dp(context, HATCH_PERIOD_DP)));
+        Bitmap hatch = Bitmap.createBitmap(hp, hp, Bitmap.Config.ARGB_8888);
+        int stroke = Math.max(1, hp / 3);
+        for (int y = 0; y < hp; y++) for (int x = 0; x < hp; x++) hatch.setPixel(x, y, x < stroke ? HATCH_COLOR : 0xFF0A0B0C);
+        BitmapShader hatchShader = new BitmapShader(hatch, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
+        android.graphics.Matrix rotate = new android.graphics.Matrix();
+        rotate.setRotate(HATCH_DEGREES);
+        hatchShader.setLocalMatrix(rotate);
+        hatchPaint.setShader(hatchShader);
         int period = Math.max(2, Math.round(Pixels.dp(context, SCAN_PERIOD_DP)));
         Bitmap scan = Bitmap.createBitmap(1, period, Bitmap.Config.ARGB_8888);
         scan.setPixel(0, 0, Palette.BLANC & 0x00FFFFFF | (SCAN_ALPHA << 24));
@@ -151,7 +175,7 @@ public class HexBackdrop extends Drawable {
     public void setInverted(boolean value) {
         if (inverted == value) return;
         inverted = value;
-        line.setColor(value ? Palette.negative(Palette.FOND) : Palette.FOND);
+        line.setColor(value ? Palette.negative(Palette.GRILLE) : Palette.GRILLE);
         main.setColor(value ? Palette.negative(Palette.TRAIT) : Palette.TRAIT);
         invalidateSelf();
     }
@@ -171,14 +195,47 @@ public class HexBackdrop extends Drawable {
 
 
     /**
-     * Pose ce fond sur host et garde sa case principale centrée sur target, même quand
-     * target bouge (défilement, mise en page). Une cible INVISIBLE garde sa place (le chargeur
-     * ou une capture la remplace) : le pavage ne bouge pas. Seule une cible GONE le recentre.
+     * Pose ce fond sur host et met target sur la case du centre de l'écran : target (et ce
+     * qui bouge avec elle, mover) glisse jusqu'au centre, sans que l'hexagone sorte de bounds
+     * (vues de la même fenêtre). Si bounds est trop petite, target reste à sa place et le
+     * pavage la suit. Une cible INVISIBLE garde sa place ; seule une cible GONE l'efface.
      */
-    public void follow(final View host, final View target) {
+    public void follow(final View host, final View target, final View mover, final View bounds) {
         highlight = true;
         above = false;
-        track(host, target);
+        host.setBackground(this);
+        final int[] a = new int[2];
+        final int[] b = new int[2];
+        final int[] c = new int[2];
+        final float margin = main.getStrokeWidth();
+        host.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                View t = followed == null ? target : followed;
+                if (placed(t) && t.getWidth() > 0) {
+                    host.getLocationInWindow(a);
+                    t.getLocationInWindow(b);
+                    bounds.getLocationInWindow(c);
+                    float moved = mover.getTranslationY();
+                    float natural = b[1] - moved + t.getHeight() / 2f;
+                    float top = c[1] - (bounds == mover ? moved : 0);
+                    float lo = top + r + margin;
+                    float hi = top + bounds.getHeight() - r - margin;
+                    float want = host.getRootView().getHeight() / 2f;
+                    float y = lo <= hi ? Math.max(lo, Math.min(hi, want)) : natural;
+                    float shift = Math.round(y - natural);
+                    if (Math.abs(shift - moved) >= 1) mover.setTranslationY(shift);
+                    setMain(b[0] - a[0] + t.getWidth() / 2f, natural + shift - a[1]);
+                } else if (hasMain) {
+                    clearMain();
+                }
+                return true;
+            }
+        });
+    }
+
+    public void follow(final View host, final View target) {
+        follow(host, target, target, host);
     }
 
     /**
@@ -252,30 +309,61 @@ public class HexBackdrop extends Drawable {
         invalidateSelf();
     }
 
+    /** Le centre de l'écran (de la fenêtre), en coordonnées du dessin ; null sans vue hôte. */
+    private float[] screenCenter() {
+        if (!(getCallback() instanceof View)) return null;
+        View host = (View) getCallback();
+        if (host.getWindowToken() == null) return null;
+        View root = host.getRootView();
+        host.getLocationInWindow(here);
+        return new float[]{root.getWidth() / 2f - here[0], root.getHeight() / 2f - here[1]};
+    }
+
+    /** Tirage fixe d'une part de case (0 à 99) : la même case garde ses facettes partout. */
+    private static int roll(int row, int col, int k) {
+        int h = row * 73856093 ^ col * 19349663 ^ (k + 1) * 83492791;
+        h ^= h >>> 13;
+        h *= 0x5bd1e995;
+        h ^= h >>> 15;
+        return (h & 0x7fffffff) % 100;
+    }
+
     @Override
     public void draw(Canvas canvas) {
         Rect b = getBounds();
         canvas.drawColor(inverted ? Palette.CRAIE : Palette.NOIR);
         float w = r * (float) Math.sqrt(3);
         float dy = 1.5f * r;
-        float ox = hasMain ? mainX : b.exactCenterX();
-        float oy = hasMain ? mainY : b.exactCenterY();
+        float[] center = hasMain ? null : screenCenter();
+        float ox = hasMain ? mainX : center != null ? center[0] : b.exactCenterX();
+        float oy = hasMain ? mainY : center != null ? center[1] : b.exactCenterY();
         int rows = (int) Math.ceil(b.height() / dy) + SPARE;
         int cols = (int) Math.ceil(b.width() / w) + SPARE;
         int firstRow = (int) Math.floor((b.top - oy) / dy) - 1;
         int firstCol = (int) Math.floor((b.left - ox) / w) - 1;
+        boolean skipMain = hasMain && highlight;
         if (!inverted) {
             // Les facettes d'abord, puis le balayage, puis les traits par-dessus
-            Path facets = new Path();
+            Path dim = new Path();
+            Path light = new Path();
+            Path hatched = new Path();
             for (int row = firstRow; row < firstRow + rows; row++) {
                 float cy = oy + row * dy;
                 float shift = (row & 1) != 0 ? w / 2 : 0;
                 for (int col = firstCol; col < firstCol + cols; col++) {
+                    if (skipMain && row == 0 && col == 0) continue;
                     float cx = ox + col * w + shift;
-                    for (int k = 0; k < Hex.SIDES; k += 2) facets.addPath(Hex.slice(cx, cy, r, k));
+                    for (int k = 0; k < Hex.SIDES; k++) {
+                        int v = roll(row, col, k);
+                        if (v >= HATCH_FROM) hatched.addPath(Hex.slice(cx, cy, r, k));
+                        else if (v >= LIGHT_FROM) light.addPath(Hex.slice(cx, cy, r, k));
+                        else if (v >= DIM_FROM) dim.addPath(Hex.slice(cx, cy, r, k));
+                    }
                 }
             }
-            canvas.drawPath(facets, facetPaint);
+            canvas.drawPath(dim, facetPaint);
+            canvas.drawPath(light, facetLight);
+            canvas.drawPath(hatched, hatchPaint);
             canvas.drawRect(b, scanPaint);
         }
         for (int row = firstRow; row < firstRow + rows; row++) {
@@ -283,7 +371,7 @@ public class HexBackdrop extends Drawable {
             float shift = (row & 1) != 0 ? w / 2 : 0;
             for (int col = firstCol; col < firstCol + cols; col++) {
                 float cx = ox + col * w + shift;
-                if (hasMain && highlight && row == 0 && col == 0) continue;
+                if (skipMain && row == 0 && col == 0) continue;
                 canvas.drawPath(Hex.outline(cx, cy, r), line);
                 for (int k = 0; k < 3; k++) {
                     canvas.drawLine(Hex.x(cx, r, k), Hex.y(cy, r, k), Hex.x(cx, r, k + 3), Hex.y(cy, r, k + 3), line);
@@ -292,23 +380,30 @@ public class HexBackdrop extends Drawable {
         }
         // La case principale en dernier : les bords fins de ses voisines passeraient sinon
         // au milieu de son trait épais, qui paraîtrait creux par endroits
-        if (hasMain && highlight) {
+        if (skipMain) {
+            // Dedans : noir, sans facettes ni hachures, avec ses trois diagonales comme le pavage
+            if (!down && !done) {
+                if (!inverted) canvas.drawPath(Hex.outline(ox, oy, r), blackPaint);
+                for (int k = 0; k < 3; k++) {
+                    canvas.drawLine(Hex.x(ox, r, k), Hex.y(oy, r, k), Hex.x(ox, r, k + 3), Hex.y(oy, r, k + 3), line);
+                }
+            }
             int parts = (int) Math.floor(fill * Hex.SIDES);
             for (int k = 0; k < parts; k++) canvas.drawPath(Hex.slice(ox, oy, r, k), fillPaint);
             if (ghost >= 0 && !down) canvas.drawPath(Hex.slice(ox, oy, r, ghost), ghostPaint);
             canvas.drawPath(Hex.outline(ox, oy, r), down ? downPaint : done ? donePaint : main);
             if (done && !down) Hex.check(canvas, ox, oy, r, crossPaint);
+            // La croix ±30°, au trait épais du bord : toujours là (sous l'icône, pendant le
+            // maintien, l'activité ou la minuterie), sauf quand la coche ou la croix noire la remplace
+            if (!done && !down) Hex.cross(canvas, ox, oy, r * Hex.CROSS_RATIO, main);
             if (drain > 0 && !done && !down) {
                 android.graphics.PathMeasure measure = new android.graphics.PathMeasure(Hex.outline(ox, oy, r), true);
                 Path left = new Path();
                 measure.getSegment(0, measure.getLength() * Math.min(1, drain), left, true);
                 canvas.drawPath(left, drainPaint);
             }
-            if (down) {
-                float u = r * DOWN_CROSS;
-                canvas.drawLine(ox - u, oy - u, ox + u, oy + u, crossPaint);
-                canvas.drawLine(ox - u, oy + u, ox + u, oy - u, crossPaint);
-            }
+            // Agent tombé : la croix noire suit les diagonales du pavage (±30°), comme celle du chargeur
+            if (down) Hex.cross(canvas, ox, oy, r * Hex.CROSS_RATIO, crossPaint);
         }
     }
 

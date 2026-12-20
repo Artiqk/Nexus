@@ -10,6 +10,7 @@ import android.widget.TextView;
 import com.nexus.mobile.data.Agent;
 import com.nexus.mobile.data.Catalogue;
 import com.nexus.mobile.widget.GlitchTextView;
+import com.nexus.mobile.widget.Hex;
 import com.nexus.mobile.widget.HexBackdrop;
 import com.nexus.mobile.widget.HexMenuView;
 import com.nexus.mobile.widget.NowPlayingView;
@@ -56,6 +57,10 @@ final class SimpleMenu {
     private static final int HEADER_BOTTOM_DP = 4;
     private static final int HEADING_TOP_DP = 14;
     private static final int GRID_SIDE_DP = 8;
+    /** La première ligne peut monter d'un peu (part du rayon d'une case du fond)… */
+    private static final float ROW_UP_FRACTION = 0.12f;
+    /** … ou descendre jusqu'à cette part du rayon, sinon elle reste à sa place. */
+    private static final float ROW_DOWN_FRACTION = 0.6f;
     private static final int GRID_TOP_DP = 10;
     private static final int PLAYING_TOP_DP = 10;
     /** L'identifiant de la catégorie qui porte le bandeau « now playing ». */
@@ -116,6 +121,8 @@ final class SimpleMenu {
         LinearLayout.LayoutParams pageParams = Ui.wrap();
         pageParams.leftMargin = Ui.dp(activity, PAGE_GAP_DP);
         heading.addView(page, pageParams);
+        // 0.14 : plus de « 1/6 », la barre d'onglets du bas dit déjà où l'on est
+        page.setVisibility(View.GONE);
         column.addView(heading, Ui.margins(Ui.fill(), activity, HEADING_TOP_DP, 0));
         playing = new NowPlayingView(activity, Ui.mono(activity), Ui.bold(activity));
         playing.setVisibility(View.GONE);
@@ -164,20 +171,31 @@ final class SimpleMenu {
         menu.addView(column, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         menu.setVisibility(View.GONE);
         host.addView(menu, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        // Le fond s'aligne sur la grille : les colonnes de gauche et de droite de la première
-        // ligne tombent au centre de deux grands hexagones
-        final int[] at = new int[2];
+        // Le pavage ne bouge plus (construit autour du centre de l'écran) : c'est la grille qui
+        // descend un peu pour que sa première ligne tombe sur une rangée de cases du pavage
         final int[] gridAt = new int[2];
         menu.getViewTreeObserver().addOnPreDrawListener(() -> {
             if (grid.getWidth() > 0 && menu.getVisibility() == View.VISIBLE) {
-                menu.getLocationInWindow(at);
                 grid.getLocationInWindow(gridAt);
-                backdrop.alignTo(gridAt[0] - at[0] + grid.columnCenterX(HexMenuView.COLUMNS - 1), gridAt[1] - at[1] + grid.firstRowCenterY());
+                float natural = gridAt[1] + grid.firstRowCenterY() - grid.topShift();
+                grid.setTopShift(rowShift(natural, menu.getRootView().getHeight() / 2f, Hex.tile(activity)));
             }
             return true;
         });
         // En dernier : la grille signale tout de suite sa page, et tout doit déjà exister
         grid.setPageListener(this::pageShown);
+    }
+
+    /**
+     * De combien descendre la première ligne de la grille (centre natural, fenêtre) pour qu'elle
+     * tombe sur une rangée du pavage (center + k × 1,5 r). Jamais plus haut que ROW_UP_DP ; 0 si
+     * la rangée suivante est trop loin (petit écran) : la grille garde alors sa place.
+     */
+    static float rowShift(float natural, float center, float r) {
+        float step = 1.5f * r;
+        double k = Math.ceil((natural - ROW_UP_FRACTION * r - center) / step);
+        float shift = (float) (center + k * step - natural);
+        return shift > ROW_DOWN_FRACTION * r ? 0 : shift;
     }
 
     /**

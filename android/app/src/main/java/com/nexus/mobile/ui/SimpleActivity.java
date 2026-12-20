@@ -545,7 +545,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
             public void run() {
                 if (mine != generation || state != State.RUNNING || run == null) return;
                 stage.showLoader();
-                stage.waiting(run.status(), run.uploaded());
+                stage.waiting(def, params, run.elapsed(), run.phase(), run.uploaded());
                 handler.postDelayed(this, Timing.CLOCK_TICK_MS);
             }
         }, Timing.COMMAND_LOADER_AFTER_MS);
