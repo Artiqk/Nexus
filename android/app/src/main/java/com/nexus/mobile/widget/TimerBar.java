@@ -15,6 +15,7 @@ import java.util.Locale;
  * un grand mot fin (« SCANNING... »), une légende en capitales espacées, un trait blanc qui
  * se remplit de cyan (ou un segment cyan qui glisse si la fin n'est pas connue), puis le
  * temps écoulé « 00:00:01.5 » et, si on le connaît, le pourcentage en cyan à droite.
+ * Pour un état en direct (live) : trait blanc seul et temps à la seconde « 00:00:37 ».
  */
 public class TimerBar extends View {
 
@@ -44,8 +45,10 @@ public class TimerBar extends View {
     private String title = "";
     private String legend = "";
     private long elapsed;
-    /** De 0 à 1, ou -1 si la fin n'est pas connue. */
+    /** De 0 à 1, ou -1 si la fin n'est pas connue, ou LIVE. */
     private float progress = -1;
+    /** Un état en direct (Eavesdrop, BSOD, Blackout, minuterie) : le temps seul, pas de cyan. */
+    public static final float LIVE = -2;
 
     public TimerBar(Context context, Typeface text, Typeface mono, Typeface bold) {
         super(context);
@@ -72,8 +75,23 @@ public class TimerBar extends View {
         this.legend = legend == null ? "" : legend.toUpperCase(Locale.ROOT);
         this.elapsed = Math.max(0, elapsedMs);
         this.progress = progress;
-        setContentDescription(this.title + " " + clock(elapsed));
+        setContentDescription(this.title + " " + time());
         invalidate();
+    }
+
+    /** Un état en direct : le mot, la légende et le temps écoulé, sans remplissage. */
+    public void live(String title, String legend, long elapsedMs) {
+        set(title, legend, elapsedMs, LIVE);
+    }
+
+    private String time() {
+        return progress == LIVE ? seconds(elapsed) : clock(elapsed);
+    }
+
+    /** « 00:00:37 » : le temps d'un état en direct, à la seconde. */
+    public static String seconds(long ms) {
+        long s = ms / 1000;
+        return String.format(Locale.ROOT, "%02d:%02d:%02d", s / 3600, s / 60 % 60, s % 60);
     }
 
     /** « 00:01:12.4 » : heures, minutes, secondes et dixièmes. */
@@ -115,7 +133,9 @@ public class TimerBar extends View {
         float thin = Pixels.dp(getContext(), RULE_DP);
         canvas.drawRect(left, mid - thin / 2, right, mid + thin / 2, rule);
         float span = right - left;
-        if (progress >= 0) {
+        if (progress == LIVE) {
+            // Rien par-dessus le trait : le temps seul dit que ça dure
+        } else if (progress >= 0) {
             canvas.drawRect(left, y, left + span * Math.min(1, progress), y + thick, cyan);
         } else {
             float part = span * SLIDER_PART;
@@ -127,7 +147,7 @@ public class TimerBar extends View {
         y += thick + Pixels.dp(getContext(), TIME_GAP_DP) - time.ascent();
         time.setColor(Palette.CRAIE);
         time.setTextAlign(Paint.Align.LEFT);
-        canvas.drawText(clock(elapsed), left, y, time);
+        canvas.drawText(time(), left, y, time);
         if (progress >= 0) {
             time.setColor(Palette.CYAN);
             time.setTextAlign(Paint.Align.RIGHT);

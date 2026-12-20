@@ -107,7 +107,7 @@ public class FilesActivity extends NexusActivity {
     private LinearLayout tools;
     private TextView searchButton;
     private TextView transferButton;
-    private com.nexus.mobile.widget.DirectionToggle direction;
+    private com.nexus.mobile.widget.RailSwitch direction;
     private android.widget.EditText searchField;
     private boolean searching;
     /** ↓ PHONE : les fichiers cochés, par nom, dans l'ordre de la liste. */
@@ -136,6 +136,8 @@ public class FilesActivity extends NexusActivity {
         }
     };
     private static final float TOOL_GAP_DP = 8;
+    /** Le rail ↓ PHONE | ↑ PC. */
+    private static final float RAIL_DP = 160;
     private static final float TOOL_SP = 13;
     private static final float BOX_DP = 12;
     private static final String DELETE_HINT = "hold to send it to the Recycle Bin";
@@ -604,11 +606,13 @@ public class FilesActivity extends NexusActivity {
         tools.addView(transferButton, gap);
         Ui.gone(searchButton, !agent.commands.contains(CommandIds.FILE_SEARCH));
         Ui.gone(transferButton, !agent.commands.contains(CommandIds.DROP_FILE) && !agent.commands.contains(CommandIds.FILE_GET));
-        direction = com.nexus.mobile.widget.DirectionToggle.small(this, Ui.pixel(this), "Transfer", "↓ PHONE", "↑ PC");
-        // La partie droite (↑ PC) est celle que setToPhone(true) allume
+        direction = new com.nexus.mobile.widget.RailSwitch(this, Ui.pixel(this), Ui.mono(this), "Transfer", "", "↓ PHONE", "↑ PC").width(RAIL_DP);
+        // Rail : la partie droite (↑ PC) est celle que setRight(true) allume ; un tick, pas de son
         direction.setListener(right -> {
-            if (acting) return;
-            Sfx.select(this);
+            if (acting) {
+                direction.setRight(toPc);
+                return;
+            }
             toPc = right;
             list(path);
         });
@@ -660,7 +664,7 @@ public class FilesActivity extends NexusActivity {
         Ui.gone(searchButton, on || !agent.commands.contains(CommandIds.FILE_SEARCH));
         Ui.gone(transferButton, on);
         Ui.gone(direction, !on);
-        direction.setToPhone(toPc);
+        direction.setRight(toPc);
         unselect();
         list(path);
     }

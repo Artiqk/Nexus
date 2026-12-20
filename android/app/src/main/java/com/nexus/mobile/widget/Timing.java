@@ -66,6 +66,8 @@ public final class Timing {
     // --- Volet du bas, messages ---
 
     /** La montée du volet du bas. */
+    /** Bascule du rail : le bloc s'étire puis se rattrape (conventions, feuille 5). */
+    public static final long RAIL_SWITCH_MS = 160;
     public static final long SLIDE_MS = 160;
     /** Un long résultat se construit une fois le volet monté, un peu après. */
     public static final long AFTER_SLIDE_MS = SLIDE_MS + 20;

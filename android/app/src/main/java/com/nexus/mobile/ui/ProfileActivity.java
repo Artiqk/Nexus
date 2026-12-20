@@ -105,7 +105,7 @@ public class ProfileActivity extends NexusActivity {
         page.addView(top, Ui.fill());
         // \\LIVE | \\LOGS : la page du direct et du profil, ou la chronologie
         int side = Ui.dp(this, SIDE_DP);
-        com.nexus.mobile.widget.DirectionToggle pages = com.nexus.mobile.widget.DirectionToggle.wide(this, Ui.pixel(this), "Page", "\\\\LIVE", "\\\\LOGS");
+        com.nexus.mobile.widget.RailSwitch pages = new com.nexus.mobile.widget.RailSwitch(this, Ui.pixel(this), Ui.mono(this), "Page", "", "\\\\LIVE", "\\\\LOGS").wide();
         LinearLayout.LayoutParams pagesParams = Ui.fill();
         pagesParams.leftMargin = side;
         pagesParams.rightMargin = side;
@@ -178,7 +178,6 @@ public class ProfileActivity extends NexusActivity {
 
     /** Passe d'une page à l'autre ; \\LOGS se lit à sa première ouverture. */
     private void showLogs(boolean on) {
-        Sfx.select(this);
         live.setVisibility(on ? View.GONE : View.VISIBLE);
         logs.view().setVisibility(on ? View.VISIBLE : View.GONE);
         subtitle.setText(agent.name.toUpperCase(Locale.ROOT) + (on ? " · LOGS · LAST 7 DAYS" : " · LIVE"));
