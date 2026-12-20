@@ -3,7 +3,7 @@
 ## 0.15.0 — 2026-12-20
 - Rail switch: every two-option switch is now a rail, two labels over a grey line with a white block under the chosen one (chosen label white, the other grey), and a small grey caption above when it helps. Switching takes about 160 ms: the block stretches to the new side, spans both, the labels swap halfway, then the tail snaps in, with a light tick and no sound. Used for the result switch, PHONE > PC | PC > PHONE (Clipboard), ↓ PHONE | ↑ PC (Transfer) and \\LIVE | \\LOGS (Profiler).
 - PAGE | DETAILS is now RESULT IN: SCREEN | PANEL. When PANEL is chosen, the AUTO check hex sits next to it (the panel slides up by itself). On commands without a result screen, AUTO DETAILS is now AUTO PANEL.
-- Power timer: the timer bar shows under ABORT as a live state, COUNTDOWN with "SLEEP AT 19:56 · HOLD ABORT TO CANCEL" and the time since the timer was set (00:00:37), white line only, no fill. The same live mode is ready for Eavesdrop, BSOD and Blackout.
+- Power timer: the time left in the hexagon is about twice as big. The timer bar shows under ABORT as a live state, COUNTDOWN with "SLEEP AT 19:56 · HOLD ABORT TO CANCEL" and the time since the timer was set (00:00:37), white line only, no fill. The same live mode is ready for Eavesdrop, BSOD and Blackout.
 
 ## 0.14.0 — 2026-12-20
 - One background everywhere: the hex grid is now built around the centre of the screen, so it sits in the same place on every page (HACK, menu, commands, Files, Processes…). The main hexagon goes on the centre tile. Only when a page has no room for it there (Sleep with the timer open, for example) does it move up, with the grid following it.

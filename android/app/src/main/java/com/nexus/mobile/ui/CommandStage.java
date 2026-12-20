@@ -98,7 +98,9 @@ final class CommandStage {
     private static final float LABEL_SP = 34;
     private static final float INPUT_SP = 19;
     private static final int STATUS_LINES = 2;
-    private static final float CLOCK_SP = 44;
+    /** Le temps restant dans l'hexagone : gros, il doit se lire de loin (plus petit au-delà d'une heure). */
+    private static final float CLOCK_SP = 84;
+    private static final float CLOCK_LONG_SP = 60;
     private static final float PLAYING_TOP_DP = 10;
     private static final float OUTPUT_PAD_DP = 10;
     private static final float OUTPUT_LINE_DP = 1;
@@ -253,7 +255,7 @@ final class CommandStage {
         face.setGravity(Gravity.CENTER_HORIZONTAL);
         clockTime = Ui.title(activity, "", CLOCK_SP, Palette.CRAIE);
         face.addView(clockTime, Ui.wrap());
-        clockAt = Ui.mono(activity, "", TextSize.CAPTION, Palette.CYAN);
+        clockAt = Ui.mono(activity, "", TextSize.NOTE, Palette.CYAN);
         face.addView(clockAt, Ui.wrap());
         face.setVisibility(View.GONE);
         clock = face;
@@ -634,6 +636,7 @@ final class CommandStage {
         }
         timerBar.live(COUNTDOWN, legend + " · HOLD ABORT TO CANCEL", elapsed);
         clockTime.setText(time);
+        clockTime.setTextSize(time.length() > 5 ? CLOCK_LONG_SP : CLOCK_SP);
         clockAt.setText(at);
         backdrop.setDrain(left);
     }
