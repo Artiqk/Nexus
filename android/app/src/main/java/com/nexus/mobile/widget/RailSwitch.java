@@ -127,6 +127,12 @@ public class RailSwitch extends View {
         return captionHeight() + label.descent() - label.ascent() + dp(LABEL_GAP_DP) + dp(BLOCK_DP);
     }
 
+    /** Le milieu de la ligne des libellés, depuis le haut de la vue (pour aligner AUTO dessus). */
+    public float labelCenterY() {
+        float top = (getHeight() - drawingHeight()) / 2f + captionHeight();
+        return top + (label.descent() - label.ascent()) / 2f;
+    }
+
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
         int width = wide ? MeasureSpec.getSize(widthSpec) : dp(widthDp);
