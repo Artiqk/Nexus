@@ -7,6 +7,8 @@ internal static class CommandIds
     public const string Restart = "restart";
     public const string Sleep = "sleep";
     public const string Lock = "lock";
+    public const string Blackout = "blackout";
+    public const string BlackoutStatus = "blackout_status";
     public const string TimerStatus = "timer_status";
     public const string TimerAbort = "timer_abort";
 

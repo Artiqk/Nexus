@@ -98,12 +98,25 @@ public class HexMenuView extends View {
         }
     }
 
-    /** La minuterie : l'entrée index prend label (le temps restant) et le cyan ; -1 ou null rend les noms. */
-    public void setAccent(int index, String label) {
+    /** Les entrées en cyan, par usage (minuterie, blackout) : index et étiquette. */
+    private final java.util.Map<String, Object[]> accents = new java.util.HashMap<>();
+
+    /**
+     * Un état en cours : l'entrée index prend label (le temps) et le cyan ; -1 ou null rend son
+     * nom. Chaque usage (slot) a son entrée : la minuterie et le blackout peuvent tourner ensemble.
+     */
+    public void setAccent(String slot, int index, String label) {
+        if (index < 0 || label == null) accents.remove(slot);
+        else accents.put(slot, new Object[] {index, label});
         for (List<Entry> page : pages) {
             for (Entry e : page) {
-                e.accent = e.index == index && label != null;
-                e.label = e.accent ? label : e.name;
+                e.accent = false;
+                e.label = e.name;
+                for (Object[] a : accents.values()) {
+                    if ((Integer) a[0] != e.index) continue;
+                    e.accent = true;
+                    e.label = (String) a[1];
+                }
             }
         }
         invalidate();

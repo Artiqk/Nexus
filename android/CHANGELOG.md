@@ -1,5 +1,9 @@
 # Changelog — Nexus Android app
 
+## 0.16.0 — 2026-12-20
+- New command BLACKOUT in POWER, after Lock: a plain tap toggle that puts the PC's screens to sleep, or wakes them. The status tag under the hex shows the state: \\SCREENS ON in grey, \\SCREENS OFF · 2:14 in cyan with a cyan edge that stays and a live timer bar (BLACKOUT, time since the screens went off, no fill), or \\WOKEN ON THE PC · 17:51 in red when someone touched the mouse or keyboard. While the screens are off, the state is read again every 5 s, and the BLACKOUT menu hex stays cyan with the elapsed time.
+- The menu can show the power timer and Blackout in cyan at the same time.
+
 ## 0.15.1 — 2026-12-20
 - Timer bar: centred in the space between the main hex (or ABORT) and the rail at the bottom, instead of low on the page.
 - Unknown length: the cyan segment bounces right then back left, slowing at each end, instead of jumping back to the start.

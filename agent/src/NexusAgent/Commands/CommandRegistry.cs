@@ -48,6 +48,8 @@ internal sealed class CommandRegistry
             new NetworkDevicesCommand(),
             new MessageBoxCommand(),
             new LockCommand(),
+            new BlackoutCommand(),
+            new BlackoutStatusCommand(),
             MediaKeyCommand.PlayPause(),
             MediaKeyCommand.Previous(),
             MediaKeyCommand.Next(),

@@ -27,6 +27,9 @@ public final class CommandIds {
     /** La minuterie d'alimentation (shutdown, restart, sleep avec « delay »). */
     public static final String TIMER_STATUS = "timer_status";
     public static final String TIMER_ABORT = "timer_abort";
+    /** BLACKOUT : la bascule des écrans du PC, et leur état. */
+    public static final String BLACKOUT = "blackout";
+    public static final String BLACKOUT_STATUS = "blackout_status";
 
     /** CLIPBOARD : du téléphone vers le PC (la tuile), et l'inverse. */
     public static final String CLIPBOARD_SET = "clipboard_set";
