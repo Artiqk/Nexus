@@ -297,9 +297,28 @@ final class SimpleMenu {
         menu.setVisibility(View.GONE);
     }
 
+    /** Les cartes en cyan : celle de la minuterie et celle du BSOD affiché (-1 : aucune). */
+    private int timerIndex = -1;
+    private int liveIndex = -1;
+
     /** Minuterie d'alimentation : la carte index montre le temps restant, en cyan ; -1 l'efface. */
     void timer(int index, String left) {
-        grid.setAccent(index, left);
+        timerIndex = accent(timerIndex, index, left);
+    }
+
+    /** BSOD affiché : la carte index montre le temps écoulé, en cyan ; -1 l'efface. */
+    void live(int index, String elapsed) {
+        liveIndex = accent(liveIndex, index, elapsed);
+    }
+
+    private int accent(int before, int index, String label) {
+        if (before >= 0 && before != index) grid.setAccent(before, null);
+        if (index < 0 || label == null) {
+            if (index >= 0) grid.setAccent(index, null);
+            return -1;
+        }
+        grid.setAccent(index, label);
+        return index;
     }
 
     /** Vrai quand le menu montre l'onglet MEDIA : le bandeau a besoin d'être relu. */

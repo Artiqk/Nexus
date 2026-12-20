@@ -1,5 +1,8 @@
 # Changelog — Nexus agent (Windows)
 
+## 0.12.0 — 2026-12-20
+- New commands `bsod`, `bsod_close` and `bsod_status`: a fake Windows 10/11 blue screen on every monitor, on top of everything, cursor hidden, the % creeping up to 100. It is only a window of the agent: nothing crashes and no app closes. Esc or Alt+F4 closes it on the PC.
+
 ## 0.11.0 — 2026-12-18
 - New command `event_log`: the last 7 days from the System and Application logs (boots, shutdowns and who asked, sleep and wake, unexpected shutdowns, blue screens, program crashes and hangs, Windows updates), plus up-since time, crashes over 7 days and a pending restart (read from the registry). No admin rights needed; the Security log (failed sign-ins) is not read.
 

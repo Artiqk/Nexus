@@ -185,6 +185,8 @@ final class CommandStage {
     private final ScreenPicker screens;
     private final TextView fileRow;
     private final TextView status;
+    /** Un état en direct est affiché (live) : le bord cyan et la barre-minuteur. */
+    private boolean live;
     private final SegmentBar bar;
     private final TimerBar timerBar;
     private final View handle;
@@ -674,6 +676,35 @@ final class CommandStage {
         backdrop.setDrain(left);
     }
 
+    /**
+     * Un état en direct (BSOD affiché) : le bord cyan reste, la barre-minuteur montre le temps
+     * écoulé, sans remplissage. Rappelée chaque seconde.
+     */
+    void live(String word, String legend, long elapsed) {
+        if (!live) {
+            reset();
+            hideInputs();
+            live = true;
+            status.setVisibility(View.GONE);
+            timerBar.setVisibility(View.VISIBLE);
+            backdrop.setDrain(1);
+        }
+        timerBar.live(word, legend, elapsed);
+    }
+
+    boolean isLive() {
+        return live;
+    }
+
+    /** L'état en direct a été arrêté sur le PC : l'étiquette rouge dit quand, l'invite en dessous. */
+    void stoppedOnPc(String tag, String hint) {
+        reset();
+        android.text.SpannableString text = new android.text.SpannableString(tag + "\n" + hint);
+        text.setSpan(new android.text.style.ForegroundColorSpan(Palette.BRUME), tag.length() + 1, text.length(), 0);
+        say(tag, Palette.ALERTE_TEXTE);
+        status.setText(text);
+    }
+
     boolean counting() {
         return clock.getVisibility() == View.VISIBLE;
     }
@@ -971,6 +1002,7 @@ final class CommandStage {
 
     /** Retour à un état propre : icône blanche et visible, pas de chargeur, de barre, de poignée. */
     private void reset() {
+        live = false;
         timerBar.setVisibility(View.GONE);
         generation++;
         handler.removeCallbacksAndMessages(null);

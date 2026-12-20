@@ -396,7 +396,7 @@ final class CommandSheet {
     private void confirm(final Agent agent, final Catalogue.Command def) {
         LinearLayout box = open(def.icon, def.label);
         box.addView(Ui.text(activity, def.label + " on " + agent.name + " now?", TextSize.STRONG, Palette.CRAIE));
-        if (CommandIds.POWER_CATEGORY.equals(def.category)) {
+        if (CommandIds.POWER_CATEGORY.equals(def.category) && !CommandIds.BSOD.equals(def.id)) {
             box.addView(Ui.text(activity, agent.name + " will stop answering until it is back on and its agent reconnects.", TextSize.BODY, Palette.BRUME), Ui.margins(Ui.fill(), activity, NOTE_TOP_DP, 0));
         }
         TextView go = Ui.button(activity, def.label, Ui.Kind.DANGER);

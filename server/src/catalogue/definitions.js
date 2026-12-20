@@ -39,6 +39,11 @@ const commands = [
   { cmd_id: 'timer_status', category: 'power', label: 'Power timer', icon: 'power', timeout: 5 * SECOND, volatile: true, hidden: true },
   { cmd_id: 'timer_abort', category: 'power', label: 'Abort the power timer', icon: 'power', hidden: true },
   { cmd_id: 'lock', routine: true, category: 'power', label: 'Lock', icon: 'lock' },
+  // Faux écran bleu : une fenêtre de l'agent par-dessus tout, rien ne plante. Tenue pour lancer ;
+  // bsod_close la ferme (Échap ou Alt+F4 aussi, sur le PC), bsod_status dit si elle est affichée.
+  { cmd_id: 'bsod', category: 'power', label: 'BSOD', icon: 'bsod', confirm: true },
+  { cmd_id: 'bsod_close', category: 'power', label: 'Close the BSOD', icon: 'bsod', hidden: true },
+  { cmd_id: 'bsod_status', category: 'power', label: 'BSOD status', icon: 'bsod', timeout: 5 * SECOND, volatile: true, hidden: true },
 
   // Les écrans du PC, pour choisir lesquels capturer. Cachée : plus de catégorie Screen.
   { cmd_id: 'screen_list', category: 'intel', label: 'Screens', icon: 'screen', timeout: 5 * SECOND, hidden: true },

@@ -27,6 +27,10 @@ public final class CommandIds {
     /** La minuterie d'alimentation (shutdown, restart, sleep avec « delay »). */
     public static final String TIMER_STATUS = "timer_status";
     public static final String TIMER_ABORT = "timer_abort";
+    /** BSOD : le faux écran bleu, sa fermeture et son état. */
+    public static final String BSOD = "bsod";
+    public static final String BSOD_CLOSE = "bsod_close";
+    public static final String BSOD_STATUS = "bsod_status";
 
     /** CLIPBOARD : du téléphone vers le PC (la tuile), et l'inverse. */
     public static final String CLIPBOARD_SET = "clipboard_set";

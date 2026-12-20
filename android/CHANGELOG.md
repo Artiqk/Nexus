@@ -1,5 +1,10 @@
 # Changelog — Nexus Android app
 
+## 0.16.0 — 2026-12-20
+- New POWER command **BSOD** (needs agent 0.12.0): hold the hex to show a fake blue screen on the PC. While it is up, the main hex keeps a cyan edge and the timer bar shows `ON SCREEN` with the elapsed time only; a plain tap closes it. The menu hex stays cyan with `\\ON 0:42`.
+- If someone closes it on the PC (Esc, Alt+F4), the page shows `\\CLOSED ON THE PC · 17:51` in red within 5 s.
+- The menu can now show several cyan hexes at once (power timer and BSOD).
+
 ## 0.15.1 — 2026-12-20
 - Timer bar: centred in the space between the main hex (or ABORT) and the rail at the bottom, instead of low on the page.
 - Unknown length: the cyan segment bounces right then back left, slowing at each end, instead of jumping back to the start.

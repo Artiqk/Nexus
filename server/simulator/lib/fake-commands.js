@@ -36,6 +36,9 @@ function createFakeCommands(agent) {
   let output = outputs[0].id
   /** La minuterie d'alimentation, comme l'agent : une seule, la dernière remplace la précédente. */
   let timer = /** @type {{ action: string, due: number, total: number } | null} */ (null)
+  /** BSOD : l'heure d'affichage du faux écran bleu, ou null. */
+  let bsodSince = /** @type {number | null} */ (null)
+  const bsodState = () => ({ simulated: true, up: bsodSince !== null, elapsed_s: bsodSince === null ? 0 : Math.floor((Date.now() - bsodSince) / 1000), screens: bsodSince === null ? 0 : 2 })
   async function power(action, parameters) {
     const result = await simulated()
     if (!parameters?.delay) { timer = null; return result }
@@ -77,6 +80,9 @@ function createFakeCommands(agent) {
       return { simulated: true, aborted }
     },
     lock: simulated,
+    bsod: async () => { await wait(between(80, 200)); bsodSince ??= Date.now(); return bsodState() },
+    bsod_close: async () => { await wait(between(80, 200)); const closed = bsodSince !== null; bsodSince = null; return { simulated: true, closed } },
+    bsod_status: async () => { await wait(between(40, 120)); return bsodState() },
     media_previous: async () => { media.position = 0; media.at = Date.now(); return simulated() },
     async media_play_pause() {
       const now = Date.now()

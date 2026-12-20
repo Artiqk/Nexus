@@ -1,5 +1,9 @@
 # Changelog — Nexus server
 
+## 0.13.0 — 2026-12-20
+- New POWER command `bsod` (held to run): a fake blue screen on the PC. Hidden `bsod_close` and `bsod_status` close it and say whether it is up and for how long. New icon `bsod`.
+- Simulator: fake BSOD state.
+
 ## 0.12.1 — 2026-12-18
 - `media_previous`, `media_play_pause` and `media_next` icons are back to the earlier ones.
 

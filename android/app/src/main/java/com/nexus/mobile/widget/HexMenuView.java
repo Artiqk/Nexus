@@ -98,12 +98,17 @@ public class HexMenuView extends View {
         }
     }
 
-    /** La minuterie : l'entrée index prend label (le temps restant) et le cyan ; -1 ou null rend les noms. */
+    /** Les entrées en cyan (minuterie, BSOD affiché) et leur étiquette, par index. */
+    private final java.util.Map<Integer, String> accents = new java.util.HashMap<>();
+
+    /** L'entrée index prend label (le temps) et le cyan ; label null lui rend son nom. */
     public void setAccent(int index, String label) {
+        if (label == null) accents.remove(index);
+        else accents.put(index, label);
         for (List<Entry> page : pages) {
             for (Entry e : page) {
-                e.accent = e.index == index && label != null;
-                e.label = e.accent ? label : e.name;
+                e.accent = accents.containsKey(e.index);
+                e.label = e.accent ? accents.get(e.index) : e.name;
             }
         }
         invalidate();
