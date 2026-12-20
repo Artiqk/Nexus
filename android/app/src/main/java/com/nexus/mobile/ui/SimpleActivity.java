@@ -18,6 +18,7 @@ import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.Pixels;
 import com.nexus.mobile.widget.Timing;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -114,6 +115,12 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
     private static final long NOW_PLAYING_AFTER_MS = 400;
     /** La dernière réponse de now_playing (null : rien ne joue), et quand on l'a demandée. */
     private JSONObject nowPlaying;
+    /** OUTPUT : la dernière liste lue, par PC (gardée d'une page à l'autre : rien ne saute à l'arrivée). */
+    private static final java.util.Map<String, JSONArray> OUTPUTS_SEEN = new java.util.HashMap<>();
+    /** OUTPUT : lignes vides montrées avant la toute première lecture. */
+    private static final int OUTPUT_BLANKS = 3;
+    /** OUTPUT : la sortie que l'icône choisira (id), ou null pour « la suivante ». */
+    private String outputChoice;
     private long nowPlayingAsked;
     private boolean nowPlayingBusy;
     private final Runnable nowPlayingTick = this::tickNowPlaying;
@@ -227,7 +234,10 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         if (MEDIA_CARDS.contains(card.def.id)) askNowPlaying();
         Catalogue.Parameter param = card.input();
         if (param != null && param.is(Catalogue.Parameter.PERCENT)) showLevel(card);
-        if (param != null && param.is(Catalogue.Parameter.AUDIO_DEVICE)) loadOutputs(card);
+        if (param != null && param.is(Catalogue.Parameter.AUDIO_DEVICE)) {
+            showOutputs(card);
+            loadOutputs(card);
+        }
         if (param != null && param.is(Catalogue.Parameter.SCREENS)) ScreenChoice.attach(this, agent, stage.screens(), this::needOneScreen);
     }
 
@@ -482,9 +492,13 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         } else if (param != null && param.is(Catalogue.Parameter.PERCENT)) {
             put(params, param.name, String.valueOf(stage.level().level()));
         } else if (param != null && param.is(Catalogue.Parameter.AUDIO_DEVICE)) {
-            // OUTPUT : on choisit une ligne, pas l'icône
-            stage.notice("tap an output below");
-            return;
+            // OUTPUT : l'icône bascule vers la ligne au bord cyan (la suivante, ou celle touchée)
+            JSONObject output = chosenOutput();
+            if (output == null) {
+                stage.notice(OUTPUTS_SEEN.get(agent.id) == null ? "still reading the outputs" : "no other output to switch to");
+                return;
+            }
+            put(params, param.name, output.optString("id", ""));
         } else if (param != null && param.is(Catalogue.Parameter.MINUTES)) {
             if (Boolean.TRUE.equals(timerOn.get(card.key))) put(params, param.name, String.valueOf(timerMinutes));
         } else if (param != null && param.is(Catalogue.Parameter.SCREENS)) {
@@ -577,6 +591,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         }
         if (isPower(command.cmdId)) setTimer(null);
         if (CommandIds.AUDIO_OUTPUT_SET.equals(command.cmdId) && card() != null) {
+            outputChoice = null;
             final Card shown = card();
             handler.postDelayed(() -> {
                 if (card() == shown) loadOutputs(shown);
@@ -617,7 +632,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
 
     // --- Sortie audio ------------------------------------------------------------------------
 
-    /** OUTPUT : lit les sorties du PC, puis les montre ; toucher une ligne la choisit. */
+    /** OUTPUT : relit les sorties du PC ; la liste se met à jour sur place. */
     private void loadOutputs(final Card card) {
         if (!agent.commands.contains(CommandIds.AUDIO_OUTPUTS)) return;
         Runner.run(this, agent.id, CommandIds.AUDIO_OUTPUTS, null, (command, error) -> {
@@ -626,19 +641,53 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
                 stage.notice(command == null ? "server unreachable" : "cannot read the outputs");
                 return;
             }
-            stage.outputs(((JSONObject) command.result).optJSONArray("outputs"), output -> pickOutput(card, output));
+            JSONArray list = ((JSONObject) command.result).optJSONArray("outputs");
+            OUTPUTS_SEEN.put(agent.id, list == null ? new JSONArray() : list);
+            showOutputs(card);
         });
     }
 
-    private void pickOutput(Card card, JSONObject output) {
-        if (card() != card || state == State.RUNNING || !agent.isOnline()) return;
+    /** OUTPUT : dessine la liste connue (ou des lignes vides), avec la sortie choisie au bord cyan. */
+    private void showOutputs(final Card card) {
+        JSONArray list = OUTPUTS_SEEN.get(agent.id);
+        JSONObject chosen = chosenOutput();
+        stage.outputs(list, OUTPUT_BLANKS, chosen == null ? null : chosen.optString("id", ""),
+                Prefs.holdToRun(this, card.def), output -> chooseOutput(card, output));
+    }
+
+    /**
+     * La sortie que l'icône choisira : celle touchée si elle existe encore et n'est pas déjà
+     * l'actuelle, sinon la suivante après l'actuelle (toucher l'icône encore et encore fait le tour).
+     */
+    private JSONObject chosenOutput() {
+        JSONArray list = OUTPUTS_SEEN.get(agent.id);
+        if (list == null || list.length() < 2) return null;
+        int current = -1;
+        for (int i = 0; i < list.length(); i++) {
+            JSONObject output = list.optJSONObject(i);
+            if (output == null) continue;
+            if (output.optBoolean("default", false)) current = i;
+            else if (output.optString("id", "").equals(outputChoice)) return output;
+        }
+        for (int step = 1; step <= list.length(); step++) {
+            JSONObject output = list.optJSONObject((Math.max(current, 0) + step) % list.length());
+            if (output != null && !output.optBoolean("default", false)) return output;
+        }
+        return null;
+    }
+
+    /** Toucher une ligne la choisit (bord cyan) ; c'est l'icône qui bascule. */
+    private void chooseOutput(Card card, JSONObject output) {
+        if (card() != card || state == State.RUNNING) return;
         if (output.optBoolean("default", false)) {
             stage.notice("already the output");
             return;
         }
-        JSONObject params = new JSONObject();
-        put(params, "id", output.optString("id", ""));
-        send(card.def, params, null);
+        Sfx.select(this);
+        outputChoice = output.optString("id", "");
+        // Après un résultat, on revient au repos (la poignée DETAILS cède la place à l'invite)
+        if (state == State.RESULT) show(false);
+        else showOutputs(card);
     }
 
     // --- Now playing -----------------------------------------------------------------------

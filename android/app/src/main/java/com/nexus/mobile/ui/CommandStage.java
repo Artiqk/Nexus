@@ -102,6 +102,8 @@ final class CommandStage {
     private static final float PLAYING_TOP_DP = 10;
     private static final float OUTPUT_PAD_DP = 10;
     private static final float OUTPUT_LINE_DP = 1;
+    /** Bord cyan de la sortie que l'icône choisira. */
+    private static final float OUTPUT_PICKED_DP = 2;
     private static final float OUTPUT_ICON_DP = 18;
     private static final float OUTPUT_GAP_DP = 6;
     private static final float MINUTES_BIG_DP = 34;
@@ -564,7 +566,8 @@ final class CommandStage {
             minutes.setVisibility(state.timerOn ? View.VISIBLE : View.GONE);
             what = timerHint(card, state.timerOn, state.minutes);
         } else if (param.is(Catalogue.Parameter.AUDIO_DEVICE)) {
-            outputs.removeAllViews();
+            // Les lignes (déjà vues, ou des lignes vides de la même hauteur) sont posées tout de
+            // suite par l'activité : la page ne saute plus quand la liste arrive
             outputs.setVisibility(View.VISIBLE);
             what = "> reading the outputs";
         } else if (param.is(Catalogue.Parameter.SCREENS)) {
@@ -652,46 +655,75 @@ final class CommandStage {
         if (shown) playing.set(result);
     }
 
-    /** OUTPUT : la liste lue sur le PC ; toucher une ligne la choisit. */
-    void outputs(org.json.JSONArray list, final OutputPick pick) {
+    /**
+     * OUTPUT : la liste lue sur le PC. La ligne blanche est la sortie actuelle, la ligne au bord
+     * cyan celle que l'icône choisira ; toucher une ligne la choisit, toucher l'icône bascule.
+     * list null : des lignes vides (blanks), le temps de lire le PC, pour garder la mise en page.
+     */
+    void outputs(org.json.JSONArray list, int blanks, String chosen, boolean hold, final OutputPick pick) {
         outputs.removeAllViews();
         outputs.setVisibility(View.VISIBLE);
-        int pad = dp(OUTPUT_PAD_DP);
-        for (int i = 0; list != null && i < list.length(); i++) {
+        if (list == null) {
+            for (int i = 0; i < blanks; i++) outputs.addView(outputRow(null, false, false, null), outputParams());
+            return;
+        }
+        String next = null;
+        for (int i = 0; i < list.length(); i++) {
             final org.json.JSONObject output = list.optJSONObject(i);
             if (output == null) continue;
             boolean on = output.optBoolean("default", false);
-            LinearLayout row = Ui.row(activity);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(pad, pad, pad, pad);
-            android.graphics.drawable.GradientDrawable box = new android.graphics.drawable.GradientDrawable();
-            box.setColor(on ? Palette.CRAIE : Palette.NOIR);
-            box.setStroke(dp(OUTPUT_LINE_DP), on ? Palette.CRAIE : Palette.TRAIT);
-            row.setBackground(box);
-            String kind = output.optString("kind", "speakers");
-            android.widget.ImageView glyph = Pixels.icon(activity, "headphones".equals(kind) ? "headphones" : "display".equals(kind) ? "screen" : "audio_high", OUTPUT_ICON_DP);
-            if (on) glyph.setColorFilter(Palette.NOIR, android.graphics.PorterDuff.Mode.SRC_IN);
-            row.addView(glyph, new LinearLayout.LayoutParams(glyph.getLayoutParams().width, glyph.getLayoutParams().height));
-            TextView name = Ui.text(activity, output.optString("name", "Output"), TextSize.LEAD, on ? Palette.NOIR : Palette.CRAIE);
-            name.setTypeface(Ui.bold(activity));
-            name.setSingleLine(true);
-            name.setEllipsize(TextUtils.TruncateAt.END);
-            LinearLayout.LayoutParams nameParams = Ui.weight(1);
-            nameParams.leftMargin = pad;
-            row.addView(name, nameParams);
-            String adapter = output.optString("adapter", "");
-            if (!adapter.isEmpty() && !"null".equals(adapter)) {
-                TextView side = Ui.mono(activity, Format.shortAdapter(adapter), TextSize.CAPTION, on ? Palette.ENCRE_DOUCE : Palette.BRUME);
-                side.setSingleLine(true);
-                row.addView(side, Ui.wrap());
-            }
-            row.setContentDescription(output.optString("name", "Output") + (on ? ", current output" : ", tap to switch"));
-            row.setOnClickListener(v -> pick.picked(output));
-            LinearLayout.LayoutParams rowParams = Ui.fill();
-            rowParams.bottomMargin = dp(OUTPUT_GAP_DP);
-            outputs.addView(row, rowParams);
+            boolean picked = !on && output.optString("id", "").equals(chosen);
+            if (picked) next = output.optString("name", "Output");
+            outputs.addView(outputRow(output, on, picked, pick), outputParams());
         }
-        say(list == null || list.length() == 0 ? "no audio output found" : "tap an output to switch to it", Palette.BRUME);
+        String what = list.length() == 0 ? "no audio output found"
+                : list.length() == 1 ? "only one output on this PC"
+                : next == null ? "tap an output to choose it"
+                : (hold ? "hold" : "tap") + " the icon to switch to " + next + "\nor tap another output";
+        say(what, Palette.BRUME);
+    }
+
+    private LinearLayout.LayoutParams outputParams() {
+        LinearLayout.LayoutParams params = Ui.fill();
+        params.bottomMargin = dp(OUTPUT_GAP_DP);
+        return params;
+    }
+
+    /** Une ligne : actuelle (pleine, blanche), choisie (bord cyan), autre (bord gris), ou vide (output null). */
+    private View outputRow(final org.json.JSONObject output, boolean on, boolean picked, final OutputPick pick) {
+        int pad = dp(OUTPUT_PAD_DP);
+        LinearLayout row = Ui.row(activity);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(pad, pad, pad, pad);
+        android.graphics.drawable.GradientDrawable box = new android.graphics.drawable.GradientDrawable();
+        box.setColor(on ? Palette.CRAIE : Palette.NOIR);
+        box.setStroke(dp(picked ? OUTPUT_PICKED_DP : OUTPUT_LINE_DP), on ? Palette.CRAIE : picked ? Palette.CYAN : Palette.TRAIT);
+        row.setBackground(box);
+        String kind = output == null ? "speakers" : output.optString("kind", "speakers");
+        android.widget.ImageView glyph = Pixels.icon(activity, "headphones".equals(kind) ? "headphones" : "display".equals(kind) ? "screen" : "audio_high", OUTPUT_ICON_DP);
+        if (on) glyph.setColorFilter(Palette.NOIR, android.graphics.PorterDuff.Mode.SRC_IN);
+        else if (picked) glyph.setColorFilter(Palette.CYAN, android.graphics.PorterDuff.Mode.SRC_IN);
+        // Ligne vide : même hauteur qu'une vraie, rien dedans
+        if (output == null) glyph.setVisibility(View.INVISIBLE);
+        row.addView(glyph, new LinearLayout.LayoutParams(glyph.getLayoutParams().width, glyph.getLayoutParams().height));
+        String title = output == null ? " " : output.optString("name", "Output");
+        TextView name = Ui.text(activity, title, TextSize.LEAD, on ? Palette.NOIR : picked ? Palette.CYAN : Palette.CRAIE);
+        name.setTypeface(Ui.bold(activity));
+        name.setSingleLine(true);
+        name.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams nameParams = Ui.weight(1);
+        nameParams.leftMargin = pad;
+        row.addView(name, nameParams);
+        if (output == null) return row;
+        String adapter = output.optString("adapter", "");
+        if (!adapter.isEmpty() && !"null".equals(adapter)) {
+            TextView side = Ui.mono(activity, Format.shortAdapter(adapter), TextSize.CAPTION, on ? Palette.ENCRE_DOUCE : Palette.BRUME);
+            side.setSingleLine(true);
+            row.addView(side, Ui.wrap());
+        }
+        row.setContentDescription(title + (on ? ", current output" : picked ? ", chosen, tap the icon to switch" : ", tap to choose"));
+        row.setOnClickListener(v -> pick.picked(output));
+        return row;
     }
 
     interface OutputPick {
