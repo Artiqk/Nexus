@@ -1,5 +1,10 @@
 # Changelog — Nexus Android app
 
+## 0.31.0 — 2026-12-22
+- Icons redrawn: Rename (solid pencil), Blackout (crossed-out monitor), server unreachable (the white server in red, with a cross), Restart and Refresh (thicker arrows, full size), the MEDIA tab (solid play, pure white). Mockup `icons-alternatives-v1.png` in the Nexus project files (`nexus/maquettes-icones/`).
+- Shut down: same bolt, bigger. The POWER tab has its own icon, a power symbol. Needs server 0.18.1; with an older server the tab keeps the bolt.
+- Blackout: the icon stays the same while the screens are off; the cyan edge shows it is active.
+
 ## 0.30.1 — 2026-12-21
 - Timer bar, unknown length: the cyan segment moves at constant speed instead of slowing at each end. Still 1.6 s there and back.
 
