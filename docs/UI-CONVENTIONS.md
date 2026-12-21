@@ -23,7 +23,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 | **Menu** | Category pages with the small hexagons | SimpleMenu, HexMenuView |
 | **Command page** | One command at a time, swipe left/right to the next | SimpleActivity, CommandStage |
 | **Result screen** | Full screen opened by a command (Port scan, Profiler, Screens…) | one Activity per tool |
-| **Tool screen** | A result screen you work in (Files, Transfer, Processes): the only kind with a close hex | FilesActivity… |
+| **Tool screen** | A result screen you work in (Files, Transfer, Processes, the routine editor): the only kind with a close hex | FilesActivity, RoutineEditActivity… |
 | **Panel** | The sheet that slides up from the bottom (was "details sheet") | CommandSheet |
 | **Agent map** | The PC selection page | HomeActivity, NetworkMapView |
 

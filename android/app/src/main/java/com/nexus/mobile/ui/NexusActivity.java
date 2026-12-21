@@ -64,7 +64,7 @@ public abstract class NexusActivity extends Activity {
         root.setOnApplyWindowInsetsListener((view, insets) -> {
             view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
                     insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
-            return WindowInsets.CONSUMED;
+            return insets.consumeSystemWindowInsets();
         });
         setContentView(root);
     }

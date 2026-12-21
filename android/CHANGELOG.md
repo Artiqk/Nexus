@@ -2,6 +2,12 @@
 
 ## 0.30.0 — 2026-12-21
 - SCREAMER: a `FACE` rail under the title, HOWLER (the first face) or SMILER (the new one). The choice is remembered. Also in the panel. Needs server 0.18.0 and agent 0.17.0; HOWLER still works with an older agent. Mockup `face-switch-v1.png` in the Nexus project files (`nexus/maquettes-screamer/`).
+- Routine page, editor and step picker follow the UI conventions (mockup `routine-v1.png` in the Nexus project files, `nexus/maquettes-routine/`).
+- Routine page: works like a command page. The main hex sits on the centre tile, the steps are above it (they scroll), and EDIT is the diamond under it. Tap, or hold if a step is held: the hex fills red, and sliding off cancels. A long press no longer opens the editor.
+- Routine page, running: the loader after 1 s, then the timer bar, step by step; the list follows the running step. Done: cyan check, `\\DONE · 4 STEPS`. Failed: red blinking icon, `\\STOPPED AT STEP 3`.
+- Editor: a tool screen like Files, with the close hex. ADD STEP and DELETE are tags, SAVE is the diamond. Tap a step to get UP, DOWN and REMOVE (they replace ≡ and ×). DELETE turns the diamond red, to hold for 0.5 s (was TAP AGAIN).
+- Fix: leaving the editor with unsaved changes warns first; closing again drops them.
+- Step picker: menu hexes in rows of 3 on the backdrop. A step that needs a value has its own page with the ADD diamond; an output is picked, then added. Android back returns to the choices, then to the editor.
 
 ## 0.29.0 — 2026-12-21
 - New POWER command SCREAMER, next to BSOD, held to run, with its own icon. Needs server 0.17.0 and agent 0.16.0. Mockups in the Nexus project files (`nexus/maquettes-screamer/`).

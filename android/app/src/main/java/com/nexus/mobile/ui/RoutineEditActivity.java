@@ -1,55 +1,88 @@
 package com.nexus.mobile.ui;
 
 import android.content.Intent;
+import android.graphics.Rect;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Space;
 import android.widget.TextView;
 
+import com.nexus.mobile.data.Agent;
 import com.nexus.mobile.data.Api;
 import com.nexus.mobile.data.ApiException;
 import com.nexus.mobile.data.Catalogue;
-import com.nexus.mobile.data.Prefs;
 import com.nexus.mobile.data.Routine;
 import com.nexus.mobile.data.Session;
+import com.nexus.mobile.widget.HexBackdrop;
 import com.nexus.mobile.widget.HexCheck;
 import com.nexus.mobile.widget.Palette;
-import com.nexus.mobile.widget.Pixels;
+import com.nexus.mobile.widget.Timing;
 
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.util.Locale;
+
 /**
- * L'éditeur d'une routine : son nom, ses étapes (≡ la remonte d'un cran, × la retire), deux
- * options, puis SAVE. Une étape tenue (HOLD TO RUN) rend toute la routine tenue : la ligne
- * rouge le rappelle. DELETE demande un second toucher.
+ * L'éditeur d'une routine, un écran-outil comme FILES : son nom, ses étapes, deux options, et
+ * le losange SAVE. Toucher une étape la choisit : UP, DOWN et REMOVE paraissent au-dessus du
+ * losange. DELETE rend le losange rouge, à tenir 0,5 s. Rien ne part avant SAVE : quitter avec
+ * des changements prévient d'abord.
  */
 public class RoutineEditActivity extends NexusActivity {
 
     static final String EXTRA_DELETED = "deleted";
+    /** Le nom montré dans les path tags tant que la routine n'en a pas. */
+    private static final String UNNAMED = "NEW";
     private static final int ADD_STEP = 8;
     private static final float PAD_X_DP = 20;
-    private static final float PAD_BOTTOM_DP = 24;
-    private static final float LABEL_TOP_DP = 14;
-    private static final float ROW_GAP_DP = 8;
-    private static final float ROW_PAD_DP = 10;
-    private static final float STEP_ICON_DP = 18;
-    private static final float GAP_DP = 10;
-    private static final float OPTIONS_TOP_DP = 20;
-    private static final float BUTTONS_TOP_DP = 24;
-    private static final float BORDER_DP = 1;
+    private static final float PAD_BOTTOM_DP = 12;
+    private static final float TAG_SP = 26;
+    private static final float TOOLS_DP = 8;
+    private static final float TOOL_GAP_DP = 6;
+    private static final float SECTION_TOP_DP = 14;
+    private static final float ROW_DP = 36;
+    /** HexCheck garde une marge à gauche : on la rattrape pour l'aligner sur les étiquettes. */
+    private static final float CHECK_LEFT_DP = -12;
 
+    private final Handler handler = new Handler(Looper.getMainLooper());
     private Routine routine;
+    /** La routine telle qu'elle est sur le serveur, et telle qu'on a prévenu qu'elle serait perdue. */
+    private String kept;
+    private String warned;
     private EditText name;
     private LinearLayout steps;
     private TextView add;
-    private TextView heldNote;
-    private TextView delete;
-    private TextView save;
+    private LinearLayout stepTools;
+    private ActionZone zone;
+    /** L'étape choisie, ou -1. */
+    private int chosen = -1;
     private boolean deleteArmed;
     private boolean busy;
+    private long holdStart = -1;
+    private Sfx.Playing holdSound;
+    private final Runnable holding = new Runnable() {
+        @Override
+        public void run() {
+            if (holdStart < 0) return;
+            float p = Math.min(1, (SystemClock.uptimeMillis() - holdStart) / (float) Timing.HOLD_MS);
+            zone.holding("hold to delete · " + routine.name, p);
+            if (p < 1) {
+                handler.postDelayed(this, Timing.FRAME_MS);
+                return;
+            }
+            holdStart = -1;
+            delete();
+        }
+    };
 
     static Intent intent(NexusActivity from, Routine routine) {
         return new Intent(from, RoutineEditActivity.class)
@@ -70,126 +103,159 @@ public class RoutineEditActivity extends NexusActivity {
             finish();
             return;
         }
-        if (Session.catalogue() == null) {
+        Agent agent = Session.agent(routine.agentId);
+        if (agent == null || Session.catalogue() == null) {
             finish();
             return;
         }
-        String pc = Session.agent(routine.agentId) == null ? "" : " · " + Session.agent(routine.agentId).name.toUpperCase(java.util.Locale.ROOT);
+        kept = routine.toJson().toString();
         LinearLayout page = Ui.column(this);
-        LinearLayout top = Chrome.header(this, routine.id > 0 ? "Edit routine" : "New routine", "ROUTINES" + pc);
-        Chrome.addExit(this, top);
+        LinearLayout top = Chrome.header(this, agent);
+        top.addView(Chrome.close(this, () -> {
+            Sfx.select(this);
+            leave();
+        }), Chrome.closeParams(this));
         page.addView(top, Ui.fill());
+        int pad = Ui.dp(this, PAD_X_DP);
+
+        LinearLayout bar = Ui.column(this);
+        bar.setPadding(pad, 0, pad, 0);
+        TextView tag = new TextView(this);
+        Tags.style(tag, TAG_SP);
+        tag.setText(Tags.path(SimpleMenu.ROUTINES_LABEL, routine.name.isEmpty() ? UNNAMED : Catalogue.tagOf(routine.name)));
+        bar.addView(tag, Ui.fill());
+        add = Tags.tool(this, "ADD STEP", "plus_circled", v -> addStep());
+        View delete = new Space(this);
+        if (routine.id > 0) {
+            TextView tool = Tags.tool(this, "DELETE", "trash", v -> armDelete());
+            tool.setTextColor(Palette.ALERTE_SUR_BLANC);
+            Tags.icon(tool, "trash");
+            delete = tool;
+        }
+        bar.addView(tools(add, delete, new Space(this)), Ui.margins(Ui.fill(), this, TOOLS_DP, TOOLS_DP));
+        page.addView(bar, Ui.fill());
 
         LinearLayout box = Ui.column(this);
-        int pad = Ui.dp(this, PAD_X_DP);
         box.setPadding(pad, 0, pad, Ui.dp(this, PAD_BOTTOM_DP));
-        box.addView(caption("NAME"), Ui.margins(Ui.fill(), this, LABEL_TOP_DP, 0));
+        box.addView(Tags.section(this, "NAME"), Ui.wrap());
         name = Ui.field(this, "Movie, Leaving, Night…", Routine.NAME_MAX);
         name.setText(routine.name);
         name.setSingleLine(true);
         box.addView(name, Ui.fill());
-
-        box.addView(caption("STEPS · RUN IN ORDER · ≡ MOVES UP"), Ui.margins(Ui.fill(), this, OPTIONS_TOP_DP, ROW_GAP_DP));
+        box.addView(Tags.section(this, "STEPS"), Ui.margins(Ui.wrap(), this, SECTION_TOP_DP, 0));
         steps = Ui.column(this);
         box.addView(steps, Ui.fill());
-        add = Ui.button(this, "+ ADD STEP", Ui.Kind.LINK);
-        add.setBackground(new Outline(Palette.CRAIE, Ui.dp(this, BORDER_DP)));
-        add.setOnClickListener(v -> {
-            Sfx.select(this);
-            routine.name = name.getText().toString().trim();
-            startActivityForResult(new Intent(this, RoutineStepActivity.class)
-                    .putExtra(EXTRA_AGENT, routine.agentId)
-                    .putExtra(RoutineStepActivity.EXTRA_TITLE, (routine.name.isEmpty() ? "ROUTINE" : routine.name.toUpperCase(java.util.Locale.ROOT))
-                            + " · STEP " + (routine.steps.size() + 1)), ADD_STEP);
-        });
-        box.addView(add, Ui.fill());
-
-        HexCheck stop = new HexCheck(this, "stop at the first failure", Ui.pixel(this));
-        stop.setChecked(routine.stopOnFailure, false);
-        stop.setListener(on -> routine.stopOnFailure = on);
-        box.addView(stop, Ui.margins(Ui.fill(), this, OPTIONS_TOP_DP, 0));
-        HexCheck wait = new HexCheck(this, "wait 2 s between steps", Ui.pixel(this));
-        wait.setChecked(routine.waitBetween, false);
-        wait.setListener(on -> routine.waitBetween = on);
-        box.addView(wait, Ui.margins(Ui.fill(), this, ROW_GAP_DP, 0));
-        heldNote = Ui.mono(this, "", TextSize.SMALL, Palette.ALERTE_TEXTE);
-        box.addView(heldNote, Ui.margins(Ui.fill(), this, OPTIONS_TOP_DP, 0));
-
-        LinearLayout buttons = Ui.row(this);
-        delete = Ui.button(this, "DELETE", Ui.Kind.LINK);
-        delete.setTextColor(Palette.ALERTE_TEXTE);
-        delete.setBackground(new Outline(Palette.ALERTE, Ui.dp(this, BORDER_DP)));
-        delete.setOnClickListener(v -> delete());
-        if (routine.id > 0) {
-            LinearLayout.LayoutParams deleteParams = Ui.weight(1);
-            deleteParams.rightMargin = Ui.dp(this, GAP_DP);
-            buttons.addView(delete, deleteParams);
-        }
-        save = Ui.button(this, "SAVE", Ui.Kind.PRIMARY);
-        save.setOnClickListener(v -> save());
-        buttons.addView(save, Ui.weight(2));
-        box.addView(buttons, Ui.margins(Ui.fill(), this, BUTTONS_TOP_DP, 0));
-
+        box.addView(Tags.section(this, "OPTIONS"), Ui.margins(Ui.wrap(), this, SECTION_TOP_DP, 0));
+        box.addView(check("STOP AT THE FIRST FAILURE", routine.stopOnFailure, on -> routine.stopOnFailure = on), checkParams());
+        box.addView(check("WAIT 2 S BETWEEN STEPS", routine.waitBetween, on -> routine.waitBetween = on), checkParams());
         ScrollView scroll = new ScrollView(this);
         scroll.addView(box);
         page.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+
+        // L'étape choisie : trois étiquettes-boutons au-dessus du losange
+        stepTools = tools(Tags.tool(this, "↑ UP", null, v -> move(-1)),
+                Tags.tool(this, "↓ DOWN", null, v -> move(1)),
+                Tags.tool(this, "REMOVE", "trash", v -> remove()));
+        LinearLayout.LayoutParams toolParams = Ui.margins(Ui.fill(), this, TOOLS_DP, 0);
+        toolParams.leftMargin = pad;
+        toolParams.rightMargin = pad;
+        page.addView(stepTools, toolParams);
+
+        zone = new ActionZone(this);
+        zone.onTap(() -> {
+            if (!deleteArmed) save();
+        });
+        zone.onHold(this::touchDelete);
+        page.addView(zone.view(), Ui.fill());
+        new HexBackdrop(this).alignAbove(page, zone.diamond());
         setPage(page);
-        showSteps();
+        choose(-1);
     }
 
-    private TextView caption(String text) {
-        return Ui.mono(this, text, TextSize.LEGEND, Palette.BRUME);
-    }
-
-    /** Les étapes, avec HELD sur celles qui se tiennent, et la note rouge s'il y en a. */
-    private void showSteps() {
-        steps.removeAllViews();
-        Catalogue catalogue = Session.catalogue();
-        String heldName = null;
-        for (int i = 0; i < routine.steps.size(); i++) {
-            Routine.Step s = routine.steps.get(i);
-            Catalogue.Command def = catalogue.command(s.cmdId);
-            boolean held = def != null && Prefs.holdToRun(this, def);
-            if (held && heldName == null) heldName = def.label;
-            steps.addView(row(i, s, def, held), Ui.margins(Ui.fill(), this, 0, ROW_GAP_DP));
+    /** Trois places égales : des étiquettes-boutons, ou du vide. */
+    private LinearLayout tools(View... views) {
+        LinearLayout row = Ui.row(this);
+        for (int i = 0; i < views.length; i++) {
+            LinearLayout.LayoutParams params = Ui.weight(1);
+            if (i > 0) params.leftMargin = Ui.dp(this, TOOL_GAP_DP);
+            row.addView(views[i], params);
         }
-        add.setVisibility(routine.steps.size() >= Routine.STEPS_MAX ? android.view.View.GONE : android.view.View.VISIBLE);
-        heldNote.setText(heldName == null ? "" : "contains " + heldName + " → the whole routine is held");
+        return row;
     }
 
-    private LinearLayout row(final int i, Routine.Step s, Catalogue.Command def, boolean held) {
-        LinearLayout line = Ui.row(this);
-        int pad = Ui.dp(this, ROW_PAD_DP);
-        line.setPadding(pad, pad, pad, pad);
-        line.setBackground(new Outline(held ? Palette.ALERTE : Palette.TRAIT, Ui.dp(this, BORDER_DP)));
-        TextView grip = Ui.mono(this, "≡", TextSize.LEAD, Palette.BRUME);
-        grip.setContentDescription("Move up");
-        grip.setOnClickListener(v -> {
-            if (i == 0) return;
-            Sfx.select(this);
-            routine.steps.add(i - 1, routine.steps.remove(i));
-            showSteps();
-        });
-        LinearLayout.LayoutParams gripParams = Ui.wrap();
-        gripParams.rightMargin = Ui.dp(this, GAP_DP);
-        line.addView(grip, gripParams);
-        ImageView icon = Pixels.icon(this, def == null ? Catalogue.UNKNOWN_ICON : def.icon, STEP_ICON_DP);
-        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(icon.getLayoutParams().width, icon.getLayoutParams().height);
-        iconParams.rightMargin = Ui.dp(this, GAP_DP);
-        line.addView(icon, iconParams);
-        String value = s.value();
-        line.addView(Ui.mono(this, (def == null ? s.cmdId : def.label) + (value.isEmpty() ? "" : "  " + value), TextSize.BODY, Palette.CRAIE), Ui.weight(1));
-        if (held) line.addView(Ui.mono(this, "HELD", TextSize.LEGEND, Palette.ALERTE_TEXTE), Ui.wrap());
-        TextView remove = Ui.mono(this, "×", TextSize.LEAD, Palette.BRUME);
-        remove.setContentDescription("Remove");
-        remove.setPadding(Ui.dp(this, GAP_DP), 0, 0, 0);
-        remove.setOnClickListener(v -> {
-            Sfx.select(this);
-            routine.steps.remove(i);
-            showSteps();
-        });
-        line.addView(remove, Ui.wrap());
-        return line;
+    private HexCheck check(String label, boolean on, HexCheck.Listener listener) {
+        HexCheck check = new HexCheck(this, label, Ui.pixel(this));
+        check.setChecked(on, false);
+        check.setListener(listener);
+        return check;
+    }
+
+    private LinearLayout.LayoutParams checkParams() {
+        LinearLayout.LayoutParams params = Ui.wrap();
+        params.leftMargin = Ui.dp(this, CHECK_LEFT_DP);
+        return params;
+    }
+
+    // --- Les étapes -----------------------------------------------------------------------------
+
+    /** Repeint les étapes avec celle-ci choisie (-1 : aucune), et le losange SAVE. */
+    private void choose(int position) {
+        chosen = position;
+        deleteArmed = false;
+        steps.removeAllViews();
+        for (int i = 0; i < routine.steps.size(); i++) {
+            final int at = i;
+            StepRow row = new StepRow(this, i, routine.steps.get(i), ROW_DP);
+            row.rest(i == chosen);
+            row.setBackgroundColor(i == chosen ? Palette.CRAIE : Palette.TRANSPARENT);
+            row.setOnClickListener(v -> {
+                if (busy) return;
+                Sfx.select(this);
+                choose(at == chosen ? -1 : at);
+            });
+            steps.addView(row, Ui.fill());
+        }
+        add.setVisibility(routine.steps.size() >= Routine.STEPS_MAX ? View.INVISIBLE : View.VISIBLE);
+        Ui.gone(stepTools, chosen < 0);
+        offerSave();
+        // UP, DOWN et REMOVE prennent de la place : l'étape choisie reste en vue
+        if (chosen >= 0) steps.post(this::showChosen);
+    }
+
+    private void showChosen() {
+        if (chosen < 0) return;
+        View row = steps.getChildAt(chosen);
+        row.requestRectangleOnScreen(new Rect(0, 0, row.getWidth(), row.getHeight()), true);
+    }
+
+    private void offerSave() {
+        String hint = routine.steps.isEmpty() ? "add at least one step" : "tap a step to move or remove it";
+        if (chosen >= 0) hint = "step " + (chosen + 1) + " · " + ((StepRow) steps.getChildAt(chosen)).label.toLowerCase(Locale.ROOT);
+        zone.offer("SAVE", "Save", false, hint);
+    }
+
+    private void move(int by) {
+        int to = chosen + by;
+        if (busy || to < 0 || to >= routine.steps.size()) return;
+        Sfx.select(this);
+        routine.steps.add(to, routine.steps.remove(chosen));
+        choose(to);
+    }
+
+    private void remove() {
+        if (busy) return;
+        Sfx.select(this);
+        routine.steps.remove(chosen);
+        choose(-1);
+    }
+
+    private void addStep() {
+        if (busy) return;
+        Sfx.select(this);
+        String called = name.getText().toString().trim();
+        startActivityForResult(new Intent(this, RoutineStepActivity.class)
+                .putExtra(EXTRA_AGENT, routine.agentId)
+                .putExtra(RoutineStepActivity.EXTRA_TITLE, called.isEmpty() ? UNNAMED : called), ADD_STEP);
     }
 
     @Override
@@ -202,10 +268,31 @@ public class RoutineEditActivity extends NexusActivity {
         try {
             JSONObject json = new JSONObject(data.getStringExtra(RoutineStepActivity.EXTRA_STEP));
             routine.steps.add(new Routine.Step(json.optString("cmd_id"), json.optJSONObject("parameters"), json.optString("note", "")));
-            showSteps();
+            choose(-1);
         } catch (JSONException | NullPointerException e) {
             toast("This step could not be added.");
         }
+    }
+
+    // --- Quitter, enregistrer -------------------------------------------------------------------
+
+    @Override
+    public void onBackPressed() {
+        leave();
+    }
+
+    /** Des changements non enregistrés : on prévient, et quitter une seconde fois les abandonne. */
+    private void leave() {
+        routine.name = name.getText().toString().trim();
+        String now = routine.toJson().toString();
+        if (now.equals(kept) || now.equals(warned)) {
+            finish();
+            return;
+        }
+        warned = now;
+        InputMethodManager keyboard = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (keyboard != null) keyboard.hideSoftInputFromWindow(name.getWindowToken(), 0);
+        zone.say("> not saved · close again to drop the changes", true);
     }
 
     private void save() {
@@ -220,6 +307,7 @@ public class RoutineEditActivity extends NexusActivity {
             return;
         }
         busy = true;
+        zone.setBusy(true);
         Sfx.send(this);
         Api.Callback done = new Api.Callback() {
             @Override
@@ -233,6 +321,7 @@ public class RoutineEditActivity extends NexusActivity {
             @Override
             public void failed(ApiException error) {
                 busy = false;
+                zone.setBusy(false);
                 if (handleRevoked(error)) return;
                 Sfx.failure(RoutineEditActivity.this);
                 toast(error.getMessage());
@@ -242,15 +331,45 @@ public class RoutineEditActivity extends NexusActivity {
         else Session.api().post(this, Routine.PATH, routine.toJson(), done);
     }
 
-    private void delete() {
+    // --- Supprimer ------------------------------------------------------------------------------
+
+    /** Le losange devient DELETE, rouge et tenu ; toucher encore l'étiquette rend SAVE. */
+    private void armDelete() {
         if (busy) return;
-        if (!deleteArmed) {
-            // Un second toucher confirme : rien ne se supprime par accident
-            deleteArmed = true;
-            delete.setText("TAP AGAIN");
-            Sfx.select(this);
-            return;
+        Sfx.select(this);
+        boolean arm = !deleteArmed;
+        choose(-1);
+        if (!arm) return;
+        deleteArmed = true;
+        zone.offer("DELETE", "Hold to delete", true, "hold to delete this routine");
+    }
+
+    private boolean touchDelete(View v, MotionEvent event) {
+        if (!deleteArmed || busy) return false;
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                holdStart = SystemClock.uptimeMillis();
+                holdSound = Sfx.hold(this);
+                zone.setBusy(true);
+                zone.hint("let go to cancel");
+                handler.post(holding);
+                return true;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                if (holdStart >= 0) {
+                    holdStart = -1;
+                    handler.removeCallbacks(holding);
+                    if (holdSound != null) holdSound.stop();
+                    choose(-1);
+                    zone.say("> delete cancelled", false);
+                }
+                return true;
+            default:
+                return true;
         }
+    }
+
+    private void delete() {
         busy = true;
         Session.api().delete(this, Routine.PATH + "/" + routine.id, new Api.Callback() {
             @Override
@@ -262,42 +381,18 @@ public class RoutineEditActivity extends NexusActivity {
             @Override
             public void failed(ApiException error) {
                 busy = false;
+                choose(-1);
                 if (handleRevoked(error)) return;
+                Sfx.failure(RoutineEditActivity.this);
                 toast(error.getMessage());
             }
         });
     }
 
-    /** Un cadre fin d'une couleur, sans fond (lignes d'étapes, + ADD STEP, DELETE). */
-    static final class Outline extends android.graphics.drawable.Drawable {
-        private final android.graphics.Paint paint = new android.graphics.Paint();
-
-        Outline(int color, float width) {
-            paint.setColor(color);
-            paint.setStyle(android.graphics.Paint.Style.STROKE);
-            paint.setStrokeWidth(width);
-        }
-
-        @Override
-        public void draw(android.graphics.Canvas canvas) {
-            android.graphics.Rect b = getBounds();
-            float half = paint.getStrokeWidth() / 2;
-            canvas.drawRect(b.left + half, b.top + half, b.right - half, b.bottom - half, paint);
-        }
-
-        @Override
-        public void setAlpha(int alpha) {
-            paint.setAlpha(alpha);
-        }
-
-        @Override
-        public void setColorFilter(android.graphics.ColorFilter filter) {
-            paint.setColorFilter(filter);
-        }
-
-        @Override
-        public int getOpacity() {
-            return android.graphics.PixelFormat.TRANSLUCENT;
-        }
+    @Override
+    protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
+        if (holdSound != null) holdSound.stop();
+        super.onDestroy();
     }
 }
