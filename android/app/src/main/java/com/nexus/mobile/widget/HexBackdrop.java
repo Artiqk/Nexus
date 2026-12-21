@@ -146,7 +146,7 @@ public class HexBackdrop extends Drawable {
     public void startBeat() {
         if (!hasMain) return;
         beatStart = SystemClock.uptimeMillis();
-        beatEnd = Long.MAX_VALUE;
+        beatEnd = beatStart;
         invalidateSelf();
     }
 
