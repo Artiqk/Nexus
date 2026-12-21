@@ -127,7 +127,7 @@ final class ProfilerLogs {
         LinearLayout box = Ui.column(activity);
         int pad = Ui.dp(activity, FACT_PAD_DP);
         box.setPadding(pad, pad, pad, pad);
-        box.setBackground(new RoutineEditActivity.Outline(Palette.TRAIT, Ui.dp(activity, BORDER_DP)));
+        box.setBackground(new Outline(Palette.TRAIT, Ui.dp(activity, BORDER_DP)));
         box.addView(Ui.mono(activity, key, TextSize.LEGEND - 2, Palette.BRUME), Ui.fill());
         TextView text = Ui.mono(activity, value, TextSize.SMALL, color);
         text.setTypeface(Ui.bold(activity));
@@ -165,7 +165,7 @@ final class ProfilerLogs {
             int pad = Ui.dp(activity, FACT_PAD_DP);
             button.setPadding(0, pad, 0, pad);
             if (on) button.setBackgroundColor(Palette.CRAIE);
-            else button.setBackground(new RoutineEditActivity.Outline(Palette.CRAIE, Ui.dp(activity, BORDER_DP)));
+            else button.setBackground(new Outline(Palette.CRAIE, Ui.dp(activity, BORDER_DP)));
             button.setClickable(true);
             button.setOnClickListener(v -> {
                 if (filter == which) return;
@@ -241,7 +241,7 @@ final class ProfilerLogs {
         LinearLayout box = Ui.column(activity);
         int pad = Ui.dp(activity, DETAIL_PAD_DP);
         box.setPadding(pad, pad, pad, pad);
-        box.setBackground(new RoutineEditActivity.Outline(Palette.CRAIE, Ui.dp(activity, BORDER_DP)));
+        box.setBackground(new Outline(Palette.CRAIE, Ui.dp(activity, BORDER_DP)));
         JSONObject fields = e.optJSONObject("details");
         List<String> keys = new ArrayList<>();
         if (fields != null) for (Iterator<String> it = fields.keys(); it.hasNext(); ) keys.add(it.next());
@@ -295,5 +295,38 @@ final class ProfilerLogs {
         Calendar y = Calendar.getInstance();
         y.setTimeInMillis(b);
         return x.get(Calendar.YEAR) == y.get(Calendar.YEAR) && x.get(Calendar.DAY_OF_YEAR) == y.get(Calendar.DAY_OF_YEAR);
+    }
+
+    /** Un cadre fin d'une couleur, sans fond. */
+    private static final class Outline extends android.graphics.drawable.Drawable {
+        private final android.graphics.Paint paint = new android.graphics.Paint();
+
+        Outline(int color, float width) {
+            paint.setColor(color);
+            paint.setStyle(android.graphics.Paint.Style.STROKE);
+            paint.setStrokeWidth(width);
+        }
+
+        @Override
+        public void draw(android.graphics.Canvas canvas) {
+            android.graphics.Rect b = getBounds();
+            float half = paint.getStrokeWidth() / 2;
+            canvas.drawRect(b.left + half, b.top + half, b.right - half, b.bottom - half, paint);
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+            paint.setAlpha(alpha);
+        }
+
+        @Override
+        public void setColorFilter(android.graphics.ColorFilter filter) {
+            paint.setColorFilter(filter);
+        }
+
+        @Override
+        public int getOpacity() {
+            return android.graphics.PixelFormat.TRANSLUCENT;
+        }
     }
 }

@@ -6,6 +6,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import com.nexus.mobile.data.Agent;
 import com.nexus.mobile.widget.HexGlyph;
 import com.nexus.mobile.widget.Palette;
 
@@ -31,6 +32,19 @@ final class Chrome {
         names.addView(Ui.mono(activity, subtitle, TextSize.CAPTION, Palette.ALERTE_TEXTE), Ui.fill());
         top.addView(names, Ui.weight(1));
         return top;
+    }
+
+    /** En-tête des pages d'un PC : son nom, et « online · < 1 ms » (en rouge s'il est hors ligne). */
+    static LinearLayout header(NexusActivity activity, Agent agent) {
+        LinearLayout top = header(activity, agent.name, status(agent));
+        subtitle(top).setTextColor(agent.isOnline() ? Palette.BRUME : Palette.ALERTE_TEXTE);
+        return top;
+    }
+
+    /** « online · 12 ms », ou « offline · seen 5 min ago ». */
+    static String status(Agent agent) {
+        if (!agent.isOnline()) return "offline · seen " + Format.agoRounded(agent.lastSeen);
+        return agent.latencyMs >= 0 ? "online · " + Format.latency(agent.latencyMs) + " ms" : "online";
     }
 
     /** Le bouton de fermeture, seul dans le coin de l'en-tête : quitte l'écran d'un coup (FILES). */

@@ -99,9 +99,7 @@ public class FilesActivity extends NexusActivity {
     private static final float META_GAP_DP = 10;
     private static final float STATUS_TOP_DP = 12;
     private static final float TAG_SP = 22;
-    private static final float TOOL_SP = 17;
     private static final float SMALL_TOOL_SP = 15;
-    private static final float SECTION_SP = 17;
     private static final float TOOL_GAP_DP = 6;
     private static final float TOOLS_TOP_DP = 8;
     private static final float TYPE_SP = 9;
@@ -246,9 +244,9 @@ public class FilesActivity extends NexusActivity {
         bar.addView(pathTag, Ui.fill());
 
         LinearLayout tools = Ui.row(this);
-        TextView search = tool("SEARCH", "search", v -> openSearch());
-        TextView refresh = tool("REFRESH", "reboot", v -> refresh());
-        transferButton = tool("TRANSFER", "transfer", v -> openTransfer());
+        TextView search = Tags.tool(this, "SEARCH", "search", v -> openSearch());
+        TextView refresh = Tags.tool(this, "REFRESH", "reboot", v -> refresh());
+        transferButton = Tags.tool(this, "TRANSFER", "transfer", v -> openTransfer());
         tools.addView(search, Ui.weight(1));
         tools.addView(refresh, gapped(Ui.weight(1)));
         tools.addView(transferButton, gapped(Ui.weight(1)));
@@ -275,28 +273,6 @@ public class FilesActivity extends NexusActivity {
         return params;
     }
 
-    /** Une étiquette-bouton : l'icône 16 px puis le mot, alignés à gauche. */
-    private TextView tool(String name, String icon, View.OnClickListener click) {
-        TextView view = new TextView(this);
-        Tags.style(view, TOOL_SP);
-        view.setText(name);
-        view.setClickable(true);
-        view.setOnClickListener(click);
-        view.setContentDescription(name.toLowerCase(Locale.ROOT));
-        if (icon != null) withIcon(view, icon);
-        return view;
-    }
-
-    /** L'icône devant le mot, de la couleur du texte, nette. */
-    private void withIcon(TextView view, String name) {
-        int size = Math.round(view.getTextSize());
-        android.graphics.drawable.BitmapDrawable glyph = Pixels.drawable(this, name);
-        glyph.setBounds(0, 0, size, size);
-        glyph.setColorFilter(view.getCurrentTextColor(), android.graphics.PorterDuff.Mode.SRC_IN);
-        view.setCompoundDrawables(glyph, null, null, null);
-        view.setCompoundDrawablePadding(Ui.dp(this, 4));
-    }
-
     /** TRANSFER : grisé sans fichier coché ; sinon blanc, avec leur nombre. */
     private void paintTransfer() {
         boolean on = !ticked.isEmpty();
@@ -304,8 +280,8 @@ public class FilesActivity extends NexusActivity {
         transferButton.setBackgroundColor(on ? Palette.CRAIE : Palette.ACIER);
         transferButton.setTextColor(on ? Palette.NOIR : Palette.CATEGORIE);
         // Un nombre à deux chiffres doit tenir dans le tiers de la largeur
-        transferButton.setTextSize(ticked.size() >= 10 ? SMALL_TOOL_SP : TOOL_SP);
-        withIcon(transferButton, "transfer");
+        transferButton.setTextSize(ticked.size() >= 10 ? SMALL_TOOL_SP : Tags.TOOL_SP);
+        Tags.icon(transferButton, "transfer");
     }
 
     /** « ~ », « ~\Documents\Photos », « ~\…\Photos\2026 » : les parents s'ouvrent d'un toucher. */
@@ -510,10 +486,7 @@ public class FilesActivity extends NexusActivity {
 
     /** Un tag « \\SHORTCUTS » à gauche, à sa taille (remplace les lignes « //// »). */
     private void section(String name) {
-        TextView tag = new TextView(this);
-        Tags.style(tag, SECTION_SP);
-        tag.setText(Tags.of(name));
-        list.addView(tag, Ui.margins(Ui.wrap(), this, list.getChildCount() == 0 ? 0 : STATUS_TOP_DP, TOOL_GAP_DP));
+        list.addView(Tags.section(this, name), Ui.margins(Ui.wrap(), this, list.getChildCount() == 0 ? 0 : STATUS_TOP_DP, TOOL_GAP_DP));
     }
 
     private void open(String folder) {
@@ -714,11 +687,11 @@ public class FilesActivity extends NexusActivity {
                 TextSize.CAPTION, Palette.CRAIE), Ui.fill());
         details.addView(Ui.mono(this, ("▪ modified " + Format.date(entry.optLong("modified", 0))).toUpperCase(Locale.ROOT), TextSize.CAPTION, Palette.BRUME), Ui.fill());
         LinearLayout actions = Ui.row(this);
-        TextView rename = tool("RENAME", "rename", v -> showRename(entry));
+        TextView rename = Tags.tool(this, "RENAME", "rename", v -> showRename(entry));
         actions.addView(rename, Ui.wrap());
-        TextView delete = tool("DELETE", "trash", v -> armDelete());
+        TextView delete = Tags.tool(this, "DELETE", "trash", v -> armDelete());
         delete.setTextColor(Palette.ALERTE_SUR_BLANC);
-        withIcon(delete, "trash");
+        Tags.icon(delete, "trash");
         actions.addView(delete, gapped(Ui.wrap()));
         Ui.gone(rename, !agent.commands.contains(CommandIds.FILE_RENAME));
         Ui.gone(delete, !agent.commands.contains(CommandIds.FILE_DELETE));
