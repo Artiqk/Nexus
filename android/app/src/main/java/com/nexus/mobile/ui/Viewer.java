@@ -12,72 +12,104 @@ import com.nexus.mobile.widget.ZoomImageView;
 
 /**
  * Une image en plein écran, par-dessus la page : pincer ou toucher deux fois pour agrandir,
- * « Save » pour l'enregistrer sur le téléphone (une capture ; une image ouverte par FILES
- * n'a pas ce bouton), retour (ou « Close ») pour fermer.
+ * le losange SAVE pour l'enregistrer sur le téléphone (une capture ; une image ouverte par
+ * FILES ne l'a pas), retour ou l'hexagone rouge pour fermer. L'en-tête et le losange se
+ * cachent dès qu'on agrandit ; un toucher les rappelle.
  */
 final class Viewer {
 
-    private final NexusActivity activity;
-    private final FrameLayout parent;
-    private final FrameLayout layer;
-    private static final float PAD_DP = 16;
-    private static final float BAR_PAD_DP = 10;
-    private static final float CLOSE_GAP_DP = 14;
-    private static final float HINT_BOTTOM_DP = 18;
+    private static final float PAD_X_DP = 20;
+    private static final float PAD_TOP_DP = 12;
+    private static final float PAD_BOTTOM_DP = 8;
 
+    private final NexusActivity activity;
+    private final FrameLayout layer;
     private final ZoomImageView image;
+    /** L'en-tête et le losange, cachés et montrés ensemble. */
+    private final FrameLayout controls;
     private final TextView title;
-    private final TextView save;
+    private final TextView facts;
+    private final ActionZone zone;
     private Bitmap bitmap;
     private String mime;
 
     Viewer(NexusActivity activity, FrameLayout parent) {
         this.activity = activity;
-        this.parent = parent;
         layer = new FrameLayout(activity);
         layer.setBackgroundColor(Palette.NOIR);
         layer.setClickable(true);
         image = new ZoomImageView(activity);
         layer.addView(image, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        controls = new FrameLayout(activity);
 
-        // En haut : le titre, puis Save et Close
+        // En haut : comme TextViewer, le titre, une ligne rouge et la croix
         LinearLayout top = Ui.row(activity);
         top.setBackgroundColor(Palette.VOILE);
-        int pad = Ui.dp(activity, PAD_DP);
-        top.setPadding(pad, Ui.dp(activity, BAR_PAD_DP), pad, Ui.dp(activity, BAR_PAD_DP));
-        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setPadding(Ui.dp(activity, PAD_X_DP), Ui.dp(activity, PAD_TOP_DP), Ui.dp(activity, PAD_X_DP), Ui.dp(activity, PAD_BOTTOM_DP));
+        LinearLayout names = Ui.column(activity);
         title = Ui.title(activity, "", TextSize.HEADING, Palette.CRAIE);
-        top.addView(title, Ui.weight(1));
-        save = Ui.button(activity, "Save", Ui.Kind.PRIMARY);
-        save.setOnClickListener(v -> {
-            if (bitmap != null) Gallery.save(this.activity, bitmap, mime);
-        });
-        top.addView(save, Ui.wrap());
-        TextView close = Ui.button(activity, "Close", Ui.Kind.LINK);
-        close.setOnClickListener(v -> close());
-        LinearLayout.LayoutParams closeParams = Ui.wrap();
-        closeParams.leftMargin = Ui.dp(activity, CLOSE_GAP_DP);
-        top.addView(close, closeParams);
-        layer.addView(top, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+        names.addView(title, Ui.fill());
+        facts = Ui.mono(activity, "", TextSize.CAPTION, Palette.ALERTE_TEXTE);
+        names.addView(facts, Ui.fill());
+        top.addView(names, Ui.weight(1));
+        top.addView(Chrome.close(activity, this::close), Chrome.closeParams(activity));
+        controls.addView(top, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP));
 
-        TextView hint = Ui.mono(activity, "pinch or double tap to zoom", TextSize.CAPTION, Palette.BRUME);
-        hint.setGravity(Gravity.CENTER);
-        FrameLayout.LayoutParams hintParams = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
-        hintParams.bottomMargin = Ui.dp(activity, HINT_BOTTOM_DP);
-        layer.addView(hint, hintParams);
+        // En bas : le même losange, au même endroit que sur la page SCREENSHOT
+        zone = new ActionZone(activity);
+        zone.view().setBackgroundColor(Palette.VOILE);
+        zone.onTap(this::save);
+        controls.addView(zone.view(), new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+        layer.addView(controls, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+
+        image.setListener(new ZoomImageView.Listener() {
+            @Override
+            public void onTap() {
+                showControls(controls.getVisibility() != View.VISIBLE);
+            }
+
+            @Override
+            public void onZoomed(boolean zoomed) {
+                showControls(!zoomed);
+            }
+        });
         layer.setVisibility(View.GONE);
         parent.addView(layer, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
     }
 
-    /** savable : le bouton Save, pour garder l'image dans la galerie du téléphone. */
-    void show(Bitmap value, String type, String name, boolean savable) {
+    /** La ligne d'une capture : « SCREENS 1,2 · 5120×1440 ». */
+    static String shotInfo(String screens, Bitmap picture) {
+        return "SCREENS " + (screens.isEmpty() ? "ALL" : screens) + " · " + picture.getWidth() + "×" + picture.getHeight();
+    }
+
+    /** savable : le losange SAVE, pour garder l'image dans la galerie du téléphone. */
+    void show(Bitmap value, String type, String name, String info, boolean savable) {
         bitmap = value;
         mime = type;
         title.setText(name);
-        Ui.gone(save, !savable);
+        facts.setText(info);
+        Ui.gone(facts, info.isEmpty());
+        if (savable) zone.offer("SAVE", "Save", false, "tap to save in Pictures/NEXUS");
+        else zone.explain("pinch or double tap to zoom");
         image.setBitmap(value);
+        showControls(true);
         layer.setVisibility(View.VISIBLE);
         layer.bringToFront();
+    }
+
+    private void save() {
+        final Bitmap saving = bitmap;
+        if (saving == null || zone.busy()) return;
+        Gallery.save(activity, saving, mime, () -> {
+            // La permission a pu arriver après la fermeture, ou sur une autre image
+            if (bitmap != saving) return;
+            zone.setBusy(true);
+            zone.hint("saved · Pictures/NEXUS");
+        });
+    }
+
+    private void showControls(boolean shown) {
+        controls.setVisibility(shown ? View.VISIBLE : View.INVISIBLE);
     }
 
     boolean isOpen() {
@@ -88,9 +120,5 @@ final class Viewer {
         layer.setVisibility(View.GONE);
         image.setBitmap(null);
         bitmap = null;
-    }
-
-    View view() {
-        return layer;
     }
 }
