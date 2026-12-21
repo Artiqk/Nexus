@@ -1,5 +1,8 @@
 # Changelog — Nexus agent (Windows)
 
+## 0.14.3 — 2026-12-21
+- Eavesdrop: each poll now returns a `levels` array (one value per waveform bar), computed from the current audio chunk, instead of a single `level`. The app's bars bounce in place with the live sound.
+
 ## 0.14.2 — 2026-12-21
 - Eavesdrop: removed the clip recording (the `save` parameter and the WAV written to Downloads\NEXUS). Live listening is unchanged; the PC still shows its notice when listening starts.
 - Eavesdrop: the waveform level is now scaled to about −12 dBFS full scale instead of the full 16-bit range, so normal microphone input moves the oscilloscope much more.

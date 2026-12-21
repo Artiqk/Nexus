@@ -6,7 +6,7 @@ namespace Nexus.Agent.Commands;
 /// <summary>
 /// eavesdrop : écoute en direct le micro par défaut du PC. L'application interroge cette
 /// commande en continu (comme live_stats) ; chaque appel rend l'audio capté depuis le
-/// précédent, en PCM 16 kHz mono 16 bits (base64), avec son niveau pour l'oscillogramme.
+/// précédent, en PCM 16 kHz mono 16 bits (base64), avec le niveau de chaque barre de l'oscillogramme.
 ///
 /// Rien n'est discret : l'agent affiche lui-même un avis sur le PC quand l'écoute commence.
 /// L'avis ne peut pas être évité par le serveur.
@@ -46,7 +46,6 @@ internal sealed class EavesdropSession
     private readonly nint[] _headers = new nint[BufferCount];
     private readonly nint[] _data = new nint[BufferCount];
     private readonly MemoryStream _pending = new();
-    private int _lastLevel;
     private long _lastPollTicks;
     private Thread? _capture;
 
@@ -69,7 +68,7 @@ internal sealed class EavesdropSession
                 channels = EavesdropCommand.Channels,
                 bits = EavesdropCommand.Bits,
                 pcm = Convert.ToBase64String(pcm),
-                level = _lastLevel,
+                levels = Bars(pcm),
             };
         }
     }
@@ -139,7 +138,6 @@ internal sealed class EavesdropSession
 
     private void Append(byte[] chunk)
     {
-        _lastLevel = Level(chunk);
         if (_pending.Length + chunk.Length > MaxPendingBytes) _pending.SetLength(0);
         _pending.Write(chunk);
     }
@@ -147,17 +145,31 @@ internal sealed class EavesdropSession
     // Pleine échelle de l'oscillogramme : un micro de bureau dépasse rarement ~−12 dBFS, donc
     // caler 100 sur ce niveau plutôt que sur 32767 rend l'affichage bien plus vivant.
     private const int LevelFullScale = 8192;
+    // Nombre de barres de l'oscillogramme, le même que côté application.
+    private const int BarCount = 29;
 
-    /// <summary>Niveau du morceau, de 0 à 100 : le plus fort échantillon, pour l'oscillogramme.</summary>
-    private static int Level(byte[] pcm)
+    /// <summary>
+    /// Le niveau de chaque barre, de 0 à 100 : le pic de sa tranche de l'extrait courant. Les
+    /// barres sautent ainsi sur place avec le son du moment, sans défiler.
+    /// </summary>
+    private static int[] Bars(byte[] pcm)
     {
-        var peak = 0;
-        for (var i = 0; i + 1 < pcm.Length; i += 2)
+        var bars = new int[BarCount];
+        var samples = pcm.Length / 2;
+        if (samples == 0) return bars;
+        for (var b = 0; b < BarCount; b++)
         {
-            var sample = Math.Abs((short)(pcm[i] | (pcm[i + 1] << 8)));
-            if (sample > peak) peak = sample;
+            var start = (int)((long)b * samples / BarCount);
+            var end = (int)((long)(b + 1) * samples / BarCount);
+            var peak = 0;
+            for (var i = start; i < end; i++)
+            {
+                var sample = Math.Abs((short)(pcm[2 * i] | (pcm[2 * i + 1] << 8)));
+                if (sample > peak) peak = sample;
+            }
+            bars[b] = Math.Min(100, peak * 100 / LevelFullScale);
         }
-        return Math.Min(100, peak * 100 / LevelFullScale);
+        return bars;
     }
 
     /// <summary>Referme tout et rend le micro. Appelée sur abandon (plus d'appel) ou à l'arrêt.</summary>

@@ -1,5 +1,9 @@
 # Changelog — Nexus Android app
 
+## 0.18.3 — 2026-12-21
+- Eavesdrop: the waveform bars now bounce in place with the current sound instead of scrolling right-to-left. Each bar follows one slice of the live audio, redrawn every update (needs agent 0.14.3). Nothing slides, so it reads as the sound now, not its history.
+- Eavesdrop: tapping the hex to stop listening flashes the bars and the hex edge white once as feedback, then closes the screen.
+
 ## 0.18.2 — 2026-12-21
 - Eavesdrop: removed the REC diamond and the clip-recording feature. The screen now just listens live, with the waveform and the elapsed-time bar. Needs agent 0.14.2 and server 0.15.2.
 - Eavesdrop: the waveform reacts much more to normal microphone input (agent now scales the level to a realistic full scale).
