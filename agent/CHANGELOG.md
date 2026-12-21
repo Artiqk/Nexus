@@ -1,5 +1,8 @@
 # Changelog — Nexus agent (Windows)
 
+## 0.14.1 — 2026-12-21
+- BSOD: the blue screen now takes the foreground. Before, Windows kept the app you were using in front (keyboard focus, taskbar above, Esc not reaching the blue screen).
+
 ## 0.14.0 — 2026-12-21
 - New command `eavesdrop`: listens to the PC's default microphone live and streams it in short PCM chunks the phone plays back. The agent keeps the mic open only while the phone keeps asking, and releases it a few seconds after the last request. With `save=1` it also writes a WAV to Downloads\NEXUS and returns its path when stopped. The agent shows a notice on the PC itself when listening starts and when recording starts, so it can never run silently.
 
