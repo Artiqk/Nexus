@@ -44,21 +44,29 @@ public final class ScanLine extends Drawable {
 
     /** Joue le balayage sur page dès qu'elle est prête à se dessiner ; old : l'image de la page quittée. */
     public static void play(final ViewGroup page, final Bitmap old, final boolean opening) {
+        final ScanLine scan = new ScanLine(page, old, opening);
+        // Au retour, la page est déjà posée : cachée tout de suite, elle ne paraît pas avant la ligne
+        if (page.getWidth() == old.getWidth()) scan.cover(page);
         page.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
             @Override
             public boolean onPreDraw() {
                 page.getViewTreeObserver().removeOnPreDrawListener(this);
                 // L'écran a changé de largeur entre-temps (rotation, écran partagé) : l'image ne correspond plus
-                if (page.getWidth() == old.getWidth()) new ScanLine(page, old, opening).start(page);
+                if (page.getWidth() == old.getWidth()) scan.start(page);
+                else page.getOverlay().remove(scan);
                 return true;
             }
         });
         page.invalidate();
     }
 
-    private void start(final ViewGroup page) {
+    private void cover(ViewGroup page) {
         setBounds(0, 0, page.getWidth(), page.getHeight());
         page.getOverlay().add(this);
+    }
+
+    private void start(final ViewGroup page) {
+        cover(page);
         ValueAnimator run = ValueAnimator.ofFloat(at, 1 - at).setDuration(opening ? Timing.SCAN_OPEN_MS : Timing.SCAN_BACK_MS);
         run.setInterpolator(Timing.IN_OUT);
         run.addUpdateListener(a -> {

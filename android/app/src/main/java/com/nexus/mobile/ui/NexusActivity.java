@@ -202,6 +202,8 @@ public abstract class NexusActivity extends Activity {
             params.bottomMargin = Ui.dp(this, TOAST_BOTTOM_DP);
             params.leftMargin = Ui.dp(this, TOAST_SIDE_DP);
             params.rightMargin = Ui.dp(this, TOAST_SIDE_DP);
+            // Caché : le premier message monte comme les autres
+            toast.setVisibility(View.GONE);
             root.addView(toast, params);
         }
         toast.bringToFront();
