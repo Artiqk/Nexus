@@ -97,7 +97,6 @@ internal sealed class EavesdropSession
 
         WaveInStart(_device);
         _running = true;
-        Notify("Nexus is listening to this microphone.");
 
         _capture = new Thread(CaptureLoop) { IsBackground = true, Name = "eavesdrop" };
         _capture.Start();
