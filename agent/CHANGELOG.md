@@ -1,5 +1,8 @@
 # Changelog — Nexus agent (Windows)
 
+## 0.12.0 — 2026-12-20
+- New commands `blackout` and `blackout_status`. `blackout` puts every screen to sleep (`SC_MONITORPOWER`, like after the Windows idle delay; the PC keeps running), or wakes them if the agent turned them off. Any mouse or keyboard input after the blackout means Windows woke the screens on the PC: the state says so with `woken_s`.
+
 ## 0.11.0 — 2026-12-18
 - New command `event_log`: the last 7 days from the System and Application logs (boots, shutdowns and who asked, sleep and wake, unexpected shutdowns, blue screens, program crashes and hangs, Windows updates), plus up-since time, crashes over 7 days and a pending restart (read from the registry). No admin rights needed; the Security log (failed sign-ins) is not read.
 

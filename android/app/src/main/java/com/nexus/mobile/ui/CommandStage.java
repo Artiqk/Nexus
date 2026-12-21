@@ -145,6 +145,7 @@ final class CommandStage {
     private static final String AUTO_DETAILS = "AUTO PANEL";
     /** Le mot de la barre-minuteur pendant une minuterie d'alimentation. */
     private static final String COUNTDOWN = "COUNTDOWN";
+    private static final String BLACKOUT = "BLACKOUT";
     private static final String AUTO = "AUTO";
     private static final float TOGGLE_GAP_DP = 10;
     /** Le rail du sens de l'échange (CLIPBOARD, TRANSFER). */
@@ -462,6 +463,8 @@ final class CommandStage {
         float y = backdrop.mainY();
         if (Float.isNaN(y)) return;
         float above = y + backdrop.radius() + (abort.getVisibility() == View.VISIBLE ? abort.getHeight() : 0);
+        // BLACKOUT : l'étiquette d'état et l'invite restent sous l'hexagone, la barre se centre en dessous
+        if (status.getVisibility() == View.VISIBLE) above = Math.max(above, topIn(status) + status.getHeight());
         float below = topIn(bottomRow);
         float natural = topIn(timerBar) - timerBar.getTranslationY() + timerBar.getHeight() / 2f;
         timerBar.setTranslationY((above + below) / 2f - natural);
@@ -672,6 +675,21 @@ final class CommandStage {
         clockTime.setTextSize(time.length() > 5 ? CLOCK_LONG_SP : CLOCK_SP);
         clockAt.setText(at);
         backdrop.setDrain(left);
+    }
+
+    /**
+     * BLACKOUT : l'état des écrans sous l'hexagone, l'étiquette dans sa couleur (cyan éteints,
+     * gris allumés, rouge rallumés sur le PC), l'invite en gris. Éteints : bord cyan et
+     * barre-minuteur d'un état en direct (temps écoulé, sans remplissage).
+     */
+    void screens(boolean off, String tag, int color, String hint, String legend, long elapsed) {
+        icon.setIcon(off ? "blackout_off" : "blackout");
+        backdrop.setDrain(off ? 1 : -1);
+        android.text.SpannableString text = new android.text.SpannableString(tag + "\n" + hint);
+        text.setSpan(new android.text.style.ForegroundColorSpan(color), 0, tag.length(), 0);
+        say(text, Palette.BRUME);
+        timerBar.setVisibility(off ? View.VISIBLE : View.GONE);
+        if (off) timerBar.live(BLACKOUT, legend, elapsed);
     }
 
     boolean counting() {
@@ -975,7 +993,7 @@ final class CommandStage {
         handleHint.setTextColor(inverted ? Palette.ENCRE_DOUCE : Palette.BRUME);
     }
 
-    private void say(String text, int color) {
+    private void say(CharSequence text, int color) {
         statusColor = color;
         status.setText(text);
         status.setTextColor(color);
