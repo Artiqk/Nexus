@@ -25,7 +25,7 @@ internal sealed class SessionInfoCommand : ICommand
     /// Quand la session est verrouillée, le bureau actif est celui de l'écran de connexion :
     /// le programme ne peut plus basculer dessus.
     /// </summary>
-    private static bool IsLocked()
+    internal static bool IsLocked()
     {
         var desktop = Native.OpenInputDesktop(0, false, Native.DesktopSwitchDesktop);
         if (desktop == 0) return true;
