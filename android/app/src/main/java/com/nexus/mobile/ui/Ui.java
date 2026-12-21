@@ -1,6 +1,8 @@
 package com.nexus.mobile.ui;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -151,6 +153,15 @@ public final class Ui {
         layout.setOrientation(LinearLayout.HORIZONTAL);
         layout.setGravity(Gravity.CENTER_VERTICAL);
         return layout;
+    }
+
+    /** L'image de ce qu'une vue montre en ce moment, défilement compris. */
+    static Bitmap snapshot(View view) {
+        Bitmap image = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(image);
+        canvas.translate(-view.getScrollX(), -view.getScrollY());
+        view.draw(canvas);
+        return image;
     }
 
     public static LinearLayout.LayoutParams wrap() {

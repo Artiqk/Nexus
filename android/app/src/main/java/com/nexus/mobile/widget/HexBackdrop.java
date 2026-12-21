@@ -96,7 +96,7 @@ public class HexBackdrop extends Drawable {
     private static final int HATCH_GAP_COLOR = 0xFF050606;
     private static final int SCAN_ALPHA = 7;
     /** Traits du pavage : GRILLE à 70 % (0.22), pour que le fond ne gêne plus la lecture. */
-    private static final int GRID_COLOR = 0xFF1B1E21;
+    static final int GRID_COLOR = 0xFF1B1E21;
     private static final float SCAN_PERIOD_DP = 3;
 
     public HexBackdrop(Context context) {
@@ -211,6 +211,13 @@ public class HexBackdrop extends Drawable {
         highlight = false;
         above = false;
         setMain(x, y);
+    }
+
+    /** Cache la case principale (une case ordinaire du pavage à sa place) le temps que celle du menu arrive. */
+    public void showMain(boolean value) {
+        if (highlight == value) return;
+        highlight = value;
+        invalidateSelf();
     }
 
     /** Écran inversé (BLINK, FLASH) : fond craie, traits en négatif, pavage à la même place. */

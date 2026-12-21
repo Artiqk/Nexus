@@ -17,6 +17,7 @@ import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.CoinDrawable;
 import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.Pixels;
+import com.nexus.mobile.widget.ScanLine;
 import com.nexus.mobile.widget.Scanlines;
 import com.nexus.mobile.widget.Timing;
 
@@ -33,11 +34,19 @@ public abstract class NexusActivity extends Activity {
     private static final float TOAST_PAD_Y_DP = 10;
     private static final float TOAST_BOTTOM_DP = 24;
     private static final float TOAST_SIDE_DP = 20;
+    /** Un message monte d'autant en paraissant, et redescend. */
+    private static final float TOAST_RISE_DP = 24;
 
     /** L'identifiant du PC, passé d'un écran à l'autre. */
     public static final String EXTRA_AGENT = "agent_id";
 
+    /** L'image de la page qu'on vient de quitter, le temps que la suivante paraisse, et le sens du passage. */
+    private static android.graphics.Bitmap leaving;
+    private static boolean opening;
+
     protected FrameLayout root;
+    /** Vrai tant que cette page est devant : seule la page affichée peut être quittée. */
+    private boolean front;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TextView toast;
     private CommandSheet sheet;
@@ -65,16 +74,64 @@ public abstract class NexusActivity extends Activity {
         root.addView(page, 0, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
     }
 
+    // --- D'une page à l'autre : le même balayage partout ---------------------------------------
+
+    /** Garde l'image de cette page : la suivante la découvre derrière la ligne cyan (ScanLine). */
+    private void leave(boolean toNewPage) {
+        if (!front || leaving != null || root.getWidth() == 0 || Pixels.calm(this)) return;
+        // Sans les lignes de balayage : la page suivante a déjà les siennes, par-dessus
+        android.graphics.drawable.Drawable lines = root.getForeground();
+        root.setForeground(null);
+        leaving = Ui.snapshot(root);
+        root.setForeground(lines);
+        opening = toNewPage;
+    }
+
+    /** Tous les startActivity passent par ici. Un écran d'Android (fichiers, réglages) garde sa propre transition. */
+    @Override
+    public void startActivityForResult(Intent intent, int request, Bundle options) {
+        boolean ours = intent.getComponent() != null;
+        // De HACK au menu : l'animation d'ouverture remplace le balayage
+        if (ours && !intent.getBooleanExtra(SimpleActivity.EXTRA_INTRO, false)) leave(true);
+        super.startActivityForResult(intent, request, options);
+        if (!ours) return;
+        overridePendingTransition(0, 0);
+        front = false;
+    }
+
+    @Override
+    public void finish() {
+        if (!isFinishing() && !isTaskRoot()) leave(false);
+        super.finish();
+        if (leaving != null) overridePendingTransition(0, 0);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (isFinishing()) return;
+        front = true;
+        if (leaving == null) return;
+        ScanLine.play(root, leaving, opening);
+        leaving = null;
+    }
+
+    @Override
+    protected void onPause() {
+        front = false;
+        super.onPause();
+    }
+
     /** Le volet du bas, créé à la demande. */
     protected CommandSheet sheet() {
         if (sheet == null) sheet = new CommandSheet(this, root);
         return sheet;
     }
 
-    /** Une image en plein écran, par-dessus tout le reste ; info : la ligne sous le titre ; savable ajoute le losange SAVE. */
-    void showImage(android.graphics.Bitmap image, String mime, String title, String info, boolean savable) {
+    /** Une image en plein écran, par-dessus tout le reste ; info : la ligne sous le titre ; savable ajoute le losange SAVE ; from : la vignette d'où l'image grandit, ou null. */
+    void showImage(android.graphics.Bitmap image, String mime, String title, String info, boolean savable, android.widget.ImageView from) {
         if (viewer == null) viewer = new Viewer(this, root);
-        viewer.show(image, mime, title, info, savable);
+        viewer.show(image, mime, title, info, savable, from);
     }
 
     public boolean imageOpen() {
@@ -149,9 +206,16 @@ public abstract class NexusActivity extends Activity {
         }
         toast.bringToFront();
         toast.setText(message);
-        toast.setVisibility(View.VISIBLE);
+        boolean calm = Pixels.calm(this);
+        if (toast.getVisibility() != View.VISIBLE) {
+            toast.setVisibility(View.VISIBLE);
+            toast.setTranslationY(Ui.dp(this, TOAST_RISE_DP));
+            toast.setAlpha(0f);
+        }
+        toast.animate().translationY(0).alpha(1f).setDuration(calm ? 0 : Timing.TOAST_IN_MS).setInterpolator(Timing.OUT).start();
         handler.removeCallbacksAndMessages(null);
-        handler.postDelayed(() -> toast.setVisibility(View.GONE), Timing.TOAST_MS);
+        handler.postDelayed(() -> toast.animate().translationY(Ui.dp(this, TOAST_RISE_DP)).alpha(0f).setDuration(calm ? 0 : Timing.TOAST_OUT_MS)
+                .withEndAction(() -> toast.setVisibility(View.GONE)).start(), Timing.TOAST_MS);
     }
 
     /**

@@ -1,5 +1,8 @@
 package com.nexus.mobile.ui;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
@@ -13,6 +16,7 @@ import com.nexus.mobile.widget.GlitchTextView;
 import com.nexus.mobile.widget.Hex;
 import com.nexus.mobile.widget.HexBackdrop;
 import com.nexus.mobile.widget.HexMenuView;
+import com.nexus.mobile.widget.HexTravel;
 import com.nexus.mobile.widget.NowPlayingView;
 import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.Pixels;
@@ -68,10 +72,15 @@ final class SimpleMenu {
     /** Le menu de l'animation d'ouverture : 0,25 s après le noir (0,6 s en tout). */
     private static final long INTRO_MS = 250;
     private static final float TABS_RISE_DP = 66;
+    /** Les cases s'effacent 2,2 fois plus vite que la case touchée ne voyage. */
+    private static final float FADE_SPEED = 2.2f;
+    private static final float ALMOST = 0.999f;
 
     private final NexusActivity activity;
     private final Listener listener;
+    private final CommandStage stage;
     private final FrameLayout menu;
+    private final HexBackdrop backdrop;
     private final HexMenuView grid;
     private final TextView page;
     private final GlitchTextView title;
@@ -85,17 +94,20 @@ final class SimpleMenu {
     private boolean media;
     /** L'onglet SETTINGS, par-dessus la grille. */
     private final View settings;
+    /** Le trajet en cours d'une case vers la page de la commande, ou retour ; null sinon. */
+    private ValueAnimator trip;
     private final List<Catalogue.Category> categories = new ArrayList<>();
     /** Les pages telles que données à la grille : \\ROUTINES se remplace seule. */
     private final List<List<HexMenuView.Entry>> pages = new ArrayList<>();
     private List<HexMenuView.Entry> routinePage = new ArrayList<>();
 
-    SimpleMenu(NexusActivity activity, FrameLayout host, String agentName, Listener listener) {
+    SimpleMenu(NexusActivity activity, CommandStage stage, String agentName, Listener listener) {
         this.activity = activity;
+        this.stage = stage;
         this.listener = listener;
         menu = new FrameLayout(activity);
         menu.setClickable(true);
-        final HexBackdrop backdrop = new HexBackdrop(activity);
+        backdrop = new HexBackdrop(activity);
         menu.setBackground(backdrop);
         LinearLayout column = Ui.column(activity);
         int side = Ui.dp(activity, SIDE_DP);
@@ -143,8 +155,8 @@ final class SimpleMenu {
                 return;
             }
             listener.picked(picked);
-            // Laisse voir la case remplie un instant, puis revient à la commande
-            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(this::close, Pixels.calm(activity) ? 0 : Timing.MENU_PICKED_MS);
+            // Laisse voir la case remplie un instant, puis elle rejoint la page de la commande
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> travel(picked, true), Pixels.calm(activity) ? 0 : Timing.MENU_FLASH_MS);
         });
         // La grille, et par-dessus, sur la dernière page, l'onglet SETTINGS
         FrameLayout box = new FrameLayout(activity);
@@ -172,7 +184,7 @@ final class SimpleMenu {
         column.addView(tabs, Ui.fill());
         menu.addView(column, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         menu.setVisibility(View.GONE);
-        host.addView(menu, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        stage.frame().addView(menu, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         // Le pavage ne bouge plus (construit autour du centre de l'écran) : c'est la grille qui
         // descend un peu pour que sa première ligne tombe sur une rangée de cases du pavage
         final int[] gridAt = new int[2];
@@ -296,7 +308,95 @@ final class SimpleMenu {
     }
 
     void close() {
+        if (trip != null) trip.end();
         menu.setVisibility(View.GONE);
+    }
+
+    /** Vrai pendant le trajet d'une case : retour attend l'arrivée. */
+    boolean traveling() {
+        return trip != null;
+    }
+
+    /** Revient au menu depuis la page de la carte index : la case principale rejoint sa place. */
+    void back(final int index) {
+        if (Pixels.calm(activity) || !stage.canTravel()) return;
+        // La grille doit être posée (page, défilement, rangée du pavage) pour dire où est la case
+        menu.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                menu.getViewTreeObserver().removeOnPreDrawListener(this);
+                travel(index, false);
+                // La case ajoutée n'est pas encore posée : cette image-là est sautée
+                return trip == null;
+            }
+        });
+    }
+
+    /**
+     * La case de l'entrée index devient la case principale (opening), ou l'inverse. Pendant le
+     * trajet, le fond est celui de la page, au même pavage ; les autres cases s'effacent et les
+     * onglets sortent par le bas. Sans animations, ou sans case à montrer : le menu se ferme net.
+     */
+    private void travel(int index, final boolean opening) {
+        if (trip != null || !isOpen()) return;
+        HexMenuView.Cell cell = Pixels.calm(activity) || !stage.canTravel() ? null : grid.cell(index);
+        if (cell == null) {
+            if (opening) close();
+            return;
+        }
+        int[] host = new int[2];
+        int[] view = new int[2];
+        stage.frame().getLocationInWindow(host);
+        grid.getLocationInWindow(view);
+        cell.x += view[0] - host[0];
+        cell.y += view[1] - host[1];
+        title.getLocationInWindow(view);
+        final float titleY = view[1];
+        stage.label().getLocationInWindow(view);
+        final float labelShift = titleY - view[1];
+        HexBackdrop main = stage.backdrop();
+        final HexTravel hex = new HexTravel(activity, cell, main.mainX(), main.mainY(), stage.iconScale(), opening);
+        stage.frame().addView(hex, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        menu.setBackground(null);
+        title.setVisibility(View.INVISIBLE);
+        grid.setAway(index);
+
+        trip = ValueAnimator.ofFloat(opening ? 0 : 1, opening ? 1 : 0).setDuration(opening ? Timing.MENU_GROW_MS : Timing.MENU_BACK_MS);
+        trip.setInterpolator(Timing.IN_OUT);
+        trip.addUpdateListener(a -> {
+            float p = (float) a.getAnimatedValue();
+            hex.setProgress(p);
+            // À p = 1 la page se poserait toute seule : on la garde en trajet jusqu'à la fin
+            stage.travel(Math.min(p, ALMOST), labelShift);
+            fade(p);
+        });
+        trip.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                trip = null;
+                stage.frame().removeView(hex);
+                stage.travel(1, 0);
+                fade(0);
+                menu.setBackground(backdrop);
+                title.setVisibility(View.VISIBLE);
+                grid.setAway(-1);
+                if (opening) close();
+            }
+        });
+        // L'état de départ tout de suite : l'image qui vient ne doit montrer ni saut ni page nue
+        hex.setProgress(opening ? 0 : 1);
+        stage.travel(opening ? 0 : ALMOST, labelShift);
+        fade(opening ? 0 : 1);
+        trip.start();
+    }
+
+    /** Les autres cases et l'en-tête s'effacent, les onglets descendent : fini avant la moitié du trajet. */
+    private void fade(float p) {
+        float q = Math.min(1, p * FADE_SPEED);
+        header.setAlpha(1 - q);
+        playing.setAlpha(1 - q);
+        grid.setAlpha(1 - q);
+        tabs.setTranslationY(Ui.dp(activity, TABS_RISE_DP) * q);
     }
 
     /** Minuterie d'alimentation : la carte index montre le temps restant, en cyan ; -1 l'efface. */

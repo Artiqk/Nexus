@@ -1,5 +1,15 @@
 # Changelog — Nexus Android app
 
+## 0.28.0 — 2026-12-21
+- One transition for every page: the **scan**. A cyan line runs down the screen and uncovers the new page above it (0.3 s); on back it runs up and uncovers the previous page (0.2 s). It replaces Android's own transition, which changed from phone to phone. Exceptions: HACK to the menu keeps its opening animation, and Android's own screens (file picker, battery settings) keep theirs. Mockups in the Nexus project files (`nexus/maquettes-animations/`).
+- Screenshot page: the picture no longer has its own scan reveal, the page scan does it.
+- Menu to command page: the tapped hexagon stays white for 60 ms, then grows into the main hex while the others fade, the tabs slide out and the path tag types the command name (0.24 s in all). Back does the reverse (0.16 s).
+- Files: going into a folder slides the rows left, going up slides them right, and the path tag types or erases the folder name (0.16 s).
+- Processes: on each refresh or sort, the rows slide to their new place, climbing rows on top, and the chosen program stays white all the way (0.22 s).
+- The panel slides down when you close it with back or a tap outside. The screenshot grows from its thumbnail to full screen and returns to it; an image opened from Files fades in. Short messages rise into place and drop out.
+- Profiler gauges glide to each new reading: the bar fills square by square, the number counts, the history slides left (0.3 s).
+- With Android's "remove animations", none of this plays.
+
 ## 0.27.4 — 2026-12-21
 - Fix: in the menu, the slide between tabs and the scroll after a flick follow the clock, not the screen's refresh rate. On a 120 Hz phone the tab slide ran about twice as fast as on 60 Hz, and a flick stopped twice as soon.
 

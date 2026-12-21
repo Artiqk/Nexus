@@ -1,11 +1,16 @@
 package com.nexus.mobile.widget;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.text.TextPaint;
 import android.view.View;
+
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Une jauge en direct du PROFILER : le nom, un détail, l'historique des 20 dernières
@@ -38,11 +43,19 @@ public class LiveMeter extends View {
     private static final int HISTORY = 20;
     private static final int SEGMENTS = 24;
 
+    /** « 31.4 Mb/s » : le nombre, ses décimales, puis l'unité. */
+    private static final Pattern NUMBER = Pattern.compile("(\\d+(?:\\.(\\d+))?)(\\D*)");
+
     private final String name;
     private final float[] history = new float[HISTORY];
     private int samples;
     private float level = -1;
     private String value = "--";
+    /** La mesure d'avant : la barre et le nombre en partent, glide va de 0 à 1. */
+    private float oldLevel = -1;
+    private String oldValue = value;
+    private float glide = 1;
+    private ValueAnimator run;
     private String detail = "";
     private final TextPaint title = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint big = new TextPaint(Paint.ANTI_ALIAS_FLAG);
@@ -67,6 +80,9 @@ public class LiveMeter extends View {
 
     /** Une nouvelle mesure. level de 0 à 1, ou négatif si inconnue. */
     public void set(float newLevel, String newValue, String newDetail) {
+        if (run != null) run.end();
+        oldLevel = level;
+        oldValue = value;
         level = newLevel;
         value = newValue;
         detail = newDetail == null ? "" : newDetail;
@@ -74,7 +90,28 @@ public class LiveMeter extends View {
         history[HISTORY - 1] = newLevel;
         samples = Math.min(HISTORY, samples + 1);
         setContentDescription(name + " " + value + (detail.isEmpty() ? "" : ", " + detail));
+        if (!Pixels.calm(getContext())) {
+            run = ValueAnimator.ofFloat(0, 1).setDuration(Timing.METER_MS);
+            run.setInterpolator(Timing.IN_OUT);
+            run.addUpdateListener(a -> {
+                glide = (float) a.getAnimatedValue();
+                invalidate();
+            });
+            run.start();
+        }
         invalidate();
+    }
+
+    /** Le nombre entre l'ancienne mesure et la nouvelle ; la nouvelle tout de suite si l'unité change ou s'il manque. */
+    private String counted() {
+        if (glide >= 1) return value;
+        Matcher a = NUMBER.matcher(oldValue);
+        Matcher b = NUMBER.matcher(value);
+        if (!a.matches() || !b.matches() || !a.group(3).equals(b.group(3))) return value;
+        float from = Float.parseFloat(a.group(1));
+        float to = Float.parseFloat(b.group(1));
+        int decimals = b.group(2) == null ? 0 : b.group(2).length();
+        return String.format(Locale.ROOT, "%." + decimals + "f", from + (to - from) * glide) + b.group(3);
     }
 
     public float level() {
@@ -96,7 +133,7 @@ public class LiveMeter extends View {
         canvas.drawText(name, 0, base, title);
         float detailX = Pixels.dp(getContext(), DETAIL_X_DP);
         canvas.drawText(detail, detailX, base, small);
-        canvas.drawText(value, w, base, big);
+        canvas.drawText(counted(), w, base, big);
 
         // Historique : 20 petites barres entre le détail et la valeur
         float valueLeft = w - big.measureText(value) - Pixels.dp(getContext(), VALUE_GAP_DP);
@@ -106,19 +143,25 @@ public class LiveMeter extends View {
         if (histLeft > detailRight) {
             float step = histW / HISTORY;
             float maxH = Pixels.dp(getContext(), HISTORY_HEIGHT_DP);
+            // Tout l'historique glisse d'un cran vers la gauche, la nouvelle barre entre à droite
+            float shift = (1 - glide) * step;
+            canvas.save();
+            canvas.clipRect(histLeft, 0, histLeft + histW, base);
             for (int i = HISTORY - samples; i < HISTORY; i++) {
                 float v = history[i];
                 float h = v < 0 ? Pixels.dp(getContext(), UNKNOWN_DP) : Math.max(Pixels.dp(getContext(), MIN_BAR_DP), v * maxH);
                 block.setColor(i == HISTORY - 1 ? Palette.CRAIE : Palette.BRUME);
-                float x = histLeft + i * step;
+                float x = histLeft + i * step + shift;
                 canvas.drawRect(x, base - h, x + step - Pixels.dp(getContext(), HISTORY_GAP_DP), base, block);
             }
+            canvas.restore();
         }
 
         // La barre en segments
         float gap = Pixels.dp(getContext(), GAP_DP);
         float segW = (w - gap * (SEGMENTS - 1)) / SEGMENTS;
-        int filled = level < 0 ? 0 : (int) Math.ceil(Math.min(1, level) * SEGMENTS - ROUNDING);
+        float shown = level < 0 || oldLevel < 0 ? level : oldLevel + (level - oldLevel) * glide;
+        int filled = shown < 0 ? 0 : (int) Math.ceil(Math.min(1, shown) * SEGMENTS - ROUNDING);
         for (int i = 0; i < SEGMENTS; i++) {
             block.setColor(i < filled ? Palette.CRAIE : Palette.ACIER);
             float x = i * (segW + gap);

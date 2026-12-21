@@ -142,6 +142,9 @@ final class CommandStage {
     /** L'icône glisse d'autant quand on change de commande. */
     private static final int SWAP_DP = 36;
     private static final float OPAQUE = 1f;
+    /** Du menu à la commande : le nom est écrit un peu avant l'arrivée, la catégorie grise à 30 %. */
+    private static final float TYPE_AHEAD = 1.4f;
+    private static final float GREY_AT = 0.3f;
     /** Échec : nombre de changements d'état de l'icône rouge (deux clignements). */
     private static final int FAILURE_BLINKS = 4;
 
@@ -207,6 +210,9 @@ final class CommandStage {
     private final TextView counter;
     /** La rangée du bas (rail, AUTO) : la barre-minuteur se centre au-dessus. */
     private final View bottomRow;
+    /** L'étiquette « \\POWER\RESTART » de la carte affichée, et la longueur de « \\POWER » ; null hors d'une carte. */
+    private CharSequence path;
+    private int pathHead;
     /** Couleur normale de la ligne d'état (hors écran inversé). */
     private int statusColor = Palette.BRUME;
     /** La poignée des détails annonce un échec (en rouge). */
@@ -541,6 +547,44 @@ final class CommandStage {
         return box.contains((int) x, (int) y);
     }
 
+    // --- Du menu à la commande, et retour --------------------------------------------------
+
+    /** Vrai si la case du menu peut rejoindre la case principale (pas un PC hors ligne). */
+    boolean canTravel() {
+        return path != null && !Float.isNaN(backdrop.mainX());
+    }
+
+    int iconScale() {
+        return icon.scale();
+    }
+
+    GlitchTextView label() {
+        return label;
+    }
+
+    /**
+     * La page pendant le trajet de la case (HexTravel) : p de 0 (menu) à 1 (page posée).
+     * L'étiquette part de la place du titre du menu (labelShift plus bas) et se complète
+     * lettre à lettre ; l'en-tête paraît, puis le bas de la page dans la seconde moitié.
+     */
+    void travel(float p, float labelShift) {
+        boolean landed = p >= 1;
+        backdrop.showMain(landed);
+        center.setAlpha(landed ? 1 : 0);
+        LinearLayout column = (LinearLayout) label.getParent();
+        for (int i = 0; i < column.getChildCount(); i++) {
+            View child = column.getChildAt(i);
+            if (child != label && child != center) child.setAlpha(i == 0 ? p : Math.max(0, 2 * p - 1));
+        }
+        abort.setAlpha(Math.max(0, 2 * p - 1));
+        label.setTranslationY(labelShift * (1 - p));
+        if (path == null) return;
+        int typed = Math.round((path.length() - pathHead) * Math.min(1, p * TYPE_AHEAD));
+        CharSequence text = path.subSequence(0, pathHead + typed);
+        // La catégorie passe au gris une fois le nom commencé
+        label.setText(landed ? path : p > GREY_AT ? text : text.toString());
+    }
+
     // --- Le PC ----------------------------------------------------------------------------
 
     void setAgent(Agent agent) {
@@ -577,6 +621,7 @@ final class CommandStage {
         autoDetails.setVisibility(View.INVISIBLE);
         pageToggle.setVisibility(View.GONE);
         icon.setIcon(iconName);
+        path = null;
         label.setText(Tags.of(title));
         say(text, Palette.BRUME);
         counter.setText("");
@@ -588,7 +633,9 @@ final class CommandStage {
         reset();
         category.setText(Tags.of(card.category));
         icon.setIcon(card.icon);
-        label.setText(Tags.path(card.category, card.tag));
+        path = Tags.path(card.category, card.tag);
+        pathHead = Tags.of(card.category).length();
+        label.setText(path);
         hideInputs();
         Catalogue.Parameter param = card.input();
         boolean twoWay = card.twoWay != null;

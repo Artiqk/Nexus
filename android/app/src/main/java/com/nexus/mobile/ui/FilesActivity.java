@@ -1,6 +1,10 @@
 package com.nexus.mobile.ui;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
 import android.content.Intent;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
@@ -16,6 +20,7 @@ import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
@@ -102,6 +107,9 @@ public class FilesActivity extends NexusActivity {
     private static final float TYPE_SP = 9;
     private static final float TYPE_LINE_DP = 1;
     private static final float FACTS_TOP_DP = 10;
+    /** D'un dossier à l'autre : les lignes glissent d'autant. */
+    private static final float FOLDER_SHIFT_DP = 40;
+    private static final int OPAQUE = 255;
     private static final String DELETE_HINT = "hold to send it to the Recycle Bin";
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -121,6 +129,8 @@ public class FilesActivity extends NexusActivity {
     private JSONObject selected;
     private Row selectedRow;
     private boolean listing;
+    /** Le passage d'un dossier à l'autre, en cours ou fini. */
+    private ValueAnimator passage;
     private boolean acting;
     private boolean searching;
     /** Le dossier demandé pendant une lecture : lu juste après, à la place du résultat en cours. */
@@ -393,6 +403,10 @@ public class FilesActivity extends NexusActivity {
 
     private void show(String folder, JSONObject result) {
         boolean moved = !folder.equals(path);
+        boolean up = path.startsWith(folder);
+        if (passage != null) passage.end();
+        BitmapDrawable old = moved && scroll.getWidth() > 0 && !Pixels.calm(this) ? new BitmapDrawable(getResources(), Ui.snapshot(scroll)) : null;
+        CharSequence oldPath = pathTag.getText();
         path = folder;
         unselect();
         list.removeAllViews();
@@ -433,6 +447,43 @@ public class FilesActivity extends NexusActivity {
                 scroll.post(() -> scroll.scrollTo(0, line.getTop()));
             }
         }
+        if (old != null) pass(old, oldPath, up);
+    }
+
+    /**
+     * D'un dossier à l'autre : l'image de l'ancienne liste sort d'un côté pendant que la nouvelle
+     * entre de l'autre (vers la gauche en descendant, vers la droite en remontant), et le path tag
+     * écrit ou efface le nom du dossier.
+     */
+    private void pass(final BitmapDrawable old, CharSequence oldPath, final boolean up) {
+        final ViewGroup page = (ViewGroup) scroll.getParent();
+        final View content = scroll.getChildAt(0);
+        final float shift = Ui.dp(this, up ? -FOLDER_SHIFT_DP : FOLDER_SHIFT_DP);
+        final CharSequence shown = pathTag.getText();
+        final CharSequence typed = up ? oldPath : shown;
+        final int cut = typed.toString().lastIndexOf(SEPARATOR);
+        page.getOverlay().add(old);
+        passage = ValueAnimator.ofFloat(0, 1).setDuration(Timing.FOLDER_MS);
+        passage.setInterpolator(Timing.OUT);
+        passage.addUpdateListener(a -> {
+            float q = (float) a.getAnimatedValue();
+            int x = scroll.getLeft() - Math.round(shift * q);
+            old.setBounds(x, scroll.getTop(), x + scroll.getWidth(), scroll.getTop() + old.getBitmap().getHeight());
+            old.setAlpha(Math.round(OPAQUE * Math.max(0, 1 - 2 * q)));
+            content.setTranslationX(shift * (1 - q));
+            content.setAlpha(Math.max(0, Math.min(1, (q - 0.3f) * 1.5f)));
+            if (cut >= 0) pathTag.setText(typed.subSequence(0, cut + Math.round((typed.length() - cut) * (up ? 1 - q : q))));
+        });
+        passage.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                page.getOverlay().remove(old);
+                content.setTranslationX(0);
+                content.setAlpha(1);
+                pathTag.setText(shown);
+            }
+        });
+        passage.start();
     }
 
     /** Le dossier de l'utilisateur : les raccourcis d'abord, puis tout le reste. */
@@ -746,7 +797,7 @@ public class FilesActivity extends NexusActivity {
                         @Override
                         public void done(JSONObject body) {
                             finish("", hint);
-                            showImage(sink.bitmap(), result.optString("mime"), result.optString("name", name), size < 0 ? "" : Format.bytes(size).toUpperCase(Locale.ROOT), false);
+                            showImage(sink.bitmap(), result.optString("mime"), result.optString("name", name), size < 0 ? "" : Format.bytes(size).toUpperCase(Locale.ROOT), false, null);
                         }
 
                         @Override

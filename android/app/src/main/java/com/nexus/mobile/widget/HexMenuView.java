@@ -98,6 +98,16 @@ public class HexMenuView extends View {
         }
     }
 
+    /** Une case telle qu'elle est à l'écran, coordonnées de la vue : d'où part HexTravel, et où il revient. */
+    public static final class Cell {
+        public float x;
+        public float y;
+        float r;
+        int scale;
+        String icon;
+        boolean accent;
+    }
+
     /** Les entrées en cyan, par usage (minuterie, blackout) : index et étiquette. */
     private final java.util.Map<String, Object[]> accents = new java.util.HashMap<>();
 
@@ -149,6 +159,8 @@ public class HexMenuView extends View {
     private PageListener pageListener;
     private VelocityTracker velocity;
     private int selected = -1;
+    /** L'entrée dont la case voyage (HexTravel) : seule son étiquette est dessinée ici. */
+    private int away = -1;
     private int page;
     private float downX;
     private float downY;
@@ -239,6 +251,30 @@ public class HexMenuView extends View {
         invalidate();
     }
 
+    public void setAway(int index) {
+        away = index;
+        invalidate();
+    }
+
+    /** La case de l'entrée index sur la page affichée, ou null si elle n'y est pas. */
+    public Cell cell(int index) {
+        if (page >= pages.size() || getWidth() == 0) return null;
+        List<Entry> entries = pages.get(page);
+        for (int i = 0; i < entries.size(); i++) {
+            Entry e = entries.get(i);
+            if (e.index != index) continue;
+            Cell cell = new Cell();
+            cell.r = radius();
+            cell.x = columnCenterX(i % COLUMNS);
+            cell.y = firstRowCenterY() + i / COLUMNS * rowHeight(cell.r) - scroll[page];
+            cell.scale = iconScale(cell.r);
+            cell.icon = e.icon;
+            cell.accent = e.accent;
+            return cell;
+        }
+        return null;
+    }
+
     public int pages() {
         return Math.max(1, pages.size());
     }
@@ -275,6 +311,11 @@ public class HexMenuView extends View {
 
     private float radius() {
         return radius(getWidth());
+    }
+
+    /** Taille d'un pixel d'icône dans une case de rayon r. */
+    private int iconScale(float r) {
+        return Math.max(1, Pixels.scale(getContext(), Math.min(ICON_MAX_DP, r * ICON_OF_RADIUS / getResources().getDisplayMetrics().density)));
     }
 
     private float rowHeight(float r) {
@@ -399,8 +440,7 @@ public class HexMenuView extends View {
         float col = columnWidth();
         float rowH = rowHeight(r);
         float half = r * (float) Math.sqrt(3) / 2;
-        int iconScale = Math.max(1, Pixels.scale(getContext(), Math.min(ICON_MAX_DP, r * ICON_OF_RADIUS / getResources().getDisplayMetrics().density)));
-        int iconSize = Pixels.GRID * iconScale;
+        int iconSize = Pixels.GRID * iconScale(r);
         float gapStub = Pixels.dp(getContext(), LINK_GAP_DP);
         for (int i = 0; i < entries.size(); i++) {
             Entry e = entries.get(i);
@@ -410,9 +450,12 @@ public class HexMenuView extends View {
             float cy = dy + gridTop() + row * rowH + r;
             // Hors de la vue : rien à dessiner
             if (cy + rowH < 0 || cy - r > getHeight()) continue;
-            boolean on = e.index == selected;
+            boolean gone = e.index == away;
+            boolean on = e.index == selected && !gone;
             if (on) canvas.drawPath(Hex.outline(cx, cy, r), fill);
-            if (e.accent && !on) {
+            if (gone) {
+                // En voyage : la place reste vide
+            } else if (e.accent && !on) {
                 int was = stroke.getColor();
                 stroke.setColor(Palette.CYAN);
                 canvas.drawPath(Hex.outline(cx, cy, r), stroke);
@@ -430,7 +473,7 @@ public class HexMenuView extends View {
             box.set(left, top, left + iconSize, top + iconSize);
             pixels.setColorFilter(on ? Pixels.ON_LIGHT : null);
             pixels.setAlpha(e.enabled ? OPAQUE : DISABLED_ALPHA);
-            canvas.drawBitmap(Pixels.bitmap(getContext(), e.icon), null, box, pixels);
+            if (!gone) canvas.drawBitmap(Pixels.bitmap(getContext(), e.icon), null, box, pixels);
             pixels.setAlpha(OPAQUE);
 
             // L'étiquette « \\NAME » : noir sur blanc, aussi large que l'hexagone, texte à gauche

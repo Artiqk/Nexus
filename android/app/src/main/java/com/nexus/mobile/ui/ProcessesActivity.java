@@ -10,6 +10,7 @@ import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TableLayout;
@@ -26,6 +27,7 @@ import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.HexBackdrop;
 import com.nexus.mobile.widget.HexCheck;
 import com.nexus.mobile.widget.Palette;
+import com.nexus.mobile.widget.Pixels;
 import com.nexus.mobile.widget.Timing;
 
 import org.json.JSONArray;
@@ -35,8 +37,10 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * PROCESSES : les programmes ouverts sur le PC, regroupés par nom (chrome.exe ×14), triés
@@ -326,6 +330,11 @@ public class ProcessesActivity extends NexusActivity {
         });
         String chosen = selected == null ? null : selected.optString("name");
         selected = null;
+        Map<String, Float> before = new HashMap<>();
+        for (int i = 0; i < table.getChildCount(); i++) {
+            View line = table.getChildAt(i);
+            before.put((String) line.getTag(), line.getTop() + line.getTranslationY());
+        }
         table.removeAllViews();
         details.removeAllViews();
         Ui.gone(details, true);
@@ -337,6 +346,40 @@ public class ProcessesActivity extends NexusActivity {
             table.addView(row(program, pick), Ui.fill());
             if (pick) select(program);
         }
+        if (!before.isEmpty() && !Pixels.calm(this)) moveRows(before, chosen);
+    }
+
+    /**
+     * Chaque ligne part de son ancienne place (before, par nom) et glisse à la nouvelle. Celles
+     * qui montent passent par-dessus, le programme choisi au-dessus de toutes.
+     */
+    private void moveRows(final Map<String, Float> before, final String chosen) {
+        table.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                table.getViewTreeObserver().removeOnPreDrawListener(this);
+                float top = scroll.getScrollY();
+                float bottom = top + scroll.getHeight();
+                for (int i = 0; i < table.getChildCount(); i++) {
+                    final View line = table.getChildAt(i);
+                    Float old = before.get((String) line.getTag());
+                    if (old == null || Math.abs(old - line.getTop()) < 1) continue;
+                    // Hors de vue au départ comme à l'arrivée : rien à montrer
+                    if (Math.max(old, line.getTop()) + line.getHeight() < top || Math.min(old, line.getTop()) > bottom) continue;
+                    float climb = old - line.getTop();
+                    line.setTranslationY(climb);
+                    // Un fond le temps du trajet : les textes qui se croisent restent lisibles, sans ombre
+                    line.setOutlineProvider(null);
+                    line.setBackgroundColor(Palette.NOIR);
+                    line.setTranslationZ(line.getTag().equals(chosen) ? table.getHeight() : Math.max(0, climb));
+                    line.animate().translationY(0).setDuration(Timing.ROW_MOVE_MS).setInterpolator(Timing.IN_OUT).withEndAction(() -> {
+                        line.setTranslationZ(0);
+                        line.setBackground(null);
+                    }).start();
+                }
+                return true;
+            }
+        });
     }
 
     private View row(final JSONObject program, boolean chosen) {
@@ -364,6 +407,7 @@ public class ProcessesActivity extends NexusActivity {
             });
         }
         LinearLayout wrap = Ui.column(this);
+        wrap.setTag(program.optString("name"));
         wrap.addView(line, Ui.fill());
         wrap.addView(Blocks.rule(this), Blocks.ruleParams(this));
         return wrap;

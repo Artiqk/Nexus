@@ -188,7 +188,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         stage.abort().setOnTouchListener(this::touchAbort);
         stage.view().setOnTouchListener(new StageTouch(this, this));
         setPage(stage.view());
-        menu = new SimpleMenu(this, stage.frame(), agent.name, this);
+        menu = new SimpleMenu(this, stage, agent.name, this);
         buildCards();
         show(true);
         // On arrive sur le menu des commandes ; une commande choisie ouvre sa page
@@ -1212,7 +1212,8 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
     public void picked(int picked) {
         chosen = true;
         index = picked;
-        show(true);
+        // Sans brouillage : la case du menu arrive et l'étiquette se complète (SimpleMenu.travel)
+        show(false);
     }
 
     private void closeMenu() {
@@ -1230,8 +1231,10 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
             super.onBackPressed();
             return;
         }
+        if (menu.traveling()) return;
         if (!menuOpen() && card() != null && agent.isOnline()) {
             openMenu();
+            menu.back(index);
             return;
         }
         super.onBackPressed();
