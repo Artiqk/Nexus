@@ -61,7 +61,6 @@ Le simulateur ne touche jamais à ta machine : « Éteindre » ou « Verrouiller
 ## Ce qui n'est pas fait
 
 - `live_feed` (écran en direct) : il faut un flux vidéo, pas une réponse unique. La commande est visible mais désactivée.
-- L'agent C# et l'application Android.
 
 ## Icônes et polices
 

@@ -2,7 +2,7 @@
 
 L'agent C# qui relie un PC Windows au serveur Nexus. Il suit `docs/PROTOCOLE.md` du serveur (protocole version 1).
 
-Version 0.8.1. Appairage, connexion WebSocket, et tout le catalogue du serveur sauf `live_feed` (pas encore défini côté serveur).
+Version : voir `CHANGELOG.md`. Appairage, connexion WebSocket, et tout le catalogue du serveur sauf `live_feed` (pas encore défini côté serveur).
 
 ## Comment il tourne
 
