@@ -590,8 +590,7 @@ final class CommandStage {
     void setAgent(Agent agent) {
         pcName.setText(agent.name);
         online = agent.isOnline();
-        pcStatus.setText(!online ? "offline · seen " + Format.agoRounded(agent.lastSeen)
-                : agent.latencyMs >= 0 ? "online · " + Format.latency(agent.latencyMs) + " ms" : "online");
+        pcStatus.setText(Chrome.status(agent));
         pcStatus.setTextColor(online ? Palette.BRUME : Palette.ALERTE_TEXTE);
     }
 

@@ -139,11 +139,13 @@
 
         <activity
             android:name=".ui.RoutineEditActivity"
-            android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" />
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustNothing" />
 
         <activity
             android:name=".ui.RoutineStepActivity"
-            android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" />
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustNothing" />
 
         <!-- Requête longue vers le serveur pour les alertes : aucun type standard ne convient. -->
         <service

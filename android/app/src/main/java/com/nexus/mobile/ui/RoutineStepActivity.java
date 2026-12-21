@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -14,9 +15,10 @@ import com.nexus.mobile.data.Catalogue;
 import com.nexus.mobile.data.CommandIds;
 import com.nexus.mobile.data.Runner;
 import com.nexus.mobile.data.Session;
+import com.nexus.mobile.widget.HexBackdrop;
 import com.nexus.mobile.widget.LevelSlider;
+import com.nexus.mobile.widget.MenuHex;
 import com.nexus.mobile.widget.Palette;
-import com.nexus.mobile.widget.RoutineHex;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -24,33 +26,42 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Ajouter une étape : les mêmes icônes que les menus, groupées par onglet, et seulement les
  * commandes qui n'ont pas de page de résultat (le catalogue les marque « routine »). Une
- * commande qui attend une valeur (VOLUME, OUTPUT, WHISPER…) la demande juste après ;
- * chaque application déclarée par le PC est sa propre case, comme dans le menu.
+ * commande qui attend une valeur (VOLUME, OUTPUT, WHISPER…) la demande juste après, avec le
+ * losange ADD ; chaque application déclarée par le PC est sa propre case, comme dans le menu.
+ * Le geste retour d'Android ramène de la valeur aux choix, puis à l'éditeur.
  */
 public class RoutineStepActivity extends NexusActivity {
 
     static final String EXTRA_TITLE = "title";
     static final String EXTRA_STEP = "step";
-    private static final int COLUMNS = 4;
+    private static final int COLUMNS = 3;
     private static final float PAD_X_DP = 20;
     private static final float PAD_BOTTOM_DP = 24;
     private static final float GROUP_TOP_DP = 16;
-    private static final float CELL_HEX_DP = 64;
-    private static final float CELL_ICON_DP = 30;
+    private static final float TAG_SP = 26;
     private static final float CELL_GAP_DP = 6;
-    private static final float CELL_LABEL_SP = 12;
+    private static final float CELL_LABEL_SP = 15;
     private static final float VALUE_TOP_DP = 18;
+    private static final float LEVEL_TOP_DP = 80;
+    private static final float OUTPUT_DP = 44;
     private static final int DEFAULT_LEVEL = 30;
     private static final int NOTE_MAX = 40;
 
     private Agent agent;
-    private LinearLayout box;
     private String title;
+    private TextView tag;
+    private ScrollView scroll;
+    private LinearLayout box;
+    private ActionZone zone;
+    /** La valeur demandée est à l'écran ; et ce que fait ADD. */
+    private boolean asking;
+    private Runnable add;
+    /** Où en était la liste des choix, pour y revenir. */
+    private int choicesY;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -61,17 +72,39 @@ public class RoutineStepActivity extends NexusActivity {
             finish();
             return;
         }
+        if (title == null) title = "ROUTINE";
         LinearLayout page = Ui.column(this);
-        LinearLayout top = Chrome.header(this, "Add a step", title == null ? "ROUTINE" : title);
-        Chrome.addExit(this, top);
-        page.addView(top, Ui.fill());
-        box = Ui.column(this);
+        page.addView(Chrome.header(this, agent), Ui.fill());
         int pad = Ui.dp(this, PAD_X_DP);
+        tag = new TextView(this);
+        Tags.style(tag, TAG_SP);
+        LinearLayout.LayoutParams tagParams = Ui.fill();
+        tagParams.leftMargin = pad;
+        tagParams.rightMargin = pad;
+        page.addView(tag, tagParams);
+        box = Ui.column(this);
         box.setPadding(pad, 0, pad, Ui.dp(this, PAD_BOTTOM_DP));
-        ScrollView scroll = new ScrollView(this);
+        scroll = new ScrollView(this);
         scroll.addView(box);
         page.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        zone = new ActionZone(this);
+        zone.onTap(() -> add.run());
+        page.addView(zone.view(), Ui.fill());
+        // Sans losange (les choix), le pavage reste centré sur l'écran
+        new HexBackdrop(this).alignAbove(page, zone.diamond());
         setPage(page);
+        showChoices();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (!asking) {
+            super.onBackPressed();
+            return;
+        }
+        Sfx.select(this);
+        InputMethodManager keyboard = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (keyboard != null) keyboard.hideSoftInputFromWindow(box.getWindowToken(), 0);
         showChoices();
     }
 
@@ -89,6 +122,9 @@ public class RoutineStepActivity extends NexusActivity {
     }
 
     private void showChoices() {
+        asking = false;
+        tag.setText(Tags.path(title, "ADD_STEP"));
+        Ui.gone(zone.view(), true);
         box.removeAllViews();
         Catalogue catalogue = Session.catalogue();
         for (Catalogue.Category category : catalogue.categories) {
@@ -102,9 +138,7 @@ public class RoutineStepActivity extends NexusActivity {
                 }
             }
             if (choices.isEmpty()) continue;
-            TextView heading = Ui.mono(this, Tags.of(category.label), TextSize.NOTE, Palette.BRUME);
-            heading.setTypeface(Ui.pixel(this));
-            box.addView(heading, Ui.margins(Ui.fill(), this, GROUP_TOP_DP, 0));
+            box.addView(Tags.section(this, category.label), Ui.margins(Ui.wrap(), this, GROUP_TOP_DP, 0));
             LinearLayout line = null;
             for (int i = 0; i < choices.size(); i++) {
                 if (i % COLUMNS == 0) {
@@ -117,25 +151,23 @@ public class RoutineStepActivity extends NexusActivity {
             // Les cases de la dernière ligne gardent la même largeur
             for (int i = choices.size() % COLUMNS; i > 0 && i < COLUMNS; i++) line.addView(new View(this), Ui.weight(1));
         }
-        TextView note = Ui.mono(this, "only commands that need no result page\n(no scans, Files, Processes…)", TextSize.CAPTION, Palette.ENCRE_DOUCE);
+        TextView note = Ui.mono(this, "only commands that need no result page\n(no scans, Files, Processes…)", TextSize.CAPTION, Palette.BRUME);
         note.setGravity(Gravity.CENTER);
         box.addView(note, Ui.margins(Ui.fill(), this, GROUP_TOP_DP * 2, 0));
+        scroll.post(() -> {
+            if (!asking) scroll.scrollTo(0, choicesY);
+        });
     }
 
     private LinearLayout cell(final Choice choice) {
         LinearLayout cell = Ui.column(this);
         cell.setGravity(Gravity.CENTER_HORIZONTAL);
         cell.setPadding(0, Ui.dp(this, CELL_GAP_DP), 0, Ui.dp(this, CELL_GAP_DP));
-        RoutineHex hex = new RoutineHex(this, CELL_HEX_DP, CELL_ICON_DP);
-        hex.setIcon(choice.def.icon);
-        hex.setClickable(false);
-        cell.addView(hex, Ui.fill());
-        TextView label = Ui.mono(this, Tags.of(choice.label), CELL_LABEL_SP, Palette.CRAIE);
-        label.setTypeface(Ui.pixel(this));
-        label.setGravity(Gravity.CENTER);
-        label.setSingleLine(true);
-        label.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        cell.addView(label, Ui.fill());
+        cell.addView(new MenuHex(this, choice.def.icon), Ui.fill());
+        TextView label = new TextView(this);
+        Tags.style(label, CELL_LABEL_SP);
+        label.setText(Tags.of(choice.label));
+        cell.addView(label, Ui.margins(Ui.wrap(), this, CELL_GAP_DP, 0));
         cell.setClickable(true);
         cell.setContentDescription(choice.label);
         cell.setOnClickListener(v -> {
@@ -173,43 +205,40 @@ public class RoutineStepActivity extends NexusActivity {
         return app == null ? "app_id" : app.name;
     }
 
+    /** La page d'une valeur, à la place des choix. ADD n'est offert qu'avec offerAdd(). */
     private void valuePage(Catalogue.Command def) {
+        asking = true;
+        choicesY = scroll.getScrollY();
+        tag.setText(Tags.path("ADD_STEP", def.tag));
         box.removeAllViews();
-        TextView name = Ui.title(this, def.label, TextSize.HEADING, Palette.CRAIE);
-        box.addView(name, Ui.margins(Ui.fill(), this, GROUP_TOP_DP, 0));
-        TextView back = Ui.button(this, "BACK TO COMMANDS", Ui.Kind.LINK);
-        back.setOnClickListener(v -> {
-            Sfx.select(this);
-            showChoices();
-        });
-        LinearLayout.LayoutParams backParams = Ui.wrap();
-        backParams.gravity = Gravity.START;
-        box.addView(back, backParams);
+        scroll.scrollTo(0, 0);
+    }
+
+    private void offerAdd(Runnable action) {
+        add = action;
+        zone.offer("ADD", "Add", false, "tap to add it to the routine");
     }
 
     private void askLevel(final Catalogue.Command def, final Catalogue.Parameter p) {
         valuePage(def);
         final LevelSlider slider = new LevelSlider(this, Ui.pixel(this), Ui.mono(this));
         slider.setLevel(DEFAULT_LEVEL);
-        box.addView(slider, Ui.margins(Ui.fill(), this, VALUE_TOP_DP, 0));
-        TextView ok = Ui.button(this, "ADD STEP", Ui.Kind.PRIMARY);
-        ok.setOnClickListener(v -> {
+        box.addView(slider, Ui.margins(Ui.fill(), this, LEVEL_TOP_DP, 0));
+        offerAdd(() -> {
             JSONObject params = new JSONObject();
             put(params, p.name, String.valueOf(slider.level()));
             done(def, params, slider.level() + " %");
         });
-        box.addView(ok, Ui.margins(Ui.fill(), this, VALUE_TOP_DP, 0));
     }
 
     private void askText(final Catalogue.Command def, final Catalogue.Parameter p) {
         valuePage(def);
-        box.addView(Ui.mono(this, p.label.toUpperCase(Locale.ROOT), TextSize.LEGEND, Palette.BRUME), Ui.margins(Ui.fill(), this, VALUE_TOP_DP, 0));
+        box.addView(Tags.section(this, p.label), Ui.margins(Ui.wrap(), this, VALUE_TOP_DP, 0));
         final EditText field = Ui.field(this, p.placeholder == null || p.placeholder.isEmpty() ? p.label : p.placeholder, p.max);
         if (p.is(Catalogue.Parameter.URL)) field.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
         box.addView(field, Ui.fill());
-        if (p.hint != null && !p.hint.isEmpty()) box.addView(Ui.mono(this, p.hint, TextSize.CAPTION, Palette.BRUME), Ui.fill());
-        TextView ok = Ui.button(this, "ADD STEP", Ui.Kind.PRIMARY);
-        ok.setOnClickListener(v -> {
+        if (p.hint != null && !p.hint.isEmpty()) box.addView(Ui.mono(this, p.hint, TextSize.CAPTION, Palette.BRUME), Ui.margins(Ui.fill(), this, CELL_GAP_DP, 0));
+        offerAdd(() -> {
             String value = field.getText().toString().trim();
             if (value.isEmpty()) {
                 toast(p.label + " is required.");
@@ -220,17 +249,20 @@ public class RoutineStepActivity extends NexusActivity {
             // Un texte privé (presse-papiers) n'est pas répété à côté de l'étape
             done(def, params, p.secret ? value.length() + " characters" : value);
         });
-        box.addView(ok, Ui.margins(Ui.fill(), this, VALUE_TOP_DP, 0));
     }
 
     private void askOutput(final Catalogue.Command def, final Catalogue.Parameter p) {
         valuePage(def);
+        zone.explain("pick the output");
         final TextView wait = Ui.mono(this, "> reading the outputs of " + agent.name, TextSize.SMALL, Palette.BRUME);
         box.addView(wait, Ui.margins(Ui.fill(), this, VALUE_TOP_DP, 0));
         if (!agent.commands.contains(CommandIds.AUDIO_OUTPUTS)) {
             wait.setText("this PC cannot list its outputs");
             return;
         }
+        // Sa propre colonne : une réponse qui arrive après un retour aux choix ne s'y ajoute pas
+        final LinearLayout list = Ui.column(this);
+        box.addView(list, Ui.fill());
         Runner.run(this, agent.id, CommandIds.AUDIO_OUTPUTS, null, (command, error) -> {
             JSONArray outputs = command != null && command.result instanceof JSONObject ? ((JSONObject) command.result).optJSONArray("outputs") : null;
             if (outputs == null) {
@@ -238,20 +270,35 @@ public class RoutineStepActivity extends NexusActivity {
                 wait.setTextColor(Palette.ALERTE_TEXTE);
                 return;
             }
-            wait.setText("pick the output");
+            Ui.gone(wait, true);
             for (int i = 0; i < outputs.length(); i++) {
                 final JSONObject output = outputs.optJSONObject(i);
-                if (output == null) continue;
-                TextView line = Ui.button(this, output.optString("name", "?"), Ui.Kind.LINK);
-                line.setGravity(Gravity.START);
-                line.setOnClickListener(v -> {
-                    JSONObject params = new JSONObject();
-                    put(params, p.name, output.optString("id"));
-                    done(def, params, output.optString("name"));
-                });
-                box.addView(line, Ui.fill());
+                if (output != null) list.addView(outputRow(list, def, p, output), Ui.fill());
             }
         });
+    }
+
+    /** Une sortie : un toucher la choisit (ligne inversée) et offre ADD. */
+    private TextView outputRow(final LinearLayout list, final Catalogue.Command def, final Catalogue.Parameter p, final JSONObject output) {
+        TextView row = Ui.mono(this, output.optString("name", "?"), TextSize.BODY, Palette.CRAIE);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinHeight(Ui.dp(this, OUTPUT_DP));
+        int pad = Ui.dp(this, CELL_GAP_DP);
+        row.setPadding(pad, 0, pad, 0);
+        row.setOnClickListener(v -> {
+            Sfx.select(this);
+            for (int i = 0; i < list.getChildCount(); i++) {
+                boolean on = list.getChildAt(i) == v;
+                list.getChildAt(i).setBackgroundColor(on ? Palette.CRAIE : Palette.TRANSPARENT);
+                ((TextView) list.getChildAt(i)).setTextColor(on ? Palette.NOIR : Palette.CRAIE);
+            }
+            offerAdd(() -> {
+                JSONObject params = new JSONObject();
+                put(params, p.name, output.optString("id"));
+                done(def, params, output.optString("name"));
+            });
+        });
+        return row;
     }
 
     private void done(Catalogue.Command def, JSONObject params, String note) {
