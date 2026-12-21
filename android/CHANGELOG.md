@@ -1,5 +1,8 @@
 # Changelog — Nexus Android app
 
+## 0.22.0 — 2026-12-21
+- Quieter backdrop: the grid lines, facets, hatching and scan lines are drawn at 70 % of their old intensity, so the interface reads first. Same tiling and facets; the main hex, text and state colours are unchanged, and the inverted screen too. Mockups in the Nexus project files (`nexus/maquettes-fond/`).
+
 ## 0.21.0 — 2026-12-21
 - Wave on the main hex: when a command leaves (tap released, or hold complete), a wave of chalk squares (16 dp) grows from the main hex in its shape, fading as it spreads (750 ms, up to 6 tile radii). About one square in three stays lit behind it as a trail and fades over 0.5 s. While the command runs, a new wave beats every two loader turns (960 ms); the last ones finish after the result. Off when animations are off. Mockups in the Nexus project files (`nexus/maquettes-vague/`).
 
