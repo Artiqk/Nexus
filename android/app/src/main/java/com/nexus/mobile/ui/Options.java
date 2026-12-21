@@ -12,6 +12,7 @@ import com.nexus.mobile.R;
 import com.nexus.mobile.alerts.AlertService;
 import com.nexus.mobile.data.Prefs;
 import com.nexus.mobile.widget.CoinDrawable;
+import com.nexus.mobile.widget.IntroOverlay;
 import com.nexus.mobile.widget.Palette;
 
 /**
@@ -50,8 +51,7 @@ final class Options {
                 on -> Prefs.setSounds(activity, on)), Ui.fill());
         box.addView(toggle(activity, "Alerts", "PC online, offline, sign-in, unlock",
                 Prefs.alerts(activity), on -> setAlerts(activity, on)), Ui.fill());
-        box.addView(toggle(activity, "Opening animation", "Glitch from HACK to the menu",
-                Prefs.openingAnimation(activity), on -> Prefs.setOpeningAnimation(activity, on)), Ui.fill());
+        box.addView(opening(activity), Ui.fill());
         box.addView(appIcon(activity), Ui.fill());
         box.addView(link(activity, "Hold to run", "Commands you hold 0.5 s",
                 () -> activity.startActivity(new android.content.Intent(activity, HoldSettingsActivity.class))), Ui.fill());
@@ -157,6 +157,33 @@ final class Options {
         LinearLayout.LayoutParams params = Ui.wrap();
         params.leftMargin = Ui.dp(activity, STATE_GAP_DP);
         row.addView(state, params);
+        return row;
+    }
+
+    /** Les styles de l'animation d'ouverture, dans l'ordre où un toucher les fait défiler. */
+    private static final int[] OPENING = {IntroOverlay.IRIS, IntroOverlay.WAVE, 0};
+    private static final String[] OPENING_LABELS = {"IRIS", "WAVE", "OFF "};
+
+    /** L'animation d'ouverture : un toucher passe à la suivante (IRIS, WAVE, OFF). */
+    private static View opening(final NexusActivity activity) {
+        LinearLayout row = toggle(activity, "Opening animation", "Terminal lines, then the menu opens", true, "", "", true, on -> { });
+        final TextView state = (TextView) row.getChildAt(row.getChildCount() - 1);
+        final int[] at = {0};
+        int current = Prefs.openingStyle(activity);
+        while (OPENING[at[0]] != current) at[0]++;
+        final Runnable paint = () -> {
+            boolean off = OPENING[at[0]] == 0;
+            state.setText(OPENING_LABELS[at[0]]);
+            state.setTextColor(off ? Palette.BRUME : Palette.NOIR);
+            state.setBackground(new CoinDrawable(off ? Palette.ACIER : Palette.CRAIE, Ui.dp(activity, STEP_DP)));
+        };
+        paint.run();
+        row.setOnClickListener(v -> {
+            Sfx.select(activity);
+            at[0] = (at[0] + 1) % OPENING.length;
+            paint.run();
+            Prefs.setOpeningStyle(activity, OPENING[at[0]]);
+        });
         return row;
     }
 

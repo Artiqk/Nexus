@@ -25,13 +25,17 @@ public final class Prefs {
     }
 
     /** Sons d'interface (envoi, succès, échec). Actifs par défaut. */
-    /** Animation d'ouverture (HACK → menu) : activée par défaut. */
-    public static boolean openingAnimation(Context context) {
-        return prefs(context).getBoolean("opening_animation", true);
+    /**
+     * Animation d'ouverture (HACK → menu) : 0 (aucune), IntroOverlay.IRIS (par défaut) ou
+     * IntroOverlay.WAVE. Qui l'avait coupée avant le choix (opening_animation à false) la garde coupée.
+     */
+    public static int openingStyle(Context context) {
+        SharedPreferences p = prefs(context);
+        return p.getInt("opening_style", p.getBoolean("opening_animation", true) ? com.nexus.mobile.widget.IntroOverlay.IRIS : 0);
     }
 
-    public static void setOpeningAnimation(Context context, boolean on) {
-        prefs(context).edit().putBoolean("opening_animation", on).apply();
+    public static void setOpeningStyle(Context context, int style) {
+        prefs(context).edit().putInt("opening_style", style).apply();
     }
 
     public static boolean sounds(Context context) {
