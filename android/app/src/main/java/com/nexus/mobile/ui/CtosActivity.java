@@ -50,6 +50,7 @@ public class CtosActivity extends CtosBase {
     private FrameLayout cityPage;
     private CtosCityView city;
     private TextView citySub;
+    private TextView cityTitle;
     private TextView cityCounter;
     private TextView cityTag;
     private LinearLayout addressBox;
@@ -92,11 +93,17 @@ public class CtosActivity extends CtosBase {
             public void onRetry() {
                 locate(true);
             }
+
+            @Override
+            public void onPressed(boolean down) {
+                paintCityHeader(down);
+            }
         });
         cityPage.addView(city, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         LinearLayout column = Ui.column(this);
         LinearLayout top = CtosPage.header(this, "CTOS", "city");
         citySub = (TextView) ((LinearLayout) top.getChildAt(0)).getChildAt(1);
+        cityTitle = (TextView) ((LinearLayout) top.getChildAt(0)).getChildAt(0);
         cityCounter = (TextView) top.getChildAt(1);
         column.addView(top, Ui.fill());
         int side = Ui.dp(this, SIDE_DP);
@@ -161,7 +168,7 @@ public class CtosActivity extends CtosBase {
         long duration = Ctos.flag(this, "hardened") ? Ctos.HARDENED_MS : Ctos.WEAK_MS;
         showFull(new CtosBreachView(this, target, duration, Ctos.devices.size() + 1, finished -> {
             closeFull();
-            net.reset();
+            net.reset(false);
             if (finished) startActivity(new Intent(this, CtosDevicesActivity.class));
         }));
     }
@@ -175,6 +182,16 @@ public class CtosActivity extends CtosBase {
         net.root.setVisibility(on ? View.GONE : View.VISIBLE);
         cityPage.setVisibility(on ? View.VISIBLE : View.GONE);
         if (on && !city.hasMap() && !busy) locate(false);
+    }
+
+    /** L'en-tête et le rail de CITY s'inversent avec la carte sous le doigt. */
+    private void paintCityHeader(boolean inverted) {
+        Tags.paint(cityTag, inverted);
+        cityTitle.setTextColor(inverted ? com.nexus.mobile.widget.Palette.NOIR : com.nexus.mobile.widget.Palette.CRAIE);
+        int soft = inverted ? com.nexus.mobile.widget.Palette.ENCRE_DOUCE : com.nexus.mobile.widget.Palette.BRUME;
+        citySub.setTextColor(soft);
+        cityCounter.setTextColor(soft);
+        cityZone.setInverted(inverted);
     }
 
     private void paintCity() {

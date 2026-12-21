@@ -1,5 +1,12 @@
 # Changelog — Nexus Android app
 
+## 0.19.1 — 2026-12-21
+- CTOS follows the tap rules of the command page: the finger on the main hex inverts the whole screen (black on chalk, tags, rails, captions), sliding off cancels, the confirmation sound plays on release. DESTRUCT holds the same way and fills red while inverted. CITY inverts the map and header too.
+- After TRANSFER or TRACE the page shows the done flash (cyan hex, black check).
+- Full screens and CITY keep the icon at the page size (it no longer shrinks while transferring).
+- The keyboard no longer covers the DOMAIN, FOLDER, REVEAL or ADDRESS field.
+- Breach: the main hex shows the usual loader (a white triangle going around) instead of filling up.
+
 ## 0.19.0 — 2026-12-21
 - New **CTOS** page: fake hacking programs that run on the phone only. Nothing is sent to a PC and nothing real is touched; every effect is visuals, sound and vibration. Open it from the new `\\CTOS` hex on the agent map (fox icon, no link, "phone only"). It stays there even when the server is unreachable.
 - Bottom rail `ZONE` NET | CITY. Hidden controls on every full screen: volume down skips to the next step, holding the top-left corner for 2 s leaves.

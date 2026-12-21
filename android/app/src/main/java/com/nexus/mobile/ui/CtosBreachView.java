@@ -7,13 +7,14 @@ import android.text.TextPaint;
 
 import com.nexus.mobile.widget.Hex;
 import com.nexus.mobile.widget.Palette;
+import com.nexus.mobile.widget.Timing;
 
 import java.util.Locale;
 import java.util.Random;
 
 /**
  * NET, l'intrusion en plein écran : vidage hexadécimal qui défile, la ligne de commande, la
- * case principale qui se remplit d'un triangle blanc par pare-feu passé, un hash qui se fige
+ * case principale avec le chargeur de toujours (un triangle blanc qui tourne), un hash qui se fige
  * lettre après lettre et la barre-minuteur. Puis ACCESS GRANTED (case cyan cochée, son et
  * vibration) ; un toucher ouvre la carte des appareils.
  */
@@ -99,12 +100,14 @@ final class CtosBreachView extends CtosFull {
         }
         float progress = Math.min(1, t / (float) duration);
         int parts = (int) Math.floor(progress * Hex.SIDES);
+        // Le chargeur de toujours : un triangle blanc qui fait le tour, la croix par-dessus
+        int turning = calm ? 0 : (int) ((t / Timing.LOADER_STEP_MS) % Hex.SIDES);
         canvas.drawText("root@ctos:~# ./breach --target " + domain, side, cy - r - dp(18), mono);
-        // La case : un triangle blanc par pare-feu passé, la croix grise par-dessus
+        // La case : noire, le triangle blanc du chargeur, la croix grise par-dessus
         fill.setColor(Palette.NOIR);
         canvas.drawPath(Hex.outline(cx, cy, r), fill);
         fill.setColor(Palette.CRAIE);
-        for (int k = 0; k < parts; k++) canvas.drawPath(Hex.slice(cx, cy, r, k), fill);
+        canvas.drawPath(Hex.slice(cx, cy, r, turning), fill);
         stroke.setStrokeWidth(Hex.line(getContext()));
         stroke.setColor(Palette.TRAIT);
         for (int k = 0; k < 3; k++) canvas.drawLine(Hex.x(cx, r, k), Hex.y(cy, r, k), Hex.x(cx, r, k + 3), Hex.y(cy, r, k + 3), stroke);

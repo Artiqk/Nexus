@@ -36,7 +36,9 @@ abstract class CtosFull extends View {
     private static final long CORNER_HOLD_MS = 2000;
     private static final float CORNER_DP = 72;
     private static final float SIDE_DP = 20;
-    private static final float ICON_MAX_DP = 96;
+    /** L'icône de la page : sa boîte de 176 dp, 92 % de sa hauteur (BigIconView). */
+    private static final float ICON_BOX_DP = 176;
+    private static final float ICON_HEIGHT_FILL = 0.92f;
 
     private final long start = SystemClock.uptimeMillis();
     private long shift;
@@ -209,7 +211,12 @@ abstract class CtosFull extends View {
         canvas.drawPath(outline, stroke);
         stroke.setColor(Palette.TRAIT);
         Hex.cross(canvas, cx, cy, r * Hex.CROSS_RATIO, stroke);
-        if (icon != null) icon(canvas, icon, cx, cy, Math.min(dp(ICON_MAX_DP), r * 0.8f), null);
+        if (icon != null) icon(canvas, icon, cx, cy, iconSize(getContext()), null);
+    }
+
+    /** La taille de l'icône de la case principale, la même que sur la page (sans rapetisser en plein écran). */
+    static float iconSize(Context context) {
+        return Pixels.dp(context, ICON_BOX_DP) * ICON_HEIGHT_FILL;
     }
 
     /** Une part du bord en cyan, de 0 à 1 (l'anneau du transfert). */

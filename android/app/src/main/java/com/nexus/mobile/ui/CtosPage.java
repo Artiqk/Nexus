@@ -9,7 +9,6 @@ import android.text.TextUtils;
 import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
-import android.view.MotionEvent;
 import android.view.View;
 import android.util.TypedValue;
 import android.view.inputmethod.EditorInfo;
@@ -62,7 +61,12 @@ final class CtosPage {
     final NexusActivity activity;
     final FrameLayout root;
     final HexBackdrop backdrop;
+    final TextView title;
     final TextView subtitle;
+    /** Ce qui s'inverse avec l'écran sous le doigt : légendes et rails des options. */
+    private final java.util.List<TextView> captions = new java.util.ArrayList<>();
+    private final java.util.List<RailSwitch> rails = new java.util.ArrayList<>();
+    private int statusColor = Palette.BRUME;
     final TextView counter;
     final TextView tag;
     final BigIconView icon;
@@ -88,8 +92,12 @@ final class CtosPage {
             int parts = Math.min(Hex.SIDES, (int) Math.floor(p * Hex.SIDES));
             say("\\\\ARMING · " + parts + "/" + Hex.SIDES, Palette.ALERTE_TEXTE, "keep holding");
             if (p >= 1) {
+                // Comme la page de commande : l'écran revient à l'endroit, confirmation, puis le programme
                 holdStart = -1;
                 busy = true;
+                paint(false);
+                root.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                Sfx.released(activity);
                 handler.postDelayed(() -> held.run(), Timing.HOLD_FULL_MS);
             } else {
                 handler.postDelayed(this, Timing.FRAME_MS);
@@ -115,7 +123,7 @@ final class CtosPage {
         FrameLayout middle = new FrameLayout(activity);
         icon = new BigIconView(activity);
         icon.setIcon(iconName);
-        icon.setFill(1f);
+        icon.setFill(1f); // comme la page de commande
         middle.addView(icon, new FrameLayout.LayoutParams(Ui.dp(activity, ICON_DP), Ui.dp(activity, ICON_DP), Gravity.CENTER));
         column.addView(middle, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
@@ -144,7 +152,50 @@ final class CtosPage {
         backdrop = new HexBackdrop(activity);
         // L'icône va sur la case du centre de l'écran, si la place le permet
         backdrop.follow(root, icon, middle, middle);
-        root.setOnTouchListener(this::touch);
+        root.setOnTouchListener(new StageTouch(activity, new StageTouch.Actions() {
+            @Override
+            public boolean canPress() {
+                return !busy;
+            }
+
+            @Override
+            public boolean onIcon(float x, float y) {
+                return backdrop.insideMain(x, y);
+            }
+
+            @Override
+            public void pressed(boolean down) {
+                pressedDown(down);
+            }
+
+            @Override
+            public void send() {
+                hideKeyboard();
+                if (held != null || tap == null || busy) return;
+                busy = true;
+                Sfx.released(activity);
+                handler.postDelayed(() -> tap.run(), FULL_PAUSE_MS);
+            }
+
+            @Override
+            public void elsewhere() {
+                hideKeyboard();
+            }
+
+            @Override
+            public void swipe(int step) {
+            }
+
+            @Override
+            public void swipeUp() {
+            }
+
+            @Override
+            public boolean onHandle(float x, float y) {
+                return false;
+            }
+        }));
+        this.title = (TextView) ((LinearLayout) top.getChildAt(0)).getChildAt(0);
     }
 
     /** L'en-tête de toutes les pages CTOS : titre en police pixel, sous-titre gris, compteur à droite. */
@@ -215,7 +266,8 @@ final class CtosPage {
 
     void say(String state, int color, String hintText) {
         status.setText(state);
-        status.setTextColor(color);
+        statusColor = color;
+        status.setTextColor(backdrop.inverted() ? Palette.NOIR : color);
         hint.setText(hintText);
     }
 
@@ -229,35 +281,33 @@ final class CtosPage {
         held = action;
     }
 
-    private boolean touch(View v, MotionEvent event) {
-        boolean inside = backdrop.insideMain(event.getX(), event.getY());
-        switch (event.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN:
-                if (!inside || busy) return false;
-                hideKeyboard();
-                if (held != null) {
-                    holdStart = SystemClock.uptimeMillis();
-                    root.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                    holdSound = Sfx.hold(activity);
-                    handler.post(holding);
-                }
-                return true;
-            case MotionEvent.ACTION_UP:
-                if (held != null) {
-                    cancelHold();
-                } else if (inside && tap != null && !busy) {
-                    busy = true;
-                    Sfx.released(activity);
-                    backdrop.flash();
-                    handler.postDelayed(() -> tap.run(), FULL_PAUSE_MS);
-                }
-                return true;
-            case MotionEvent.ACTION_CANCEL:
-                cancelHold();
-                return true;
-            default:
-                return true;
+    /** Doigt posé sur la case : tout l'écran s'inverse ; un programme tenu commence à se remplir. */
+    private void pressedDown(boolean down) {
+        paint(down);
+        if (held == null) return;
+        if (down && !busy) {
+            holdStart = SystemClock.uptimeMillis();
+            holdSound = Sfx.hold(activity);
+            handler.post(holding);
+        } else if (!down) {
+            cancelHold();
         }
+    }
+
+    /** L'écran inversé (noir sur craie) tant que le doigt est sur la case, comme la page de commande. */
+    void paint(boolean inverted) {
+        backdrop.setInverted(inverted);
+        int main = inverted ? Palette.NOIR : Palette.CRAIE;
+        int soft = inverted ? Palette.ENCRE_DOUCE : Palette.BRUME;
+        icon.setTone(inverted ? BigIconView.BLACK : BigIconView.WHITE);
+        Tags.paint(tag, inverted);
+        title.setTextColor(main);
+        subtitle.setTextColor(soft);
+        counter.setTextColor(soft);
+        status.setTextColor(inverted ? Palette.NOIR : statusColor);
+        hint.setTextColor(soft);
+        for (TextView c : captions) c.setTextColor(soft);
+        for (RailSwitch r : rails) r.setInverted(inverted);
     }
 
     /** Relâché avant la fin : rien ne se passe. */
@@ -270,11 +320,17 @@ final class CtosPage {
         say(readyStatus, Palette.BRUME, readyHint);
     }
 
-    /** Après un programme : le bord reprend son gris (flash() l'avait blanchi). */
-    void reset() {
-        backdrop.setInverted(true);
-        backdrop.setInverted(false);
+    /** Après un programme : la page revient au repos ; finished : le flash de réussite (cyan, coche). */
+    void reset(boolean finished) {
+        paint(false);
         ready(readyStatus, readyHint);
+        if (!finished) return;
+        icon.setVisibility(View.INVISIBLE);
+        backdrop.setDone(true);
+        handler.postDelayed(() -> {
+            backdrop.setDone(false);
+            icon.setVisibility(View.VISIBLE);
+        }, Timing.DONE_FLASH_MS);
     }
 
     // --- Options ---------------------------------------------------------------------------
@@ -291,13 +347,16 @@ final class CtosPage {
         RailSwitch rail = new RailSwitch(activity, Ui.pixel(activity), Ui.mono(activity), what, caption, left, right);
         rail.setRight(Ctos.flag(activity, key));
         rail.setListener(on -> Ctos.setFlag(activity, key, on));
+        rails.add(rail);
         options.addView(rail, Ui.margins(Ui.wrap(), activity, OPTION_TOP_DP, 0));
         return rail;
     }
 
     /** Un champ : légende, puis la valeur soulignée, gardée sous key. */
     EditText field(String caption, String key, String fallback) {
-        options.addView(caption(activity, caption), Ui.margins(Ui.fill(), activity, OPTION_TOP_DP, 0));
+        TextView label = caption(activity, caption);
+        captions.add(label);
+        options.addView(label, Ui.margins(Ui.fill(), activity, OPTION_TOP_DP, 0));
         final EditText field = Ui.field(activity, fallback, 0);
         field.setTypeface(Ui.bold(activity));
         field.setTextSize(VALUE_SP);
@@ -333,6 +392,7 @@ final class CtosPage {
     RailSwitch zone(boolean city) {
         RailSwitch rail = zoneRail(activity);
         rail.setRight(city);
+        rails.add(rail);
         bottom.addView(rail, Ui.wrap());
         return rail;
     }
