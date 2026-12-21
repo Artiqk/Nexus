@@ -60,7 +60,7 @@ public class HexMenuView extends View {
     static final float ICON_MAX_DP = 48;
     private static final int OPAQUE = 255;
     private static final int DISABLED_ALPHA = 80;
-    /** Animation : à chaque image, le retour en place et l'élan perdent une part. */
+    /** Animation : toutes les 16 ms, le retour en place et l'élan perdent une part. */
     private static final float SETTLE_KEEP = 0.55f;
     private static final float FLING_KEEP = 0.9f;
     /** Résistance au bord : le glissement n'avance qu'à 30 %. */
@@ -160,6 +160,8 @@ public class HexMenuView extends View {
     /** Saut direct vers une page lointaine (onglet) : on ne dessine pas les voisines. */
     private boolean jumping;
     private float fling;
+    /** L'heure de l'image précédente de l'animation ; 0 au repos. */
+    private long lastFrame;
     private String empty = "nothing here on this PC";
     /** Une page laissée vide, sans texte : une autre vue s'affiche par-dessus (SETTINGS). */
     private int blank = -1;
@@ -364,18 +366,23 @@ public class HexMenuView extends View {
             canvas.drawRect(x, y, getWidth(), y + thumb, block);
         }
 
+        // Au temps écoulé, pas à l'image : même vitesse à 60 et à 120 Hz
+        long now = getDrawingTime();
+        float steps = lastFrame == 0 ? 1 : Math.max(1, now - lastFrame) / (float) Timing.FRAME_MS;
         boolean again = false;
         if (gesture != PAGING && settle != 0) {
-            settle = Math.abs(settle) < Pixels.dp(getContext(), SETTLE_STOP_DP) ? 0 : settle * SETTLE_KEEP;
+            settle = Math.abs(settle) < Pixels.dp(getContext(), SETTLE_STOP_DP) ? 0 : settle * (float) Math.pow(SETTLE_KEEP, steps);
             if (settle == 0) jumping = false;
             again = true;
         }
         if (gesture != SCROLLING && fling != 0 && page < scroll.length) {
             float before = scroll[page];
-            scroll[page] = Math.max(0, Math.min(max, scroll[page] + fling));
-            fling = scroll[page] == before || Math.abs(fling) < 1 ? 0 : fling * FLING_KEEP;
+            float keep = (float) Math.pow(FLING_KEEP, steps);
+            scroll[page] = Math.max(0, Math.min(max, scroll[page] + fling * (1 - keep) / (1 - FLING_KEEP)));
+            fling = scroll[page] == before || Math.abs(fling) < 1 ? 0 : fling * keep;
             again |= fling != 0;
         }
+        lastFrame = again ? now : 0;
         if (again) postInvalidateOnAnimation();
     }
 

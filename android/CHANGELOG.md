@@ -1,5 +1,8 @@
 # Changelog — Nexus Android app
 
+## 0.27.4 — 2026-12-21
+- Fix: in the menu, the slide between tabs and the scroll after a flick follow the clock, not the screen's refresh rate. On a 120 Hz phone the tab slide ran about twice as fast as on 60 Hz, and a flick stopped twice as soon.
+
 ## 0.27.3 — 2026-12-21
 - Screenshot page: it gets the hexagon backdrop, lined up on the SAVE diamond. Tap (or pinch) the picture to open it full screen; zooming inside the small frame is gone (mockup `zoom-v1.png` in the Nexus project files, `nexus/maquettes-screenshot/`).
 - Opened picture (screenshot page, panel, images in Files): zoom goes much closer, up to 4 phone pixels for one picture pixel (was 6 times the fitted size). Double tap fills the screen. Two fingers move the picture too, and it glides when you let go.
