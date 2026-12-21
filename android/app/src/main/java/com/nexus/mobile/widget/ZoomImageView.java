@@ -5,6 +5,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.RectF;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
@@ -37,6 +38,9 @@ public class ZoomImageView extends View {
     private float panX;
     private float panY;
     private Listener listener;
+    /** Le trajet depuis la vignette : sa place (coordonnées de la vue), et la part faite (1 : arrivée). */
+    private RectF origin;
+    private float grown = 1f;
 
     /** Ce que la page autour de l'image veut savoir. */
     public interface Listener {
@@ -113,6 +117,13 @@ public class ZoomImageView extends View {
         listener = value;
     }
 
+    /** L'image entre sa vignette (from ; null : elle ne bouge pas) et sa place à l'écran, p de 0 à 1. */
+    public void setGrown(RectF from, float p) {
+        origin = from;
+        grown = p;
+        invalidate();
+    }
+
     public float zoom() {
         return zoom;
     }
@@ -169,6 +180,10 @@ public class ZoomImageView extends View {
         postInvalidateOnAnimation();
     }
 
+    private float mix(float a, float b) {
+        return a + (b - a) * grown;
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
         if (bitmap == null) return;
@@ -177,6 +192,13 @@ public class ZoomImageView extends View {
         matrix.postTranslate(-bitmap.getWidth() / 2f, -bitmap.getHeight() / 2f);
         matrix.postScale(s, s);
         matrix.postTranslate(getWidth() / 2f + panX, getHeight() / 2f + panY);
+        if (origin != null && grown < 1) {
+            RectF at = new RectF(0, 0, bitmap.getWidth(), bitmap.getHeight());
+            matrix.mapRect(at);
+            at.set(mix(origin.left, at.left), mix(origin.top, at.top), mix(origin.right, at.right), mix(origin.bottom, at.bottom));
+            canvas.drawBitmap(bitmap, null, at, paint);
+            return;
+        }
         canvas.drawBitmap(bitmap, matrix, paint);
     }
 

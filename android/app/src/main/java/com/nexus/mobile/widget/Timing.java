@@ -1,8 +1,14 @@
 package com.nexus.mobile.widget;
 
+import android.view.animation.AccelerateInterpolator;
+import android.view.animation.DecelerateInterpolator;
+import android.view.animation.Interpolator;
+import android.view.animation.PathInterpolator;
+
 /**
  * Toutes les durées de l'application, en millisecondes, au même endroit : échanges avec le
- * serveur, gestes, animations. Une durée se règle ici, et seulement ici.
+ * serveur, gestes, animations. Une durée se règle ici, et seulement ici. Les deux allures des
+ * animations y sont aussi.
  */
 public final class Timing {
 
@@ -53,8 +59,37 @@ public final class Timing {
     public static final long FAILURE_BLINK_MS = 110;
     /** Un message d'erreur passager (« at least one screen »). */
     public static final long NOTICE_MS = 1500;
-    /** Le menu laisse voir la case choisie, remplie, avant de se fermer. */
+    /** \\ROUTINES : la case choisie reste remplie, le temps que son écran s'ouvre. */
     public static final long MENU_PICKED_MS = 180;
+    /** Menu vers commande : la case touchée reste blanche un instant, puis grandit jusqu'à la case principale. */
+    public static final long MENU_FLASH_MS = 60;
+    public static final long MENU_GROW_MS = 180;
+    /** Commande vers menu : la case principale rejoint sa place dans la grille. */
+    public static final long MENU_BACK_MS = 160;
+
+    // --- D'une page à l'autre ---
+
+    /** Départ et arrivée en douceur : ce qui voyage d'une place à une autre. */
+    public static final Interpolator IN_OUT = new PathInterpolator(0.65f, 0f, 0.35f, 1f);
+    /** Arrivée en douceur : ce qui entre à l'écran. */
+    public static final Interpolator OUT = new DecelerateInterpolator(1.5f);
+    /** Départ de plus en plus vite : ce qui quitte l'écran. */
+    public static final Interpolator IN = new AccelerateInterpolator();
+    /** La ligne cyan qui découvre une page, et celle du retour. */
+    public static final long SCAN_OPEN_MS = 300;
+    public static final long SCAN_BACK_MS = 200;
+
+    // --- Listes, images, jauges ---
+
+    /** FILES : l'ancien dossier sort d'un côté, le nouveau entre de l'autre. */
+    public static final long FOLDER_MS = 160;
+    /** PROCESSES : une ligne rejoint son nouveau rang. */
+    public static final long ROW_MOVE_MS = 220;
+    /** Une image grandit depuis sa place jusqu'au plein écran, puis y retourne. */
+    public static final long PICTURE_OPEN_MS = 180;
+    public static final long PICTURE_BACK_MS = 160;
+    /** Une jauge en direct glisse jusqu'à la nouvelle mesure. */
+    public static final long METER_MS = 300;
 
     // --- Démarrage, appairage ---
 
@@ -73,6 +108,9 @@ public final class Timing {
     public static final long AFTER_SLIDE_MS = SLIDE_MS + 20;
     /** Un message court reste affiché. */
     public static final long TOAST_MS = 3200;
+    /** Il monte en place, puis redescend. */
+    public static final long TOAST_IN_MS = 140;
+    public static final long TOAST_OUT_MS = 120;
 
     // --- HACK, appuis maintenus ---
 

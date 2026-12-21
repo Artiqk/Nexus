@@ -51,6 +51,7 @@ final class CommandSheet {
 
     private static final int MESSAGE_LINES = 3;
     private static final int PERCENT = 100;
+    private static final int OPAQUE = 255;
     private static final float APP_GAP_DP = 4;
     /** Le début d'un request_id suffit à le reconnaître. */
     private static final int SHORT_ID_CHARS = 8;
@@ -103,6 +104,8 @@ final class CommandSheet {
     private final FrameLayout host;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private FrameLayout overlay;
+    /** Le volet redescend : encore visible, mais déjà fermé pour la page. */
+    private boolean closing;
     private ImageView headIcon;
     private GlitchTextView headTitle;
     private LinearLayout body;
@@ -116,16 +119,26 @@ final class CommandSheet {
     }
 
     boolean isOpen() {
-        return overlay != null && overlay.getVisibility() == View.VISIBLE;
+        return overlay != null && overlay.getVisibility() == View.VISIBLE && !closing;
     }
 
+    /** Le volet redescend d'où il est (tiré ou non) et son voile s'efface ; il compte comme fermé tout de suite. */
     void close() {
         generation++;
         handler.removeCallbacksAndMessages(null);
-        if (overlay != null) {
+        if (!isOpen()) return;
+        final View panel = overlay.getChildAt(0);
+        if (Pixels.calm(activity) || activity.isDestroyed()) {
             overlay.setVisibility(View.GONE);
-            overlay.getChildAt(0).setTranslationY(0);
+            return;
         }
+        closing = true;
+        panel.animate().translationY(panel.getHeight()).setDuration(Timing.SLIDE_MS).setInterpolator(Timing.IN)
+                .setUpdateListener(a -> overlay.getBackground().setAlpha(Math.round(OPAQUE * (1 - a.getAnimatedFraction()))))
+                .withEndAction(() -> {
+                    closing = false;
+                    overlay.setVisibility(View.GONE);
+                }).start();
     }
 
     /**
@@ -143,6 +156,8 @@ final class CommandSheet {
 
         @Override
         public boolean onTouch(View v, android.view.MotionEvent event) {
+            // Déjà en train de redescendre : on ne le rattrape pas
+            if (closing) return true;
             switch (event.getActionMasked()) {
                 case android.view.MotionEvent.ACTION_DOWN:
                     downY = event.getRawY();
@@ -168,13 +183,9 @@ final class CommandSheet {
                     boolean fling = speed > Ui.dp(activity, FLING_DP_PER_S);
                     if (event.getActionMasked() == android.view.MotionEvent.ACTION_UP
                             && (dragged > panel.getHeight() * CLOSE_AT || (fling && dragged > 0))) {
-                        if (Pixels.calm(activity)) {
-                            close();
-                        } else {
-                            panel.animate().translationY(panel.getHeight()).setDuration(Timing.SLIDE_MS).withEndAction(CommandSheet.this::close).start();
-                        }
+                        close();
                     } else {
-                        panel.animate().translationY(0).setDuration(Timing.SLIDE_MS).start();
+                        panel.animate().translationY(0).setDuration(Timing.SLIDE_MS).setInterpolator(Timing.OUT).start();
                     }
                     return true;
                 default:
@@ -195,13 +206,18 @@ final class CommandSheet {
         body.removeAllViews();
         scroll.scrollTo(0, 0);
         overlay.bringToFront();
-        if (overlay.getVisibility() != View.VISIBLE) {
+        if (!isOpen()) {
+            View panel = overlay.getChildAt(0);
+            // Rouvert pendant qu'il descendait : la descente s'arrête là
+            panel.animate().setUpdateListener(null).cancel();
+            closing = false;
+            panel.setTranslationY(0);
+            overlay.getBackground().setAlpha(OPAQUE);
             overlay.setVisibility(View.VISIBLE);
             if (!Pixels.calm(activity)) {
-                View panel = overlay.getChildAt(0);
                 panel.setTranslationY(Ui.dp(activity, SLIDE_FROM_DP));
                 panel.setAlpha(0f);
-                panel.animate().translationY(0).alpha(1f).setDuration(Timing.SLIDE_MS).start();
+                panel.animate().translationY(0).alpha(1f).setDuration(Timing.SLIDE_MS).setInterpolator(Timing.OUT).start();
             }
         }
         headTitle.glitch();
@@ -789,7 +805,7 @@ final class CommandSheet {
                 final Bitmap image = built.image;
                 final String mime = built.mime;
                 final String info = Viewer.shotInfo(((JSONObject) command.result).optString("screens", ""), image);
-                picture.setOnClickListener(v -> activity.showImage(image, mime, "Screenshot", info, true));
+                picture.setOnClickListener(v -> activity.showImage(image, mime, "Screenshot", info, true, (ImageView) v));
             }
             finishActions(run, built);
         }

@@ -42,6 +42,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 | **Timer bar** | Big thin word + caption + line + elapsed time, for any job over 1 s | TimerBar |
 | **Close hex** | Small red filled hexagon with a thin black cross (was the close square, 0.27) | HexGlyph.close |
 | **Tab bar** | Bottom nav bar; the active tab is cyan | TabBar |
+| **Scan** | The cyan line that uncovers a page when you open it or go back | ScanLine |
 
 ### States
 | Word | Look |
@@ -132,7 +133,16 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 - Vibrations follow the Sounds setting: tick on swipe and rail switch, rise on hold, double on failure, strong on granted.
 - A new sound needs a mockup round first.
 
-## 7. Checklist for a new command
+## 7. Motion
+
+- **Every page opens with the scan**: the line goes down, new page above it (300 ms). Back: the line goes up (200 ms). It lives in `NexusActivity`, so a new screen gets it for free: never add another page transition. Only HACK to the menu has its own opening.
+- Menu to command page: the menu hex grows into the main hex, and returns to its cell on back. The backdrop never moves.
+- What slides in also slides out (panel, opened picture, short message).
+- A list that changes shows where things go: folders slide left going in and right going up, process rows travel to their new place.
+- Live values glide to the next reading, then rest.
+- Durations and easings live in `Timing` only. Everything stops with Android's "remove animations" (`Pixels.calm`).
+
+## 8. Checklist for a new command
 
 1. Catalogue entry: category, short `tag`, icon, `confirm` if dangerous, `routine: true` if no result page.
 2. Icon: 16 px pixel art, same style as the others.
