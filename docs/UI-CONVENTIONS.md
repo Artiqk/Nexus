@@ -102,7 +102,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 - Any job longer than 1 s shows the timer bar under the main hex (under the diamond if there is one), centred vertically in the gap between the hex (or diamond) and the rail at the bottom. Never for quick commands.
 - Input fields hide while the timer bar shows (the caption already names the target) and come back with the result.
 - A result screen that loads by itself shows it where the list will be, after 1 s.
-- Unknown length (scan): a cyan segment bounces left and right along the line, slowing at each end (about 1.6 s there and back).
+- Unknown length (scan): a cyan segment bounces left and right along the line at constant speed (about 1.6 s there and back).
 - Known progress (trace, ports, transfer): the line fills cyan, % on the right.
 - Steps (routines): fills step by step, the caption names the step.
 - Live states (Eavesdrop, BSOD, Blackout, power timer): elapsed time only, no fill.

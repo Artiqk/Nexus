@@ -151,9 +151,9 @@ public class TimerBar extends View {
             canvas.drawRect(left, y, left + span * Math.min(1, progress), y + thick, cyan);
         } else {
             float part = span * SLIDER_PART;
-            // Aller-retour : à droite puis à gauche, en ralentissant à chaque bout
+            // Aller-retour : à droite puis à gauche, à vitesse constante
             float t = calm ? 0 : (SystemClock.uptimeMillis() % SLIDE_MS) / (float) SLIDE_MS * 2;
-            float phase = (float) (1 - Math.cos(Math.PI * (t < 1 ? t : 2 - t))) / 2;
+            float phase = t < 1 ? t : 2 - t;
             float start = left + (span - part) * phase;
             canvas.drawRect(start, y, start + part, y + thick, cyan);
             if (!calm && isShown()) postInvalidateOnAnimation();
