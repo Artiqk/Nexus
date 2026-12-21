@@ -46,7 +46,7 @@ public class ProfileActivity extends NexusActivity {
     private static final float METER_TOP_DP = 8;
     private static final float METER_BOTTOM_DP = 6;
     private static final float NOTE_TOP_DP = 4;
-    private static final float WAIT_TEXT_TOP_DP = 18;
+    private static final float WAIT_BAR_TOP_DP = 18;
     private static final float WAIT_TOP_DP = 30;
     private static final float WAIT_BOTTOM_DP = 10;
     private static final float STATUS_TOP_DP = 10;
@@ -80,6 +80,7 @@ public class ProfileActivity extends NexusActivity {
     private Agent agent;
     private TextView subtitle;
     private View waiting;
+    private LoadBar loading;
     private ScrollView results;
     private LinearLayout blocks;
     private TextView status;
@@ -100,9 +101,10 @@ public class ProfileActivity extends NexusActivity {
             return;
         }
         LinearLayout page = Ui.column(this);
-        LinearLayout top = Chrome.header(this, "Profiler", agent.name.toUpperCase(Locale.ROOT) + " · LIVE");
+        LinearLayout top = Chrome.header(this, agent);
         subtitle = Chrome.subtitle(top);
         page.addView(top, Ui.fill());
+        Chrome.addPath(this, page, CommandIds.PROFILE);
         // \\LIVE | \\LOGS : la page du direct et du profil, ou la chronologie
         int side = Ui.dp(this, SIDE_DP);
         com.nexus.mobile.widget.RailSwitch pages = new com.nexus.mobile.widget.RailSwitch(this, Ui.pixel(this), Ui.mono(this), "Page", "", "\\\\LIVE", "\\\\LOGS").wide();
@@ -143,9 +145,8 @@ public class ProfileActivity extends NexusActivity {
         LinearLayout.LayoutParams loaderParams = Ui.wrap();
         loaderParams.gravity = Gravity.CENTER_HORIZONTAL;
         wait.addView(loader, loaderParams);
-        TextView waitText = Ui.mono(this, "> profiling " + agent.name, TextSize.CAPTION, Palette.BRUME);
-        waitText.setGravity(Gravity.CENTER);
-        wait.addView(waitText, Ui.margins(Ui.fill(), this, WAIT_TEXT_TOP_DP, 0));
+        loading = new LoadBar(this, true);
+        wait.addView(loading.view(), Ui.margins(Ui.fill(), this, WAIT_BAR_TOP_DP, 0));
         waiting = wait;
         content.addView(wait, Ui.margins(Ui.fill(), this, WAIT_TOP_DP, WAIT_BOTTOM_DP));
         blocks = Ui.column(this);
@@ -180,7 +181,7 @@ public class ProfileActivity extends NexusActivity {
     private void showLogs(boolean on) {
         live.setVisibility(on ? View.GONE : View.VISIBLE);
         logs.view().setVisibility(on ? View.VISIBLE : View.GONE);
-        subtitle.setText(agent.name.toUpperCase(Locale.ROOT) + (on ? " · LOGS · LAST 7 DAYS" : " · LIVE"));
+        subtitle.setText(on ? "last 7 days" : Chrome.status(agent));
         results.scrollTo(0, 0);
         if (on && !logsLoaded) {
             logsLoaded = true;
@@ -194,10 +195,12 @@ public class ProfileActivity extends NexusActivity {
         blocks.removeAllViews();
         Ui.gone(status, true);
         waiting.setVisibility(View.VISIBLE);
+        loading.start(CommandIds.PROFILE, agent.name);
         Sfx.send(this);
         final long at = System.currentTimeMillis();
         Runner.run(this, agent.id, CommandIds.PROFILE, null, (Command command, ApiException error) -> {
             busy = false;
+            loading.stop();
             if (error != null && handleRevoked(error)) return;
             waiting.setVisibility(View.GONE);
             if (command != null && !command.isFailed() && command.result instanceof JSONObject) {

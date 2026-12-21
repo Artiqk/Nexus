@@ -2,6 +2,8 @@ package com.nexus.mobile.ui;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.Gravity;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -15,7 +17,6 @@ import com.nexus.mobile.widget.Palette;
 
 import org.json.JSONObject;
 
-import java.util.Locale;
 
 /**
  * Le socle des pages de résultat simples (PORT SCAN, TRACEROUTE, SCREENS) : en-tête avec la
@@ -44,11 +45,10 @@ abstract class ResultPage extends NexusActivity {
     /** Sous la fiche, pour un bouton (SHOT). */
     protected LinearLayout bottom;
     private TextView status;
+    private LoadBar loading;
 
     /** La commande dont c'est la page. */
     abstract String cmdId();
-
-    abstract String title();
 
     /** Affiche le résultat reçu. */
     abstract void show(JSONObject result);
@@ -69,9 +69,10 @@ abstract class ResultPage extends NexusActivity {
             return;
         }
         LinearLayout page = Ui.column(this);
-        LinearLayout top = Chrome.header(this, title(), agent.name.toUpperCase(Locale.ROOT));
+        LinearLayout top = Chrome.header(this, agent);
         subtitle = Chrome.subtitle(top);
         page.addView(top, Ui.fill());
+        Chrome.addPath(this, page, cmdId());
 
         int pad = Ui.dp(this, PAD_X_DP);
         ScrollView scroll = new ScrollView(this);
@@ -82,7 +83,14 @@ abstract class ResultPage extends NexusActivity {
         status = Ui.mono(this, "", TextSize.CAPTION, Palette.BRUME);
         box.addView(status, Ui.margins(Ui.fill(), this, STATUS_TOP_DP, 0));
         scroll.addView(box);
-        page.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        // La barre-minuteur se pose là où viendra la liste
+        FrameLayout body = new FrameLayout(this);
+        body.addView(scroll, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        loading = new LoadBar(this, false);
+        FrameLayout.LayoutParams bar = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL);
+        bar.setMargins(pad, 0, pad, 0);
+        body.addView(loading.view(), bar);
+        page.addView(body, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
         details = Blocks.frame(this, Ui.dp(this, BLOCK_PAD_DP));
         Ui.gone(details, true);
@@ -96,12 +104,13 @@ abstract class ResultPage extends NexusActivity {
         Command ready = Screens.ready(cmdId(), agent.id);
         if (ready != null && !ready.isFailed() && ready.result instanceof JSONObject) show((JSONObject) ready.result);
         else if (canRunAlone()) load();
-        else say("> run " + title().toLowerCase(Locale.ROOT) + " from its command page", false);
+        else say("> run it from its command page", false);
     }
 
     protected void load() {
-        say("> asking " + agent.name, false);
+        loading.start(cmdId(), agent.name);
         Runner.run(this, agent.id, cmdId(), null, (Command command, ApiException error) -> {
+            loading.stop();
             if (error != null && handleRevoked(error)) return;
             if (command != null && !command.isFailed() && command.result instanceof JSONObject) {
                 say("", false);

@@ -1,5 +1,16 @@
 # Changelog — Nexus Android app
 
+## 0.31.0 — 2026-12-21
+Mockup `ui-fixes-v1.png` in the Nexus project files (`nexus/maquettes-coherence/`).
+- One header on every result screen: PC name, a grey line of facts, then the path tag (`\\NETWORK\DISCOVER`). Red on that line now only means offline or server unreachable, on the menu and the HACK screen too. The line above an opened file or picture is grey.
+- Hold to run and the pairing screen get a tag as title.
+- Processes gets the close hex.
+- Timer bar after 1 s when a result screen loads by itself, on slow folders and searches in Files, and on SHOT (Screens).
+- Holding KILL, DELETE, ABORT, HACK or a red button of the panel: sliding off cancels, even if the finger comes back. The % of a hold is red, like its bar.
+- Settings are all behind the gear on the PC list, which opens even when every PC is off. The menu's last tab becomes `\\LOGS`, the last commands sent to this PC. App icon is a rail.
+- Launch app and Open URL are in INTEL (needs server 0.19.0).
+- One format for durations: `42 s`, `3 min`, `2 h 05 min`, `1 d 4 h`. Ordinary buttons: `Save`, `Cancel`, `Rename`; capitals stay on diamonds and tags.
+
 ## 0.30.0 — 2026-12-21
 - SCREAMER: a `FACE` rail under the title, HOWLER (the first face) or SMILER (the new one). The choice is remembered. Also in the panel. Needs server 0.18.0 and agent 0.17.0; HOWLER still works with an older agent. Mockup `face-switch-v1.png` in the Nexus project files (`nexus/maquettes-screamer/`).
 - Routine page, editor and step picker follow the UI conventions (mockup `routine-v1.png` in the Nexus project files, `nexus/maquettes-routine/`).

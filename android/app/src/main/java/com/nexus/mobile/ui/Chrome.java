@@ -7,11 +7,14 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.nexus.mobile.data.Agent;
+import com.nexus.mobile.data.Catalogue;
+import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.HexGlyph;
 import com.nexus.mobile.widget.Palette;
 
 /**
- * Ce qui revient sur tous les écrans d'un PC : l'en-tête (titre, sous-titre rouge).
+ * Ce qui revient sur tous les écrans d'un PC : l'en-tête (nom du PC, ligne grise), puis
+ * l'étiquette de l'écran.
  */
 final class Chrome {
 
@@ -19,17 +22,18 @@ final class Chrome {
     private static final float PAD_TOP_DP = 12;
     private static final float PAD_RIGHT_DP = 16;
     private static final float PAD_BOTTOM_DP = 8;
+    private static final float TAG_SP = 30;
 
     private Chrome() {
     }
 
-    /** En-tête des écrans secondaires : titre et sous-titre rouge. Le geste retour d'Android ferme l'écran. */
+    /** En-tête : titre et ligne grise ; le rouge est réservé aux ennuis. Le geste retour d'Android ferme l'écran. */
     static LinearLayout header(NexusActivity activity, String title, String subtitle) {
         LinearLayout top = Ui.row(activity);
         top.setPadding(Ui.dp(activity, PAD_LEFT_DP), Ui.dp(activity, PAD_TOP_DP), Ui.dp(activity, PAD_RIGHT_DP), Ui.dp(activity, PAD_BOTTOM_DP));
         LinearLayout names = Ui.column(activity);
         names.addView(Ui.title(activity, title, TextSize.TITLE, Palette.CRAIE), Ui.fill());
-        names.addView(Ui.mono(activity, subtitle, TextSize.CAPTION, Palette.ALERTE_TEXTE), Ui.fill());
+        names.addView(Ui.mono(activity, subtitle, TextSize.CAPTION, Palette.BRUME), Ui.fill());
         top.addView(names, Ui.weight(1));
         return top;
     }
@@ -39,6 +43,35 @@ final class Chrome {
         LinearLayout top = header(activity, agent.name, status(agent));
         subtitle(top).setTextColor(agent.isOnline() ? Palette.BRUME : Palette.ALERTE_TEXTE);
         return top;
+    }
+
+    /** La ligne de l'en-tête dit maintenant ce que montre l'écran : « 6 devices · 4.2 s ». */
+    static void facts(TextView subtitle, String text) {
+        subtitle.setText(text);
+        subtitle.setTextColor(Palette.BRUME);
+    }
+
+    /** L'étiquette de l'écran d'une commande : « \\NETWORK\SMAP », lue dans le catalogue. */
+    static void addPath(NexusActivity activity, LinearLayout page, String cmdId) {
+        Catalogue catalogue = Session.catalogue();
+        Catalogue.Command def = catalogue == null ? null : catalogue.command(cmdId);
+        CharSequence path = Tags.of(def == null ? cmdId : def.tag);
+        if (def != null) {
+            for (Catalogue.Category category : catalogue.categories) {
+                if (category.id.equals(def.category)) path = Tags.path(category.label, def.tag);
+            }
+        }
+        addTag(activity, page, path);
+    }
+
+    /** L'étiquette d'un écran, sur toute la largeur. */
+    static void addTag(NexusActivity activity, LinearLayout page, CharSequence text) {
+        TextView tag = new TextView(activity);
+        Tags.style(tag, TAG_SP);
+        tag.setText(text);
+        LinearLayout.LayoutParams params = Ui.fill();
+        params.setMargins(Ui.dp(activity, PAD_LEFT_DP), 0, Ui.dp(activity, PAD_LEFT_DP), Ui.dp(activity, PAD_BOTTOM_DP));
+        page.addView(tag, params);
     }
 
     /** « online · 12 ms », ou « offline · seen 5 min ago ». */

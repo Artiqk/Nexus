@@ -143,6 +143,8 @@ public class FilesActivity extends NexusActivity {
     private String pendingSelect;
     /** DELETE proposé : le losange rouge se tient 0,5 s (le fichier choisi, ou les cochés). */
     private boolean deleteArmed;
+    /** Un dossier ou une recherche qui tarde. */
+    private LoadBar loading;
     private long holdStart = -1;
     private Sfx.Playing holdSound;
     private final Runnable holding = new Runnable() {
@@ -208,6 +210,10 @@ public class FilesActivity extends NexusActivity {
         content.addView(status, Ui.margins(Ui.fill(), this, STATUS_TOP_DP, 0));
         scroll.addView(content);
         page.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        loading = new LoadBar(this, false);
+        LinearLayout.LayoutParams barParams = Ui.fill();
+        barParams.setMargins(pad, Ui.dp(this, FACTS_TOP_DP), pad, 0);
+        page.addView(loading.view(), barParams);
         // La fiche du fichier choisi : deux lignes à puces et RENAME / DELETE, hors de la liste
         details = Ui.column(this);
         Ui.gone(details, true);
@@ -345,11 +351,10 @@ public class FilesActivity extends NexusActivity {
         }
         if (!searching) scrolls.put(path, scroll.getScrollY());
         listing = true;
-        final Runnable slow = () -> say("> reading " + shown(target), false);
-        handler.postDelayed(slow, Timing.LOADER_AFTER_MS);
+        loading.start(CommandIds.FILE_LIST, shown(target));
         Runner.run(this, agent.id, CommandIds.FILE_LIST, pathParameter(CommandIds.FILE_LIST, target), (Command command, ApiException error) -> {
             listing = false;
-            handler.removeCallbacks(slow);
+            loading.stop();
             if (error != null && handleRevoked(error)) return;
             if (listQueued()) return;
             if (command != null && !command.isFailed() && command.result instanceof JSONObject) {
@@ -840,7 +845,8 @@ public class FilesActivity extends NexusActivity {
         hideKeyboard();
         listing = true;
         final String from = path;
-        say("> searching " + shown(from) + " for " + query, false);
+        say("", false);
+        loading.start(CommandIds.FILE_SEARCH, query);
         JSONObject parameters = pathParameter(CommandIds.FILE_SEARCH, from);
         try {
             parameters.put("query", query);
@@ -849,6 +855,7 @@ public class FilesActivity extends NexusActivity {
         }
         Runner.run(this, agent.id, CommandIds.FILE_SEARCH, parameters, (Command command, ApiException error) -> {
             listing = false;
+            loading.stop();
             if (error != null && handleRevoked(error)) return;
             if (listQueued()) return;
             if (command == null || command.isFailed() || !(command.result instanceof JSONObject)) {
@@ -917,14 +924,14 @@ public class FilesActivity extends NexusActivity {
         });
         details.addView(field, Ui.margins(Ui.fill(), this, TOOL_GAP_DP, 0));
         LinearLayout buttons = Ui.row(this);
-        TextView cancel = Ui.button(this, "CANCEL", Ui.Kind.LINK);
+        TextView cancel = Ui.button(this, "Cancel", Ui.Kind.LINK);
         cancel.setOnClickListener(v -> {
             Sfx.select(this);
             hideKeyboard();
             showDetails(entry);
         });
         buttons.addView(cancel, Ui.weight(1));
-        TextView ok = Ui.button(this, "RENAME", Ui.Kind.PRIMARY);
+        TextView ok = Ui.button(this, "Rename", Ui.Kind.PRIMARY);
         ok.setOnClickListener(v -> rename(entry, field.getText().toString().trim()));
         buttons.addView(ok, gapped(Ui.weight(1)));
         details.addView(buttons, Ui.margins(Ui.fill(), this, TOOL_GAP_DP, 0));
@@ -991,7 +998,7 @@ public class FilesActivity extends NexusActivity {
                 holdStart = SystemClock.uptimeMillis();
                 holdSound = Sfx.hold(this);
                 zone.setBusy(true);
-                zone.hint("let go to cancel");
+                zone.hint(ActionZone.CANCEL_HINT);
                 handler.post(holding);
                 return true;
             case MotionEvent.ACTION_UP:

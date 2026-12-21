@@ -22,8 +22,6 @@ import com.nexus.mobile.widget.Palette;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.util.Locale;
-
 /**
  * NETWORK SCAN : le réseau local vu depuis un PC : network_devices liste les appareils de son
  * sous-réseau privé (requêtes ARP, aucun port sondé). Le chargeur pendant le balayage,
@@ -32,7 +30,7 @@ import java.util.Locale;
 public class LanActivity extends NexusActivity {
 
     private static final float SIDE_DP = 20;
-    private static final float WAIT_TEXT_TOP_DP = 18;
+    private static final float WAIT_BAR_TOP_DP = 18;
     private static final float CONTENT_TOP_DP = 8;
     private static final float CONTENT_BOTTOM_DP = 32;
     private static final float STATUS_TOP_DP = 10;
@@ -44,7 +42,7 @@ public class LanActivity extends NexusActivity {
     private Agent agent;
     private TextView subtitle;
     private View waiting;
-    private TextView waitText;
+    private LoadBar loading;
     private ScrollView results;
     private LinearLayout list;
     private TextView status;
@@ -63,9 +61,10 @@ public class LanActivity extends NexusActivity {
             return;
         }
         LinearLayout page = Ui.column(this);
-        LinearLayout top = Chrome.header(this, "Network scan", "SEEN FROM " + agent.name.toUpperCase(Locale.ROOT));
+        LinearLayout top = Chrome.header(this, agent);
         subtitle = Chrome.subtitle(top);
         page.addView(top, Ui.fill());
+        Chrome.addPath(this, page, CommandIds.NETWORK_DEVICES);
 
         FrameLayout body = new FrameLayout(this);
         LinearLayout wait = Ui.column(this);
@@ -74,10 +73,11 @@ public class LanActivity extends NexusActivity {
         LinearLayout.LayoutParams loaderParams = Ui.wrap();
         loaderParams.gravity = Gravity.CENTER_HORIZONTAL;
         wait.addView(loader, loaderParams);
-        waitText = Ui.mono(this, "", TextSize.CAPTION, Palette.BRUME);
-        waitText.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams textParams = Ui.margins(Ui.fill(), this, WAIT_TEXT_TOP_DP, 0);
-        wait.addView(waitText, textParams);
+        loading = new LoadBar(this, true);
+        LinearLayout.LayoutParams barParams = Ui.margins(Ui.fill(), this, WAIT_BAR_TOP_DP, 0);
+        barParams.leftMargin = Ui.dp(this, SIDE_DP);
+        barParams.rightMargin = Ui.dp(this, SIDE_DP);
+        wait.addView(loading.view(), barParams);
         waiting = wait;
         body.addView(wait, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
 
@@ -113,13 +113,12 @@ public class LanActivity extends NexusActivity {
         results.setVisibility(View.GONE);
         waiting.setVisibility(View.VISIBLE);
         loader.invalidate();
-        waitText.setTextColor(Palette.BRUME);
-        waitText.setText("> asking " + agent.name + " who is around");
-        subtitle.setText("SEEN FROM " + agent.name.toUpperCase(Locale.ROOT));
+        loading.start(CommandIds.NETWORK_DEVICES, agent.name);
         Sfx.send(this);
         final long at = System.currentTimeMillis();
         Runner.run(this, agent.id, CommandIds.NETWORK_DEVICES, null, (Command command, ApiException error) -> {
             busy = false;
+            loading.stop();
             if (error != null && handleRevoked(error)) return;
             waiting.setVisibility(View.GONE);
             results.setVisibility(View.VISIBLE);
@@ -147,7 +146,7 @@ public class LanActivity extends NexusActivity {
             String vendor = d.isNull("vendor") ? null : d.optString("vendor", null);
             list.addView(row(name == null || name.isEmpty() ? "unknown" : name, d.optString("ip"), vendor, d.optBoolean("self", false)), Ui.fill());
         }
-        subtitle.setText(String.format(Locale.ROOT, "%s · %d DEVICE%s · %s", result.optString("subnet", "?"), count, count == 1 ? "" : "S", Format.duration(took)).toUpperCase(Locale.ROOT));
+        Chrome.facts(subtitle, Format.plural(count, "device") + " · " + result.optString("subnet", "?") + " · " + Format.duration(took));
         status.setTextColor(Palette.BRUME);
         status.setText(count == 0 ? "> nobody answered" : result.optBoolean("partial", false) ? "> time is up: some devices may be missing" : "");
         Ui.gone(status, status.getText().length() == 0);

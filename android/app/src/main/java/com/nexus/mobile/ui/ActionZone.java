@@ -11,6 +11,7 @@ import android.widget.TextView;
 import com.nexus.mobile.widget.DiamondButton;
 import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.TimerBar;
+import com.nexus.mobile.widget.Timing;
 
 /**
  * Le bas des écrans FILES, TRANSFER et PROCESSES : une ligne d'état, la barre (timer bar sans mot),
@@ -18,6 +19,9 @@ import com.nexus.mobile.widget.TimerBar;
  * pavage du fond s'aligne sur lui et ne doit pas sauter.
  */
 final class ActionZone {
+
+    /** La légende pendant un maintien (KILL, DELETE). */
+    static final String CANCEL_HINT = "slide off or let go to cancel";
 
     private static final float PAD_DP = 20;
     private static final float BOTTOM_DP = 14;
@@ -33,6 +37,16 @@ final class ActionZone {
     /** Légende de la barre, et début de l'action (le temps écoulé). */
     private String legend = "";
     private long startedAt;
+    private long waitingSince;
+    private final Runnable waitTick = new Runnable() {
+        @Override
+        public void run() {
+            if (activity.isDestroyed()) return;
+            show(legend, -1, Palette.CYAN);
+            startedAt = waitingSince;
+            view.postDelayed(this, Timing.CLOCK_TICK_MS);
+        }
+    };
     private final DiamondButton diamond;
     private final TextView caption;
     /** Un bouton est proposé (sinon seule la légende reste). */
@@ -83,10 +97,17 @@ final class ActionZone {
         diamond.setOnClickListener(v -> action.run());
     }
 
-    /** Un appui maintenu (KILL) : touch reçoit les gestes, seulement dans le losange. */
+    /** Un appui maintenu (KILL) : touch reçoit les gestes, seulement dans le losange ; en sortir vaut annulation. */
     void onHold(View.OnTouchListener touch) {
         diamond.setOnTouchListener((v, event) -> {
             if (event.getActionMasked() == MotionEvent.ACTION_DOWN && !diamond.inside(event.getX(), event.getY())) return false;
+            if (event.getActionMasked() == MotionEvent.ACTION_MOVE && !diamond.inside(event.getX(), event.getY())) {
+                MotionEvent cancel = MotionEvent.obtain(event);
+                cancel.setAction(MotionEvent.ACTION_CANCEL);
+                boolean taken = touch.onTouch(v, cancel);
+                cancel.recycle();
+                return taken;
+            }
             return touch.onTouch(v, event);
         });
     }
@@ -155,6 +176,14 @@ final class ActionZone {
         show(text, value, Palette.ALERTE);
     }
 
+    /** Une action sans fin connue (SHOT) : la barre après 1 s, avec le temps, jusqu'à hideBar(). */
+    void waiting(String text) {
+        hideBar();
+        legend = text;
+        waitingSince = SystemClock.elapsedRealtime();
+        view.postDelayed(waitTick, Timing.COMMAND_LOADER_AFTER_MS);
+    }
+
     private void show(String text, float value, int color) {
         if (bar.getVisibility() != View.VISIBLE) startedAt = SystemClock.elapsedRealtime();
         legend = text;
@@ -165,6 +194,7 @@ final class ActionZone {
 
     /** La barre se cache sans libérer sa place. */
     void hideBar() {
+        view.removeCallbacks(waitTick);
         legend = "";
         bar.setVisibility(View.INVISIBLE);
     }

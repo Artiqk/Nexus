@@ -63,7 +63,6 @@ public class HomeActivity extends NexusActivity {
     private static final float LOGS_INNER_Y_DP = 10;
     private static final float LOGS_NOTE_TOP_DP = 10;
     private static final float STEP_DP = 3;
-    private static final float OPTIONS_SP = 24;
     private static final float SECTION_TOP_DP = 22;
     private static final float SECTION_BOTTOM_DP = 4;
     private static final float NOTE_TOP_DP = 6;
@@ -344,7 +343,7 @@ public class HomeActivity extends NexusActivity {
         facts.addView(fact("Token", "Encrypted with an Android Keystore key", Palette.CRAIE));
         box.addView(facts, Ui.fill());
 
-        box.addView(Ui.title(this, "Options", OPTIONS_SP, Palette.CRAIE), Ui.margins(Ui.fill(), this, SECTION_TOP_DP, SECTION_BOTTOM_DP));
+        box.addView(Tags.section(this, "Options"), Ui.margins(Ui.wrap(), this, SECTION_TOP_DP, SECTION_BOTTOM_DP));
         box.addView(Options.panel(this), Ui.fill());
         TextView battery = Ui.button(this, "Battery settings (for reliable alerts)", Ui.Kind.LINK);
         battery.setOnClickListener(v -> {

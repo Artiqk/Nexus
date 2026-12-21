@@ -29,7 +29,7 @@ import java.util.Locale;
 
 /**
  * Le menu en hexagones, par-dessus la page d'une commande : une page par catégorie, qu'on
- * change en glissant de côté ou avec les onglets du bas, et SETTINGS en dernier. Toucher une
+ * change en glissant de côté ou avec les onglets du bas, et LOGS en dernier. Toucher une
  * case la sélectionne (elle se remplit de blanc) et ramène à la page de la commande.
  */
 final class SimpleMenu {
@@ -69,6 +69,8 @@ final class SimpleMenu {
     private static final int PLAYING_TOP_DP = 10;
     /** L'identifiant de la catégorie qui porte le bandeau « now playing ». */
     static final String MEDIA = "media";
+    private static final String LOGS_LABEL = "Logs";
+    private static final String LOGS_ICON = "logs";
     /** Le menu de l'animation d'ouverture : 0,25 s après le noir (0,6 s en tout). */
     private static final long INTRO_MS = 250;
     private static final float TABS_RISE_DP = 66;
@@ -85,15 +87,15 @@ final class SimpleMenu {
     private final TextView page;
     private final GlitchTextView title;
     private final TextView status;
-    /** La fiche du PC, en haut de SETTINGS. */
+    /** Les dernières commandes, dans l'onglet LOGS. */
     private final RecentLogs info;
     private final LinearLayout header;
     private final TabBar tabs;
     /** MEDIA : ce qui joue sur le PC, sous le titre de l'onglet. */
     private final NowPlayingView playing;
     private boolean media;
-    /** L'onglet SETTINGS, par-dessus la grille. */
-    private final View settings;
+    /** L'onglet LOGS, par-dessus la grille. */
+    private final View logs;
     /** Le trajet en cours d'une case vers la page de la commande, ou retour ; null sinon. */
     private ValueAnimator trip;
     private final List<Catalogue.Category> categories = new ArrayList<>();
@@ -158,19 +160,19 @@ final class SimpleMenu {
             // Laisse voir la case remplie un instant, puis elle rejoint la page de la commande
             new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> travel(picked, true), Pixels.calm(activity) ? 0 : Timing.MENU_FLASH_MS);
         });
-        // La grille, et par-dessus, sur la dernière page, l'onglet SETTINGS
+        // La grille, et par-dessus, sur la dernière page, l'onglet LOGS
         FrameLayout box = new FrameLayout(activity);
         FrameLayout.LayoutParams inGrid = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
         inGrid.leftMargin = Ui.dp(activity, GRID_SIDE_DP);
         inGrid.rightMargin = Ui.dp(activity, GRID_SIDE_DP);
         box.addView(grid, inGrid);
-        info = new RecentLogs(activity);
-        settings = Options.tab(activity, SIDE_DP, info.view(), () -> {
+        info = new RecentLogs(activity, SIDE_DP, () -> {
             Sfx.select(activity);
             grid.showPage(grid.page() - 1, true);
         });
-        settings.setVisibility(View.GONE);
-        box.addView(settings, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        logs = info.view();
+        logs.setVisibility(View.GONE);
+        box.addView(logs, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         LinearLayout.LayoutParams gridParams = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1);
         gridParams.topMargin = Ui.dp(activity, GRID_TOP_DP);
         column.addView(box, gridParams);
@@ -216,7 +218,7 @@ final class SimpleMenu {
      * Ouvre le menu : une page par catégorie du catalogue, dans son ordre, même vide sur ce PC.
      * chosen est la carte déjà choisie (remplie), ou -1.
      */
-    void open(Catalogue catalogue, Agent agent, List<Card> cards, int chosen, String agentStatus) {
+    void open(Catalogue catalogue, Agent agent, List<Card> cards, int chosen, String agentStatus, boolean trouble) {
         categories.clear();
         categories.addAll(catalogue.categories);
         pages.clear();
@@ -237,15 +239,15 @@ final class SimpleMenu {
         pages.add(routinePage);
         labels.add(Tags.of(ROUTINES_LABEL));
         icons.add(ROUTINE_ICON);
-        // Dernier onglet : SETTINGS, une page vide de la grille recouverte par les options
+        // Dernier onglet : LOGS, une page vide de la grille recouverte par les logs
         pages.add(new ArrayList<>());
-        labels.add(Tags.of(Options.TAB_LABEL));
-        icons.add(Options.TAB_ICON);
+        labels.add(Tags.of(LOGS_LABEL));
+        icons.add(LOGS_ICON);
         grid.setBlankPage(pages.size() - 1);
         tabs.set(labels, icons);
         grid.set(pages, chosen);
         info.show(agent);
-        setStatus(agentStatus);
+        setStatus(agentStatus, trouble);
         menu.setVisibility(View.VISIBLE);
         menu.bringToFront();
         grid.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
@@ -298,13 +300,15 @@ final class SimpleMenu {
         grid.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
     }
 
-    /** Nouvelles nouvelles du PC : les logs de SETTINGS suivent. */
+    /** Nouvelles nouvelles du PC : LOGS suit. */
     void setAgent(Agent agent) {
         info.show(agent);
     }
 
-    void setStatus(String agentStatus) {
-        status.setText(agentStatus.toUpperCase(Locale.ROOT));
+    /** trouble : hors ligne ou serveur injoignable, en rouge ; sinon en gris. */
+    void setStatus(String agentStatus, boolean trouble) {
+        status.setText(agentStatus);
+        status.setTextColor(trouble ? Palette.ALERTE_TEXTE : Palette.BRUME);
     }
 
     void close() {
@@ -427,23 +431,21 @@ final class SimpleMenu {
         return menu.getVisibility() == View.VISIBLE;
     }
 
-    /** La page a changé : titre, compteur, onglet et SETTINGS suivent. */
+    /** La page a changé : titre, compteur, onglet et LOGS suivent. */
     private void pageShown(int shown, int total) {
         // Pas encore ouvert : aucune catégorie à montrer
         if (categories.isEmpty()) return;
         boolean onRoutines = shown == categories.size();
-        boolean onSettings = shown > categories.size();
-        if (onSettings && settings.getVisibility() != View.VISIBLE) info.refreshRecent();
-        settings.setVisibility(onSettings ? View.VISIBLE : View.GONE);
-        // SETTINGS règle le téléphone : le nom du PC n'y sert à rien
-        header.setVisibility(onSettings ? View.GONE : View.VISIBLE);
-        String text = Tags.of(onSettings ? Options.TAB_LABEL : onRoutines ? ROUTINES_LABEL : categories.get(shown).label);
+        boolean onLogs = shown > categories.size();
+        if (onLogs && logs.getVisibility() != View.VISIBLE) info.refreshRecent();
+        logs.setVisibility(onLogs ? View.VISIBLE : View.GONE);
+        String text = Tags.of(onLogs ? LOGS_LABEL : onRoutines ? ROUTINES_LABEL : categories.get(shown).label);
         if (!text.equals(title.getText().toString())) {
             title.setText(text);
             title.glitch();
         }
         page.setText(String.format(Locale.ROOT, "%d/%d", shown + 1, total));
-        media = !onSettings && !onRoutines && MEDIA.equals(categories.get(shown).id);
+        media = !onLogs && !onRoutines && MEDIA.equals(categories.get(shown).id);
         playing.setVisibility(media ? View.VISIBLE : View.GONE);
         if (media) listener.mediaShown();
         tabs.setSelected(shown);

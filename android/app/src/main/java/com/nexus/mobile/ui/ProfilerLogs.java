@@ -40,8 +40,6 @@ final class ProfilerLogs {
     private static final float KEY_DP = 72;
     private static final float BORDER_DP = 1;
     private static final long DAY_MS = 86_400_000L;
-    private static final long HOUR_MS = 3_600_000L;
-    private static final long MINUTE_MS = 60_000L;
 
     /** Les filtres : un nom, et les types d'événements qu'il garde (vide : tous). */
     private static final String[][] FILTERS = {
@@ -118,7 +116,7 @@ final class ProfilerLogs {
         int crashes = r.optInt("crashes_7d", 0);
         boolean pending = r.optBoolean("pending_restart", false);
         fact("UP SINCE", up > 0 ? upSince(up) : "--", Palette.CRAIE);
-        fact("UPTIME", up > 0 ? uptime(System.currentTimeMillis() - up) : "--", Palette.CRAIE);
+        fact("UPTIME", up > 0 ? Format.span(System.currentTimeMillis() - up) : "--", Palette.CRAIE);
         fact("CRASHES 7D", String.valueOf(crashes), crashes > 0 ? Palette.ALERTE_TEXTE : Palette.CRAIE);
         fact("PENDING", pending ? "restart" : "none", pending ? Palette.CYAN : Palette.BRUME);
     }
@@ -144,12 +142,6 @@ final class ProfilerLogs {
         if (sameDay(at, System.currentTimeMillis())) return new SimpleDateFormat("HH:mm", Locale.ROOT).format(new Date(at));
         if (age < 7 * DAY_MS) return new SimpleDateFormat("EEE HH:mm", Locale.ENGLISH).format(new Date(at));
         return new SimpleDateFormat("d MMM", Locale.ENGLISH).format(new Date(at));
-    }
-
-    static String uptime(long ms) {
-        if (ms >= DAY_MS) return (ms / DAY_MS) + " d " + ((ms % DAY_MS) / HOUR_MS) + " h";
-        if (ms >= HOUR_MS) return (ms / HOUR_MS) + " h " + ((ms % HOUR_MS) / MINUTE_MS) + " min";
-        return Math.max(1, ms / MINUTE_MS) + " min";
     }
 
     // --- Filtres --------------------------------------------------------------------------------

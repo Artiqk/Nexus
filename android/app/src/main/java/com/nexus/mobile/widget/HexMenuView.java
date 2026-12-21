@@ -175,7 +175,7 @@ public class HexMenuView extends View {
     /** L'heure de l'image précédente de l'animation ; 0 au repos. */
     private long lastFrame;
     private String empty = "nothing here on this PC";
-    /** Une page laissée vide, sans texte : une autre vue s'affiche par-dessus (SETTINGS). */
+    /** Une page laissée vide, sans texte : une autre vue s'affiche par-dessus (LOGS). */
     private int blank = -1;
 
     public HexMenuView(Context context, Typeface pixel, Typeface mono) {

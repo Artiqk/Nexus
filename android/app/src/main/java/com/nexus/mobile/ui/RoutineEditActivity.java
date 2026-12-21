@@ -351,7 +351,7 @@ public class RoutineEditActivity extends NexusActivity {
                 holdStart = SystemClock.uptimeMillis();
                 holdSound = Sfx.hold(this);
                 zone.setBusy(true);
-                zone.hint("let go to cancel");
+                zone.hint(ActionZone.CANCEL_HINT);
                 handler.post(holding);
                 return true;
             case MotionEvent.ACTION_UP:

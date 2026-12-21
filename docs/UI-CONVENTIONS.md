@@ -23,7 +23,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 | **Menu** | Category pages with the small hexagons | SimpleMenu, HexMenuView |
 | **Command page** | One command at a time, swipe left/right to the next | SimpleActivity, CommandStage |
 | **Result screen** | Full screen opened by a command (Port scan, Profiler, Screens…) | one Activity per tool |
-| **Tool screen** | A result screen you work in (Files, Transfer, Processes, the routine editor): the only kind with a close hex | FilesActivity, RoutineEditActivity… |
+| **Tool screen** | A result screen you work in (Files, Transfer, Processes, Console, the routine editor): the only kind with a close hex | FilesActivity, RoutineEditActivity… |
 | **Panel** | The sheet that slides up from the bottom (was "details sheet") | CommandSheet |
 | **Agent map** | The PC selection page | HomeActivity, NetworkMapView |
 
@@ -94,13 +94,14 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 - The main hex is the command; the diamond is the one extra action (HACK, ABORT, GET, KILL, DELETE, REC).
 - **Rest**: filled. White = normal, red = dangerous (ABORT, KILL, DELETE).
 - **Held or busy**: outline only. Holding fills the **main hex**, never the diamond.
-- Dangerous diamonds are always held.
+- Dangerous diamonds are always held. Sliding off cancels, like letting go; coming back does not resume.
 - Label: one short verb in caps. A diamond can change label while busy (REC → STOP, text only, no dot).
 
 ## 3. Timer bar (sheet 3)
 
 - Any job longer than 1 s shows the timer bar under the main hex (under the diamond if there is one), centred vertically in the gap between the hex (or diamond) and the rail at the bottom. Never for quick commands.
 - Input fields hide while the timer bar shows (the caption already names the target) and come back with the result.
+- A result screen that loads by itself shows it where the list will be, after 1 s.
 - Unknown length (scan): a cyan segment bounces left and right along the line, slowing at each end (about 1.6 s there and back).
 - Known progress (trace, ports, transfer): the line fills cyan, % on the right.
 - Steps (routines): fills step by step, the caption names the step.
@@ -110,6 +111,9 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 
 - **All UI text in English.** Code in English, comments in French.
 - Tags: black on white, pixel font, caps, `_` for spaces, short (server `tag` field for long names). Section headers use tags; the old `////` lines go when a screen is touched.
+- Header of every screen about a PC: its name, one grey line (status, or the facts of the result), then the path tag. That line is red only when the PC is offline or the server unreachable. An opened file or picture keeps its file name as title.
+- Durations: `42 s`, `3 min`, `2 h 05 min`, `1 d 4 h` (`Format.span`). "Ago" on a PC keeps one unit: `2 h ago`.
+- Diamonds and tags in capitals; ordinary buttons (panel, forms) as `Save`, `Cancel`, `Rename`.
 - Hint line in lowercase; status after `·`.
 - Close: Android back everywhere, close hex only on tool screens and on an opened file or picture.
 - Tab bar: active tab cyan (icon + bar). No page number on category pages.
@@ -124,6 +128,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 - Every two-option switch is a **rail**: two labels, a grey line, a white block under the chosen one; chosen label white, other grey. A grey caption above says what it is about.
 - Switching: the block stretches to the new side, spans both, labels swap halfway, then the tail snaps in (about 160 ms), light tick, no sound.
 - PAGE | DETAILS becomes **`RESULT IN` SCREEN | PANEL**: where a command's result opens. When PANEL is chosen, an **AUTO** check hex shows at the right end of the bottom row, its text on the same line as SCREEN and PANEL (the panel slides up by itself). Commands without a result screen show AUTO PANEL there.
+- Settings live in one place, behind the gear on the Agent map. The menu's last tab is `\\LOGS`.
 - The command counter (`08/24`) sits at the top right, on the PC name line.
 - Same rail for `\\LIVE | \\LOGS` (Profiler) and ↓ PHONE | ↑ PC (Transfer).
 

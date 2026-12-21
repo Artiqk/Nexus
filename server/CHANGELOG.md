@@ -1,5 +1,9 @@
 # Changelog — Nexus server
 
+## 0.19.0 — 2026-12-21
+- `launch_app` and `open_url` move from Media to Intel, next to the other commands that act on the PC session. Media keeps sound and playback only.
+- Dashboard: durations use the app's format, `2 h 05 min` and `1 d 4 h` (were `2h 05m` and `1d`).
+
 ## 0.18.0 — 2026-12-21
 - `screamer`: new optional parameter `face`, `howler` (default) or `smiler`. The dashboard shows it as a list.
 

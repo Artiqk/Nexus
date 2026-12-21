@@ -13,8 +13,6 @@ import com.nexus.mobile.widget.HexCheck;
 import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.Pixels;
 
-import java.util.Locale;
-
 /**
  * RÉGLAGES › HOLD TO RUN : les commandes à maintenir 0,5 s avant de partir (l'hexagone se
  * remplit, comme à l'entrée sur un PC). Cochée, on maintient ; décochée, un simple toucher.
@@ -22,6 +20,7 @@ import java.util.Locale;
  */
 public class HoldSettingsActivity extends NexusActivity {
 
+    private static final float PAGE_TOP_DP = 16;
     private static final float PAD_X_DP = 20;
     private static final float PAD_BOTTOM_DP = 24;
     private static final float NOTE_BOTTOM_DP = 8;
@@ -34,8 +33,8 @@ public class HoldSettingsActivity extends NexusActivity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         LinearLayout page = Ui.column(this);
-        LinearLayout top = Chrome.header(this, "Hold to run", "SETTINGS · SENSITIVE COMMANDS");
-        page.addView(top, Ui.fill());
+        page.setPadding(0, Ui.dp(this, PAGE_TOP_DP), 0, 0);
+        Chrome.addTag(this, page, Tags.path("Settings", Tags.of("Hold to run")));
 
         LinearLayout box = Ui.column(this);
         int pad = Ui.dp(this, PAD_X_DP);
@@ -59,8 +58,8 @@ public class HoldSettingsActivity extends NexusActivity {
 
     private void addCategory(LinearLayout box, Catalogue catalogue, Catalogue.Category category) {
         if (catalogue.in(category.id).isEmpty()) return;
-        box.addView(Ui.title(this, category.label.toUpperCase(Locale.ROOT), TextSize.NOTE, Palette.BRUME),
-                Ui.margins(Ui.fill(), this, CATEGORY_TOP_DP, 0));
+        box.addView(Tags.section(this, category.label),
+                Ui.margins(Ui.wrap(), this, CATEGORY_TOP_DP, 0));
         for (Catalogue.Command def : catalogue.in(category.id)) box.addView(row(def), Ui.fill());
     }
 

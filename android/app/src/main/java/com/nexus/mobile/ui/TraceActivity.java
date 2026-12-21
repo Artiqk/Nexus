@@ -38,11 +38,6 @@ public class TraceActivity extends ResultPage {
         return CommandIds.TRACEROUTE;
     }
 
-    @Override
-    String title() {
-        return "Traceroute";
-    }
-
     /** Il faut un hôte : la page ne relance pas seule. */
     @Override
     boolean canRunAlone() {
@@ -71,7 +66,7 @@ public class TraceActivity extends ResultPage {
         }
         String host = result.optString("host", "");
         long last = hops.isEmpty() || !answered(hops.get(hops.size() - 1)) ? -1 : hops.get(hops.size() - 1).optLong("ms");
-        subtitle.setText((host + " · " + Format.plural(hops.size(), "hop") + (last >= 0 ? " · " + last + " ms" : "")).toUpperCase(Locale.ROOT));
+        Chrome.facts(subtitle, host + " · " + Format.plural(hops.size(), "hop") + (last >= 0 ? " · " + last + " ms" : ""));
         if (!result.optBoolean("reached", true)) say("> " + host + " did not answer at the end", true);
         draw();
     }

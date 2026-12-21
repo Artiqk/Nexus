@@ -88,6 +88,7 @@ public class ProcessesActivity extends NexusActivity {
     private TextView ramHead;
     private LinearLayout table;
     private TextView status;
+    private LoadBar loading;
     private LinearLayout details;
     private ActionZone zone;
 
@@ -132,9 +133,11 @@ public class ProcessesActivity extends NexusActivity {
             return;
         }
         LinearLayout page = Ui.column(this);
-        LinearLayout top = Chrome.header(this, "Processes", agent.name.toUpperCase(Locale.ROOT));
+        LinearLayout top = Chrome.header(this, agent);
         subtitle = Chrome.subtitle(top);
+        Chrome.addExit(this, top);
         page.addView(top, Ui.fill());
+        Chrome.addPath(this, page, CommandIds.PROCESS_LIST);
 
         // Le haut du tableau reste en place ; seules les lignes défilent
         int pad = Ui.dp(this, PAD_X_DP);
@@ -152,6 +155,10 @@ public class ProcessesActivity extends NexusActivity {
         content.addView(status, Ui.margins(Ui.fill(), this, STATUS_TOP_DP, 0));
         scroll.addView(content);
         page.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        loading = new LoadBar(this, false);
+        LinearLayout.LayoutParams barParams = Ui.fill();
+        barParams.setMargins(pad, Ui.dp(this, BLOCK_MARGIN_DP), pad, 0);
+        page.addView(loading.view(), barParams);
         // La fiche du programme choisi : son propre bloc, hors de la liste, toujours visible
         details = Blocks.frame(this, Ui.dp(this, BLOCK_PAD_DP));
         Ui.gone(details, true);
@@ -171,7 +178,7 @@ public class ProcessesActivity extends NexusActivity {
         if (ready != null && !ready.isFailed() && ready.result instanceof JSONObject) {
             show((JSONObject) ready.result);
         } else {
-            load("> listing the programs of " + agent.name);
+            load(true);
         }
     }
 
@@ -180,7 +187,7 @@ public class ProcessesActivity extends NexusActivity {
     /** Relecture en direct : silencieuse, et jamais pendant un KILL. */
     private final Runnable refresh = () -> {
         if (killing || holdStart >= 0) schedule();
-        else load(null);
+        else load(false);
     };
 
     private void schedule() {
@@ -196,7 +203,7 @@ public class ProcessesActivity extends NexusActivity {
         live.setText(frozen ? "■ FROZEN" : "● LIVE");
         live.setTextColor(frozen ? Palette.BRUME : Palette.CYAN);
         if (frozen) handler.removeCallbacks(refresh);
-        else if (agent != null && !programs.isEmpty()) load(null);
+        else if (agent != null && !programs.isEmpty()) load(false);
     }
 
     @Override
@@ -211,17 +218,21 @@ public class ProcessesActivity extends NexusActivity {
         if (agent != null && !programs.isEmpty()) schedule();
     }
 
-    /** line : la ligne d'état pendant la lecture ; null pour une relecture en direct, sans bruit. */
-    private void load(final String line) {
+    /** shown : la barre-minuteur après 1 s ; faux pour une relecture en direct, sans bruit. */
+    private void load(final boolean shown) {
         if (listing) return;
         listing = true;
-        if (line != null) say(line, false);
+        if (shown) {
+            say("", false);
+            loading.start(CommandIds.PROCESS_LIST, agent.name);
+        }
         Runner.run(this, agent.id, CommandIds.PROCESS_LIST, null, (Command command, ApiException error) -> {
             listing = false;
+            loading.stop();
             if (error != null && handleRevoked(error)) return;
             if (command != null && !command.isFailed() && command.result instanceof JSONObject) {
                 show((JSONObject) command.result);
-            } else if (line == null) {
+            } else if (!shown) {
                 schedule();
             } else {
                 Sfx.failure(this);
@@ -240,7 +251,7 @@ public class ProcessesActivity extends NexusActivity {
             programs.add(program);
             running += Math.max(1, program.optInt("count", 1));
         }
-        subtitle.setText(String.format(Locale.ROOT, "%s · %d RUNNING", agent.name, running).toUpperCase(Locale.ROOT));
+        Chrome.facts(subtitle, running + " running");
         say(programs.isEmpty() ? "> nothing is running" : "", false);
         draw();
         schedule();
@@ -443,7 +454,7 @@ public class ProcessesActivity extends NexusActivity {
                 v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                 holdSound = Sfx.hold(this);
                 zone.setBusy(true);
-                zone.hint("let go to cancel");
+                zone.hint(ActionZone.CANCEL_HINT);
                 handler.post(holding);
                 return true;
             case MotionEvent.ACTION_UP:
@@ -482,7 +493,7 @@ public class ProcessesActivity extends NexusActivity {
                 toast(result.optString("name", name) + " closed · " + killed + (killed == 1 ? " copy" : " copies")
                         + (remaining > 0 ? " · " + remaining + " still running" : ""));
                 selected = null;
-                load("> refreshing");
+                load(true);
             } else {
                 Sfx.failure(this);
                 zone.setBusy(false);

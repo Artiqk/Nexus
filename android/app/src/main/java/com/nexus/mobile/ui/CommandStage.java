@@ -610,6 +610,11 @@ final class CommandStage {
         pcStatus.setTextColor(Palette.ALERTE_TEXTE);
     }
 
+    /** Hors ligne ou serveur injoignable : la ligne est rouge. */
+    boolean agentTrouble() {
+        return pcStatus.getCurrentTextColor() == Palette.ALERTE_TEXTE;
+    }
+
     String agentStatus() {
         return pcStatus.getText().toString();
     }

@@ -46,16 +46,11 @@ public class ScreensActivity extends ResultPage {
     }
 
     @Override
-    String title() {
-        return "Screens";
-    }
-
-    @Override
     void show(JSONObject result) {
         screens.clear();
         JSONArray list = result.optJSONArray("screens");
         for (int i = 0; list != null && i < list.length(); i++) if (list.optJSONObject(i) != null) screens.add(list.optJSONObject(i));
-        subtitle.setText((agent.name + " · " + Format.plural(screens.size(), "screen")).toUpperCase(Locale.ROOT));
+        Chrome.facts(subtitle, Format.plural(screens.size(), "screen"));
         content.removeAllViews();
         map = new ScreenMap(this);
         content.addView(map, Ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, MAP_HEIGHT_DP)), this, MAP_TOP_DP, 0));
@@ -93,9 +88,11 @@ public class ScreensActivity extends ResultPage {
             throw new IllegalStateException(e);
         }
         zone.setBusy(true);
-        zone.say("> capturing screen " + chosen.optInt("number"), false);
+        zone.say("", false);
+        zone.waiting("capturing · screen " + chosen.optInt("number"));
         Runner.run(this, agent.id, CommandIds.SCREENSHOT, params, (Command command, ApiException error) -> {
             zone.setBusy(false);
+            zone.hideBar();
             if (error != null && handleRevoked(error)) return;
             if (command == null || command.isFailed() || !(command.result instanceof JSONObject)) {
                 Sfx.failure(this);

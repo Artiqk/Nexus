@@ -163,7 +163,7 @@ public class TimerBar extends View {
         time.setTextAlign(Paint.Align.LEFT);
         canvas.drawText(time(), left, y, time);
         if (progress >= 0) {
-            time.setColor(Palette.CYAN);
+            time.setColor(cyan.getColor());
             time.setTextAlign(Paint.Align.RIGHT);
             canvas.drawText(Math.round(Math.min(1, progress) * PERCENT) + " %", right, y, time);
         }
