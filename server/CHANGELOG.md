@@ -1,5 +1,8 @@
 # Changelog — Nexus server
 
+## 0.15.0 — 2026-12-21
+- New command `eavesdrop` (Intel): live PC-microphone listening, polled like `live_stats`. `volatile`, so the audio is never written to the server's history. Optional `save` records a clip on the PC.
+
 ## 0.14.0 — 2026-12-21
 - New POWER command `bsod` (held to run): a fake blue screen on the PC. Hidden `bsod_close` and `bsod_status` close it and say whether it is up, for how long and on how many screens. New icon `bsod`, simulator support.
 

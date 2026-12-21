@@ -34,6 +34,7 @@ internal sealed class CommandRegistry
             ClipboardCommand.Set(),
             ClipboardCommand.Get(),
             new DropFileCommand(),
+            new EavesdropCommand(),
             new FileGetCommand(),
             new FileListCommand(),
             new FileSearchCommand(),

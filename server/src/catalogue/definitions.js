@@ -99,6 +99,15 @@ const commands = [
   // Cachée : elle n'apparaît pas comme une commande dans les menus.
   { cmd_id: 'live_stats', category: 'intel', label: 'Live stats', icon: 'hud', timeout: 5 * SECOND, hidden: true },
 
+  // Écoute en direct du micro du PC, interrogée en continu par l'application (comme live_stats) :
+  // chaque appel rend un court extrait. « save=1 » enregistre aussi dans Téléchargements\NEXUS.
+  // volatile : l'audio n'est jamais écrit dans l'historique du serveur. L'agent affiche lui-même
+  // un avis sur le PC au début de l'écoute et de l'enregistrement.
+  {
+    cmd_id: 'eavesdrop', category: 'intel', label: 'Eavesdrop', icon: 'microphone', timeout: 10 * SECOND, volatile: true,
+    parameters: [{ name: 'save', type: 'string', label: 'Record', required: false, max: 1 }],
+  },
+
   {
     cmd_id: 'message_box', routine: true, category: 'intel', label: 'Whisper', icon: 'popup',
     parameters: [{ name: 'text', type: 'string', label: 'Message', required: true, max: 500 }],

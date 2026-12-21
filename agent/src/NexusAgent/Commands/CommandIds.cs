@@ -42,6 +42,7 @@ internal static class CommandIds
     public const string ClipboardSet = "clipboard_set";
     public const string ClipboardGet = "clipboard_get";
     public const string DropFile = "drop_file";
+    public const string Eavesdrop = "eavesdrop";
     public const string FileGet = "file_get";
     public const string FileList = "file_list";
     public const string FileSearch = "file_search";

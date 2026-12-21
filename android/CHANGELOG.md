@@ -1,5 +1,8 @@
 # Changelog — Nexus Android app
 
+## 0.18.0 — 2026-12-21
+- New command `Eavesdrop` (Intel): live listening to the PC's microphone. Its own screen plays the audio as it arrives, with a cyan edge while active, the red LIVE light, a waveform, and the elapsed-time bar. The REC diamond records a clip to Downloads\NEXUS on the PC and turns into STOP while recording. The PC shows its own notice when listening and recording start.
+
 ## 0.17.0 — 2026-12-21
 - New POWER command **BSOD** (needs agent 0.13.0): hold the hex to show a fake blue screen on the PC. While it is up, the main hex keeps a cyan edge and the timer bar shows `ON SCREEN` with the elapsed time only; a plain tap closes it. The menu hex stays cyan with `\\ON 0:42`.
 - If someone closes it on the PC (Esc, Alt+F4), the page shows `\\CLOSED ON THE PC · 17:51` in red within 5 s.
