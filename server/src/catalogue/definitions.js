@@ -105,7 +105,7 @@ const commands = [
   // un avis sur le PC au début de l'écoute et de l'enregistrement.
   {
     cmd_id: 'eavesdrop', category: 'intel', label: 'Eavesdrop', icon: 'microphone', timeout: 10 * SECOND, volatile: true,
-    parameters: [{ name: 'save', type: 'string', label: 'Record', required: false, max: 1 }],
+    parameters: [{ name: 'save', type: 'string', label: 'Record', required: false, max: 1, hidden: true }],
   },
 
   {

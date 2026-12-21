@@ -60,6 +60,8 @@ public final class Catalogue {
         public final String hint;
         /** Contenu personnel (presse-papiers) : le serveur n'en garde que la longueur. */
         public final boolean secret;
+        /** Posé par l'application, jamais tapé : aucun champ montré (eavesdrop : « save »). */
+        public final boolean hidden;
 
         Parameter(JSONObject json) {
             name = json.optString("name");
@@ -70,6 +72,7 @@ public final class Catalogue {
             placeholder = json.optString("placeholder", "");
             hint = json.optString("hint", "");
             secret = json.optBoolean("private", false);
+            hidden = json.optBoolean("hidden", false);
         }
 
         public boolean is(String kind) {

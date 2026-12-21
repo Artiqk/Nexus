@@ -78,6 +78,8 @@ export interface ParameterDefinition {
   fallback?: 'sender'
   /** Contenu personnel (presse-papiers) : seule sa longueur est gardée dans l'historique. */
   private?: boolean
+  /** Posé par l'application, jamais tapé : l'écran ne montre aucun champ (eavesdrop : 'save'). */
+  hidden?: boolean
 }
 
 export interface CommandDefinition {

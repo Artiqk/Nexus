@@ -1,5 +1,8 @@
 # Changelog — Nexus server
 
+## 0.15.1 — 2026-12-21
+- `eavesdrop`: the `save` parameter is now marked `hidden`, so the app never shows a text field for it. It is still set by the REC button on the live screen.
+
 ## 0.15.0 — 2026-12-21
 - New command `eavesdrop` (Intel): live PC-microphone listening, polled like `live_stats`. `volatile`, so the audio is never written to the server's history. Optional `save` records a clip on the PC.
 

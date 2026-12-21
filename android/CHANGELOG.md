@@ -1,5 +1,8 @@
 # Changelog — Nexus Android app
 
+## 0.18.1 — 2026-12-21
+- Eavesdrop: the command card and sheet no longer show a stray text field for the internal `save` flag. Recording is still controlled by the REC diamond on the live screen. A new `hidden` flag on parameters hides any such app-set parameter from the card and sheet.
+
 ## 0.18.0 — 2026-12-21
 - New command `Eavesdrop` (Intel): live listening to the PC's microphone. Its own screen plays the audio as it arrives, with a cyan edge while active, the red LIVE light, a waveform, and the elapsed-time bar. The REC diamond records a clip to Downloads\NEXUS on the PC and turns into STOP while recording. The PC shows its own notice when listening and recording start.
 
