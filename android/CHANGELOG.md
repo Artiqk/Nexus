@@ -1,5 +1,18 @@
 # Changelog — Nexus Android app
 
+## 0.27.0 — 2026-12-21
+- Files redesign (mockup `files-v7.png` in the Nexus project files, `nexus/maquettes-files/`).
+- Files: the PC name is the title and the path tag shows only the path (`~\DOCUMENTS\PHOTOS`). Grey parent folders in it open in one tap. Long paths become `~\…\Parent\Folder`.
+- Files: SEARCH, REFRESH (reboot icon) and TRANSFER are three tags of the same width under the path tag, icon and word aligned left. REFRESH reads the folder again.
+- Files: each file row has a check hex and a type tag (`PDF`, `JPG`…). Tapping the name chooses the file, tapping the check hex ticks it. Sections use `\\SHORTCUTS` and `\\USER_FOLDER` tags instead of the `////` lines.
+- Files: the chosen file shows two bullet lines (type · size, modified date) with RENAME and DELETE tags, and the OPEN diamond.
+- Files: with files ticked and none chosen, the diamond is DELETE n (red, held 0.5 s): every ticked file goes to the Recycle Bin, one after the other. A failed one does not stop the others; the toast names it.
+- Files: going back up returns to where you were in the folder. A folder tapped while another is loading opens right after, instead of being ignored. RENAME opens the keyboard and Enter renames.
+- New Transfer page: TRANSFER n (on Files, with files ticked) opens it. It looks like a command page: main hex with the transfer icon, bullet lines (files, size, Downloads/NEXUS). Tap the main hex to download the files, one after the other, with the timer bar `DOWNLOADING...` (n/total · file name, %). While it runs, the bottom arrow of the icon steps 1 px right and back every 300 ms. A failed file is skipped and named at the end; tap again to retry only those. Done: cyan check, then back to Files with the ticks cleared.
+- The old TRANSFER sub-page of Files (↓ PHONE | ↑ PC) is gone. Download only for now; sending to the PC stays on the DROP command page.
+- Downloads from the PC go up to 100 MB (was 25 MB). Sending to the PC stays at 25 MB.
+- Close button of tool screens (Files, Transfer, Console, routines, text viewer): a small red main hex with a thin black cross, instead of the red square.
+
 ## 0.26.0 — 2026-12-21
 - Screenshot gets its own result screen (opens when RESULT IN = SCREEN, also from SHOT on the Screens page). The picture fills the width inside viewfinder corners, with pinch and double tap to zoom in place. It reveals from top to bottom behind a cyan scan line (0.4 s). Two bullet lines replace the table: screens and size in pixels, then time and file size. The SAVE diamond saves it in Pictures/NEXUS, then turns to an outline and the hint says "saved". The panel is unchanged.
 

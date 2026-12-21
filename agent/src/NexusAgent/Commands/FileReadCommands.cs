@@ -47,7 +47,7 @@ internal static class FileReader
     public static long UnixMs(DateTime utc) => new DateTimeOffset(utc).ToUnixTimeMilliseconds();
 }
 
-/// <summary>file_get : le fichier entier, 25 Mo au plus, pour l'enregistrer sur le téléphone.</summary>
+/// <summary>file_get : le fichier entier, 100 Mo au plus, pour l'enregistrer sur le téléphone.</summary>
 internal sealed class FileGetCommand : ICommand
 {
     public string Id => CommandIds.FileGet;
@@ -55,8 +55,8 @@ internal sealed class FileGetCommand : ICommand
     public async Task<object> RunAsync(JsonElement? parameters, CancellationToken cancel)
     {
         var file = FileReader.Find(Parameters.Read(parameters, "path"));
-        if (file.Length > Limits.FileMaxBytes) throw FileReader.TooBig(file, Limits.FileMaxBytes);
-        var bytes = await FileReader.ReadAsync(file, Limits.FileMaxBytes, cancel);
+        if (file.Length > Limits.DownloadMaxBytes) throw FileReader.TooBig(file, Limits.DownloadMaxBytes);
+        var bytes = await FileReader.ReadAsync(file, Limits.DownloadMaxBytes, cancel);
         Log.Info($"file_get: {bytes.Length} bytes from {UserFolder.Relative(file.FullName)}");
         return new
         {

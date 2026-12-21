@@ -1,5 +1,9 @@
 # Changelog — Nexus server
 
+## 0.16.0 — 2026-12-21
+- `file_get`: files up to 100 MB (was 25 MB), timeout 300 s (was 120 s). New limits `DOWNLOAD_BYTES_MAX` and `AGENT_MESSAGE_BYTES_MAX` (the agent WebSocket accepts a 100 MB file in base64). `drop_file` and app requests keep 25 MB.
+- Simulator: `file_get` follows the same 100 MB limit.
+
 ## 0.15.3 — 2026-12-21
 - Dashboard favicon: the new Nexus logo (`\\N` in a hexagon) replaces the temporary server icon.
 

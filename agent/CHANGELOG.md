@@ -1,5 +1,8 @@
 # Changelog — Nexus agent (Windows)
 
+## 0.15.0 — 2026-12-21
+- `file_get`: files up to 100 MB (was 25 MB, `Limits.DownloadMaxBytes`). `drop_file` keeps 25 MB. Needs server 0.16.0, which accepts the larger message.
+
 ## 0.14.3 — 2026-12-21
 - Eavesdrop: each poll now returns a `levels` array (one value per waveform bar), computed from the current audio chunk, instead of a single `level`. The app's bars bounce in place with the live sound.
 

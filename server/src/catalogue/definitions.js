@@ -132,7 +132,7 @@ const commands = [
   },
   // TRANSFER, du PC vers le téléphone : l'application télécharge les octets à part (download).
   {
-    cmd_id: 'file_get', category: 'intel', label: 'Get a file', icon: 'transfer', timeout: 120 * SECOND, volatile: true, download: true, hidden: true,
+    cmd_id: 'file_get', category: 'intel', label: 'Get a file', icon: 'transfer', timeout: 300 * SECOND, volatile: true, download: true, hidden: true,
     parameters: [{ ...PATH, label: 'File', required: true }],
   },
 

@@ -55,6 +55,12 @@ public class BigIconView extends View {
         invalidate();
     }
 
+    /** Une image toute faite, de 16 × 16 (une icône modifiée, une étape d'animation). */
+    public void setBitmap(Bitmap value) {
+        bitmap = value;
+        invalidate();
+    }
+
     public void setTone(int value) {
         tone = value;
         paint.setColorFilter(value == BLACK ? Pixels.ON_LIGHT : value == RED ? red : null);

@@ -8,7 +8,7 @@ const MB = 1024 * 1024
 const DAY = 24 * 60 * 60 * 1000
 const NOW = Date.parse('2026-12-14T18:30:00Z')
 /** Mêmes limites que l'agent. */
-const FILE_BYTES_MAX = 25 * MB
+const DOWNLOAD_BYTES_MAX = 100 * MB
 const IMAGE_PREVIEW_BYTES_MAX = 10 * MB
 const TEXT_PREVIEW_CHARS_MAX = MB
 
@@ -83,7 +83,7 @@ function contentOf(entry) {
 
 function get(path) {
   const entry = mustBeFile(path)
-  if (entry.size > FILE_BYTES_MAX) throw new FileError('FILE_TOO_BIG', `${entry.name} is larger than 25 MB.`)
+  if (entry.size > DOWNLOAD_BYTES_MAX) throw new FileError('FILE_TOO_BIG', `${entry.name} is larger than 100 MB.`)
   const mime = IMAGE.test(entry.name) ? 'image/png' : 'application/octet-stream'
   return { name: entry.name, size: entry.size, mime, modified: entry.modified, data: contentOf(entry) }
 }
