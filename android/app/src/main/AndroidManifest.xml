@@ -29,9 +29,14 @@
         android:theme="@style/Theme.Nexus"
         android:usesCleartextTraffic="true">
 
+        <!--
+            exported : la cible fixe pour Android Studio et adb (am start -n .../.ui.BootActivity).
+            Les entrées du lanceur ci-dessous peuvent être désactivées par le choix d'icône,
+            celle-ci jamais. Pas plus exposée qu'avant : les entrées exportées y menaient déjà.
+        -->
         <activity
             android:name=".ui.BootActivity"
-            android:exported="false"
+            android:exported="true"
             android:screenOrientation="portrait" />
 
         <!-- Une entrée du lanceur par icône ; Settings > App icon en active une seule. -->
