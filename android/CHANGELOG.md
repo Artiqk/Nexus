@@ -1,6 +1,6 @@
 # Changelog — Nexus Android app
 
-## 0.31.0 — 2026-12-21
+## 0.32.0 — 2026-12-22
 Mockup `ui-fixes-v1.png` in the Nexus project files (`nexus/maquettes-coherence/`).
 - One header on every result screen: PC name, a grey line of facts, then the path tag (`\\NETWORK\DISCOVER`). Red on that line now only means offline or server unreachable, on the menu and the HACK screen too. The line above an opened file or picture is grey.
 - Hold to run and the pairing screen get a tag as title.
@@ -10,6 +10,11 @@ Mockup `ui-fixes-v1.png` in the Nexus project files (`nexus/maquettes-coherence/
 - Settings are all behind the gear on the PC list, which opens even when every PC is off. The menu's last tab becomes `\\LOGS`, the last commands sent to this PC. App icon is a rail.
 - Launch app and Open URL are in INTEL (needs server 0.19.0).
 - One format for durations: `42 s`, `3 min`, `2 h 05 min`, `1 d 4 h`. Ordinary buttons: `Save`, `Cancel`, `Rename`; capitals stay on diamonds and tags.
+
+## 0.31.0 — 2026-12-22
+- Icons redrawn: Rename (solid pencil), Blackout (crossed-out monitor), server unreachable (the white server in red, with a cross), Restart and Refresh (thicker arrows, full size), the MEDIA tab (solid play, pure white). Mockup `icons-alternatives-v1.png` in the Nexus project files (`nexus/maquettes-icones/`).
+- Shut down: same bolt, bigger. The POWER tab has its own icon, a power symbol. Needs server 0.18.1; with an older server the tab keeps the bolt.
+- Blackout: the icon stays the same while the screens are off; the cyan edge shows it is active.
 
 ## 0.30.1 — 2026-12-21
 - Timer bar, unknown length: the cyan segment moves at constant speed instead of slowing at each end. Still 1.6 s there and back.

@@ -17,7 +17,7 @@ const PATH = { name: 'path', type: 'path', max: PATH_CHARS_MAX }
 
 /** @type {Category[]} */
 const categories = [
-  { id: 'power', label: 'Power', icon: 'power' },
+  { id: 'power', label: 'Power', icon: 'standby' },
   { id: 'network', label: 'Network', icon: 'router' },
   { id: 'intel', label: 'Intel', icon: 'spider' },
   { id: 'media', label: 'Media', icon: 'play' },
