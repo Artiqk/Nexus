@@ -41,6 +41,8 @@ function field(agent, parameter) {
   const common = { id, name: parameter.name, required: parameter.required, autocomplete: 'off', 'data-focus': true }
   const input = parameter.type === 'app'
     ? h('select', common, agent.apps.map((app) => h('option', { value: app.id }, app.name)))
+    : parameter.type === 'face'
+      ? h('select', common, ['howler', 'smiler'].map((face) => h('option', { value: face }, face)))
     : parameter.type === 'percent'
       ? h('input', { ...common, type: 'number', min: 0, max: 100, step: 5, value: 50 })
       : h('input', { ...common, maxlength: parameter.max, placeholder: parameter.placeholder, spellcheck: 'false', ...(parameter.type === 'screens' ? { pattern: '[1-9](,[1-9])*' } : {}) })

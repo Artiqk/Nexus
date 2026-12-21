@@ -101,6 +101,12 @@ test('minuterie : de 5 à 180 minutes par pas de 5, facultative', () => {
   assert.throws(() => check('timer_abort', { delay: '5' }), refused)
 })
 
+test('screamer : le visage est howler, smiler, ou absent', () => {
+  assert.deepEqual(check('screamer', {}), {})
+  for (const face of ['howler', 'smiler']) assert.deepEqual(check('screamer', { face }), { face })
+  for (const face of ['clown', 'Smiler', '../smiler']) assert.throws(() => check('screamer', { face }), refused, face)
+})
+
 test('sortie audio : seulement un identifiant de Windows', () => {
   const id = '{0.0.0.00000000}.{6b0f3c2e-1d4a-4c55-9a51-2f1e8c7d9a01}'
   assert.deepEqual(check('audio_output_set', { id }), { id })

@@ -29,6 +29,7 @@ import com.nexus.mobile.widget.LevelSlider;
 import com.nexus.mobile.widget.GlitchTextView;
 import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.Pixels;
+import com.nexus.mobile.widget.RailSwitch;
 import com.nexus.mobile.widget.ScreenPicker;
 import com.nexus.mobile.widget.Terminal;
 import com.nexus.mobile.widget.Timing;
@@ -297,6 +298,9 @@ final class CommandSheet {
 
     // --- Avant l'envoi ------------------------------------------------------------
 
+    /** SCREAMER : la valeur de « face » quand le rail est sur SMILER. */
+    static final String SMILER = "smiler";
+
     /** Point d'entrée d'une tuile : formulaire, confirmation, ou envoi direct. */
     void ask(Agent agent, Catalogue.Command def) {
         String reverse = Card.reverse(def.id, agent);
@@ -440,8 +444,8 @@ final class CommandSheet {
         for (Catalogue.Parameter param : def.parameters) {
             // DROP : le nom vient du fichier choisi, il ne se tape pas
             if (sendsFile && !Catalogue.Parameter.FILE.equals(param.type)) continue;
-            // Les écrans ont leur propre légende (SCREENS) sous les hexagones
-            if (!Catalogue.Parameter.SCREENS.equals(param.type)) {
+            // Les écrans ont leur propre légende (SCREENS) sous les hexagones, le rail la sienne (FACE)
+            if (!Catalogue.Parameter.SCREENS.equals(param.type) && !param.is(Catalogue.Parameter.FACE)) {
                 box.addView(Ui.text(activity, param.label + (param.required ? "" : " (optional)"), TextSize.NOTE, Palette.BRUME), Ui.margins(Ui.fill(), activity, LABEL_TOP_DP, LABEL_BOTTOM_DP));
             }
             if (Catalogue.Parameter.SCREENS.equals(param.type)) {
@@ -453,6 +457,11 @@ final class CommandSheet {
                     error.setVisibility(View.VISIBLE);
                 });
                 box.addView(picker[0], Ui.margins(Ui.fill(), activity, LABEL_TOP_DP, 0));
+            } else if (param.is(Catalogue.Parameter.FACE)) {
+                RailSwitch face = CommandStage.faceRail(activity);
+                face.setRight(Prefs.screamerSmiler(activity));
+                face.setListener(smiler -> Prefs.setScreamerSmiler(activity, smiler));
+                box.addView(face, Ui.margins(Ui.wrap(), activity, LABEL_TOP_DP, 0));
             } else if (Catalogue.Parameter.APP.equals(param.type)) {
                 box.addView(appPicker(agent, chosenApp));
             } else if (Catalogue.Parameter.PERCENT.equals(param.type)) {
@@ -493,7 +502,7 @@ final class CommandSheet {
                 fields.put(param, field);
                 if (first == null) first = field;
             }
-            if (!param.hint.isEmpty()) box.addView(Ui.text(activity, param.hint, TextSize.NOTE, Palette.BRUME), Ui.margins(Ui.fill(), activity, FIELD_TOP_DP, 0));
+            if (!param.hint.isEmpty() && !param.is(Catalogue.Parameter.FACE)) box.addView(Ui.text(activity, param.hint, TextSize.NOTE, Palette.BRUME), Ui.margins(Ui.fill(), activity, FIELD_TOP_DP, 0));
             TextView error = Ui.text(activity, "", TextSize.NOTE, Palette.ALERTE_TEXTE);
             error.setVisibility(View.GONE);
             box.addView(error, Ui.margins(Ui.fill(), activity, FIELD_TOP_DP, 0));
@@ -526,6 +535,7 @@ final class CommandSheet {
                 if (Catalogue.Parameter.APP.equals(param.type)) value = chosenApp[0] == null ? "" : chosenApp[0];
                 else if (Catalogue.Parameter.PERCENT.equals(param.type)) value = String.valueOf(slider[0].level());
                 else if (Catalogue.Parameter.SCREENS.equals(param.type)) value = ScreenChoice.value(picker[0]);
+                else if (param.is(Catalogue.Parameter.FACE)) value = Prefs.screamerSmiler(activity) ? SMILER : "";
                 else value = fields.get(param).getText().toString().trim();
                 TextView error = errors.get(param);
                 if (param.required && value.isEmpty()) {

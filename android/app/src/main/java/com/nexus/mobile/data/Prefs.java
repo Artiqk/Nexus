@@ -113,6 +113,15 @@ public final class Prefs {
         prefs(context).edit().putBoolean("shell.console", on).apply();
     }
 
+    /** SCREAMER : le rail FACE sur SMILER. */
+    public static boolean screamerSmiler(Context context) {
+        return prefs(context).getBoolean("screamer.smiler", false);
+    }
+
+    public static void setScreamerSmiler(Context context, boolean on) {
+        prefs(context).edit().putBoolean("screamer.smiler", on).apply();
+    }
+
     /** PROCESSES : seulement les programmes de l'utilisateur (Windows et ses services masqués). */
     public static boolean userProgramsOnly(Context context) {
         return prefs(context).getBoolean("processes.user_only", true);

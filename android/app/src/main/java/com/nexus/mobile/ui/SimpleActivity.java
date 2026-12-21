@@ -275,6 +275,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         state.autoDetails = Prefs.autoDetails(this, card.key);
         state.openPage = Prefs.openPage(this, card.def.id);
         state.console = Prefs.shellConsole(this);
+        state.smiler = Prefs.screamerSmiler(this);
         if (card.sendsClipboard() && !state.toPhone) state.clipboard = PhoneClipboard.read(this);
         state.timerOn = Boolean.TRUE.equals(timerOn.get(card.key));
         state.minutes = timerMinutes;
@@ -341,6 +342,11 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         if (card() == null || state == State.RUNNING) return;
         Prefs.setShellConsole(this, on);
         show(false);
+    }
+
+    @Override
+    public void onFace(boolean smiler) {
+        Prefs.setScreamerSmiler(this, smiler);
     }
 
     /** SHELL en mode CONSOLE : l'icône ouvre la console au lieu d'envoyer. */
@@ -531,6 +537,9 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         }
         JSONObject params = copy(card.preset);
         Catalogue.Parameter param = card.input();
+        // HOWLER ne s'envoie pas : c'est le visage par défaut, et un agent d'avant 0.17.0 refuse « face »
+        Catalogue.Parameter face = card.def.parameter(Catalogue.Parameter.FACE);
+        if (face != null && Prefs.screamerSmiler(this)) put(params, face.name, CommandSheet.SMILER);
         if (card.sendsClipboard()) {
             if (!putClipboard(card, params)) return;
         } else if (card.def.sendsFile()) {

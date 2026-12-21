@@ -1,6 +1,7 @@
 # Changelog — Nexus Android app
 
 ## 0.30.0 — 2026-12-21
+- SCREAMER: a `FACE` rail under the title, HOWLER (the first face) or SMILER (the new one). The choice is remembered. Also in the panel. Needs server 0.18.0 and agent 0.17.0; HOWLER still works with an older agent. Mockup `face-switch-v1.png` in the Nexus project files (`nexus/maquettes-screamer/`).
 - Routine page, editor and step picker follow the UI conventions (mockup `routine-v1.png` in the Nexus project files, `nexus/maquettes-routine/`).
 - Routine page: works like a command page. The main hex sits on the centre tile, the steps are above it (they scroll), and EDIT is the diamond under it. Tap, or hold if a step is held: the hex fills red, and sliding off cancels. A long press no longer opens the editor.
 - Routine page, running: the loader after 1 s, then the timer bar, step by step; the list follows the running step. Done: cyan check, `\\DONE · 4 STEPS`. Failed: red blinking icon, `\\STOPPED AT STEP 3`.

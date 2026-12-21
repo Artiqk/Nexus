@@ -65,6 +65,9 @@ final class CommandStage {
         /** SHELL : le rail MODE, RUN (faux) ou CONSOLE (vrai). */
         void onConsole(boolean on);
 
+        /** SCREAMER : le rail FACE, HOWLER (faux) ou SMILER (vrai). */
+        void onFace(boolean smiler);
+
         void onChooseFile();
 
         void onDetails();
@@ -95,6 +98,8 @@ final class CommandStage {
         String timerWarning;
         /** SHELL : le rail MODE sur CONSOLE (l'icône ouvre la console, pas de champ). */
         boolean console;
+        /** SCREAMER : le rail FACE sur SMILER. */
+        boolean smiler;
     }
 
     // --- Tailles ---
@@ -178,6 +183,8 @@ final class CommandStage {
     private final RailSwitch direction;
     /** SHELL : MODE RUN | CONSOLE, sous le titre. */
     private final RailSwitch mode;
+    /** SCREAMER : FACE HOWLER | SMILER, à la même place. */
+    private final RailSwitch face;
     private final EditText input;
     /** OPEN_URL : colle le lien du presse-papiers du téléphone dans le champ. */
     private final TextView paste;
@@ -262,6 +269,10 @@ final class CommandStage {
         mode.setVisibility(View.GONE);
         mode.setListener(listener::onConsole);
         column.addView(mode, sided(Ui.margins(Ui.wrap(), activity, INPUT_TOP_DP, 0)));
+        face = faceRail(activity);
+        face.setVisibility(View.GONE);
+        face.setListener(listener::onFace);
+        column.addView(face, sided(Ui.margins(Ui.wrap(), activity, INPUT_TOP_DP, 0)));
         // Commandes média : ce qui joue sur le PC, sous le nom
         playing = new NowPlayingView(activity, Ui.mono(activity), Ui.bold(activity));
         playing.setVisibility(View.GONE);
@@ -627,6 +638,11 @@ final class CommandStage {
         icon.glitch();
     }
 
+    /** Le rail des visages de SCREAMER, sur la page et dans le volet. */
+    static RailSwitch faceRail(Context context) {
+        return new RailSwitch(context, Ui.pixel(context), Ui.mono(context), "Face", "FACE", "HOWLER", "SMILER");
+    }
+
     /** La carte au repos : son icône, son nom, sa saisie et ce qu'il faut faire. */
     void show(Card card, CardState state, int position, int total, boolean glitch) {
         reset();
@@ -648,6 +664,11 @@ final class CommandStage {
         if (card.is(CommandIds.SHELL)) {
             mode.setRight(state.console);
             mode.setVisibility(View.VISIBLE);
+        }
+        // Un serveur d'avant 0.18.0 n'a pas ce paramètre : pas de rail
+        if (card.def.parameter(Catalogue.Parameter.FACE) != null) {
+            face.setRight(state.smiler);
+            face.setVisibility(View.VISIBLE);
         }
         if (console) {
             what = "tap the icon to open the console\nfolder kept · history";
@@ -918,6 +939,7 @@ final class CommandStage {
     private void hideInputs() {
         direction.setVisibility(View.GONE);
         mode.setVisibility(View.GONE);
+        face.setVisibility(View.GONE);
         input.setVisibility(View.GONE);
         paste.setVisibility(View.GONE);
         level.setVisibility(View.GONE);
@@ -1156,6 +1178,7 @@ final class CommandStage {
         screens.setInverted(inverted);
         direction.setInverted(inverted);
         mode.setInverted(inverted);
+        face.setInverted(inverted);
         status.setTextColor(inverted ? Palette.NOIR : statusColor);
         paintHandle(inverted);
         counter.setTextColor(soft);

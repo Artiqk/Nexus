@@ -170,7 +170,7 @@ Ajouter une commande : écrire une classe qui implémente `ICommand` dans `Comma
 | `bsod` | `{ "up": true, "elapsed_s", "screens" }` : faux écran bleu sur tous les écrans (une fenêtre de l'agent, rien ne plante), ou `BSOD_FAILED` |
 | `bsod_close` | `{ "closed" }`, `false` s'il n'était pas affiché ; Échap ou Alt+F4 le ferment aussi sur le PC |
 | `bsod_status` | `{ "up", "elapsed_s", "screens" }` |
-| `screamer` | `{ "shown": true, "screens", "sound" }` : un visage et un cri sur tous les écrans pendant 2,6 s, son à 60 % puis remis comme avant (`sound` est faux sans sortie audio) ; `SESSION_LOCKED`, `SCREAMER_BUSY` ou `SCREAMER_FAILED` |
+| `screamer` | `{ "shown": true, "screens", "sound" }` : un visage et un cri sur tous les écrans pendant 2,6 s, son à 60 % puis remis comme avant (`sound` est faux sans sortie audio) ; `face` : `howler` (par défaut) ou `smiler` ; `SESSION_LOCKED`, `SCREAMER_BUSY` ou `SCREAMER_FAILED` |
 | `media_play_pause`, `media_previous`, `media_next` | `{ "pressed": true }` |
 | `launch_app` | `{ "app_id", "name", "pid" }`, `UNKNOWN_APP` ou `LAUNCH_FAILED` |
 | `shell` | `{ "exit_code", "stdout", "stderr" }`, arrêtée au bout de 55 s (`TIMEOUT`) |

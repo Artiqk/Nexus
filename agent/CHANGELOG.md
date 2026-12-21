@@ -1,5 +1,8 @@
 # Changelog — Nexus agent (Windows)
 
+## 0.17.0 — 2026-12-21
+- `screamer`: second face. The optional parameter `face` picks `howler` (the first one, default) or `smiler`. Same scream, shake and flashes.
+
 ## 0.16.1 — 2026-12-21
 - Blackout: the screens command now goes through a hidden window of the agent instead of being broadcast to every open window, where a single app reacting to it could turn the screens back on right away.
 

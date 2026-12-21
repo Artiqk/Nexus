@@ -1,5 +1,8 @@
 # Changelog — Nexus server
 
+## 0.18.0 — 2026-12-21
+- `screamer`: new optional parameter `face`, `howler` (default) or `smiler`. The dashboard shows it as a list.
+
 ## 0.17.0 — 2026-12-21
 - New POWER command `screamer` (held to run), next to BSOD: a face and a scream on every screen of the PC. New icon `screamer`, simulator support.
 

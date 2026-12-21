@@ -104,12 +104,13 @@ final class Card {
 
     /**
      * Le paramètre à saisir sur la page (obligatoire ou non), ou null. Un fichier (TRANSFER) et
-     * un dossier (FILES, qui part toujours du dossier de l'utilisateur) ne se tapent pas.
+     * un dossier (FILES, qui part toujours du dossier de l'utilisateur) ne se tapent pas ; le
+     * visage de SCREAMER a son rail.
      */
     Catalogue.Parameter input() {
         if (def.sendsFile()) return null;
         for (Catalogue.Parameter p : def.parameters) {
-            if (!preset.has(p.name) && !p.is(Catalogue.Parameter.PATH)) return p;
+            if (!preset.has(p.name) && !p.is(Catalogue.Parameter.PATH) && !p.is(Catalogue.Parameter.FACE)) return p;
         }
         return null;
     }

@@ -10,7 +10,8 @@ using System.Windows.Forms;
 namespace Nexus.Agent.Commands;
 
 /// <summary>
-/// screamer : un visage plein écran sur tous les écrans, avec un cri, pendant 2,6 s. Se ferme
+/// screamer : un visage (« face » : howler, par défaut, ou smiler) plein écran sur tous les
+/// écrans, avec un cri, pendant 2,6 s. Se ferme
 /// seul ; Échap ou Alt+F4 le ferment avant. Le son est rétabli et mis à 60 % pendant le cri,
 /// puis remis comme avant. Répond dès que l'image est affichée.
 /// </summary>
@@ -25,7 +26,8 @@ internal sealed class ScreamerCommand : ICommand
 
     public Task<object> RunAsync(JsonElement? parameters, CancellationToken cancel)
     {
-        Parameters.Read(parameters);
+        var name = Parameters.Read(parameters, "face").OptionalText("face", 10) ?? "howler";
+        if (name is not ("howler" or "smiler")) throw CommandError.InvalidParameter("face must be howler or smiler.");
         if (SessionInfoCommand.IsLocked()) throw new CommandError("SESSION_LOCKED", "The PC is locked: nothing can be shown over the lock screen.");
         if (Interlocked.Exchange(ref _running, 1) == 1) throw new CommandError("SCREAMER_BUSY", "The screamer is already on the screen.");
 
@@ -34,7 +36,7 @@ internal sealed class ScreamerCommand : ICommand
         {
             try
             {
-                Play(shown);
+                Play(name, shown);
             }
             catch (Exception error)
             {
@@ -56,9 +58,9 @@ internal sealed class ScreamerCommand : ICommand
         return shown.Task.WaitAsync(cancel);
     }
 
-    private static void Play(TaskCompletionSource<object> shown)
+    private static void Play(string name, TaskCompletionSource<object> shown)
     {
-        using var face = LoadFace();
+        using var face = LoadFace(name);
         using var negative = Invert(face);
         using var wave = Resource("screamer.wav");
         using var player = new SoundPlayer(wave);
@@ -94,7 +96,7 @@ internal sealed class ScreamerCommand : ICommand
             Cursor.Hide();
             if (restoreVolume is not null) player.Play();
             timer.Start();
-            Log.Info("Screamer shown.");
+            Log.Info($"Screamer shown: {name}.");
             shown.TrySetResult(new { shown = true, screens = forms.Count, sound = restoreVolume is not null });
             Application.Run();
         }
@@ -112,9 +114,9 @@ internal sealed class ScreamerCommand : ICommand
         ?? throw new InvalidOperationException($"{name} is missing from the agent.");
 
     /// <summary>L'image en 32 bits prémultipliés, le format que GDI+ dessine le plus vite.</summary>
-    private static Bitmap LoadFace()
+    private static Bitmap LoadFace(string name)
     {
-        using var stream = Resource("screamer.jpg");
+        using var stream = Resource($"screamer-{name}.jpg");
         using var source = new Bitmap(stream);
         return source.Clone(new Rectangle(0, 0, source.Width, source.Height), PixelFormat.Format32bppPArgb);
     }

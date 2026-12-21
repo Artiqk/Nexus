@@ -237,7 +237,7 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 | `lock` | | 10 s |
 | `bsod`, `bsod_close` | | 10 s |
 | `bsod_status` | | 5 s |
-| `screamer` | | 10 s |
+| `screamer` | `face` facultatif : `howler` ou `smiler` ; vide, `howler` | 10 s |
 | `blackout` | | 10 s |
 | `eavesdrop` | | 10 s |
 | `blackout_status` | | 5 s |
@@ -293,6 +293,6 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 
 **BSOD** : `bsod` affiche un faux écran bleu sur tous les écrans du PC (une fenêtre de l'agent, au premier plan, curseur caché ; rien ne plante) et répond `{ up: true, elapsed_s, screens }`. Déjà affiché, il répond la même chose sans rien changer. `bsod_status` répond `{ up, elapsed_s, screens }` ; `bsod_close` le ferme et répond `{ closed }` (`false` s'il n'était pas affiché). Échap ou Alt+F4 le ferment aussi sur le PC.
 
-**Screamer** : `screamer` montre un visage et joue un cri sur tous les écrans du PC pendant 2,6 s, puis se ferme seul (Échap ou Alt+F4 avant). Il répond dès l'affichage `{ shown: true, screens, sound }` (`sound` : `false` sans sortie audio). Le son du PC est rétabli et mis à 60 % pendant le cri, puis remis comme avant. Session verrouillée : `SESSION_LOCKED` ; déjà à l'écran : `SCREAMER_BUSY`. Au plus 3 éclairs par seconde (épilepsie photosensible).
+**Screamer** : `screamer` montre un visage et joue un cri sur tous les écrans du PC pendant 2,6 s, puis se ferme seul (Échap ou Alt+F4 avant). Il répond dès l'affichage `{ shown: true, screens, sound }` (`sound` : `false` sans sortie audio). Le son du PC est rétabli et mis à 60 % pendant le cri, puis remis comme avant. `face` choisit le visage (agent 0.17.0). Session verrouillée : `SESSION_LOCKED` ; déjà à l'écran : `SCREAMER_BUSY`. Au plus 3 éclairs par seconde (épilepsie photosensible).
 
 **Eavesdrop** : `eavesdrop` est interrogée en continu par l'application. Le premier appel démarre l'écoute du micro du PC (l'agent affiche un avis sur le PC) ; chaque appel rend l'audio capté depuis le précédent : `{ sample_rate, channels, bits, pcm, levels }` (`pcm` en base64, 16 bits mono ; `levels` : une valeur par barre de l'onde). Sans appel pendant 3 s, l'agent rend le micro. Volatile : rien n'est gardé dans l'historique du serveur.
