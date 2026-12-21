@@ -32,6 +32,8 @@ public final class CommandIds {
     public static final String BSOD = "bsod";
     public static final String BSOD_CLOSE = "bsod_close";
     public static final String BSOD_STATUS = "bsod_status";
+    /** SCREAMER : un visage et un cri sur le PC, qui se ferme seul. */
+    public static final String SCREAMER = "screamer";
     /** BLACKOUT : la bascule des écrans du PC, et leur état. */
     public static final String BLACKOUT = "blackout";
     public static final String BLACKOUT_STATUS = "blackout_status";

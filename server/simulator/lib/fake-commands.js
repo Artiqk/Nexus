@@ -89,6 +89,7 @@ function createFakeCommands(agent) {
     bsod: async () => { await wait(between(80, 200)); bsodSince ??= Date.now(); return bsodState() },
     bsod_close: async () => { await wait(between(80, 200)); const closed = bsodSince !== null; bsodSince = null; return { simulated: true, closed } },
     bsod_status: async () => { await wait(between(40, 120)); return bsodState() },
+    screamer: async () => { await wait(between(80, 200)); return { simulated: true, shown: true, screens: 2, sound: true } },
     async blackout() {
       await wait(between(80, 200))
       blackout = blackout ? null : Date.now()

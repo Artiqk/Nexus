@@ -1,5 +1,8 @@
 # Changelog — Nexus Android app
 
+## 0.29.0 — 2026-12-21
+- New POWER command SCREAMER, next to BSOD, held to run, with its own icon. Needs server 0.17.0 and agent 0.16.0. Mockups in the Nexus project files (`nexus/maquettes-screamer/`).
+
 ## 0.28.0 — 2026-12-21
 - One transition for every page: the **scan**. A cyan line runs down the screen and uncovers the new page above it (0.3 s); on back it runs up and uncovers the previous page (0.2 s). It replaces Android's own transition, which changed from phone to phone. Exceptions: HACK to the menu keeps its opening animation, and Android's own screens (file picker, battery settings) keep theirs. Mockups in the Nexus project files (`nexus/maquettes-animations/`).
 - Screenshot page: the picture no longer has its own scan reveal, the page scan does it.

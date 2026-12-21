@@ -1,5 +1,8 @@
 # Changelog — Nexus server
 
+## 0.17.0 — 2026-12-21
+- New POWER command `screamer` (held to run), next to BSOD: a face and a scream on every screen of the PC. New icon `screamer`, simulator support.
+
 ## 0.16.0 — 2026-12-21
 - `file_get`: files up to 100 MB (was 25 MB), timeout 300 s (was 120 s). New limits `DOWNLOAD_BYTES_MAX` and `AGENT_MESSAGE_BYTES_MAX` (the agent WebSocket accepts a 100 MB file in base64). `drop_file` and app requests keep 25 MB.
 - Simulator: `file_get` follows the same 100 MB limit.

@@ -14,6 +14,7 @@ internal static class CommandIds
     public const string Bsod = "bsod";
     public const string BsodClose = "bsod_close";
     public const string BsodStatus = "bsod_status";
+    public const string Screamer = "screamer";
 
     public const string Screenshot = "screenshot";
     public const string ScreenList = "screen_list";
