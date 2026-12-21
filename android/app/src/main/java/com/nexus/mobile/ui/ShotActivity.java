@@ -7,23 +7,25 @@ import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.util.Base64;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.nexus.mobile.data.CommandIds;
+import com.nexus.mobile.widget.HexBackdrop;
 import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.Pixels;
-import com.nexus.mobile.widget.ZoomImageView;
 
 import org.json.JSONObject;
 
 import java.util.Locale;
 
 /**
- * SCREENSHOT : la capture en grand dans un cadre de viseur, zoom sur place, deux lignes à
- * puces, et le losange SAVE pour la garder dans Pictures/NEXUS. L'image se découvre de haut
+ * SCREENSHOT : la capture en grand dans un cadre de viseur (la toucher l'ouvre en plein
+ * écran), deux lignes à puces, et le losange SAVE pour la garder dans Pictures/NEXUS. L'image se découvre de haut
  * en bas derrière une ligne cyan à son arrivée.
  */
 public class ShotActivity extends ResultPage {
@@ -55,6 +57,15 @@ public class ShotActivity extends ResultPage {
         return false;
     }
 
+    /** Le fond s'aligne sur le losange, qui garde sa place même sans capture. */
+    @Override
+    protected void setPage(View page) {
+        zone = new ActionZone(this);
+        bottom.addView(zone.view(), Ui.fill());
+        new HexBackdrop(this).alignAbove(page, zone.diamond());
+        super.setPage(page);
+    }
+
     @Override
     void show(JSONObject result) {
         String data = result.optString("data");
@@ -80,26 +91,30 @@ public class ShotActivity extends ResultPage {
         int height = Math.min(Math.round(width * picture.getHeight() / (float) picture.getWidth()),
                 Math.round(getResources().getDisplayMetrics().heightPixels * MAX_HEIGHT));
         FrameLayout frame = new FrameLayout(this);
-        ZoomImageView zoom = new ZoomImageView(this);
-        zoom.setBitmap(picture);
-        frame.addView(zoom, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        ImageView thumb = new ImageView(this);
+        thumb.setImageBitmap(picture);
+        thumb.setContentDescription("Screenshot, tap to open it");
+        final String info = Viewer.shotInfo(screens, picture);
+        thumb.setOnClickListener(v -> open(picture, mime, info));
+        // Pincer l'ouvre aussi
+        thumb.setOnTouchListener((v, event) -> {
+            if (event.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN) open(picture, mime, info);
+            return false;
+        });
+        frame.addView(thumb, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         Viewfinder finder = new Viewfinder(this);
         frame.addView(finder, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         content.addView(frame, Ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, height), this, IMAGE_TOP_DP, 0));
         finder.reveal();
 
         long size = data.length() * 3L / 4;
-        content.addView(Ui.mono(this, "▪ SCREENS " + (screens.isEmpty() ? "ALL" : screens) + " · " + picture.getWidth() + "×" + picture.getHeight(), TextSize.CAPTION, Palette.CRAIE),
+        content.addView(Ui.mono(this, "▪ " + info, TextSize.CAPTION, Palette.CRAIE),
                 Ui.margins(Ui.fill(), this, FACTS_TOP_DP, 0));
         content.addView(Ui.mono(this, "▪ " + Format.clock(System.currentTimeMillis()) + " · " + Format.bytes(size).toUpperCase(Locale.ROOT), TextSize.CAPTION, Palette.BRUME), Ui.fill());
-        TextView hint = Ui.mono(this, "pinch or double tap to zoom", TextSize.CAPTION, Palette.BRUME);
+        TextView hint = Ui.mono(this, "tap the picture to open it", TextSize.CAPTION, Palette.BRUME);
         hint.setGravity(android.view.Gravity.CENTER);
         content.addView(hint, Ui.margins(Ui.fill(), this, HINT_TOP_DP, 0));
 
-        if (zone == null) {
-            zone = new ActionZone(this);
-            bottom.addView(zone.view(), Ui.fill());
-        }
         zone.offer("SAVE", "Save", false, "tap to save in Pictures/NEXUS");
         zone.onTap(() -> {
             if (zone.busy()) return;
@@ -108,6 +123,11 @@ public class ShotActivity extends ResultPage {
                 zone.hint("saved · Pictures/NEXUS");
             });
         });
+    }
+
+    /** Un pincement finit aussi par un toucher : on n'ouvre qu'une fois. */
+    private void open(Bitmap picture, String mime, String info) {
+        if (!imageOpen()) showImage(picture, mime, "Screenshot", info, true);
     }
 
     /** Les quatre coins du viseur, et le rideau noir que la ligne cyan lève à l'arrivée. */

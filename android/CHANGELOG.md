@@ -1,5 +1,10 @@
 # Changelog — Nexus Android app
 
+## 0.27.3 — 2026-12-21
+- Screenshot page: it gets the hexagon backdrop, lined up on the SAVE diamond. Tap (or pinch) the picture to open it full screen; zooming inside the small frame is gone (mockup `zoom-v1.png` in the Nexus project files, `nexus/maquettes-screenshot/`).
+- Opened picture (screenshot page, panel, images in Files): zoom goes much closer, up to 4 phone pixels for one picture pixel (was 6 times the fitted size). Double tap fills the screen. Two fingers move the picture too, and it glides when you let go.
+- Opened picture, new look (mockup `zoom-v3.png`): title, red info line and close hex like the text viewer, and the SAVE diamond instead of the square Save button. They hide as soon as you zoom in; one tap brings them back. Saved: the diamond turns to an outline and the hint says so.
+
 ## 0.27.2 — 2026-12-21
 - Bottom zone of Files and Processes (mockup `delete-hold-v1.png`, option A, in `nexus/maquettes-files/`): the HACK segment bar is replaced by the timer bar without its big word: caption, thin rule, fill, time and %.
 - Holding DELETE or KILL fills it in red, with `HOLD TO DELETE · name` (or `HOLD TO KILL`) as caption. The `> deleting … %` line is gone (the bar shows the %).

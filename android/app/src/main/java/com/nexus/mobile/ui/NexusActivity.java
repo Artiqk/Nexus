@@ -71,15 +71,10 @@ public abstract class NexusActivity extends Activity {
         return sheet;
     }
 
-    /** La capture en plein écran (zoom, enregistrer), par-dessus tout le reste. */
-    void showImage(android.graphics.Bitmap image, String mime) {
-        showImage(image, mime, "Screenshot", true);
-    }
-
-    /** Une image en plein écran ; savable ajoute le bouton Save. */
-    void showImage(android.graphics.Bitmap image, String mime, String title, boolean savable) {
+    /** Une image en plein écran, par-dessus tout le reste ; info : la ligne sous le titre ; savable ajoute le losange SAVE. */
+    void showImage(android.graphics.Bitmap image, String mime, String title, String info, boolean savable) {
         if (viewer == null) viewer = new Viewer(this, root);
-        viewer.show(image, mime, title, savable);
+        viewer.show(image, mime, title, info, savable);
     }
 
     public boolean imageOpen() {

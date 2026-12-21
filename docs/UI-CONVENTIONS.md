@@ -110,7 +110,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 - **All UI text in English.** Code in English, comments in French.
 - Tags: black on white, pixel font, caps, `_` for spaces, short (server `tag` field for long names). Section headers use tags; the old `////` lines go when a screen is touched.
 - Hint line in lowercase; status after `·`.
-- Close: Android back everywhere, close hex only on tool screens.
+- Close: Android back everywhere, close hex only on tool screens and on an opened file or picture.
 - Tab bar: active tab cyan (icon + bar). No page number on category pages.
 - Check hex: a small main hex; on = filled white, cross turns black.
 - **Colours** (from `Palette` only):

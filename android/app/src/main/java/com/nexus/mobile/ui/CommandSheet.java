@@ -788,7 +788,8 @@ final class CommandSheet {
                 // Toucher la capture l'ouvre en plein écran
                 final Bitmap image = built.image;
                 final String mime = built.mime;
-                picture.setOnClickListener(v -> activity.showImage(image, mime));
+                final String info = Viewer.shotInfo(((JSONObject) command.result).optString("screens", ""), image);
+                picture.setOnClickListener(v -> activity.showImage(image, mime, "Screenshot", info, true));
             }
             finishActions(run, built);
         }

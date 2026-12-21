@@ -746,7 +746,7 @@ public class FilesActivity extends NexusActivity {
                         @Override
                         public void done(JSONObject body) {
                             finish("", hint);
-                            showImage(sink.bitmap(), result.optString("mime"), result.optString("name", name), false);
+                            showImage(sink.bitmap(), result.optString("mime"), result.optString("name", name), size < 0 ? "" : Format.bytes(size).toUpperCase(Locale.ROOT), false);
                         }
 
                         @Override
