@@ -33,16 +33,8 @@
     <Using Remove="System.Drawing" />
   </ItemGroup>
 
-  <ItemGroup>
-    <!-- DPAPI : chiffre le jeton avec la session Windows de l'utilisateur. -->
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.*" />
-    <!-- Capture d'écran et encodage JPEG. -->
-    <PackageReference Include="System.Drawing.Common" Version="10.0.*" />
-    <!-- Température (compteur « Thermal Zone Information ») pour live_stats. -->
-    <PackageReference Include="System.Diagnostics.PerformanceCounter" Version="10.0.*" />
-    <!-- Journaux de Windows (System, Application) pour event_log. -->
-    <PackageReference Include="System.Diagnostics.EventLog" Version="10.0.*" />
-  </ItemGroup>
+  <!-- ProtectedData, Drawing.Common, PerformanceCounter et EventLog viennent avec UseWindowsForms
+       (Microsoft.WindowsDesktop.App) : les référencer en plus déclenche NU1510 sur les SDK récents. -->
 
   <ItemGroup>
     <!-- Fabricants des cartes réseau (liste publique de l'IEEE), pour network_devices. -->
