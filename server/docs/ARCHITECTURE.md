@@ -125,7 +125,7 @@ Le tableau de bord et l'API la proposent alors automatiquement.
 | `npm run typecheck` | Concordance entre le code du serveur et ses types documentés |
 | `npm test` | Comportement, organisation des dossiers, documentation à jour |
 
-La CI (`.github/workflows/ci.yml`) se déclenche à chaque push et chaque pull request. Les tests y tournent sous Linux et sous Windows, avec Node 22 et 24.
+La CI (`../.github/workflows/ci.yml`, à la racine du dépôt) se déclenche à chaque push et chaque pull request. Les tests y tournent sous Linux et sous Windows, avec Node 22 et 24.
 
 ## Décisions
 

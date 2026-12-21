@@ -238,6 +238,7 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 | `bsod`, `bsod_close` | | 10 s |
 | `bsod_status` | | 5 s |
 | `blackout` | | 10 s |
+| `eavesdrop` | | 10 s |
 | `blackout_status` | | 5 s |
 | `media_play_pause`, `media_previous`, `media_next` | | 10 s |
 | `launch_app` | `app_id` | 20 s |
@@ -290,3 +291,5 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 `message_box` doit répondre dès que la fenêtre est affichée, sans attendre que quelqu'un la ferme.
 
 **BSOD** : `bsod` affiche un faux écran bleu sur tous les écrans du PC (une fenêtre de l'agent, au premier plan, curseur caché ; rien ne plante) et répond `{ up: true, elapsed_s, screens }`. Déjà affiché, il répond la même chose sans rien changer. `bsod_status` répond `{ up, elapsed_s, screens }` ; `bsod_close` le ferme et répond `{ closed }` (`false` s'il n'était pas affiché). Échap ou Alt+F4 le ferment aussi sur le PC.
+
+**Eavesdrop** : `eavesdrop` est interrogée en continu par l'application. Le premier appel démarre l'écoute du micro du PC (l'agent affiche un avis sur le PC) ; chaque appel rend l'audio capté depuis le précédent : `{ sample_rate, channels, bits, pcm, levels }` (`pcm` en base64, 16 bits mono ; `levels` : une valeur par barre de l'onde). Sans appel pendant 3 s, l'agent rend le micro. Volatile : rien n'est gardé dans l'historique du serveur.

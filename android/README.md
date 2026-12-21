@@ -4,6 +4,8 @@ Le client mobile du serveur Nexus : appairage, carte du réseau, fiche de chaque
 
 Interface en anglais, comme le tableau de bord. Code en anglais, commentaires en français.
 
+> **État :** ce README décrit la base de l'app. Ce qui a été ajouté depuis (onglets \\ROUTINES et SETTINGS, Files et Transfer, minuterie, Shell CONSOLE, BLACKOUT, BSOD, Eavesdrop, page CTOS, conventions d'interface…) est dans `CHANGELOG.md`, la référence pour l'état actuel. Les règles d'interface sont dans `../docs/UI-CONVENTIONS.md`.
+
 ## Style
 
 Le même langage visuel que le tableau de bord web :
@@ -25,9 +27,9 @@ Les animations se coupent si elles sont désactivées dans les réglages d'Andro
 
 5. **HACK en affichage simple** (`widget/BreachView.java`) : tout tient dans la case principale du fond. Au-dessus, trois lignes discrètes (hôte, IP, nom et version de l'agent) ; l'hexagone au trait épais, avec sa croix, tourne comme le chargeur pendant la lecture du profil ; collés sous son sommet du bas, les deux triangles du fond forment le bouton HACK. Le maintenir le passe en contour et remplit l'hexagone part par part (6 parts en 0,5 s) ; plein, ACCESS GRANTED. L'affichage avancé garde la fiche et le bouton rouge.
 
-## Deux affichages des commandes
+## Les commandes
 
-**Simple** (par défaut) : carte → cible → **menu des commandes** → commande.
+Un seul affichage depuis 0.9.4 (l'affichage avancé, ADV, a été retiré) : carte → cible → **menu des commandes** → commande.
 
 - **Menu** (l'écran d'arrivée) : **une page par catégorie** du catalogue (POWER, SCREEN, NETWORK, INTEL, MEDIA), chaque icône dans un hexagone, 3 par ligne. On glisse à gauche ou à droite pour changer de catégorie ; une page trop longue défile de haut en bas. Le nom de la catégorie est en grand avec « 1/5 » à droite, les noms des commandes en capitales sous une ligne discrète de « //// ».
 - **Barre de navigation du bas** (`widget/TabBar.java`) : 5 onglets (icône et nom ; SCREEN : un écran avec un curseur, MEDIA : lecture). L'onglet actif est rempli de blanc, icône inversée ; toucher un onglet va directement à sa page.
@@ -48,9 +50,7 @@ Les animations se coupent si elles sont désactivées dans les réglages d'Andro
 - Actions dangereuses (Shut down, Restart, Sleep, Shell) : un premier toucher les arme en rouge, un second dans les 3 secondes les envoie.
 - Chaque application déclarée par l'agent devient sa propre commande (Firefox, Spotify…). Seules les commandes que ce PC accepte sont proposées.
 
-**Advanced** : la fiche du PC, le même menu en hexagones, une page par catégorie (toutes les commandes du catalogue, celles que ce PC refuse en grisé ; toucher ouvre le volet de la commande), les commandes récentes, et la même barre d'onglets en bas.
 
-Un **bouton unique SIMPLE / ADV** en haut à droite de chaque écran d'un PC (`widget/ModeButton.java`) montre l'affichage en cours ; un toucher passe à l'autre avec un glitch, pour le même PC. Le choix est retenu ; depuis le Profiler ou le Network scan, le retour arrive dans le nouvel affichage.
 
 ## Fond et chargeur
 
@@ -99,7 +99,6 @@ Une commande grisée (affichage avancé) reste touchable et dit pourquoi : PC ho
 
 Sans Android Studio : `gradlew.bat assembleDebug`, l'APK est dans `app/build/outputs/apk/debug/`.
 
-`nexus-debug.apk`, livré à côté, est déjà compilé : on peut l'installer directement (autoriser l'installation depuis cette source). Il est signé avec une clé de débogage : pour l'installer depuis Android Studio ensuite, il faudra d'abord désinstaller celui-ci.
 
 ## Tester avec le serveur sur le PC
 
