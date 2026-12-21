@@ -1,5 +1,9 @@
 # Changelog — Nexus server
 
+## 0.18.1 — 2026-12-22
+- The Power category has its own icon, `standby` (a power symbol); `shutdown` keeps `power`, drawn bigger. An app older than 0.31.0 does not have `standby` and shows the info icon on the POWER tab.
+- Dashboard icons redrawn like the app: `rename`, `power`, `blackout`, `server_red`, `reboot`, `play`. `blackout_off` removed.
+
 ## 0.18.0 — 2026-12-21
 - `screamer`: new optional parameter `face`, `howler` (default) or `smiler`. The dashboard shows it as a list.
 

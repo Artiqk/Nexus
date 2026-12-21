@@ -800,7 +800,6 @@ final class CommandStage {
      * barre-minuteur d'un état en direct (temps écoulé, sans remplissage).
      */
     void screens(boolean off, String tag, int color, String hint, String legend, long elapsed) {
-        icon.setIcon(off ? "blackout_off" : "blackout");
         backdrop.setDrain(off ? 1 : -1);
         android.text.SpannableString text = new android.text.SpannableString(tag + "\n" + hint);
         text.setSpan(new android.text.style.ForegroundColorSpan(color), 0, tag.length(), 0);
