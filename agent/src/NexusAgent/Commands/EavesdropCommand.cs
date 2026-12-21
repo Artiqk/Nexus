@@ -8,11 +8,8 @@ namespace Nexus.Agent.Commands;
 /// commande en continu (comme live_stats) ; chaque appel rend l'audio capté depuis le
 /// précédent, en PCM 16 kHz mono 16 bits (base64), avec son niveau pour l'oscillogramme.
 ///
-/// Avec « save=1 », l'audio est aussi écrit dans un fichier WAV sous Téléchargements\NEXUS ;
-/// l'appel qui repasse sans « save » referme le fichier et rend son chemin.
-///
-/// Rien n'est discret : l'agent affiche lui-même un avis sur le PC quand l'écoute commence,
-/// et un autre quand l'enregistrement commence. L'avis ne peut pas être évité par le serveur.
+/// Rien n'est discret : l'agent affiche lui-même un avis sur le PC quand l'écoute commence.
+/// L'avis ne peut pas être évité par le serveur.
 /// </summary>
 internal sealed class EavesdropCommand : ICommand
 {
@@ -23,10 +20,7 @@ internal sealed class EavesdropCommand : ICommand
     public string Id => CommandIds.Eavesdrop;
 
     public Task<object> RunAsync(JsonElement? parameters, CancellationToken cancel)
-    {
-        var save = Parameters.Read(parameters, "save").OptionalText("save", 1) == "1";
-        return Task.FromResult<object>(EavesdropSession.Shared.Poll(save));
-    }
+        => Task.FromResult<object>(EavesdropSession.Shared.Poll());
 }
 
 /// <summary>
@@ -48,7 +42,6 @@ internal sealed class EavesdropSession
 
     private readonly Lock _lock = new();
     private bool _running;
-    private bool _recording;
     private nint _device;
     private readonly nint[] _headers = new nint[BufferCount];
     private readonly nint[] _data = new nint[BufferCount];
@@ -57,27 +50,18 @@ internal sealed class EavesdropSession
     private long _lastPollTicks;
     private Thread? _capture;
 
-    // Enregistrement en cours vers un WAV ; rempli quand il se referme.
-    private FileStream? _wav;
-    private long _wavDataBytes;
-    private string? _justSaved;
-
     /// <summary>
-    /// Démarre l'écoute si besoin, ouvre ou ferme l'enregistrement selon <paramref name="save"/>,
-    /// puis rend l'audio capté depuis le dernier appel.
+    /// Démarre l'écoute si besoin, puis rend l'audio capté depuis le dernier appel.
     /// </summary>
-    public object Poll(bool save)
+    public object Poll()
     {
         lock (_lock)
         {
             _lastPollTicks = Environment.TickCount64;
             EnsureRunning();
-            SetRecording(save);
 
             var pcm = _pending.ToArray();
             _pending.SetLength(0);
-            var saved = _justSaved;
-            _justSaved = null;
 
             return new
             {
@@ -86,8 +70,6 @@ internal sealed class EavesdropSession
                 bits = EavesdropCommand.Bits,
                 pcm = Convert.ToBase64String(pcm),
                 level = _lastLevel,
-                recording = _recording,
-                saved,
             };
         }
     }
@@ -161,12 +143,11 @@ internal sealed class EavesdropSession
         _lastLevel = Level(chunk);
         if (_pending.Length + chunk.Length > MaxPendingBytes) _pending.SetLength(0);
         _pending.Write(chunk);
-        if (_wav is not null)
-        {
-            _wav.Write(chunk);
-            _wavDataBytes += chunk.Length;
-        }
     }
+
+    // Pleine échelle de l'oscillogramme : un micro de bureau dépasse rarement ~−12 dBFS, donc
+    // caler 100 sur ce niveau plutôt que sur 32767 rend l'affichage bien plus vivant.
+    private const int LevelFullScale = 8192;
 
     /// <summary>Niveau du morceau, de 0 à 100 : le plus fort échantillon, pour l'oscillogramme.</summary>
     private static int Level(byte[] pcm)
@@ -177,52 +158,7 @@ internal sealed class EavesdropSession
             var sample = Math.Abs((short)(pcm[i] | (pcm[i + 1] << 8)));
             if (sample > peak) peak = sample;
         }
-        return peak * 100 / short.MaxValue;
-    }
-
-    private void SetRecording(bool save)
-    {
-        if (save == _recording) return;
-        if (save) StartRecording();
-        else StopRecording();
-    }
-
-    private void StartRecording()
-    {
-        var folder = Path.Combine(DropFileCommand.Downloads(), "NEXUS");
-        Directory.CreateDirectory(folder);
-        var name = $"eavesdrop-{DateTime.Now:yyyyMMdd-HHmmss}.wav";
-        var path = Path.Combine(folder, name);
-        for (var i = 2; File.Exists(path); i++) path = Path.Combine(folder, $"eavesdrop-{DateTime.Now:yyyyMMdd-HHmmss} ({i}).wav");
-
-        _wav = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
-        WriteWavHeader(_wav, 0);
-        _wavDataBytes = 0;
-        _recording = true;
-        Notify("Nexus is recording this microphone.");
-        Log.Info($"eavesdrop: recording to {path}");
-    }
-
-    private void StopRecording()
-    {
-        _recording = false;
-        var wav = _wav;
-        if (wav is null) return;
-        _wav = null;
-        try
-        {
-            wav.Seek(0, SeekOrigin.Begin);
-            WriteWavHeader(wav, (uint)_wavDataBytes);
-            var path = wav.Name;
-            wav.Dispose();
-            _justSaved = $"Downloads\\NEXUS\\{Path.GetFileName(path)}";
-            Log.Info($"eavesdrop: saved {_wavDataBytes} bytes to {path}");
-        }
-        catch (Exception error)
-        {
-            wav.Dispose();
-            Log.Error($"eavesdrop: could not finish the clip: {error.Message}");
-        }
+        return Math.Min(100, peak * 100 / LevelFullScale);
     }
 
     /// <summary>Referme tout et rend le micro. Appelée sur abandon (plus d'appel) ou à l'arrêt.</summary>
@@ -230,7 +166,6 @@ internal sealed class EavesdropSession
     {
         if (!_running) return;
         _running = false;
-        if (_recording) StopRecording();
 
         var headerSize = Marshal.SizeOf<WaveHeader>();
         WaveInReset(_device);
@@ -252,30 +187,6 @@ internal sealed class EavesdropSession
         _device = 0;
         _pending.SetLength(0);
         Log.Info("eavesdrop: listening stopped.");
-    }
-
-    /// <summary>En-tête WAV (44 octets) : PCM mono 16 bits. dataBytes = 0 à l'ouverture, patché à la fin.</summary>
-    private static void WriteWavHeader(Stream stream, uint dataBytes)
-    {
-        const int sampleRate = SampleRate;
-        const int channels = EavesdropCommand.Channels;
-        const int bits = EavesdropCommand.Bits;
-        var blockAlign = channels * bits / 8;
-        var byteRate = sampleRate * blockAlign;
-        using var writer = new BinaryWriter(stream, System.Text.Encoding.ASCII, leaveOpen: true);
-        writer.Write("RIFF"u8.ToArray());
-        writer.Write(36u + dataBytes);
-        writer.Write("WAVE"u8.ToArray());
-        writer.Write("fmt "u8.ToArray());
-        writer.Write(16u); // taille du bloc fmt
-        writer.Write((ushort)1); // PCM
-        writer.Write((ushort)channels);
-        writer.Write((uint)sampleRate);
-        writer.Write((uint)byteRate);
-        writer.Write((ushort)blockAlign);
-        writer.Write((ushort)bits);
-        writer.Write("data"u8.ToArray());
-        writer.Write(dataBytes);
     }
 
     /// <summary>L'avis affiché sur le PC. Sur son propre fil : il ne retarde jamais la capture.</summary>

@@ -1,5 +1,8 @@
 # Changelog — Nexus server
 
+## 0.15.2 — 2026-12-21
+- `eavesdrop`: removed the `save` parameter (the recording feature is gone). The command now takes no parameters, so the earlier `hidden`-parameter workaround is removed too.
+
 ## 0.15.1 — 2026-12-21
 - `eavesdrop`: the `save` parameter is now marked `hidden`, so the app never shows a text field for it. It is still set by the REC button on the live screen.
 

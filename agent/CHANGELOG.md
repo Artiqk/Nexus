@@ -1,5 +1,9 @@
 # Changelog — Nexus agent (Windows)
 
+## 0.14.2 — 2026-12-21
+- Eavesdrop: removed the clip recording (the `save` parameter and the WAV written to Downloads\NEXUS). Live listening is unchanged; the PC still shows its notice when listening starts.
+- Eavesdrop: the waveform level is now scaled to about −12 dBFS full scale instead of the full 16-bit range, so normal microphone input moves the oscilloscope much more.
+
 ## 0.14.1 — 2026-12-21
 - BSOD: the blue screen now takes the foreground. Before, Windows kept the app you were using in front (keyboard focus, taskbar above, Esc not reaching the blue screen).
 

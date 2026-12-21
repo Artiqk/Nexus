@@ -20,13 +20,11 @@ import com.nexus.mobile.data.Command;
 import com.nexus.mobile.data.CommandIds;
 import com.nexus.mobile.data.Runner;
 import com.nexus.mobile.data.Session;
-import com.nexus.mobile.widget.DiamondButton;
 import com.nexus.mobile.widget.HexBackdrop;
 import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.TimerBar;
 import com.nexus.mobile.widget.Waveform;
 
-import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.Locale;
@@ -34,8 +32,7 @@ import java.util.Locale;
 /**
  * EAVESDROP : écoute en direct le micro du PC. L'écran interroge la commande en continu ; chaque
  * extrait est joué tout de suite et alimente l'oscillogramme. Le bord cyan dit « ça tourne »,
- * le point rouge + LIVE est le témoin. Le losange REC écrit un clip dans Téléchargements\NEXUS
- * (il devient STOP pendant l'enregistrement). Le PC, lui, affiche son propre avis : rien n'est discret.
+ * le point rouge + LIVE est le témoin. Le PC, lui, affiche son propre avis : rien n'est discret.
  */
 public class EavesdropActivity extends NexusActivity {
 
@@ -55,14 +52,12 @@ public class EavesdropActivity extends NexusActivity {
     private HexBackdrop backdrop;
     private Waveform wave;
     private View dot;
-    private DiamondButton rec;
     private TimerBar timerBar;
 
     private AudioTrack track;
     private int trackRate;
     private boolean visible;
     private boolean polling;
-    private boolean recording;
     private long listenStart;
 
     @Override
@@ -108,13 +103,7 @@ public class EavesdropActivity extends NexusActivity {
         backdrop.setDrain(1f); // bord cyan plein : l'écoute tourne
         setPage(page);
 
-        // Le losange REC et la barre-minuteur sont posés par-dessus la page, calés sur l'hexagone
-        // (comme ABORT de la minuterie) : sous la pointe de la case, puis la barre centrée dessous.
-        rec = new DiamondButton(this, Ui.pixel(this));
-        rec.set("REC", Palette.CRAIE);
-        rec.setOnClickListener(v -> toggleRecord());
-        root.addView(rec, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT));
-
+        // La barre-minuteur est posée par-dessus la page, calée sur l'hexagone : centrée sous la case.
         timerBar = new TimerBar(this, Ui.text(this), Ui.mono(this), Ui.bold(this));
         int side = Ui.dp(this, LIVE_TOP_DP / 2);
         timerBar.setPadding(side, 0, side, 0);
@@ -126,14 +115,12 @@ public class EavesdropActivity extends NexusActivity {
         });
     }
 
-    /** Cale le losange sous la pointe de l'hexagone, puis la barre-minuteur centrée sous lui. */
+    /** Cale la barre-minuteur centrée dans l'espace sous la pointe de l'hexagone. */
     private void place() {
         float x = backdrop.mainX();
         float y = backdrop.mainY();
-        if (Float.isNaN(x) || rec.getWidth() == 0) return;
-        rec.setTranslationX(x - rec.getWidth() / 2f);
-        rec.setTranslationY(y + backdrop.radius());
-        float above = y + backdrop.radius() + rec.getHeight();
+        if (Float.isNaN(x) || timerBar.getHeight() == 0) return;
+        float above = y + backdrop.radius();
         float below = root.getHeight();
         timerBar.setTranslationY((above + below) / 2f - timerBar.getHeight() / 2f);
     }
@@ -167,20 +154,11 @@ public class EavesdropActivity extends NexusActivity {
         finish();
     }
 
-    private void toggleRecord() {
-        recording = !recording;
-        Sfx.select(this);
-        rec.set(recording ? "STOP" : "REC", Palette.CRAIE);
-        rec.setBusy(recording);
-    }
-
     /** Un extrait, puis le suivant peu après : le PC garde le micro ouvert tant qu'on interroge. */
     private void poll() {
         if (!visible || polling) return;
         polling = true;
-        JSONObject params = new JSONObject();
-        if (recording) put(params, "save", "1");
-        Runner.run(this, agent.id, CommandIds.EAVESDROP, params, (Command command, ApiException error) -> {
+        Runner.run(this, agent.id, CommandIds.EAVESDROP, new JSONObject(), (Command command, ApiException error) -> {
             polling = false;
             if (error != null && handleRevoked(error)) return;
             if (command != null && !command.isFailed() && command.result instanceof JSONObject) {
@@ -205,13 +183,7 @@ public class EavesdropActivity extends NexusActivity {
         dot.setAlpha(1f);
         dot.animate().alpha(0.25f).setDuration(POLL_MS).start();
 
-        String saved = result.isNull("saved") ? null : result.optString("saved", null);
-        if (saved != null && !saved.isEmpty()) {
-            Sfx.success(this);
-            toast("Clip saved · " + saved);
-        }
-        if (recording) timerBar.live("RECORDING", "DEFAULT MIC · STOP SAVES THE CLIP", elapsed());
-        else timerBar.live("LISTENING", "DEFAULT MIC · LOCAL", elapsed());
+        timerBar.live("LISTENING", "DEFAULT MIC · LOCAL", elapsed());
     }
 
     private long elapsed() {
@@ -254,11 +226,4 @@ public class EavesdropActivity extends NexusActivity {
         track = null;
     }
 
-    private static void put(JSONObject json, String key, Object value) {
-        try {
-            json.put(key, value);
-        } catch (JSONException e) {
-            throw new IllegalStateException(e);
-        }
-    }
 }
