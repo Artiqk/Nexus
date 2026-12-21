@@ -1,5 +1,8 @@
 # Changelog — Nexus Android app
 
+## 0.26.0 — 2026-12-21
+- Screenshot gets its own result screen (opens when RESULT IN = SCREEN, also from SHOT on the Screens page). The picture fills the width inside viewfinder corners, with pinch and double tap to zoom in place. It reveals from top to bottom behind a cyan scan line (0.4 s). Two bullet lines replace the table: screens and size in pixels, then time and file size. The SAVE diamond saves it in Pictures/NEXUS, then turns to an outline and the hint says "saved". The panel is unchanged.
+
 ## 0.25.1 — 2026-12-21
 - Softer sounds: all five are about 8 dB quieter, rounder (less compression, highs cut above 9 kHz, lighter saturation).
 - Launch sound: the end crackle is much lighter and fades out instead of cutting.
