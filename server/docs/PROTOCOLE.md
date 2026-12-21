@@ -233,7 +233,7 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 | `process_list` | | 15 s |
 | `process_kill` | `name` : le nom d'un programme (`chrome.exe`), 260 caractères max | 15 s |
 | `message_box` | `text`, 500 caractères max | 10 s |
-| `shell` | `command`, 2000 caractères max | 60 s |
+| `shell` | `command`, 2000 caractères max ; `cwd` (facultatif, 260) : le dossier de départ, et le résultat porte alors `cwd`, le dossier après la commande (console de l'app) | 60 s |
 | `lock` | | 10 s |
 | `blackout` | | 10 s |
 | `blackout_status` | | 5 s |

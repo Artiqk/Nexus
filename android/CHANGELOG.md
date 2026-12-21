@@ -1,6 +1,9 @@
 # Changelog — Nexus Android app
 
 ## 0.16.0 — 2026-12-20
+- Shell: a MODE rail under the title, RUN | CONSOLE (kept between launches). RUN works as before: type one command, hold the icon, RESULT IN and AUTO at the bottom.
+- CONSOLE hides the input, RESULT IN and AUTO. A tap (or a hold) on the icon opens the console page.
+- Console page: the session history, with each command, its output in grey, errors in red, and a cyan or red square for the exit code. The prompt at the bottom shows the folder, which is kept from one command to the next, so `cd` works. The chips `ipconfig`, `tasklist`, `systeminfo`, `dir` and `↑ last` fill the prompt. The session lasts as long as the app runs, one per PC. Output over 200 lines is cut. Needs agent 0.12.0 and server 0.13.0.
 - New command BLACKOUT in POWER, after Lock: a plain tap toggle that puts the PC's screens to sleep, or wakes them. The status tag under the hex shows the state: \\SCREENS ON in grey, \\SCREENS OFF · 2:14 in cyan with a cyan edge that stays and a live timer bar (BLACKOUT, time since the screens went off, no fill), or \\WOKEN ON THE PC · 17:51 in red when someone touched the mouse or keyboard. While the screens are off, the state is read again every 5 s, and the BLACKOUT menu hex stays cyan with the elapsed time.
 - The menu can show the power timer and Blackout in cyan at the same time.
 - Agent map (the PC selection page) rebuilt with the UI conventions. It sits on the same hex grid as every other page: the server is on the centre tile, and each PC is on one of the tiles next to it, as hexagons the same size as the menu ones, with a `\\NAME` tag and a status line underneath (latency, "1 running" in cyan, or "seen 2 h ago" in red). Routes follow the grid lines without crossing the tags, and packets run along them (grey at rest, cyan while a command is running). An offline PC is a dashed ghost. Only the hexagon you touch fills white, then the HACK screen opens as before.

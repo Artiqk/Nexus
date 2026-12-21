@@ -1,6 +1,7 @@
 # Changelog — Nexus agent (Windows)
 
 ## 0.12.0 — 2026-12-20
+- `shell` takes an optional `cwd`: the command starts in that folder (or the user folder if it does not exist), and the result carries `cwd`, the folder after the command, so the app's console keeps the folder between commands. Without `cwd`, nothing changes.
 - New commands `blackout` and `blackout_status`. `blackout` puts every screen to sleep (`SC_MONITORPOWER`, like after the Windows idle delay; the PC keeps running), or wakes them if the agent turned them off. Any mouse or keyboard input after the blackout means Windows woke the screens on the PC: the state says so with `woken_s`.
 
 ## 0.11.0 — 2026-12-18
