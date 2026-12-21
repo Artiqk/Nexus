@@ -98,6 +98,8 @@ public class FilesActivity extends NexusActivity {
     private JSONObject selected;
     private Row selectedRow;
     private boolean listing;
+    /** Le dossier demandé pendant une lecture : lu juste après, à la place du résultat en cours. */
+    private String queued;
     private boolean acting;
 
     // --- 0.12 : SEARCH, TRANSFER, RENAME, DELETE ---
@@ -112,6 +114,8 @@ public class FilesActivity extends NexusActivity {
     private boolean searching;
     /** ↓ PHONE : les fichiers cochés, par nom, dans l'ordre de la liste. */
     private final Map<String, JSONObject> ticked = new LinkedHashMap<>();
+    /** ↓ PHONE : les fichiers de la file en cours qui ont échoué. */
+    private final List<String> missed = new ArrayList<>();
     /** Les lignes du dossier affiché, par nom : pour cocher, et retrouver un fichier après un renommage. */
     private final Map<String, Object[]> rows = new HashMap<>();
     /** Après une recherche ou un renommage : le fichier à choisir une fois le dossier lu. */
@@ -220,7 +224,10 @@ public class FilesActivity extends NexusActivity {
 
     /** Lit un dossier ; la liste actuelle reste jusqu'à la réponse. */
     private void list(final String target) {
-        if (listing) return;
+        if (listing) {
+            queued = target;
+            return;
+        }
         listing = true;
         final Runnable slow = () -> say("> reading " + shown(target), false);
         handler.postDelayed(slow, Timing.LOADER_AFTER_MS);
@@ -228,6 +235,7 @@ public class FilesActivity extends NexusActivity {
             listing = false;
             handler.removeCallbacks(slow);
             if (error != null && handleRevoked(error)) return;
+            if (listQueued()) return;
             if (command != null && !command.isFailed() && command.result instanceof JSONObject) {
                 show(target, (JSONObject) command.result);
             } else {
@@ -235,6 +243,15 @@ public class FilesActivity extends NexusActivity {
                 say("> cannot open " + shown(target) + "\n> " + Runner.why(command, error), true);
             }
         });
+    }
+
+    /** Un dossier a été touché pendant la lecture : il passe avant ce résultat. */
+    private boolean listQueued() {
+        if (queued == null) return false;
+        String next = queued;
+        queued = null;
+        list(next);
+        return true;
     }
 
     private void show(String folder, JSONObject result) {
@@ -511,7 +528,7 @@ public class FilesActivity extends NexusActivity {
         download(entry, null);
     }
 
-    /** then : la suite (↓ PHONE, fichier coché suivant), ou null. */
+    /** then : la suite (↓ PHONE, fichier coché suivant), ou null ; appelée aussi si ce fichier échoue. */
     private void download(final JSONObject entry, final Runnable then) {
         if (acting || (then == null && entry != selected)) return;
         final String name = entry.optString("name");
@@ -522,6 +539,7 @@ public class FilesActivity extends NexusActivity {
             if (error != null && handleRevoked(error)) return;
             if (command == null || command.isFailed() || !(command.result instanceof JSONObject)) {
                 failed(command, error, "tap to download");
+                skip(name, then);
                 return;
             }
             JSONObject file = (JSONObject) command.result;
@@ -541,7 +559,9 @@ public class FilesActivity extends NexusActivity {
 
                         @Override
                         public void failed(ApiException e) {
-                            if (!handleRevoked(e)) FilesActivity.this.failed(null, e, "tap to download");
+                            if (handleRevoked(e)) return;
+                            FilesActivity.this.failed(null, e, "tap to download");
+                            skip(name, then);
                         }
                     });
         });
@@ -704,12 +724,14 @@ public class FilesActivity extends NexusActivity {
         Downloads.whenAllowed(this, () -> getNext(queue, 0));
     }
 
-    /** ↓ PHONE : un fichier après l'autre, dans l'ordre de la liste. */
+    /** ↓ PHONE : un fichier après l'autre, dans l'ordre de la liste ; un échec ne coupe pas la file. */
     private void getNext(final List<JSONObject> queue, final int at) {
+        if (at == 0) missed.clear();
         if (at >= queue.size()) {
             ticked.clear();
             list(path);
-            toast(Format.plural(queue.size(), "file") + " saved in " + Downloads.WHERE);
+            String saved = Format.plural(queue.size() - missed.size(), "file") + " saved in " + Downloads.WHERE;
+            toast(missed.isEmpty() ? saved : saved + " · failed: " + TextUtils.join(", ", missed));
             return;
         }
         download(queue.get(at), () -> getNext(queue, at + 1));
@@ -757,6 +779,13 @@ public class FilesActivity extends NexusActivity {
             }
         });
         handler.post(progress);
+    }
+
+    /** Un fichier de la file ↓ PHONE a échoué : noté, puis le suivant. */
+    private void skip(String name, Runnable then) {
+        if (then == null) return;
+        missed.add(name);
+        then.run();
     }
 
     /** Une case à cocher carrée, pleine quand elle est cochée. */
@@ -807,6 +836,7 @@ public class FilesActivity extends NexusActivity {
         Runner.run(this, agent.id, CommandIds.FILE_SEARCH, parameters, (Command command, ApiException error) -> {
             listing = false;
             if (error != null && handleRevoked(error)) return;
+            if (listQueued()) return;
             if (command == null || command.isFailed() || !(command.result instanceof JSONObject)) {
                 Sfx.failure(this);
                 say("> search failed\n> " + Runner.why(command, error), true);
@@ -867,6 +897,11 @@ public class FilesActivity extends NexusActivity {
         String name = entry.optString("name");
         int dot = name.lastIndexOf('.');
         field.setSelection(0, dot > 0 ? dot : name.length());
+        field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        field.setOnEditorActionListener((v, action, event) -> {
+            rename(entry, field.getText().toString().trim());
+            return true;
+        });
         details.addView(field, Ui.margins(Ui.fill(), this, TOOL_GAP_DP, 0));
         LinearLayout buttons = Ui.row(this);
         TextView cancel = Ui.button(this, "CANCEL", Ui.Kind.LINK);
@@ -882,6 +917,10 @@ public class FilesActivity extends NexusActivity {
         buttons.addView(ok, okParams);
         details.addView(buttons, Ui.margins(Ui.fill(), this, TOOL_GAP_DP, 0));
         field.requestFocus();
+        field.post(() -> {
+            android.view.inputmethod.InputMethodManager keyboard = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (keyboard != null) keyboard.showSoftInput(field, 0);
+        });
     }
 
     private void rename(final JSONObject entry, final String name) {
@@ -896,6 +935,7 @@ public class FilesActivity extends NexusActivity {
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }
+        hideKeyboard();
         start("> renaming " + entry.optString("name"));
         Runner.run(this, agent.id, CommandIds.FILE_RENAME, parameters, (Command command, ApiException error) -> {
             if (error != null && handleRevoked(error)) return;
