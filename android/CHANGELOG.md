@@ -1,5 +1,8 @@
 # Changelog — Nexus Android app
 
+## 0.30.1 — 2026-12-21
+- Timer bar, unknown length: the cyan segment moves at constant speed instead of slowing at each end. Still 1.6 s there and back.
+
 ## 0.30.0 — 2026-12-21
 - SCREAMER: a `FACE` rail under the title, HOWLER (the first face) or SMILER (the new one). The choice is remembered. Also in the panel. Needs server 0.18.0 and agent 0.17.0; HOWLER still works with an older agent. Mockup `face-switch-v1.png` in the Nexus project files (`nexus/maquettes-screamer/`).
 - Routine page, editor and step picker follow the UI conventions (mockup `routine-v1.png` in the Nexus project files, `nexus/maquettes-routine/`).
