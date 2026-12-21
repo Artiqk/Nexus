@@ -34,6 +34,9 @@ internal static class Bsod
                     // Une fenêtre fermée (Échap, Alt+F4, téléphone) ferme les autres et termine le fil.
                     foreach (var form in forms) form.FormClosed += (_, _) => CloseAll(forms);
                     foreach (var form in forms) form.Show();
+                    // Windows refuse le premier plan à un programme d'arrière-plan : un appui sur Alt le débloque.
+                    Native.keybd_event(0x12, 0, 0, 0);
+                    Native.keybd_event(0x12, 0, Native.KeyEventFKeyUp, 0);
                     forms[0].Activate();
                     Cursor.Hide();
                     lock (Gate)
