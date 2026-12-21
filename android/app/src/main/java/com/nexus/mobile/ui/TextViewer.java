@@ -3,13 +3,11 @@ package com.nexus.mobile.ui;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.nexus.mobile.data.Limits;
 import com.nexus.mobile.widget.Palette;
-import com.nexus.mobile.widget.Pixels;
 import com.nexus.mobile.widget.TextPageView;
 
 import java.util.Locale;
@@ -24,7 +22,6 @@ final class TextViewer {
     private static final float PAD_X_DP = 20;
     private static final float PAD_TOP_DP = 12;
     private static final float PAD_BOTTOM_DP = 8;
-    private static final float CLOSE_DP = 24;
     private static final float RULE_DP = 1;
 
     private final FrameLayout layer;
@@ -46,11 +43,7 @@ final class TextViewer {
         facts = Ui.mono(activity, "", TextSize.CAPTION, Palette.ALERTE_TEXTE);
         names.addView(facts, Ui.fill());
         top.addView(names, Ui.weight(1));
-        ImageView close = Pixels.icon(activity, "close_square", CLOSE_DP);
-        close.setContentDescription("Close");
-        close.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-        close.setOnClickListener(v -> close());
-        top.addView(close);
+        top.addView(Chrome.close(activity, this::close), Chrome.closeParams(activity));
         column.addView(top, Ui.fill());
         View rule = new View(activity);
         rule.setBackgroundColor(Palette.ACIER);

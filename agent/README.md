@@ -158,7 +158,7 @@ Ajouter une commande : écrire une classe qui implémente `ICommand` dans `Comma
 | `clipboard_set` | `{ "length" }` : `text` remplace le texte du presse-papiers ; le journal ne garde que sa longueur. `CLIPBOARD_BUSY` si un autre programme le tient ouvert |
 | `clipboard_get` | `{ "text", "length", "truncated" }`, 100 000 caractères au plus ; `CLIPBOARD_EMPTY` sans texte |
 | `file_list` | `{ "path", "entries": [{ "name", "kind", "size", "items", "modified", "created" }], "truncated" }` : un dossier du dossier de l'utilisateur, dossiers d'abord, 500 éléments au plus ; `kind` vaut `folder`, `text`, `image` ou `other`. Ni éléments cachés ou système, ni liens symboliques ou jonctions |
-| `file_get` | `{ "name", "size", "mime", "modified", "data" }` : le fichier `path` entier en base64, 25 Mo au plus (`FILE_TOO_BIG`) |
+| `file_get` | `{ "name", "size", "mime", "modified", "data" }` : le fichier `path` entier en base64, 100 Mo au plus (`FILE_TOO_BIG`) |
 | `file_preview` | texte : `{ "kind": "text", "name", "size", "text", "truncated" }`, le premier Mo (UTF-8 ou BOM, sinon page de code Windows) ; image : `{ "kind": "image", "name", "size", "mime", "data" }`, 10 Mo au plus ; autre : `NOT_PREVIEWABLE` |
 | `process_list` | `{ "processes": [{ "name", "count", "cpu_percent", "ram_mb", "path", "killable" }] }` : regroupés par nom, processeur mesuré sur 0,5 s ; `killable` est faux pour une autre session, le dossier Windows, ou l'agent lui-même |
 | `process_kill` | `{ "name", "killed", "remaining" }` : toutes les copies du programme `name` ; `NO_SUCH_PROCESS`, ou `NOT_KILLABLE` si une seule copie est protégée |

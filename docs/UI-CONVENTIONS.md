@@ -23,7 +23,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 | **Menu** | Category pages with the small hexagons | SimpleMenu, HexMenuView |
 | **Command page** | One command at a time, swipe left/right to the next | SimpleActivity, CommandStage |
 | **Result screen** | Full screen opened by a command (Port scan, Profiler, Screens…) | one Activity per tool |
-| **Tool screen** | A result screen you work in (Files, Transfer, Processes): the only kind with a close square | FilesActivity… |
+| **Tool screen** | A result screen you work in (Files, Transfer, Processes): the only kind with a close hex | FilesActivity… |
 | **Panel** | The sheet that slides up from the bottom (was "details sheet") | CommandSheet |
 | **Agent map** | The PC selection page | HomeActivity, NetworkMapView |
 
@@ -40,7 +40,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 | **Diamond** | Two grid triangles under the bottom tip of the main hex: the one extra action of a screen | DiamondButton |
 | **Rail** | The switch between two options: a line, a white block under the chosen one | RailSwitch |
 | **Timer bar** | Big thin word + caption + line + elapsed time, for any job over 1 s | TimerBar |
-| **Close square** | Red filled square with a black cross | close_square |
+| **Close hex** | Small red filled hexagon with a thin black cross (was the close square, 0.27) | HexGlyph.close |
 | **Tab bar** | Bottom nav bar; the active tab is cyan | TabBar |
 
 ### States
@@ -110,13 +110,13 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 - **All UI text in English.** Code in English, comments in French.
 - Tags: black on white, pixel font, caps, `_` for spaces, short (server `tag` field for long names). Section headers use tags; the old `////` lines go when a screen is touched.
 - Hint line in lowercase; status after `·`.
-- Close: Android back everywhere, close square only on tool screens.
+- Close: Android back everywhere, close hex only on tool screens.
 - Tab bar: active tab cyan (icon + bar). No page number on category pages.
 - Check hex: a small main hex; on = filled white, cross turns black.
 - **Colours** (from `Palette` only):
   - black, grey, white: everything by default. The backdrop stays dim so the interface reads first.
   - **cyan = good or still running**: access granted, done check, active edge, drain, timer bar, active tab, active menu hex. Never danger.
-  - **red = danger or failure**: failure, agent down, danger diamond, hold-to-run fill, close square, the LIVE recording light. Never success.
+  - **red = danger or failure**: failure, agent down, danger diamond, hold-to-run fill, close hex, the LIVE recording light. Never success.
 
 ## 5. Rail and the result switch (sheet 5)
 

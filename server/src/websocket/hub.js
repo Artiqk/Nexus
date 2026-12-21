@@ -15,7 +15,7 @@ const { EventEmitter } = require('node:events')
 const { WebSocketServer, WebSocket } = require('ws')
 const { PROTOCOL_VERSION } = require('../shared/constants')
 const { readHello } = require('./hello')
-const { MESSAGE_BYTES_MAX } = require('../shared/limits')
+const { AGENT_MESSAGE_BYTES_MAX } = require('../shared/limits')
 
 const PATH = '/ws/agent'
 const LATENCY_SAMPLES = 40
@@ -48,7 +48,7 @@ function parse(data, isBinary) {
  */
 function createHub({ devices, journal, heartbeatInterval, helloTimeout }) {
   const hub = new EventEmitter()
-  const wss = new WebSocketServer({ noServer: true, maxPayload: MESSAGE_BYTES_MAX })
+  const wss = new WebSocketServer({ noServer: true, maxPayload: AGENT_MESSAGE_BYTES_MAX })
   /** @type {Map<string, Connection>} */
   const connections = new Map()
 

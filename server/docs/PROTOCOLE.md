@@ -222,7 +222,7 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 | `now_playing`, `audio_outputs` | | 5 s |
 | `audio_output_set` | `id` : l'identifiant d'une sortie donné par `audio_outputs` | 10 s |
 | `drop_file` | `name` (200 caractères max), `data` : le fichier en base64, 25 Mo max une fois décodé ; `path` facultatif : un dossier du dossier de l'utilisateur (vide, Téléchargements\NEXUS) | 120 s |
-| `file_get` | `path` : un fichier du dossier de l'utilisateur, 25 Mo max | 120 s |
+| `file_get` | `path` : un fichier du dossier de l'utilisateur, 100 Mo max | 300 s |
 | `file_list` | `path` facultatif : un dossier du dossier de l'utilisateur ; vide, le dossier lui-même | 15 s |
 | `file_search` | `path` facultatif (dossier de départ), `query` : une partie du nom, 100 caractères max | 15 s |
 | `file_rename` | `path` : un fichier ou un dossier, `name` : son nouveau nom (200 caractères max, sans dossier) | 15 s |
@@ -259,7 +259,7 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 
 **Fichiers, du PC vers le téléphone** (`file_get`, `file_preview`) : ces commandes sont `download`. L'agent répond le contenu en base64 dans `result.data` ; le serveur le retire du résultat JSON, qui reçoit `"download": true`, et le sert en octets sur `GET /api/v1/commands/:request_id/file` (`application/octet-stream`, avec sa taille : l'application affiche la progression). Comme une capture, il reste 5 minutes en mémoire et n'est jamais écrit ; ensuite `FILE_NOT_AVAILABLE`. Seule l'application qui l'a demandé peut le lire.
 
-- `file_get` répond `{ "name", "size", "mime", "modified" }` plus le fichier. Plus de 25 Mo : `FILE_TOO_BIG`.
+- `file_get` répond `{ "name", "size", "mime", "modified" }` plus le fichier. Plus de 100 Mo : `FILE_TOO_BIG`.
 - `file_preview` répond, pour un texte, `{ "kind": "text", "name", "size", "text", "truncated" }` (le premier Mo, décodé en UTF-8 ou selon son BOM, sinon dans la page de code de Windows), et pour une image, `{ "kind": "image", "name", "size", "mime" }` plus le fichier (10 Mo au plus, sinon `FILE_TOO_BIG`). Un autre type : `NOT_PREVIEWABLE`.
 
 **Presse-papiers** : `clipboard_set` remplace le texte du presse-papiers du PC et répond `{ "length" }`. Le texte n'est jamais gardé : l'historique ne garde que sa longueur (`"text": "27 characters"`). `clipboard_get` (cachée, temporaire comme une capture) répond `{ "text", "length", "truncated" }`, 100 000 caractères au plus ; sans texte dans le presse-papiers : `CLIPBOARD_EMPTY`.

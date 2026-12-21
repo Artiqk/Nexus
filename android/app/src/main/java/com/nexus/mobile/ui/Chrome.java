@@ -6,8 +6,8 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import com.nexus.mobile.widget.HexGlyph;
 import com.nexus.mobile.widget.Palette;
-import com.nexus.mobile.widget.Pixels;
 
 /**
  * Ce qui revient sur tous les écrans d'un PC : l'en-tête (titre, sous-titre rouge).
@@ -18,8 +18,6 @@ final class Chrome {
     private static final float PAD_TOP_DP = 12;
     private static final float PAD_RIGHT_DP = 16;
     private static final float PAD_BOTTOM_DP = 8;
-    /** La croix de sortie rapide (FILES). */
-    private static final float EXIT_DP = 30;
 
     private Chrome() {
     }
@@ -35,21 +33,29 @@ final class Chrome {
         return top;
     }
 
-    /** Une croix rouge, seule dans le coin de l'en-tête : quitte l'écran d'un coup (FILES). */
+    /** Le bouton de fermeture, seul dans le coin de l'en-tête : quitte l'écran d'un coup (FILES). */
     static void addExit(NexusActivity activity, LinearLayout header) {
-        // 0.13 : un carré rouge plein, croix noire (déjà en couleur dans l'icône)
-        ImageView exit = Pixels.icon(activity, "close_square", EXIT_DP);
-        exit.setContentDescription("Close");
-        exit.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-        exit.setOnClickListener(v -> {
+        header.addView(close(activity, () -> {
             Sfx.select(activity);
             activity.finish();
-        });
-        // garder la taille donnée par Pixels.icon : en WRAP_CONTENT l'image retombe à 16 px
-        int size = exit.getLayoutParams().width;
+        }), closeParams(activity));
+    }
+
+    /** 0.27 : un petit hexagone rouge plein, croix noire fine (était un carré rouge). */
+    static ImageView close(NexusActivity activity, Runnable action) {
+        ImageView close = new ImageView(activity);
+        close.setImageDrawable(HexGlyph.close(activity));
+        close.setContentDescription("Close");
+        close.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        close.setOnClickListener(v -> action.run());
+        return close;
+    }
+
+    static LinearLayout.LayoutParams closeParams(NexusActivity activity) {
+        int size = Ui.dp(activity, HexGlyph.CLOSE_DP);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(size, size);
         params.gravity = Gravity.CENTER_VERTICAL;
-        header.addView(exit, params);
+        return params;
     }
 
     /** Le titre d'un en-tête fait par header(). */
