@@ -84,16 +84,19 @@ public class HexBackdrop extends Drawable {
     private static final int GHOST_ALPHA = 34;
 
     /** Facettes : grises (deux tons) ou hachurées, tirées au sort ; le reste reste noir. */
-    private static final int FACET_ALPHA = 7;
-    private static final int FACET_LIGHT_ALPHA = 14;
+    private static final int FACET_ALPHA = 5;
+    private static final int FACET_LIGHT_ALPHA = 10;
     /** Parts du tirage (sur 100) : au-dessus de DIM grise, de LIGHT gris clair, de HATCH hachurée. */
     private static final int DIM_FROM = 55;
     private static final int LIGHT_FROM = 80;
     private static final int HATCH_FROM = 91;
     private static final float HATCH_PERIOD_DP = 4;
     private static final int HATCH_DEGREES = 30;
-    private static final int HATCH_COLOR = 0xFF1F2327;
-    private static final int SCAN_ALPHA = 10;
+    private static final int HATCH_COLOR = 0xFF16181B;
+    private static final int HATCH_GAP_COLOR = 0xFF050606;
+    private static final int SCAN_ALPHA = 7;
+    /** Traits du pavage : GRILLE à 70 % (0.22), pour que le fond ne gêne plus la lecture. */
+    private static final int GRID_COLOR = 0xFF1B1E21;
     private static final float SCAN_PERIOD_DP = 3;
 
     public HexBackdrop(Context context) {
@@ -101,7 +104,7 @@ public class HexBackdrop extends Drawable {
         square = Pixels.dp(context, WAVE_SQUARE_DP);
         line.setStyle(Paint.Style.STROKE);
         line.setStrokeWidth(Hex.line(context));
-        line.setColor(Palette.GRILLE);
+        line.setColor(GRID_COLOR);
         main.setStyle(Paint.Style.STROKE);
         main.setStrokeWidth(Hex.mainLine(context));
         main.setColor(Palette.TRAIT);
@@ -115,7 +118,7 @@ public class HexBackdrop extends Drawable {
         int hp = Math.max(3, Math.round(Pixels.dp(context, HATCH_PERIOD_DP)));
         Bitmap hatch = Bitmap.createBitmap(hp, hp, Bitmap.Config.ARGB_8888);
         int stroke = Math.max(1, hp / 3);
-        for (int y = 0; y < hp; y++) for (int x = 0; x < hp; x++) hatch.setPixel(x, y, x < stroke ? HATCH_COLOR : 0xFF070808);
+        for (int y = 0; y < hp; y++) for (int x = 0; x < hp; x++) hatch.setPixel(x, y, x < stroke ? HATCH_COLOR : HATCH_GAP_COLOR);
         BitmapShader hatchShader = new BitmapShader(hatch, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
         android.graphics.Matrix rotate = new android.graphics.Matrix();
         rotate.setRotate(HATCH_DEGREES);
@@ -214,7 +217,7 @@ public class HexBackdrop extends Drawable {
     public void setInverted(boolean value) {
         if (inverted == value) return;
         inverted = value;
-        line.setColor(value ? Palette.negative(Palette.GRILLE) : Palette.GRILLE);
+        line.setColor(value ? Palette.negative(Palette.GRILLE) : GRID_COLOR);
         main.setColor(value ? Palette.negative(Palette.TRAIT) : Palette.TRAIT);
         invalidateSelf();
     }
