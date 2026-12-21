@@ -5,10 +5,11 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.text.TextUtils;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TableLayout;
@@ -25,9 +26,12 @@ import com.nexus.mobile.data.Session;
 import com.nexus.mobile.data.TokenStore;
 import com.nexus.mobile.widget.CoinDrawable;
 import com.nexus.mobile.widget.GlitchTextView;
+import com.nexus.mobile.widget.HexBackdrop;
+import com.nexus.mobile.widget.HexMenuView;
+import com.nexus.mobile.widget.RailSwitch;
+import com.nexus.mobile.widget.TimerBar;
 import com.nexus.mobile.widget.NetworkMapView;
 import com.nexus.mobile.widget.Palette;
-import com.nexus.mobile.widget.Pixels;
 import com.nexus.mobile.widget.Timing;
 
 import org.json.JSONObject;
@@ -36,30 +40,29 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Écran principal : la carte du réseau (ce téléphone, le serveur, les PC) et les logs des
- * commandes envoyées depuis ce téléphone.
+ * La carte des agents (0.16, conventions) : en-tête « Nexus », étiquette \\AGENTS, la carte posée
+ * sur le pavage (serveur au centre, un PC par case voisine), et en bas le rail MAP | LOGS.
+ * Serveur injoignable : le serveur seul en rouge et la barre-minuteur RETRYING... entre lui et
+ * le rail. Toucher le serveur ouvre la fiche de ce téléphone (options, oubli de l'appairage).
  */
 public class HomeActivity extends NexusActivity {
 
-    // Tailles de l'écran, en dp (et sp pour les titres propres à l'écran)
-    private static final float SIDE_DP = 20;
-    private static final float HEADER_Y_DP = 10;
-    private static final float HEADER_END_DP = 8;
-    private static final float BRAND_SP = 40;
-    private static final float SUMMARY_GAP_DP = 16;
-    private static final float TABS_TOP_DP = 6;
-    private static final float TAB_SP = 26;
-    private static final float TAB_PAD_DP = 8;
-    private static final float UNDERLINE_DP = 4;
-    private static final float TAB_GAP_DP = 24;
+    // Tailles de l'écran, en dp (et sp pour les titres), les mêmes que la page de commande
+    private static final int SIDE_DP = 20;
+    private static final int HEADER_TOP_DP = 12;
+    private static final int HEADER_END_DP = 16;
+    private static final int HEADER_BOTTOM_DP = 4;
+    private static final float TITLE_SP = 30;
+    private static final float TAG_SP = 34;
+    private static final int TAG_TOP_DP = 4;
+    private static final int BOTTOM_PAD_DP = 6;
+    private static final int BOTTOM_ROW_DP = 46;
     private static final float LOGS_PAD_DP = 12;
     private static final float LOGS_BOTTOM_DP = 24;
     private static final float LOGS_INNER_X_DP = 4;
     private static final float LOGS_INNER_Y_DP = 10;
     private static final float LOGS_NOTE_TOP_DP = 10;
     private static final float STEP_DP = 3;
-    private static final float ICON_DP = 24;
-    private static final float TOUCH_DP = 48;
     private static final float OPTIONS_SP = 24;
     private static final float SECTION_TOP_DP = 22;
     private static final float SECTION_BOTTOM_DP = 4;
@@ -68,22 +71,28 @@ public class HomeActivity extends NexusActivity {
     private static final float ACTIONS_TOP_DP = 20;
     private static final float FACT_PAD_DP = 3;
     private static final float KEY_GAP_DP = 18;
-
-    /** Rafraîchissement des agents, en millisecondes. */
+    /** Sous le serveur : son étiquette et sa ligne d'état, avant la barre-minuteur. */
+    private static final float SERVER_LABEL_DP = 56;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable refreshAgents = this::refreshAgents;
     private final Runnable refreshLogs = this::refreshLogs;
+    private final Runnable tick = this::tick;
     private NetworkMapView map;
-    private TextView summary;
-    private TextView[] tabs;
-    private View[] underlines;
+    private TextView status;
+    private TextView counter;
+    private TextView heading;
     private View mapPage;
     private View logsPage;
     private LinearLayout logs;
+    private TimerBar timerBar;
+    private View bottomRow;
     private List<Agent> agents = new ArrayList<>();
     private boolean showingLogs;
     private boolean resumed;
+    /** Serveur injoignable depuis (uptime), ou -1. */
+    private long downSince = -1;
+    private long serverMs = -1;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -95,60 +104,51 @@ public class HomeActivity extends NexusActivity {
             return;
         }
 
-        LinearLayout page = Ui.column(this);
-        page.setBackgroundColor(Palette.GRAPHITE);
+        FrameLayout page = new FrameLayout(this);
+        // Le pavage construit autour du centre de l'écran, sans case principale
+        page.setBackground(new HexBackdrop(this));
+        LinearLayout column = Ui.column(this);
+        page.addView(column, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        int side = Ui.dp(this, SIDE_DP);
 
-        // En-tête
+        // En-tête : « Nexus », ce téléphone ; le compteur des PC en ligne à droite, sur la ligne du titre
         LinearLayout top = Ui.row(this);
-        top.setBackgroundColor(Palette.NOIR);
-        top.setPadding(Ui.dp(this, SIDE_DP), Ui.dp(this, HEADER_Y_DP), Ui.dp(this, HEADER_END_DP), Ui.dp(this, HEADER_Y_DP));
+        top.setPadding(side, Ui.dp(this, HEADER_TOP_DP), Ui.dp(this, HEADER_END_DP), Ui.dp(this, HEADER_BOTTOM_DP));
+        LinearLayout names = Ui.column(this);
         GlitchTextView brand = new GlitchTextView(this);
-        brand.setText(Ui.BRAND);
+        brand.setText("Nexus");
         brand.setTypeface(Ui.pixel(this));
-        brand.setTextSize(BRAND_SP);
+        brand.setTextSize(TITLE_SP);
         brand.setTextColor(Palette.CRAIE);
         brand.setIncludeFontPadding(false);
-        top.addView(brand, Ui.wrap());
-        summary = Ui.text(this, "", TextSize.BODY, Palette.BRUME);
-        summary.setSingleLine(true);
-        summary.setEllipsize(TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams summaryParams = Ui.weight(1);
-        summaryParams.leftMargin = Ui.dp(this, SUMMARY_GAP_DP);
-        top.addView(summary, summaryParams);
-        top.addView(iconButton("process", "Settings", v -> settings()));
-        page.addView(top, Ui.fill());
+        brand.setIdle(false);
+        names.addView(brand, Ui.wrap());
+        status = Ui.text(this, "", TextSize.NOTE, Palette.BRUME);
+        status.setSingleLine(true);
+        status.setEllipsize(TextUtils.TruncateAt.END);
+        names.addView(status, Ui.wrap());
+        top.addView(names, Ui.weight(1));
+        counter = Ui.mono(this, "", TextSize.SMALL, Palette.BRUME);
+        top.addView(counter, Ui.wrap());
+        column.addView(top, Ui.fill());
 
-        // Onglets
-        LinearLayout tabRow = Ui.row(this);
-        tabRow.setPadding(Ui.dp(this, SIDE_DP), Ui.dp(this, TABS_TOP_DP), Ui.dp(this, SIDE_DP), 0);
-        tabs = new TextView[2];
-        underlines = new View[2];
-        String[] names = {"Network", "Logs"};
-        for (int i = 0; i < 2; i++) {
-            final int index = i;
-            LinearLayout tab = Ui.column(this);
-            tabs[i] = Ui.title(this, names[i], TAB_SP, Palette.BRUME);
-            tabs[i].setPadding(0, Ui.dp(this, TAB_PAD_DP), 0, Ui.dp(this, TAB_PAD_DP));
-            tab.addView(tabs[i], Ui.wrap());
-            underlines[i] = new View(this);
-            underlines[i].setBackgroundColor(Palette.CRAIE);
-            tab.addView(underlines[i], new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, UNDERLINE_DP)));
-            tab.setOnClickListener(v -> select(index == 1));
-            LinearLayout.LayoutParams params = Ui.wrap();
-            params.rightMargin = Ui.dp(this, TAB_GAP_DP);
-            tabRow.addView(tab, params);
-        }
-        page.addView(tabRow, Ui.fill());
+        heading = new TextView(this);
+        Tags.style(heading, TAG_SP);
+        heading.setText(Tags.of("Agents"));
+        LinearLayout.LayoutParams headingParams = Ui.margins(Ui.fill(), this, TAG_TOP_DP, 0);
+        headingParams.leftMargin = side;
+        headingParams.rightMargin = side;
+        column.addView(heading, headingParams);
 
-        // Contenu
+        // Contenu : la carte, ou les logs
         FrameLayout content = new FrameLayout(this);
         ScrollView mapScroll = new ScrollView(this);
         mapScroll.setFillViewport(true);
-        map = new NetworkMapView(this, Ui.pixel(this), Ui.text(this));
-        map.setBackgroundColor(Palette.NOIR);
+        map = new NetworkMapView(this, Ui.pixel(this), Ui.mono(this));
         map.setListener(new NetworkMapView.Listener() {
             @Override
             public void onAgent(Agent agent) {
+                Sfx.select(HomeActivity.this);
                 // Le PC devient la cible : profil, puis HACK
                 Intent intent = new Intent(HomeActivity.this, TargetActivity.class);
                 intent.putExtra(TargetActivity.EXTRA_ID, agent.id);
@@ -157,11 +157,11 @@ public class HomeActivity extends NexusActivity {
 
             @Override
             public void onServer() {
+                Sfx.select(HomeActivity.this);
                 settings();
             }
         });
-        mapScroll.addView(map);
-        mapScroll.setBackgroundColor(Palette.NOIR);
+        mapScroll.addView(map, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         mapPage = mapScroll;
         content.addView(mapScroll);
 
@@ -177,35 +177,53 @@ public class HomeActivity extends NexusActivity {
         logScroll.addView(logBox);
         logsPage = logScroll;
         content.addView(logScroll);
-        page.addView(content, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
+        // Serveur injoignable : la barre-minuteur, placée entre le serveur et le rail (placeTimerBar)
+        timerBar = new TimerBar(this, Ui.text(this), Ui.mono(this), Ui.bold(this));
+        timerBar.setPadding(side, 0, side, 0);
+        timerBar.setVisibility(View.GONE);
+        content.addView(timerBar, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
+        column.addView(content, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+
+        // En bas : le rail MAP | LOGS (conventions, feuille 5)
+        LinearLayout bottom = Ui.row(this);
+        bottom.setGravity(Gravity.CENTER_VERTICAL);
+        bottom.setPadding(side, 0, side, Ui.dp(this, BOTTOM_PAD_DP));
+        bottom.setMinimumHeight(Ui.dp(this, BOTTOM_ROW_DP));
+        RailSwitch rail = new RailSwitch(this, Ui.pixel(this), Ui.mono(this), "View", "VIEW", "MAP", "LOGS");
+        rail.setListener(this::select);
+        bottom.addView(rail, Ui.wrap());
+        column.addView(bottom, Ui.fill());
+        bottomRow = bottom;
+
+        page.getViewTreeObserver().addOnPreDrawListener(() -> {
+            placeTimerBar();
+            return true;
+        });
         setPage(page);
         agents = Session.agents();
         showMap(true);
         select(false);
     }
 
-    private View iconButton(String icon, String description, View.OnClickListener listener) {
-        FrameLayout box = new FrameLayout(this);
-        ImageView image = Pixels.icon(this, icon, ICON_DP);
-        box.addView(image, new FrameLayout.LayoutParams(image.getLayoutParams().width, image.getLayoutParams().height, android.view.Gravity.CENTER));
-        box.setBackground(CoinDrawable.pressable(Palette.TRANSPARENT, Palette.ACIER, Ui.dp(this, STEP_DP)));
-        box.setContentDescription(description);
-        box.setOnClickListener(listener);
-        int size = Ui.dp(this, TOUCH_DP);
-        box.setLayoutParams(new LinearLayout.LayoutParams(size, size));
-        return box;
+    /** La barre-minuteur au milieu du vide entre l'étiquette du serveur (centre de l'écran) et le rail. */
+    private void placeTimerBar() {
+        if (timerBar.getVisibility() != View.VISIBLE || timerBar.getHeight() == 0) return;
+        int[] at = new int[2];
+        timerBar.getLocationInWindow(at);
+        float natural = at[1] - timerBar.getTranslationY() + timerBar.getHeight() / 2f;
+        float above = timerBar.getRootView().getHeight() / 2f + HexMenuView.cellRadius(this, map.getWidth()) + Ui.dp(this, SERVER_LABEL_DP);
+        bottomRow.getLocationInWindow(at);
+        float shift = Math.round((above + at[1]) / 2f - natural);
+        if (Math.abs(shift - timerBar.getTranslationY()) >= 1) timerBar.setTranslationY(shift);
     }
 
     private void select(boolean logsTab) {
         showingLogs = logsTab;
-        for (int i = 0; i < 2; i++) {
-            boolean on = (i == 1) == logsTab;
-            tabs[i].setTextColor(on ? Palette.CRAIE : Palette.BRUME);
-            underlines[i].setVisibility(on ? View.VISIBLE : View.INVISIBLE);
-        }
+        heading.setText(Tags.of(logsTab ? "Logs" : "Agents"));
         mapPage.setVisibility(logsTab ? View.GONE : View.VISIBLE);
         logsPage.setVisibility(logsTab ? View.VISIBLE : View.GONE);
+        timerBar.setVisibility(!logsTab && downSince >= 0 ? View.VISIBLE : View.GONE);
         handler.removeCallbacks(refreshLogs);
         if (logsTab && resumed) refreshLogs();
     }
@@ -215,6 +233,7 @@ public class HomeActivity extends NexusActivity {
         super.onResume();
         if (isFinishing()) return; // redirigé vers le démarrage dans onCreate
         resumed = true;
+        map.release();
         refreshAgents();
         if (showingLogs) refreshLogs();
     }
@@ -228,11 +247,11 @@ public class HomeActivity extends NexusActivity {
 
     private void refreshAgents() {
         handler.removeCallbacks(refreshAgents);
-        map.requestSent();
+        final long sent = SystemClock.uptimeMillis();
         Session.api().get(this, "/api/v1/agents", new Api.Callback() {
             @Override
             public void done(JSONObject body) {
-                map.answered(true);
+                serverMs = SystemClock.uptimeMillis() - sent;
                 agents = Agent.list(body);
                 Session.setAgents(agents);
                 showMap(true);
@@ -242,7 +261,6 @@ public class HomeActivity extends NexusActivity {
             @Override
             public void failed(ApiException error) {
                 if (handleRevoked(error)) return;
-                map.answered(false);
                 showMap(false);
                 next();
             }
@@ -255,19 +273,33 @@ public class HomeActivity extends NexusActivity {
 
     private void showMap(boolean reachable) {
         TokenStore.Pairing pairing = Session.pairing();
-        map.show(pairing.name, Uri.parse(pairing.server).getHost(), reachable, agents);
+        String host = Uri.parse(pairing.server).getHost();
+        map.show(reachable, reachable ? (serverMs < 0 ? "running" : serverMs + " ms") : "no answer", agents);
         int online = 0;
         for (Agent agent : agents) if (agent.isOnline()) online++;
-        if (!reachable) {
-            summary.setText("Server unreachable");
-            summary.setTextColor(Palette.ALERTE_TEXTE);
-        } else if (agents.isEmpty()) {
-            summary.setText("No PC paired yet");
-            summary.setTextColor(Palette.BRUME);
+        if (reachable) {
+            downSince = -1;
+            status.setText(NetworkMapView.tagName(pairing.name) + " · " + host);
+            status.setTextColor(Palette.BRUME);
+            counter.setText(online + "/" + agents.size() + " on");
         } else {
-            summary.setText(online + " of " + Format.plural(agents.size(), "PC") + " online");
-            summary.setTextColor(Palette.BRUME);
+            if (downSince < 0) downSince = SystemClock.uptimeMillis();
+            status.setText("server unreachable");
+            status.setTextColor(Palette.ALERTE_TEXTE);
+            counter.setText("?/" + agents.size());
         }
+        timerBar.setVisibility(!showingLogs && !reachable ? View.VISIBLE : View.GONE);
+        tick();
+    }
+
+    /** La barre-minuteur compte depuis la première absence de réponse. */
+    private void tick() {
+        handler.removeCallbacks(tick);
+        if (downSince < 0) return;
+        String host = Uri.parse(Session.pairing().server).getHost();
+        timerBar.set("RETRYING...", "SERVER · " + host + " · EVERY " + Timing.AGENTS_REFRESH_MS / Format.SECOND_MS + " S",
+                SystemClock.uptimeMillis() - downSince, -1);
+        if (resumed) handler.postDelayed(tick, Timing.CLOCK_TICK_MS);
     }
 
     private void refreshLogs() {

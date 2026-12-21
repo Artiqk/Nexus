@@ -51,6 +51,8 @@ internal sealed class CommandRegistry
             new BsodCommand(),
             new BsodCloseCommand(),
             new BsodStatusCommand(),
+            new BlackoutCommand(),
+            new BlackoutStatusCommand(),
             MediaKeyCommand.PlayPause(),
             MediaKeyCommand.Previous(),
             MediaKeyCommand.Next(),
