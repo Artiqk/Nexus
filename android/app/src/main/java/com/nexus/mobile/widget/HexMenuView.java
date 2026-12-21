@@ -56,8 +56,8 @@ public class HexMenuView extends View {
     private static final float LINK_GAP_DP = 3;
     private static final float LABEL_SIDE_DP = 6;
     /** Une icône occupe au plus 90 % du rayon, et jamais plus de 48 dp. */
-    private static final float ICON_OF_RADIUS = 0.9f;
-    private static final float ICON_MAX_DP = 48;
+    static final float ICON_OF_RADIUS = 0.9f;
+    static final float ICON_MAX_DP = 48;
     private static final int OPAQUE = 255;
     private static final int DISABLED_ALPHA = 80;
     /** Animation : à chaque image, le retour en place et l'élan perdent une part. */
@@ -98,12 +98,25 @@ public class HexMenuView extends View {
         }
     }
 
-    /** La minuterie : l'entrée index prend label (le temps restant) et le cyan ; -1 ou null rend les noms. */
-    public void setAccent(int index, String label) {
+    /** Les entrées en cyan, par usage (minuterie, blackout) : index et étiquette. */
+    private final java.util.Map<String, Object[]> accents = new java.util.HashMap<>();
+
+    /**
+     * Un état en cours : l'entrée index prend label (le temps) et le cyan ; -1 ou null rend son
+     * nom. Chaque usage (slot) a son entrée : la minuterie et le blackout peuvent tourner ensemble.
+     */
+    public void setAccent(String slot, int index, String label) {
+        if (index < 0 || label == null) accents.remove(slot);
+        else accents.put(slot, new Object[] {index, label});
         for (List<Entry> page : pages) {
             for (Entry e : page) {
-                e.accent = e.index == index && label != null;
-                e.label = e.accent ? label : e.name;
+                e.accent = false;
+                e.label = e.name;
+                for (Object[] a : accents.values()) {
+                    if ((Integer) a[0] != e.index) continue;
+                    e.accent = true;
+                    e.label = (String) a[1];
+                }
             }
         }
         invalidate();
@@ -248,8 +261,14 @@ public class HexMenuView extends View {
 
     /** Rayon des hexagones : la colonne moins la place des traits de liaison. */
     private float radius(float width) {
-        float byWidth = (columnWidth(width) - Pixels.dp(getContext(), LINKS_DP)) / (float) Math.sqrt(3);
-        return Math.min(byWidth, Pixels.dp(getContext(), MAX_RADIUS_DP));
+        return cellRadius(getContext(), width);
+    }
+
+    /** Le rayon des cases du menu pour une vue de cette largeur (la carte des agents le reprend). */
+    public static float cellRadius(Context context, float width) {
+        float column = Math.min(width / COLUMNS, Hex.tile(context) * Hex.HALF_WIDTH);
+        float byWidth = (column - Pixels.dp(context, LINKS_DP)) / (float) Math.sqrt(3);
+        return Math.min(byWidth, Pixels.dp(context, MAX_RADIUS_DP));
     }
 
     private float radius() {

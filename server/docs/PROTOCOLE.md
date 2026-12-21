@@ -235,6 +235,8 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 | `message_box` | `text`, 500 caractères max | 10 s |
 | `shell` | `command`, 2000 caractères max ; `cwd` (facultatif, 260) : le dossier de départ, et le résultat porte alors `cwd`, le dossier après la commande (console de l'app) | 60 s |
 | `lock` | | 10 s |
+| `blackout` | | 10 s |
+| `blackout_status` | | 5 s |
 | `media_play_pause`, `media_previous`, `media_next` | | 10 s |
 | `launch_app` | `app_id` | 20 s |
 | `open_url` | `url` : un lien `http` ou `https`, 2048 caractères max | 15 s |
@@ -260,6 +262,8 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 **Presse-papiers** : `clipboard_set` remplace le texte du presse-papiers du PC et répond `{ "length" }`. Le texte n'est jamais gardé : l'historique ne garde que sa longueur (`"text": "27 characters"`). `clipboard_get` (cachée, temporaire comme une capture) répond `{ "text", "length", "truncated" }`, 100 000 caractères au plus ; sans texte dans le presse-papiers : `CLIPBOARD_EMPTY`.
 
 **Minuterie d'alimentation** : avec `delay`, `shutdown`, `restart` et `sleep` répondent tout de suite `{ timer: { action, due, remaining_s, total_s } }` (`due` en ISO 8601, les durées en secondes) et agissent plus tard. Une seule minuterie par PC : la dernière remplace la précédente, une action immédiate l'annule. `timer_status` répond la même description `{ action, due, remaining_s, total_s }`, ou `{ action: null }` sans minuterie. `timer_abort` répond `{ aborted }` (l'action annulée), ou l'erreur `NO_TIMER`. L'agent confie l'arrêt et le redémarrage à Windows (`shutdown.exe /t`), qui tient même si l'agent s'arrête ; la mise en veille est comptée par l'agent.
+
+**Blackout** : `blackout` est une bascule. Écrans allumés, elle les met en veille (comme après le délai d'inactivité de Windows) ; éteints par l'agent, elle les rallume. Elle répond l'état, comme `blackout_status` : `{ screens: "off", since, elapsed_s }`, ou `{ screens: "on", woken_s }`. `woken_s` (secondes, ou null) dit depuis quand quelqu'un a rallumé les écrans sur le PC (souris, clavier) après le dernier blackout ; Windows les rallume dès qu'on touche le PC.
 
 **Liens** : `open_url` ouvre `url` dans le navigateur par défaut du PC et répond `{ "url" }`. Le serveur puis l'agent n'acceptent que `http` et `https` : un lien ne peut pas lancer un programme ni ouvrir un fichier (`file:`, `ms-settings:`…).
 

@@ -46,6 +46,12 @@ function createFakeCommands(agent) {
   function describe({ action, due, total }) {
     return { action, due: new Date(due).toISOString(), remaining_s: Math.ceil((due - Date.now()) / 1000), total_s: total }
   }
+  /** Blackout : quand les écrans ont été éteints, ou null. */
+  let blackout = /** @type {number | null} */ (null)
+  function describeBlackout() {
+    if (!blackout) return { simulated: true, screens: 'on', woken_s: null }
+    return { simulated: true, screens: 'off', since: new Date(blackout).toISOString(), elapsed_s: Math.floor((Date.now() - blackout) / 1000) }
+  }
   async function networkInfo() {
     await wait(between(80, 200))
     return { simulated: true, interface: 'Ethernet', ipv4: agent.ip, gateway: '192.168.1.1', dns: '192.168.1.1' }
@@ -77,6 +83,15 @@ function createFakeCommands(agent) {
       return { simulated: true, aborted }
     },
     lock: simulated,
+    async blackout() {
+      await wait(between(80, 200))
+      blackout = blackout ? null : Date.now()
+      return describeBlackout()
+    },
+    async blackout_status() {
+      await wait(between(40, 120))
+      return describeBlackout()
+    },
     media_previous: async () => { media.position = 0; media.at = Date.now(); return simulated() },
     async media_play_pause() {
       const now = Date.now()

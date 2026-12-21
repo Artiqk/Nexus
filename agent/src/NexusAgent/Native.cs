@@ -102,6 +102,20 @@ internal static partial class Native
     [LibraryImport("user32.dll")]
     public static partial void keybd_event(byte key, byte scan, uint flags, nuint extraInfo);
 
+    // --- Écrans : veille des moniteurs (Blackout) ---
+
+    public const nint HwndBroadcast = 0xFFFF;
+    public const uint WmSysCommand = 0x0112;
+    public const nint ScMonitorPower = 0xF170;
+    public const uint MouseEventFMove = 0x0001;
+
+    [LibraryImport("user32.dll", EntryPoint = "PostMessageW", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool PostMessage(nint window, uint message, nint wParam, nint lParam);
+
+    [LibraryImport("user32.dll")]
+    public static partial void mouse_event(uint flags, int dx, int dy, uint data, nuint extraInfo);
+
     // --- Session ---
 
     [StructLayout(LayoutKind.Sequential)]

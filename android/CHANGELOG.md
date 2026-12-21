@@ -4,6 +4,14 @@
 - Shell: a MODE rail under the title, RUN | CONSOLE (kept between launches). RUN works as before: type one command, hold the icon, RESULT IN and AUTO at the bottom.
 - CONSOLE hides the input, RESULT IN and AUTO. A tap (or a hold) on the icon opens the console page.
 - Console page: the session history, with each command, its output in grey, errors in red, and a cyan or red square for the exit code. The prompt at the bottom shows the folder, which is kept from one command to the next, so `cd` works. The chips `ipconfig`, `tasklist`, `systeminfo`, `dir` and `↑ last` fill the prompt. The session lasts as long as the app runs, one per PC. Output over 200 lines is cut. Needs agent 0.12.0 and server 0.13.0.
+- New command BLACKOUT in POWER, after Lock: a plain tap toggle that puts the PC's screens to sleep, or wakes them. The status tag under the hex shows the state: \\SCREENS ON in grey, \\SCREENS OFF · 2:14 in cyan with a cyan edge that stays and a live timer bar (BLACKOUT, time since the screens went off, no fill), or \\WOKEN ON THE PC · 17:51 in red when someone touched the mouse or keyboard. While the screens are off, the state is read again every 5 s, and the BLACKOUT menu hex stays cyan with the elapsed time.
+- The menu can show the power timer and Blackout in cyan at the same time.
+- Agent map (the PC selection page) rebuilt with the UI conventions. It sits on the same hex grid as every other page: the server is on the centre tile, and each PC is on one of the tiles next to it, as hexagons the same size as the menu ones, with a `\\NAME` tag and a status line underneath (latency, "1 running" in cyan, or "seen 2 h ago" in red). Routes follow the grid lines without crossing the tags, and packets run along them (grey at rest, cyan while a command is running). An offline PC is a dashed ghost. Only the hexagon you touch fills white, then the HACK screen opens as before.
+- Header like the command page: "Nexus", this phone and the server, and the counter of PCs online at the top right (2/3 on). `\\AGENTS` tag. The old NEXUS bar, the Network / Logs tabs and the gear are gone: MAP | LOGS is a rail at the bottom, and tapping the server opens the phone sheet (options, forget pairing).
+- Server unreachable: the server alone, in red ("no answer"), with the RETRYING... timer bar (bouncing segment, time since the last answer) between it and the rail. The counter shows ?/3.
+
+## 0.15.2 — 2026-12-20
+- Timer bar no longer overlaps input fields (Traceroute, Ping, Whisper…): the field hides while the command runs, since the bar's caption already shows what was typed, and comes back with the result.
 
 ## 0.15.1 — 2026-12-20
 - Timer bar: centred in the space between the main hex (or ABORT) and the rail at the bottom, instead of low on the page.

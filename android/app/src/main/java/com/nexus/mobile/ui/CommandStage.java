@@ -150,6 +150,7 @@ final class CommandStage {
     private static final String AUTO_DETAILS = "AUTO PANEL";
     /** Le mot de la barre-minuteur pendant une minuterie d'alimentation. */
     private static final String COUNTDOWN = "COUNTDOWN";
+    private static final String BLACKOUT = "BLACKOUT";
     private static final String AUTO = "AUTO";
     private static final float TOGGLE_GAP_DP = 10;
     /** Le rail du sens de l'échange (CLIPBOARD, TRANSFER). */
@@ -474,6 +475,8 @@ final class CommandStage {
         float y = backdrop.mainY();
         if (Float.isNaN(y)) return;
         float above = y + backdrop.radius() + (abort.getVisibility() == View.VISIBLE ? abort.getHeight() : 0);
+        // BLACKOUT : l'étiquette d'état et l'invite restent sous l'hexagone, la barre se centre en dessous
+        if (status.getVisibility() == View.VISIBLE) above = Math.max(above, topIn(status) + status.getHeight());
         float below = topIn(bottomRow);
         float natural = topIn(timerBar) - timerBar.getTranslationY() + timerBar.getHeight() / 2f;
         timerBar.setTranslationY((above + below) / 2f - natural);
@@ -694,6 +697,21 @@ final class CommandStage {
         backdrop.setDrain(left);
     }
 
+    /**
+     * BLACKOUT : l'état des écrans sous l'hexagone, l'étiquette dans sa couleur (cyan éteints,
+     * gris allumés, rouge rallumés sur le PC), l'invite en gris. Éteints : bord cyan et
+     * barre-minuteur d'un état en direct (temps écoulé, sans remplissage).
+     */
+    void screens(boolean off, String tag, int color, String hint, String legend, long elapsed) {
+        icon.setIcon(off ? "blackout_off" : "blackout");
+        backdrop.setDrain(off ? 1 : -1);
+        android.text.SpannableString text = new android.text.SpannableString(tag + "\n" + hint);
+        text.setSpan(new android.text.style.ForegroundColorSpan(color), 0, tag.length(), 0);
+        say(text, Palette.BRUME);
+        timerBar.setVisibility(off ? View.VISIBLE : View.GONE);
+        if (off) timerBar.live(BLACKOUT, legend, elapsed);
+    }
+
     boolean counting() {
         return clock.getVisibility() == View.VISIBLE;
     }
@@ -834,6 +852,12 @@ final class CommandStage {
         fileRow.setVisibility(View.GONE);
     }
 
+    /** Fin de l'attente : le champ caché par la barre-minuteur revient. */
+    private void showHiddenInput() {
+        if (input.getVisibility() == View.INVISIBLE) input.setVisibility(View.VISIBLE);
+        if (paste.getVisibility() == View.INVISIBLE) paste.setVisibility(View.VISIBLE);
+    }
+
     /** L'icône glisse en place depuis le côté d'où vient la commande. */
     void slideIn(int step) {
         if (Pixels.calm(activity)) return;
@@ -892,6 +916,11 @@ final class CommandStage {
     void waiting(Catalogue.Command def, JSONObject params, long elapsed, String phase, float upload) {
         status.setVisibility(View.GONE);
         bar.setVisibility(View.GONE);
+        // Le champ se cache pendant la barre : la légende montre déjà ce qui a été tapé
+        if (input.getVisibility() == View.VISIBLE) {
+            input.setVisibility(View.INVISIBLE);
+            paste.setVisibility(paste.getVisibility() == View.VISIBLE ? View.INVISIBLE : paste.getVisibility());
+        }
         timerBar.setVisibility(View.VISIBLE);
         timerBar.set(Waiting.word(def, upload >= 0), Waiting.legend(def, params, phase), elapsed, upload);
     }
@@ -900,6 +929,7 @@ final class CommandStage {
 
     /** Réussie : la poignée DETAILS, et une ligne s'il y a quelque chose à dire. */
     void done(String line) {
+        showHiddenInput();
         reset();
         if (line != null) say(line, Palette.CRAIE);
         else status.setVisibility(View.GONE);
@@ -924,6 +954,7 @@ final class CommandStage {
      * rouge ; sans (refus du serveur, réseau coupé), le code et le message à la place.
      */
     void failed(String code, String message, boolean details) {
+        showHiddenInput();
         reset();
         icon.setTone(BigIconView.RED);
         if (details) {
@@ -983,7 +1014,7 @@ final class CommandStage {
         handleHint.setTextColor(inverted ? Palette.ENCRE_DOUCE : Palette.BRUME);
     }
 
-    private void say(String text, int color) {
+    private void say(CharSequence text, int color) {
         statusColor = color;
         status.setText(text);
         status.setTextColor(color);
@@ -993,6 +1024,7 @@ final class CommandStage {
     /** Retour à un état propre : icône blanche et visible, pas de chargeur, de barre, de poignée. */
     private void reset() {
         timerBar.setVisibility(View.GONE);
+        showHiddenInput();
         generation++;
         handler.removeCallbacksAndMessages(null);
         icon.setTone(BigIconView.WHITE);

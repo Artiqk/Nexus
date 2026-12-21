@@ -2,6 +2,7 @@
 
 ## 0.13.0 — 2026-12-20
 - `shell`: new optional parameter `cwd` (260 characters max), the folder the command starts in, for the app's console.
+- New command `blackout` (POWER, a toggle) and hidden `blackout_status` (5 s, never written to disk), with the `blackout` icon and simulator support.
 
 ## 0.12.1 — 2026-12-18
 - `media_previous`, `media_play_pause` and `media_next` icons are back to the earlier ones.

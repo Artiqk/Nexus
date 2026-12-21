@@ -15,6 +15,7 @@ import com.nexus.mobile.data.CommandIds;
 import com.nexus.mobile.data.Prefs;
 import com.nexus.mobile.data.Runner;
 import com.nexus.mobile.data.Session;
+import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.Pixels;
 import com.nexus.mobile.widget.Timing;
 
@@ -125,6 +126,17 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
     private boolean nowPlayingBusy;
     private final Runnable nowPlayingTick = this::tickNowPlaying;
 
+    // --- Blackout ---
+    /** Écrans éteints par Nexus depuis (horloge du téléphone), ou -1 ; rallumés sur le PC à, ou -1. */
+    private long blackoutSince = -1;
+    private long blackoutWoken = -1;
+    /** Dernière lecture de blackout_status (uptime), et lecture en cours. */
+    private long blackoutAsked;
+    private boolean blackoutBusy;
+    /** Écrans éteints : on relit l'état toutes les 5 s, quelqu'un a pu toucher le PC. */
+    private static final long BLACKOUT_READ_MS = 5000;
+    private final Runnable blackoutTick = this::tickBlackout;
+
     // --- Minuterie d'alimentation ---
     /** La minuterie du PC : son action (shutdown, restart, sleep) ou null, son échéance (horloge du téléphone) et sa durée. */
     private String timerAction;
@@ -230,6 +242,10 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         stage.show(card, stateOf(card), index, cards.size(), glitch);
         showLastRun(card);
         if (timerFor(card)) tickTimer();
+        if (card.is(CommandIds.BLACKOUT)) {
+            showBlackout();
+            tickBlackout();
+        }
         stage.nowPlaying(MEDIA_CARDS.contains(card.def.id), nowPlaying);
         if (MEDIA_CARDS.contains(card.def.id)) askNowPlaying();
         Catalogue.Parameter param = card.input();
@@ -608,6 +624,16 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
             }, Timing.GRANTED_MS);
             return;
         }
+        if (CommandIds.BLACKOUT.equals(command.cmdId) && result != null) {
+            // Après la case cyan, la page montre le nouvel état des écrans
+            setBlackout(result);
+            final int mine = generation;
+            handler.postDelayed(() -> {
+                if (mine == generation && state == State.RESULT) show(false);
+            }, Timing.GRANTED_MS);
+            autoOpen(command);
+            return;
+        }
         if (isPower(command.cmdId)) setTimer(null);
         if (CommandIds.AUDIO_OUTPUT_SET.equals(command.cmdId) && card() != null) {
             outputChoice = null;
@@ -811,6 +837,64 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         handler.postDelayed(timerTick, (left % SECOND_MS) + 1);
     }
 
+    // --- Blackout -----------------------------------------------------------------------------
+
+    /** { screens: "off", elapsed_s } ou { screens: "on", woken_s } (secondes depuis, ou null). */
+    private void setBlackout(JSONObject status) {
+        long now = System.currentTimeMillis();
+        boolean off = "off".equals(status.optString("screens", ""));
+        blackoutSince = off ? now - status.optLong("elapsed_s", 0) * SECOND_MS : -1;
+        blackoutWoken = off || status.isNull("woken_s") ? -1 : now - status.optLong("woken_s", 0) * SECOND_MS;
+    }
+
+    /** La page BLACKOUT : écrans éteints (cyan), allumés (gris), ou rallumés sur le PC (rouge). */
+    private void showBlackout() {
+        long now = System.currentTimeMillis();
+        if (blackoutSince >= 0) {
+            stage.screens(true, Tags.PREFIX + "SCREENS OFF · " + elapsed(now - blackoutSince), Palette.CYAN,
+                    "tap to turn them back on", "SCREENS OFF SINCE " + clock(blackoutSince), now - blackoutSince);
+        } else if (blackoutWoken >= 0) {
+            stage.screens(false, Tags.PREFIX + "WOKEN ON THE PC · " + clock(blackoutWoken), Palette.ALERTE_TEXTE,
+                    "tap to turn them off again", null, -1);
+        } else {
+            stage.screens(false, Tags.PREFIX + "SCREENS ON", Palette.BRUME, "tap to turn the screens off", null, -1);
+        }
+    }
+
+    /** Chaque seconde, écrans éteints ou page BLACKOUT ouverte : temps écoulé, case du menu, relecture. */
+    private void tickBlackout() {
+        handler.removeCallbacks(blackoutTick);
+        int cardIndex = -1;
+        for (int i = 0; i < cards.size(); i++) if (cards.get(i).is(CommandIds.BLACKOUT)) cardIndex = i;
+        boolean off = blackoutSince >= 0;
+        menu.blackout(off ? cardIndex : -1, off ? Tags.of("OFF " + elapsed(System.currentTimeMillis() - blackoutSince)) : null);
+        Card card = card();
+        boolean here = card != null && card.is(CommandIds.BLACKOUT) && !menuOpen();
+        if (here && state == State.IDLE && agent.isOnline()) showBlackout();
+        if (!resumed || !(off || here)) return;
+        if (SystemClock.uptimeMillis() - blackoutAsked >= BLACKOUT_READ_MS) readBlackout();
+        handler.postDelayed(blackoutTick, SECOND_MS);
+    }
+
+    private void readBlackout() {
+        if (blackoutBusy || !agent.isOnline() || !agent.commands.contains(CommandIds.BLACKOUT_STATUS)) return;
+        blackoutBusy = true;
+        blackoutAsked = SystemClock.uptimeMillis();
+        Runner.run(this, agent.id, CommandIds.BLACKOUT_STATUS, null, (command, error) -> {
+            blackoutBusy = false;
+            if (command == null || command.isFailed() || !(command.result instanceof JSONObject)) return;
+            setBlackout((JSONObject) command.result);
+            tickBlackout();
+        });
+    }
+
+    /** 2:14, ou 1:05:00 au-delà d'une heure. */
+    private static String elapsed(long ms) {
+        long s = Math.max(0, ms) / SECOND_MS;
+        return s >= 3600 ? String.format(Locale.ROOT, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
+                : String.format(Locale.ROOT, "%d:%02d", s / 60, s % 60);
+    }
+
     /** 29:41, ou 1:05:00 au-delà d'une heure. */
     private static String countdown(long ms) {
         long s = (ms + SECOND_MS - 1) / SECOND_MS;
@@ -903,6 +987,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         resumed = true;
         refreshAgents();
         readTimer();
+        readBlackout();
         tickNowPlaying();
         loadRoutines();
     }
@@ -1016,6 +1101,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         menu.open(Session.catalogue(), agent, cards, chosen ? index : -1, stage.agentStatus());
         // La minuterie : le menu reconstruit ses cases, le temps restant y revient
         tickTimer();
+        tickBlackout();
     }
 
     @Override
