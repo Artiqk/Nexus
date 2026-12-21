@@ -1,7 +1,7 @@
 # Nexus UI conventions
 
 Approved by Antoine on 20/12/2026, item by item, with the sheets in `ui-conventions/`.
-Every new command or screen follows these rules. A rule marked **(to build)** is decided but not in the app yet (state at app 0.14.0).
+Every new command or screen follows these rules. A rule marked **(to build)** is decided but not in the app yet (state at app 0.15.2).
 
 Sheets:
 1. `conventions-1-main-hex.png`: main hex placement and states
@@ -38,7 +38,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 | **Menu hex** | A small hexagon in the menu, one per command | HexMenuView |
 | **Check hex** | A small main hex used as an option box (thick edge + cross) | HexCheck |
 | **Diamond** | Two grid triangles under the bottom tip of the main hex: the one extra action of a screen | DiamondButton |
-| **Rail** | The switch between two options: a line, a white block under the chosen one | DirectionToggle → rail **(to build)** |
+| **Rail** | The switch between two options: a line, a white block under the chosen one | RailSwitch |
 | **Timer bar** | Big thin word + caption + line + elapsed time, for any job over 1 s | TimerBar |
 | **Close square** | Red filled square with a black cross | close_square |
 | **Tab bar** | Bottom nav bar; the active tab is cyan | TabBar |
@@ -98,11 +98,12 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 
 ## 3. Timer bar (sheet 3)
 
-- Any job longer than 1 s shows the timer bar under the main hex (under the diamond if there is one). Never for quick commands.
-- Unknown length (scan): a cyan segment sweeps the line.
+- Any job longer than 1 s shows the timer bar under the main hex (under the diamond if there is one), centred vertically in the gap between the hex (or diamond) and the rail at the bottom. Never for quick commands.
+- Input fields hide while the timer bar shows (the caption already names the target) and come back with the result.
+- Unknown length (scan): a cyan segment bounces left and right along the line, slowing at each end (about 1.6 s there and back).
 - Known progress (trace, ports, transfer): the line fills cyan, % on the right.
 - Steps (routines): fills step by step, the caption names the step.
-- Live states (Eavesdrop, BSOD, Blackout, power timer): elapsed time only, no fill. **(to build)**
+- Live states (Eavesdrop, BSOD, Blackout, power timer): elapsed time only, no fill.
 
 ## 4. Text, small parts, colours (sheets 4, 4b)
 
@@ -117,11 +118,12 @@ Use these words in messages, mockups, changelogs and code comments. A word names
   - **cyan = good or still running**: access granted, done check, active edge, drain, timer bar, active tab, active menu hex. Never danger.
   - **red = danger or failure**: failure, agent down, danger diamond, hold-to-run fill, close square, the LIVE recording light. Never success.
 
-## 5. Rail and the result switch (sheet 5) **(to build)**
+## 5. Rail and the result switch (sheet 5)
 
 - Every two-option switch is a **rail**: two labels, a grey line, a white block under the chosen one; chosen label white, other grey. A grey caption above says what it is about.
 - Switching: the block stretches to the new side, spans both, labels swap halfway, then the tail snaps in (about 160 ms), light tick, no sound.
-- PAGE | DETAILS becomes **`RESULT IN` SCREEN | PANEL**: where a command's result opens. When PANEL is chosen, an **AUTO** check hex sits next to it (the panel slides up by itself).
+- PAGE | DETAILS becomes **`RESULT IN` SCREEN | PANEL**: where a command's result opens. When PANEL is chosen, an **AUTO** check hex shows at the right end of the bottom row, its text on the same line as SCREEN and PANEL (the panel slides up by itself). Commands without a result screen show AUTO PANEL there.
+- The command counter (`08/24`) sits at the top right, on the PC name line.
 - Same rail for `\\LIVE | \\LOGS` (Profiler) and ↓ PHONE | ↑ PC (Transfer).
 
 ## 6. Feedback
