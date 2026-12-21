@@ -422,8 +422,6 @@ final class CommandSheet {
         EditText first = null;
 
         for (Catalogue.Parameter param : def.parameters) {
-            // Posé par l'écran (eavesdrop : REC), jamais tapé : aucun champ dans la feuille
-            if (param.hidden) continue;
             // DROP : le nom vient du fichier choisi, il ne se tape pas
             if (sendsFile && !Catalogue.Parameter.FILE.equals(param.type)) continue;
             // Les écrans ont leur propre légende (SCREENS) sous les hexagones

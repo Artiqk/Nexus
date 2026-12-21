@@ -1,5 +1,9 @@
 # Changelog — Nexus Android app
 
+## 0.18.2 — 2026-12-21
+- Eavesdrop: removed the REC diamond and the clip-recording feature. The screen now just listens live, with the waveform and the elapsed-time bar. Needs agent 0.14.2 and server 0.15.2.
+- Eavesdrop: the waveform reacts much more to normal microphone input (agent now scales the level to a realistic full scale).
+
 ## 0.18.1 — 2026-12-21
 - Eavesdrop: the command card and sheet no longer show a stray text field for the internal `save` flag. Recording is still controlled by the REC diamond on the live screen. A new `hidden` flag on parameters hides any such app-set parameter from the card and sheet.
 
