@@ -193,22 +193,21 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         show(true);
         // On arrive sur le menu des commandes ; une commande choisie ouvre sa page
         openMenu();
-        if (saved == null && getIntent().getBooleanExtra(EXTRA_INTRO, false) && Prefs.openingAnimation(this) && !Pixels.calm(this) && menu.isOpen()) {
+        if (saved == null && getIntent().getBooleanExtra(EXTRA_INTRO, false) && Prefs.openingStyle(this) != 0 && !Pixels.calm(this) && menu.isOpen()) {
             playIntro();
         }
     }
 
-    /** Animation d'ouverture A : la déchirure et le noir par-dessus, puis le menu se déchiffre. */
+    /** Animation d'ouverture : les lignes de connexion sur le noir, puis le menu se dévoile (iris ou onde) en se déchiffrant. */
     private void playIntro() {
-        final com.nexus.mobile.widget.IntroOverlay intro = new com.nexus.mobile.widget.IntroOverlay(this, agent.name, Ui.pixel(this));
-        // Fini pendant un dessin : on retire la vue juste après
-        intro.setDone(() -> root.post(() -> {
-            root.removeView(intro);
-            menu.intro();
-        }));
+        int style = Prefs.openingStyle(this);
+        final com.nexus.mobile.widget.IntroOverlay intro = new com.nexus.mobile.widget.IntroOverlay(this, style, agent.name, Ui.mono(this));
+        // Appelés pendant un dessin : on agit juste après
+        intro.setReveal(() -> root.post(menu::intro));
+        intro.setDone(() -> root.post(() -> root.removeView(intro)));
         root.addView(intro, new android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT));
         // Au cas où aucune image ne serait dessinée (écran éteint) : le menu vient quand même
-        handler.postDelayed(intro::finish, com.nexus.mobile.widget.IntroOverlay.REVEAL_MS + Timing.FRAME_MS * 2);
+        handler.postDelayed(intro::finish, com.nexus.mobile.widget.IntroOverlay.total(style) + Timing.FRAME_MS * 2);
     }
 
     // --- Les cartes ---------------------------------------------------------------------------

@@ -1,5 +1,10 @@
 # Changelog — Nexus Android app
 
+## 0.24.0 — 2026-12-21
+- New opening animation from HACK to the menu. The screen goes black and four connection lines type themselves (`> handshake <pc>`, `> session key ...... ok`, `> commands mounted`, `> ready`). Then the menu is revealed in one of two ways: **Iris**, where a cyan hexagon opens from the centre, or **Wave**, where a cyan wave crosses the backdrop tiling. The menu title still decrypts and the tabs still slide up. The red and cyan glitch is gone.
+- SETTINGS › Opening animation: a tap cycles through `IRIS` (default), `WAVE` and `OFF`. If the animation was turned off before, it stays off. A tap still skips the animation, and Android's "remove animations" still turns it off.
+- Mockups in the Nexus project files (`nexus/maquettes-ouverture/`).
+
 ## 0.23.0 — 2026-12-21
 - New app icon: `\\N` in pixel blocks inside the six corners of a hexagon, in the app palette (no more red glitch hexagon). A second icon, **NODE** (a server node linked to three PCs, one vertex cyan), can be picked instead.
 - SETTINGS: new **App icon** row (`\\N` / `NODE`, with a preview). Each icon is an `activity-alias` of `BootActivity`, and only one is enabled at a time. The launcher may take a few seconds to follow, and a shortcut pinned on the home screen can disappear when the icon changes.
