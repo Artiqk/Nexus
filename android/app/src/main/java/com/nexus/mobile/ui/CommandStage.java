@@ -813,6 +813,12 @@ final class CommandStage {
         fileRow.setVisibility(View.GONE);
     }
 
+    /** Fin de l'attente : le champ caché par la barre-minuteur revient. */
+    private void showHiddenInput() {
+        if (input.getVisibility() == View.INVISIBLE) input.setVisibility(View.VISIBLE);
+        if (paste.getVisibility() == View.INVISIBLE) paste.setVisibility(View.VISIBLE);
+    }
+
     /** L'icône glisse en place depuis le côté d'où vient la commande. */
     void slideIn(int step) {
         if (Pixels.calm(activity)) return;
@@ -871,6 +877,11 @@ final class CommandStage {
     void waiting(Catalogue.Command def, JSONObject params, long elapsed, String phase, float upload) {
         status.setVisibility(View.GONE);
         bar.setVisibility(View.GONE);
+        // Le champ se cache pendant la barre : la légende montre déjà ce qui a été tapé
+        if (input.getVisibility() == View.VISIBLE) {
+            input.setVisibility(View.INVISIBLE);
+            paste.setVisibility(paste.getVisibility() == View.VISIBLE ? View.INVISIBLE : paste.getVisibility());
+        }
         timerBar.setVisibility(View.VISIBLE);
         timerBar.set(Waiting.word(def, upload >= 0), Waiting.legend(def, params, phase), elapsed, upload);
     }
@@ -879,6 +890,7 @@ final class CommandStage {
 
     /** Réussie : la poignée DETAILS, et une ligne s'il y a quelque chose à dire. */
     void done(String line) {
+        showHiddenInput();
         reset();
         if (line != null) say(line, Palette.CRAIE);
         else status.setVisibility(View.GONE);
@@ -903,6 +915,7 @@ final class CommandStage {
      * rouge ; sans (refus du serveur, réseau coupé), le code et le message à la place.
      */
     void failed(String code, String message, boolean details) {
+        showHiddenInput();
         reset();
         icon.setTone(BigIconView.RED);
         if (details) {
@@ -972,6 +985,7 @@ final class CommandStage {
     /** Retour à un état propre : icône blanche et visible, pas de chargeur, de barre, de poignée. */
     private void reset() {
         timerBar.setVisibility(View.GONE);
+        showHiddenInput();
         generation++;
         handler.removeCallbacksAndMessages(null);
         icon.setTone(BigIconView.WHITE);
