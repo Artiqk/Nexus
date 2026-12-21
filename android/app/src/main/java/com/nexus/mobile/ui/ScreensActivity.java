@@ -1,12 +1,9 @@
 package com.nexus.mobile.ui;
 
 import android.content.Context;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
-import android.util.Base64;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -83,7 +80,7 @@ public class ScreensActivity extends ResultPage {
         else zone.explain("this PC cannot take screenshots");
     }
 
-    /** SHOT : la capture de l'écran choisi seulement, dans la visionneuse. */
+    /** SHOT : la capture de l'écran choisi seulement, sur la page de la capture. */
     private void shoot() {
         if (chosen == null) return;
         Catalogue catalogue = Session.catalogue();
@@ -105,11 +102,8 @@ public class ScreensActivity extends ResultPage {
                 zone.say("> failed · " + Runner.why(command, error), true);
                 return;
             }
-            JSONObject result = (JSONObject) command.result;
-            byte[] bytes = Base64.decode(result.optString("data"), Base64.DEFAULT);
-            Bitmap image = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
             zone.say("", false);
-            if (image != null) showImage(image, result.optString("mime", "image/png"));
+            Screens.open(this, agent, command, null);
         });
     }
 

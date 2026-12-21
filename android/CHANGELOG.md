@@ -1,5 +1,8 @@
 # Changelog — Nexus Android app
 
+## 0.21.0 — 2026-12-21
+- Screenshot gets its own result screen (opens when RESULT IN = SCREEN, also from SHOT on the Screens page). The picture fills the width inside viewfinder corners, with pinch and double tap to zoom in place. It reveals from top to bottom behind a cyan scan line (0.4 s). Two bullet lines replace the table: screens and size in pixels, then time and file size. The SAVE diamond saves it in Pictures/NEXUS, then turns to an outline and the hint says "saved". The panel is unchanged.
+
 ## 0.20.0 — 2026-12-21
 - CTOS removed: the `\\CTOS` hex, its pages (NET, CITY, TRANSFER, TRACE, DESTRUCT, TRAFFIC, BLACKOUT), its two icons and the location permission are gone. The agent map shows the PCs only again, as in 0.18.3. The code is archived at commit `db316de` (the merge of PR #18), and with the mockups in the Nexus project files (`nexus/maquettes-ctos/`).
 
