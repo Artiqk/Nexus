@@ -71,11 +71,20 @@ public class TimerBar extends View {
 
     /** Le mot (« SCANNING... »), la légende, le temps écoulé en ms, et l'avancement (-1 : inconnu). */
     public void set(String title, String legend, long elapsedMs, float progress) {
-        this.title = title == null ? "" : title.toUpperCase(Locale.ROOT);
+        String next = title == null ? "" : title.toUpperCase(Locale.ROOT);
+        // Sans mot, la barre perd sa première ligne : la hauteur change
+        if (next.isEmpty() != this.title.isEmpty()) requestLayout();
+        this.title = next;
         this.legend = legend == null ? "" : legend.toUpperCase(Locale.ROOT);
         this.elapsed = Math.max(0, elapsedMs);
         this.progress = progress;
         setContentDescription(this.title + " " + time());
+        invalidate();
+    }
+
+    /** La couleur du remplissage et du % : cyan, ou rouge pour un maintien (DELETE, KILL). */
+    public void setColor(int color) {
+        cyan.setColor(color);
         invalidate();
     }
 
@@ -103,7 +112,8 @@ public class TimerBar extends View {
 
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
-        int h = Math.round(lineHeight(word) + Pixels.dp(getContext(), CAPTION_GAP_DP) + lineHeight(caption)
+        float top = title.isEmpty() ? 0 : lineHeight(word) + Pixels.dp(getContext(), CAPTION_GAP_DP);
+        int h = Math.round(top + lineHeight(caption)
                 + Pixels.dp(getContext(), RULE_GAP_DP) + Pixels.dp(getContext(), PROGRESS_DP)
                 + Pixels.dp(getContext(), TIME_GAP_DP) + lineHeight(time));
         setMeasuredDimension(getDefaultSize(getSuggestedMinimumWidth(), widthSpec), resolveSize(h, heightSpec));
@@ -117,14 +127,16 @@ public class TimerBar extends View {
     protected void onDraw(Canvas canvas) {
         float left = getPaddingLeft();
         float right = getWidth() - getPaddingRight();
-        float y = -word.ascent();
-        // Le mot, raccourci s'il ne tient pas
-        float size = word.getTextSize();
-        float wide = word.measureText(title);
-        if (wide > right - left) word.setTextSize(size * (right - left) / wide);
-        canvas.drawText(title, left, y, word);
-        word.setTextSize(size);
-        y += word.descent() + Pixels.dp(getContext(), CAPTION_GAP_DP) - caption.ascent();
+        float y = -caption.ascent();
+        if (!title.isEmpty()) {
+            // Le mot, raccourci s'il ne tient pas
+            float size = word.getTextSize();
+            float wide = word.measureText(title);
+            if (wide > right - left) word.setTextSize(size * (right - left) / wide);
+            canvas.drawText(title, left, -word.ascent(), word);
+            word.setTextSize(size);
+            y += word.descent() - word.ascent() + Pixels.dp(getContext(), CAPTION_GAP_DP);
+        }
         canvas.drawText(legend, left, y, caption);
         y += caption.descent() + Pixels.dp(getContext(), RULE_GAP_DP);
         // Le trait blanc, et par-dessus le cyan (plus épais), centrés sur la même ligne

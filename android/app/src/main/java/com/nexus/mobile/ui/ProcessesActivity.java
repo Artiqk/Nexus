@@ -54,7 +54,6 @@ public class ProcessesActivity extends NexusActivity {
     private static final String SORTED_DOWN = " ▼";
     private static final String SORTED_UP = " ▲";
     private static final String HOLD_HINT = "hold " + Format.tenths(Timing.HOLD_MS);
-    private static final int PERCENT = 100;
     private static final double MB_PER_GB = 1024;
 
     private static final float PAD_X_DP = 20;
@@ -108,8 +107,7 @@ public class ProcessesActivity extends NexusActivity {
         public void run() {
             if (holdStart < 0) return;
             float p = Math.min(1, (SystemClock.uptimeMillis() - holdStart) / (float) Timing.HOLD_MS);
-            zone.progress(p);
-            zone.say(String.format(Locale.ROOT, "> killing %s · %d %%", label(selected), Math.round(p * PERCENT)), true);
+            zone.holding("hold to kill · " + label(selected), p);
             if (p >= 1) {
                 holdStart = -1;
                 kill();
