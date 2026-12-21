@@ -58,6 +58,9 @@ const RULES = {
   audio_device(value, label) {
     if (!/^\{[0-9.]+\}\.\{[0-9a-fA-F-]{36}\}$/.test(value)) throw invalid(`“${label}” is not an audio output.`)
   },
+  face(value, label) {
+    if (value !== 'howler' && value !== 'smiler') throw invalid(`“${label}” must be howler or smiler.`)
+  },
   url(value, label) {
     let parsed
     try {

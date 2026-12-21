@@ -48,6 +48,7 @@ public final class Catalogue {
         public static final String SCREENS = "screens";
         public static final String PATH = "path";
         public static final String URL = "url";
+        public static final String FACE = "face";
 
         public final String name;
         /** L'un des types ci-dessus. */

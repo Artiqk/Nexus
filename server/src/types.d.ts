@@ -67,8 +67,9 @@ export interface ParameterDefinition {
    * screens : numéros d'écrans séparés par des virgules (« 1,2 »), de 1 à 9, sans doublon.
    * path : un chemin relatif au dossier de l'utilisateur sur le PC (« Downloads/NEXUS »), sans « .. ».
    * url : un lien http ou https, sans espace.
+   * face : le visage du screamer, « howler » ou « smiler ».
    */
-  type: 'string' | 'host' | 'app' | 'percent' | 'file' | 'screens' | 'path' | 'url' | 'minutes' | 'audio_device'
+  type: 'string' | 'host' | 'app' | 'percent' | 'file' | 'screens' | 'path' | 'url' | 'minutes' | 'audio_device' | 'face'
   label: string
   required: boolean
   max?: number

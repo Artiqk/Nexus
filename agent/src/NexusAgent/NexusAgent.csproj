@@ -15,7 +15,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AssemblyName>NexusAgent</AssemblyName>
     <RootNamespace>Nexus.Agent</RootNamespace>
-    <Version>0.16.1</Version>
+    <Version>0.17.0</Version>
     <Product>Nexus Agent</Product>
   </PropertyGroup>
 
@@ -42,8 +42,9 @@
     <None Include="Resources/OUI-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
     <!-- Dans l'exécutable autonome, la licence voyage à l'intérieur. -->
     <EmbeddedResource Include="Resources/OUI-LICENSE.txt" LogicalName="Nexus.Agent.OUI-LICENSE.txt" />
-    <!-- Le visage et le cri du screamer, créés pour Nexus. -->
-    <EmbeddedResource Include="Resources/screamer.jpg" LogicalName="Nexus.Agent.screamer.jpg" />
+    <!-- Les visages et le cri du screamer, créés pour Nexus. -->
+    <EmbeddedResource Include="Resources/screamer-howler.jpg" LogicalName="Nexus.Agent.screamer-howler.jpg" />
+    <EmbeddedResource Include="Resources/screamer-smiler.jpg" LogicalName="Nexus.Agent.screamer-smiler.jpg" />
     <EmbeddedResource Include="Resources/screamer.wav" LogicalName="Nexus.Agent.screamer.wav" />
   </ItemGroup>
 

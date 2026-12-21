@@ -1,5 +1,8 @@
 # Changelog — Nexus Android app
 
+## 0.30.0 — 2026-12-21
+- SCREAMER: a `FACE` rail under the title, HOWLER (the first face) or SMILER (the new one). The choice is remembered. Also in the panel. Needs server 0.18.0 and agent 0.17.0; HOWLER still works with an older agent. Mockup `face-switch-v1.png` in the Nexus project files (`nexus/maquettes-screamer/`).
+
 ## 0.29.0 — 2026-12-21
 - New POWER command SCREAMER, next to BSOD, held to run, with its own icon. Needs server 0.17.0 and agent 0.16.0. Mockups in the Nexus project files (`nexus/maquettes-screamer/`).
 
