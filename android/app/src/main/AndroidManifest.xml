@@ -3,6 +3,9 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- CTOS · CITY : la carte autour de soi (demandée une fois, sinon une adresse tapée). -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Alertes en arrière-plan (désactivées tant qu'on ne les active pas dans les réglages). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -109,6 +112,25 @@
         <activity
             android:name=".ui.RoutineStepActivity"
             android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ui.CtosActivity"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustNothing" />
+
+        <activity
+            android:name=".ui.CtosDevicesActivity"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".ui.CtosDeviceActivity"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".ui.CtosProgramActivity"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustNothing" />
 
         <!-- Requête longue vers le serveur pour les alertes : aucun type standard ne convient. -->
         <service
