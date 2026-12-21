@@ -299,7 +299,17 @@ final class SimpleMenu {
 
     /** Minuterie d'alimentation : la carte index montre le temps restant, en cyan ; -1 l'efface. */
     void timer(int index, String left) {
-        grid.setAccent(index, left);
+        grid.setAccent("timer", index, left);
+    }
+
+    /** BLACKOUT : écrans éteints, la carte index montre le temps écoulé, en cyan ; -1 l'efface. */
+    void blackout(int index, String elapsed) {
+        grid.setAccent("blackout", index, elapsed);
+    }
+
+    /** BSOD affiché : la carte index montre le temps écoulé, en cyan ; -1 l'efface. */
+    void bsod(int index, String elapsed) {
+        grid.setAccent("bsod", index, elapsed);
     }
 
     /** Vrai quand le menu montre l'onglet MEDIA : le bandeau a besoin d'être relu. */

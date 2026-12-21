@@ -1,7 +1,14 @@
 # Changelog — Nexus server
 
-## 0.13.0 — 2026-12-21
+## 0.15.0 — 2026-12-21
 - New command `eavesdrop` (Intel): live PC-microphone listening, polled like `live_stats`. `volatile`, so the audio is never written to the server's history. Optional `save` records a clip on the PC.
+
+## 0.14.0 — 2026-12-21
+- New POWER command `bsod` (held to run): a fake blue screen on the PC. Hidden `bsod_close` and `bsod_status` close it and say whether it is up, for how long and on how many screens. New icon `bsod`, simulator support.
+
+## 0.13.0 — 2026-12-20
+- `shell`: new optional parameter `cwd` (260 characters max), the folder the command starts in, for the app's console.
+- New command `blackout` (POWER, a toggle) and hidden `blackout_status` (5 s, never written to disk), with the `blackout` icon and simulator support.
 
 ## 0.12.1 — 2026-12-18
 - `media_previous`, `media_play_pause` and `media_next` icons are back to the earlier ones.

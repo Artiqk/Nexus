@@ -39,6 +39,15 @@ const commands = [
   { cmd_id: 'timer_status', category: 'power', label: 'Power timer', icon: 'power', timeout: 5 * SECOND, volatile: true, hidden: true },
   { cmd_id: 'timer_abort', category: 'power', label: 'Abort the power timer', icon: 'power', hidden: true },
   { cmd_id: 'lock', routine: true, category: 'power', label: 'Lock', icon: 'lock' },
+  // Bascule : éteint les écrans du PC (veille des moniteurs), ou les rallume. blackout_status
+  // (cachée) donne l'état, que l'application montre sur la page.
+  { cmd_id: 'blackout', category: 'power', label: 'Blackout', icon: 'blackout' },
+  { cmd_id: 'blackout_status', category: 'power', label: 'Screens state', icon: 'blackout', timeout: 5 * SECOND, volatile: true, hidden: true },
+  // Faux écran bleu : une fenêtre de l'agent par-dessus tout, rien ne plante. Tenue pour lancer ;
+  // bsod_close la ferme (Échap ou Alt+F4 aussi, sur le PC), bsod_status dit si elle est affichée.
+  { cmd_id: 'bsod', category: 'power', label: 'BSOD', icon: 'bsod', confirm: true },
+  { cmd_id: 'bsod_close', category: 'power', label: 'Close the BSOD', icon: 'bsod', hidden: true },
+  { cmd_id: 'bsod_status', category: 'power', label: 'BSOD status', icon: 'bsod', timeout: 5 * SECOND, volatile: true, hidden: true },
 
   // Les écrans du PC, pour choisir lesquels capturer. Cachée : plus de catégorie Screen.
   { cmd_id: 'screen_list', category: 'intel', label: 'Screens', icon: 'screen', timeout: 5 * SECOND, hidden: true },
@@ -164,7 +173,11 @@ const commands = [
   // Désactivée par défaut côté agent : voir « Règles pour l'agent » dans docs/PROTOCOLE.md.
   {
     cmd_id: 'shell', category: 'intel', label: 'Shell command', tag: 'SHELL', icon: 'cmd', timeout: 60 * SECOND, confirm: true,
-    parameters: [{ name: 'command', type: 'string', label: 'Command', required: true, max: 2000 }],
+    parameters: [
+      { name: 'command', type: 'string', label: 'Command', required: true, max: 2000 },
+      // Console (app 0.16) : le dossier gardé entre deux commandes ; l'agent renvoie le nouveau dans « cwd »
+      { name: 'cwd', type: 'string', label: 'Folder', required: false, max: 260 },
+    ],
   },
 
   // Dans Intel depuis 0.9.0, en dernier. Sans « screens » : tous les écrans. Avec : seulement ceux-là, assemblés côte à côte.

@@ -233,8 +233,12 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 | `process_list` | | 15 s |
 | `process_kill` | `name` : le nom d'un programme (`chrome.exe`), 260 caractères max | 15 s |
 | `message_box` | `text`, 500 caractères max | 10 s |
-| `shell` | `command`, 2000 caractères max | 60 s |
+| `shell` | `command`, 2000 caractères max ; `cwd` (facultatif, 260) : le dossier de départ, et le résultat porte alors `cwd`, le dossier après la commande (console de l'app) | 60 s |
 | `lock` | | 10 s |
+| `bsod`, `bsod_close` | | 10 s |
+| `bsod_status` | | 5 s |
+| `blackout` | | 10 s |
+| `blackout_status` | | 5 s |
 | `media_play_pause`, `media_previous`, `media_next` | | 10 s |
 | `launch_app` | `app_id` | 20 s |
 | `open_url` | `url` : un lien `http` ou `https`, 2048 caractères max | 15 s |
@@ -261,6 +265,8 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 
 **Minuterie d'alimentation** : avec `delay`, `shutdown`, `restart` et `sleep` répondent tout de suite `{ timer: { action, due, remaining_s, total_s } }` (`due` en ISO 8601, les durées en secondes) et agissent plus tard. Une seule minuterie par PC : la dernière remplace la précédente, une action immédiate l'annule. `timer_status` répond la même description `{ action, due, remaining_s, total_s }`, ou `{ action: null }` sans minuterie. `timer_abort` répond `{ aborted }` (l'action annulée), ou l'erreur `NO_TIMER`. L'agent confie l'arrêt et le redémarrage à Windows (`shutdown.exe /t`), qui tient même si l'agent s'arrête ; la mise en veille est comptée par l'agent.
 
+**Blackout** : `blackout` est une bascule. Écrans allumés, elle les met en veille (comme après le délai d'inactivité de Windows) ; éteints par l'agent, elle les rallume. Elle répond l'état, comme `blackout_status` : `{ screens: "off", since, elapsed_s }`, ou `{ screens: "on", woken_s }`. `woken_s` (secondes, ou null) dit depuis quand quelqu'un a rallumé les écrans sur le PC (souris, clavier) après le dernier blackout ; Windows les rallume dès qu'on touche le PC.
+
 **Liens** : `open_url` ouvre `url` dans le navigateur par défaut du PC et répond `{ "url" }`. Le serveur puis l'agent n'acceptent que `http` et `https` : un lien ne peut pas lancer un programme ni ouvrir un fichier (`file:`, `ms-settings:`…).
 
 **Programmes** : `process_list` répond `{ "processes": [{ "name": "chrome.exe", "count": 14, "cpu_percent": 12.5, "ram_mb": 1830.4, "path": "C:\\Program Files\\…\\chrome.exe", "killable": true }] }`, regroupés par nom et triés par processeur. `cpu_percent` est mesuré sur une demi-seconde, rapporté à tout le processeur. `killable` vaut `false` pour Windows et ses services (autre session, dossier Windows, ou l'agent lui-même). `process_kill` ferme toutes les copies du programme `name` et répond `{ "name", "killed", "remaining" }` ; `NO_SUCH_PROCESS` s'il n'en reste aucune, `NOT_KILLABLE` si c'est un programme protégé.
@@ -282,3 +288,5 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 `traceroute` sans `host` : le serveur le remplace par l'adresse IP de l'appareil qui envoie la commande, telle qu'il la voit (derrière Caddy, la vraie adresse du client). L'agent reçoit donc toujours un `host`.
 
 `message_box` doit répondre dès que la fenêtre est affichée, sans attendre que quelqu'un la ferme.
+
+**BSOD** : `bsod` affiche un faux écran bleu sur tous les écrans du PC (une fenêtre de l'agent, au premier plan, curseur caché ; rien ne plante) et répond `{ up: true, elapsed_s, screens }`. Déjà affiché, il répond la même chose sans rien changer. `bsod_status` répond `{ up, elapsed_s, screens }` ; `bsod_close` le ferme et répond `{ closed }` (`false` s'il n'était pas affiché). Échap ou Alt+F4 le ferment aussi sur le PC.

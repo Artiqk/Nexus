@@ -1,7 +1,14 @@
 # Changelog — Nexus agent (Windows)
 
-## 0.12.0 — 2026-12-21
+## 0.14.0 — 2026-12-21
 - New command `eavesdrop`: listens to the PC's default microphone live and streams it in short PCM chunks the phone plays back. The agent keeps the mic open only while the phone keeps asking, and releases it a few seconds after the last request. With `save=1` it also writes a WAV to Downloads\NEXUS and returns its path when stopped. The agent shows a notice on the PC itself when listening starts and when recording starts, so it can never run silently.
+
+## 0.13.0 — 2026-12-21
+- New commands `bsod`, `bsod_close` and `bsod_status`: a fake Windows 10/11 blue screen on every monitor, on top of everything, cursor hidden, the % creeping up to 100. It is only a window of the agent: nothing crashes and no app closes. Esc or Alt+F4 closes it on the PC.
+
+## 0.12.0 — 2026-12-20
+- `shell` takes an optional `cwd`: the command starts in that folder (or the user folder if it does not exist), and the result carries `cwd`, the folder after the command, so the app's console keeps the folder between commands. Without `cwd`, nothing changes.
+- New commands `blackout` and `blackout_status`. `blackout` puts every screen to sleep (`SC_MONITORPOWER`, like after the Windows idle delay; the PC keeps running), or wakes them if the agent turned them off. Any mouse or keyboard input after the blackout means Windows woke the screens on the PC: the state says so with `woken_s`.
 
 ## 0.11.0 — 2026-12-18
 - New command `event_log`: the last 7 days from the System and Application logs (boots, shutdowns and who asked, sleep and wake, unexpected shutdowns, blue screens, program crashes and hangs, Windows updates), plus up-since time, crashes over 7 days and a pending restart (read from the registry). No admin rights needed; the Security log (failed sign-ins) is not read.

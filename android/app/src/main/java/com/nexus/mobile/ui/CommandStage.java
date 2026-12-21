@@ -62,6 +62,9 @@ final class CommandStage {
 
         void onDirection(boolean toPhone);
 
+        /** SHELL : le rail MODE, RUN (faux) ou CONSOLE (vrai). */
+        void onConsole(boolean on);
+
         void onChooseFile();
 
         void onDetails();
@@ -90,6 +93,8 @@ final class CommandStage {
         boolean timerOn;
         int minutes;
         String timerWarning;
+        /** SHELL : le rail MODE sur CONSOLE (l'icône ouvre la console, pas de champ). */
+        boolean console;
     }
 
     // --- Tailles ---
@@ -145,6 +150,7 @@ final class CommandStage {
     private static final String AUTO_DETAILS = "AUTO PANEL";
     /** Le mot de la barre-minuteur pendant une minuterie d'alimentation. */
     private static final String COUNTDOWN = "COUNTDOWN";
+    private static final String BLACKOUT = "BLACKOUT";
     private static final String AUTO = "AUTO";
     private static final float TOGGLE_GAP_DP = 10;
     /** Le rail du sens de l'échange (CLIPBOARD, TRANSFER). */
@@ -167,6 +173,8 @@ final class CommandStage {
     private final HexLoader loader;
     private final GlitchTextView label;
     private final RailSwitch direction;
+    /** SHELL : MODE RUN | CONSOLE, sous le titre. */
+    private final RailSwitch mode;
     private final EditText input;
     /** OPEN_URL : colle le lien du presse-papiers du téléphone dans le champ. */
     private final TextView paste;
@@ -185,6 +193,8 @@ final class CommandStage {
     private final ScreenPicker screens;
     private final TextView fileRow;
     private final TextView status;
+    /** Un état en direct est affiché (live) : le bord cyan et la barre-minuteur. */
+    private boolean live;
     private final SegmentBar bar;
     private final TimerBar timerBar;
     private final View handle;
@@ -241,6 +251,11 @@ final class CommandStage {
         label = glitchTitle(LABEL_SP);
         Tags.style(label, LABEL_SP);
         column.addView(label, sided(Ui.margins(Ui.fill(), activity, LABEL_TOP_DP, 0)));
+        // SHELL : MODE RUN | CONSOLE, sous le titre (en bas, la place est au rail RESULT IN)
+        mode = new RailSwitch(activity, Ui.pixel(activity), Ui.mono(activity), "Mode", "MODE", "RUN", "CONSOLE");
+        mode.setVisibility(View.GONE);
+        mode.setListener(listener::onConsole);
+        column.addView(mode, sided(Ui.margins(Ui.wrap(), activity, INPUT_TOP_DP, 0)));
         // Commandes média : ce qui joue sur le PC, sous le nom
         playing = new NowPlayingView(activity, Ui.mono(activity), Ui.bold(activity));
         playing.setVisibility(View.GONE);
@@ -462,6 +477,8 @@ final class CommandStage {
         float y = backdrop.mainY();
         if (Float.isNaN(y)) return;
         float above = y + backdrop.radius() + (abort.getVisibility() == View.VISIBLE ? abort.getHeight() : 0);
+        // BLACKOUT : l'étiquette d'état et l'invite restent sous l'hexagone, la barre se centre en dessous
+        if (status.getVisibility() == View.VISIBLE) above = Math.max(above, topIn(status) + status.getHeight());
         float below = topIn(bottomRow);
         float natural = topIn(timerBar) - timerBar.getTranslationY() + timerBar.getHeight() / 2f;
         timerBar.setTranslationY((above + below) / 2f - natural);
@@ -581,7 +598,14 @@ final class CommandStage {
             direction.setVisibility(View.VISIBLE);
         }
         String what;
-        if (toPhone) {
+        boolean console = card.is(CommandIds.SHELL) && state.console;
+        if (card.is(CommandIds.SHELL)) {
+            mode.setRight(state.console);
+            mode.setVisibility(View.VISIBLE);
+        }
+        if (console) {
+            what = "tap the icon to open the console\nfolder kept · history";
+        } else if (toPhone) {
             what = card.sendsClipboard() ? "tap the icon to copy the PC clipboard"
                     : "tap the icon to browse the PC\nyour user folder · up to " + Format.limit(Limits.FILE_BYTES);
         } else if (card.sendsClipboard()) {
@@ -618,15 +642,16 @@ final class CommandStage {
                     ? param.hint.toLowerCase(Locale.ROOT).replace(".", "") + "\nor type " + param.label.toLowerCase(Locale.ROOT) + ", then tap the icon"
                     : param.label.toLowerCase(Locale.ROOT) + (param.required ? "" : " (optional)") + ", then tap the icon";
         }
-        if (Prefs.holdToRun(activity, card.def)) what = param == null ? HOLD_TO_RUN : what.replace("tap the icon", "hold the icon");
+        if (!console && Prefs.holdToRun(activity, card.def)) what = param == null ? HOLD_TO_RUN : what.replace("tap the icon", "hold the icon");
         say(what, Palette.BRUME);
         timerWarning = state.timerWarning;
         if (timerWarning != null && state.timerOn) say(timerWarning + "\n" + what, Palette.ALERTE_TEXTE);
-        boolean hasPage = Screens.has(card.def.id);
+        // CONSOLE : pas de RESULT IN ni d'AUTO, la console est le résultat
+        boolean hasPage = !console && Screens.has(card.def.id);
         pageToggle.setVisibility(hasPage ? View.VISIBLE : View.GONE);
         pageToggle.setRight(!state.openPage);
         autoDetails.setLabel(hasPage ? AUTO : AUTO_DETAILS);
-        autoDetails.setVisibility(hasPage && state.openPage ? View.INVISIBLE : View.VISIBLE);
+        autoDetails.setVisibility(console ? View.GONE : hasPage && state.openPage ? View.INVISIBLE : View.VISIBLE);
         autoDetails.setChecked(state.autoDetails, false);
         counter.setText(String.format(Locale.ROOT, "%02d/%02d", position + 1, total));
         if (glitch) {
@@ -672,6 +697,49 @@ final class CommandStage {
         clockTime.setTextSize(time.length() > 5 ? CLOCK_LONG_SP : CLOCK_SP);
         clockAt.setText(at);
         backdrop.setDrain(left);
+    }
+
+    /**
+     * Un état en direct (BSOD affiché) : le bord cyan reste, la barre-minuteur montre le temps
+     * écoulé, sans remplissage. Rappelée chaque seconde.
+     */
+    void live(String word, String legend, long elapsed) {
+        if (!live) {
+            reset();
+            hideInputs();
+            live = true;
+            status.setVisibility(View.GONE);
+            timerBar.setVisibility(View.VISIBLE);
+            backdrop.setDrain(1);
+        }
+        timerBar.live(word, legend, elapsed);
+    }
+
+    boolean isLive() {
+        return live;
+    }
+
+    /** L'état en direct a été arrêté sur le PC : l'étiquette rouge dit quand, l'invite en dessous. */
+    void stoppedOnPc(String tag, String hint) {
+        reset();
+        android.text.SpannableString text = new android.text.SpannableString(tag + "\n" + hint);
+        text.setSpan(new android.text.style.ForegroundColorSpan(Palette.ALERTE_TEXTE), 0, tag.length(), 0);
+        say(text, Palette.BRUME);
+    }
+
+    /**
+     * BLACKOUT : l'état des écrans sous l'hexagone, l'étiquette dans sa couleur (cyan éteints,
+     * gris allumés, rouge rallumés sur le PC), l'invite en gris. Éteints : bord cyan et
+     * barre-minuteur d'un état en direct (temps écoulé, sans remplissage).
+     */
+    void screens(boolean off, String tag, int color, String hint, String legend, long elapsed) {
+        icon.setIcon(off ? "blackout_off" : "blackout");
+        backdrop.setDrain(off ? 1 : -1);
+        android.text.SpannableString text = new android.text.SpannableString(tag + "\n" + hint);
+        text.setSpan(new android.text.style.ForegroundColorSpan(color), 0, tag.length(), 0);
+        say(text, Palette.BRUME);
+        timerBar.setVisibility(off ? View.VISIBLE : View.GONE);
+        if (off) timerBar.live(BLACKOUT, legend, elapsed);
     }
 
     boolean counting() {
@@ -803,6 +871,7 @@ final class CommandStage {
 
     private void hideInputs() {
         direction.setVisibility(View.GONE);
+        mode.setVisibility(View.GONE);
         input.setVisibility(View.GONE);
         paste.setVisibility(View.GONE);
         level.setVisibility(View.GONE);
@@ -811,6 +880,12 @@ final class CommandStage {
         outputs.setVisibility(View.GONE);
         screens.setVisibility(View.GONE);
         fileRow.setVisibility(View.GONE);
+    }
+
+    /** Fin de l'attente : le champ caché par la barre-minuteur revient. */
+    private void showHiddenInput() {
+        if (input.getVisibility() == View.INVISIBLE) input.setVisibility(View.VISIBLE);
+        if (paste.getVisibility() == View.INVISIBLE) paste.setVisibility(View.VISIBLE);
     }
 
     /** L'icône glisse en place depuis le côté d'où vient la commande. */
@@ -871,6 +946,11 @@ final class CommandStage {
     void waiting(Catalogue.Command def, JSONObject params, long elapsed, String phase, float upload) {
         status.setVisibility(View.GONE);
         bar.setVisibility(View.GONE);
+        // Le champ se cache pendant la barre : la légende montre déjà ce qui a été tapé
+        if (input.getVisibility() == View.VISIBLE) {
+            input.setVisibility(View.INVISIBLE);
+            paste.setVisibility(paste.getVisibility() == View.VISIBLE ? View.INVISIBLE : paste.getVisibility());
+        }
         timerBar.setVisibility(View.VISIBLE);
         timerBar.set(Waiting.word(def, upload >= 0), Waiting.legend(def, params, phase), elapsed, upload);
     }
@@ -879,6 +959,7 @@ final class CommandStage {
 
     /** Réussie : la poignée DETAILS, et une ligne s'il y a quelque chose à dire. */
     void done(String line) {
+        showHiddenInput();
         reset();
         if (line != null) say(line, Palette.CRAIE);
         else status.setVisibility(View.GONE);
@@ -903,6 +984,7 @@ final class CommandStage {
      * rouge ; sans (refus du serveur, réseau coupé), le code et le message à la place.
      */
     void failed(String code, String message, boolean details) {
+        showHiddenInput();
         reset();
         icon.setTone(BigIconView.RED);
         if (details) {
@@ -962,7 +1044,7 @@ final class CommandStage {
         handleHint.setTextColor(inverted ? Palette.ENCRE_DOUCE : Palette.BRUME);
     }
 
-    private void say(String text, int color) {
+    private void say(CharSequence text, int color) {
         statusColor = color;
         status.setText(text);
         status.setTextColor(color);
@@ -971,7 +1053,9 @@ final class CommandStage {
 
     /** Retour à un état propre : icône blanche et visible, pas de chargeur, de barre, de poignée. */
     private void reset() {
+        live = false;
         timerBar.setVisibility(View.GONE);
+        showHiddenInput();
         generation++;
         handler.removeCallbacksAndMessages(null);
         icon.setTone(BigIconView.WHITE);
@@ -1023,6 +1107,7 @@ final class CommandStage {
         level.setInverted(inverted);
         screens.setInverted(inverted);
         direction.setInverted(inverted);
+        mode.setInverted(inverted);
         status.setTextColor(inverted ? Palette.NOIR : statusColor);
         paintHandle(inverted);
         counter.setTextColor(soft);
