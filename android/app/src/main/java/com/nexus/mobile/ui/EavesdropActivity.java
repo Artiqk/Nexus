@@ -25,6 +25,7 @@ import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.TimerBar;
 import com.nexus.mobile.widget.Waveform;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.Locale;
@@ -43,6 +44,7 @@ public class EavesdropActivity extends NexusActivity {
     private static final float DOT_GAP_DP = 8;
     private static final float WAVE_SIZE_DP = 150;
     private static final long POLL_MS = 450;
+    private static final long FLASH_MS = 160;
     private static final int SAMPLE_RATE = 16_000;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -58,6 +60,7 @@ public class EavesdropActivity extends NexusActivity {
     private int trackRate;
     private boolean visible;
     private boolean polling;
+    private boolean stopping;
     private long listenStart;
 
     @Override
@@ -149,9 +152,16 @@ public class EavesdropActivity extends NexusActivity {
         super.onDestroy();
     }
 
+    /** Le tap qui arrête : les barres et le bord clignotent en blanc, puis l'écran se referme. */
     private void stop() {
+        if (stopping) return;
+        stopping = true;
         Sfx.select(this);
-        finish();
+        visible = false;
+        handler.removeCallbacks(tick);
+        wave.setFlash(true);
+        backdrop.flash();
+        handler.postDelayed(this::finish, FLASH_MS);
     }
 
     /** Un extrait, puis le suivant peu après : le PC garde le micro ouvert tant qu'on interroge. */
@@ -178,7 +188,12 @@ public class EavesdropActivity extends NexusActivity {
             AudioTrack out = trackFor(rate);
             if (out != null && pcm.length > 0) out.write(pcm, 0, pcm.length);
         }
-        wave.push(result.optInt("level", 0));
+        JSONArray values = result.optJSONArray("levels");
+        if (values != null) {
+            int[] levels = new int[values.length()];
+            for (int i = 0; i < levels.length; i++) levels[i] = values.optInt(i);
+            wave.setLevels(levels);
+        }
         // Le point rouge bat à chaque extrait
         dot.setAlpha(1f);
         dot.animate().alpha(0.25f).setDuration(POLL_MS).start();

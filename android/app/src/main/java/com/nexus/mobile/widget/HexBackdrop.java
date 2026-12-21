@@ -127,6 +127,13 @@ public class HexBackdrop extends Drawable {
         invalidateSelf();
     }
 
+    /** Clignote le bord principal en blanc (retour visuel sur un tap) : l'écran se referme juste après. */
+    public void flash() {
+        drainPaint.setColor(Palette.BLANC);
+        main.setColor(Palette.BLANC);
+        invalidateSelf();
+    }
+
     /** La commande a réussi : la case principale devient cyan pleine, avec la coche noire. */
     public void setDone(boolean value) {
         if (done == value) return;
