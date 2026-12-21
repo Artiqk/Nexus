@@ -26,9 +26,7 @@ internal static class Blackout
             if (_since is null)
             {
                 _tick = LastInput() ?? (uint)Environment.TickCount;
-                // PostMessage et pas SendMessage : une fenêtre bloquée ne doit pas bloquer l'agent
-                if (!Native.PostMessage(Native.HwndBroadcast, Native.WmSysCommand, Native.ScMonitorPower, 2))
-                    throw new CommandError("BLACKOUT_FAILED", $"Windows refused to turn the screens off (error {Marshal.GetLastPInvokeError()}).");
+                Power(2);
                 _since = DateTimeOffset.UtcNow;
                 _woken = null;
                 Log.Info("Blackout: screens off.");
@@ -36,7 +34,7 @@ internal static class Blackout
             else
             {
                 // -1 rallume sur certains PC ; un mouvement nul de la souris les rallume partout
-                Native.PostMessage(Native.HwndBroadcast, Native.WmSysCommand, Native.ScMonitorPower, -1);
+                Power(-1);
                 Native.mouse_event(Native.MouseEventFMove, 0, 0, 0, 0);
                 _since = null;
                 Log.Info("Blackout: screens on.");
@@ -67,6 +65,19 @@ internal static class Blackout
     private static object Describe() => _since is { } since
         ? new { screens = "off", since = since.ToString("o"), elapsed_s = (long)(DateTimeOffset.UtcNow - since).TotalSeconds }
         : new { screens = "on", woken_s = _woken is { } woken ? (long?)(DateTimeOffset.UtcNow - woken).TotalSeconds : null };
+
+    /// <summary>
+    /// Demande l'état des écrans (2 éteints, -1 allumés) par une fenêtre cachée de l'agent. Surtout pas
+    /// à toutes les fenêtres (HWND_BROADCAST) : une seule qui réagit mal rallume les écrans aussitôt.
+    /// </summary>
+    private static void Power(nint state)
+    {
+        var window = Native.CreateWindowEx(0, "STATIC", null, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        if (window == 0)
+            throw new CommandError("BLACKOUT_FAILED", $"Windows refused to change the screens (error {Marshal.GetLastPInvokeError()}).");
+        try { Native.SendMessage(window, Native.WmSysCommand, Native.ScMonitorPower, state); }
+        finally { Native.DestroyWindow(window); }
+    }
 
     private static uint? LastInput()
     {
