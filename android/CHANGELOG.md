@@ -1,5 +1,12 @@
 # Changelog — Nexus Android app
 
+## 0.23.0 — 2026-12-21
+- New app icon: `\\N` in pixel blocks inside the six corners of a hexagon, in the app palette (no more red glitch hexagon). A second icon, **NODE** (a server node linked to three PCs, one vertex cyan), can be picked instead.
+- SETTINGS: new **App icon** row (`\\N` / `NODE`, with a preview). Each icon is an `activity-alias` of `BootActivity`, and only one is enabled at a time. The launcher may take a few seconds to follow, and a shortcut pinned on the home screen can disappear when the icon changes.
+- SETTINGS tab cleaned up: the PC header and the "This PC" facts are gone (the Profiler shows them). The options come first, with one-line descriptions. The last 20 commands from this phone now sit under a full-width `\\LOGS` tag, in their own framed block that scrolls on its own.
+- Hold to run: each command shows its icon next to its check hex.
+- Mockups in the Nexus project files (`nexus/maquettes-logo/`).
+
 ## 0.22.0 — 2026-12-21
 - Quieter backdrop: the grid lines, facets, hatching and scan lines are drawn at 70 % of their old intensity, so the interface reads first. Same tiling and facets; the main hex, text and state colours are unchanged, and the inverted screen too. Mockups in the Nexus project files (`nexus/maquettes-fond/`).
 

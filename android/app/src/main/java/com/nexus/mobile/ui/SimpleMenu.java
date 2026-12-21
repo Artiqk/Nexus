@@ -77,7 +77,8 @@ final class SimpleMenu {
     private final GlitchTextView title;
     private final TextView status;
     /** La fiche du PC, en haut de SETTINGS. */
-    private final PcInfo info;
+    private final RecentLogs info;
+    private final LinearLayout header;
     private final TabBar tabs;
     /** MEDIA : ce qui joue sur le PC, sous le titre de l'onglet. */
     private final NowPlayingView playing;
@@ -101,6 +102,7 @@ final class SimpleMenu {
 
         // En-tête : le PC et son état
         LinearLayout top = Ui.row(activity);
+        header = top;
         top.setPadding(side, Ui.dp(activity, HEADER_TOP_DP), Ui.dp(activity, HEADER_END_DP), Ui.dp(activity, HEADER_BOTTOM_DP));
         LinearLayout names = Ui.column(activity);
         names.addView(Ui.title(activity, agentName, AGENT_SP, Palette.CRAIE), Ui.fill());
@@ -150,7 +152,7 @@ final class SimpleMenu {
         inGrid.leftMargin = Ui.dp(activity, GRID_SIDE_DP);
         inGrid.rightMargin = Ui.dp(activity, GRID_SIDE_DP);
         box.addView(grid, inGrid);
-        info = new PcInfo(activity);
+        info = new RecentLogs(activity);
         settings = Options.tab(activity, SIDE_DP, info.view(), () -> {
             Sfx.select(activity);
             grid.showPage(grid.page() - 1, true);
@@ -284,7 +286,7 @@ final class SimpleMenu {
         grid.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
     }
 
-    /** Nouvelles nouvelles du PC : la fiche de SETTINGS suit. */
+    /** Nouvelles nouvelles du PC : les logs de SETTINGS suivent. */
     void setAgent(Agent agent) {
         info.show(agent);
     }
@@ -333,6 +335,8 @@ final class SimpleMenu {
         boolean onSettings = shown > categories.size();
         if (onSettings && settings.getVisibility() != View.VISIBLE) info.refreshRecent();
         settings.setVisibility(onSettings ? View.VISIBLE : View.GONE);
+        // SETTINGS règle le téléphone : le nom du PC n'y sert à rien
+        header.setVisibility(onSettings ? View.GONE : View.VISIBLE);
         String text = Tags.of(onSettings ? Options.TAB_LABEL : onRoutines ? ROUTINES_LABEL : categories.get(shown).label);
         if (!text.equals(title.getText().toString())) {
             title.setText(text);

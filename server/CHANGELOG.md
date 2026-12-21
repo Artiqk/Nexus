@@ -1,5 +1,8 @@
 # Changelog — Nexus server
 
+## 0.15.3 — 2026-12-21
+- Dashboard favicon: the new Nexus logo (`\\N` in a hexagon) replaces the temporary server icon.
+
 ## 0.15.2 — 2026-12-21
 - `eavesdrop`: removed the `save` parameter (the recording feature is gone). The command now takes no parameters, so the earlier `hidden`-parameter workaround is removed too.
 
