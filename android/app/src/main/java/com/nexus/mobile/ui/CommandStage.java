@@ -193,6 +193,8 @@ final class CommandStage {
     private final ScreenPicker screens;
     private final TextView fileRow;
     private final TextView status;
+    /** Un état en direct est affiché (live) : le bord cyan et la barre-minuteur. */
+    private boolean live;
     private final SegmentBar bar;
     private final TimerBar timerBar;
     private final View handle;
@@ -698,6 +700,34 @@ final class CommandStage {
     }
 
     /**
+     * Un état en direct (BSOD affiché) : le bord cyan reste, la barre-minuteur montre le temps
+     * écoulé, sans remplissage. Rappelée chaque seconde.
+     */
+    void live(String word, String legend, long elapsed) {
+        if (!live) {
+            reset();
+            hideInputs();
+            live = true;
+            status.setVisibility(View.GONE);
+            timerBar.setVisibility(View.VISIBLE);
+            backdrop.setDrain(1);
+        }
+        timerBar.live(word, legend, elapsed);
+    }
+
+    boolean isLive() {
+        return live;
+    }
+
+    /** L'état en direct a été arrêté sur le PC : l'étiquette rouge dit quand, l'invite en dessous. */
+    void stoppedOnPc(String tag, String hint) {
+        reset();
+        android.text.SpannableString text = new android.text.SpannableString(tag + "\n" + hint);
+        text.setSpan(new android.text.style.ForegroundColorSpan(Palette.ALERTE_TEXTE), 0, tag.length(), 0);
+        say(text, Palette.BRUME);
+    }
+
+    /**
      * BLACKOUT : l'état des écrans sous l'hexagone, l'étiquette dans sa couleur (cyan éteints,
      * gris allumés, rouge rallumés sur le PC), l'invite en gris. Éteints : bord cyan et
      * barre-minuteur d'un état en direct (temps écoulé, sans remplissage).
@@ -1023,6 +1053,7 @@ final class CommandStage {
 
     /** Retour à un état propre : icône blanche et visible, pas de chargeur, de barre, de poignée. */
     private void reset() {
+        live = false;
         timerBar.setVisibility(View.GONE);
         showHiddenInput();
         generation++;

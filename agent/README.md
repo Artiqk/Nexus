@@ -167,6 +167,9 @@ Ajouter une commande : écrire une classe qui implémente `ICommand` dans `Comma
 | `network_devices` | `{ "subnet", "devices": [{ "ip", "mac", "name", "vendor", "self" }], "partial" }` : une requête ARP par adresse du /24 privé de la carte principale (une vraie carte Ethernet ou Wi-Fi passe avant un VPN ou une carte virtuelle), aucun port sondé ; 64 threads dédiés, 18 s au plus, `partial` si le temps a manqué ; fabricant d'après la liste IEEE (`Resources/oui.txt.gz`), `NO_NETWORK` hors réseau privé |
 | `message_box` | `{ "shown": true, "text" }`, sans attendre qu'on ferme la fenêtre |
 | `lock` | `{ "locked": true }`, ou `LOCK_FAILED` |
+| `bsod` | `{ "up": true, "elapsed_s", "screens" }` : faux écran bleu sur tous les écrans (une fenêtre de l'agent, rien ne plante), ou `BSOD_FAILED` |
+| `bsod_close` | `{ "closed" }`, `false` s'il n'était pas affiché ; Échap ou Alt+F4 le ferment aussi sur le PC |
+| `bsod_status` | `{ "up", "elapsed_s", "screens" }` |
 | `media_play_pause`, `media_previous`, `media_next` | `{ "pressed": true }` |
 | `launch_app` | `{ "app_id", "name", "pid" }`, `UNKNOWN_APP` ou `LAUNCH_FAILED` |
 | `shell` | `{ "exit_code", "stdout", "stderr" }`, arrêtée au bout de 55 s (`TIMEOUT`) |

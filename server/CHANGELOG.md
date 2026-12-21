@@ -1,5 +1,8 @@
 # Changelog — Nexus server
 
+## 0.14.0 — 2026-12-21
+- New POWER command `bsod` (held to run): a fake blue screen on the PC. Hidden `bsod_close` and `bsod_status` close it and say whether it is up, for how long and on how many screens. New icon `bsod`, simulator support.
+
 ## 0.13.0 — 2026-12-20
 - `shell`: new optional parameter `cwd` (260 characters max), the folder the command starts in, for the app's console.
 - New command `blackout` (POWER, a toggle) and hidden `blackout_status` (5 s, never written to disk), with the `blackout` icon and simulator support.

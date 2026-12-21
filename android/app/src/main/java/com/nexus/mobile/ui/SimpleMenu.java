@@ -307,6 +307,11 @@ final class SimpleMenu {
         grid.setAccent("blackout", index, elapsed);
     }
 
+    /** BSOD affiché : la carte index montre le temps écoulé, en cyan ; -1 l'efface. */
+    void bsod(int index, String elapsed) {
+        grid.setAccent("bsod", index, elapsed);
+    }
+
     /** Vrai quand le menu montre l'onglet MEDIA : le bandeau a besoin d'être relu. */
     boolean onMedia() {
         return isOpen() && media;

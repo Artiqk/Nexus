@@ -11,6 +11,9 @@ internal static class CommandIds
     public const string BlackoutStatus = "blackout_status";
     public const string TimerStatus = "timer_status";
     public const string TimerAbort = "timer_abort";
+    public const string Bsod = "bsod";
+    public const string BsodClose = "bsod_close";
+    public const string BsodStatus = "bsod_status";
 
     public const string Screenshot = "screenshot";
     public const string ScreenList = "screen_list";

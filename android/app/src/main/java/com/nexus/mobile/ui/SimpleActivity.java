@@ -149,6 +149,16 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
     private long abortStart = -1;
     private Sfx.Playing abortSound;
     private final Runnable timerTick = this::tickTimer;
+
+    // --- BSOD ---
+    /** Le faux écran bleu du PC : affiché ou non, depuis quand (horloge du téléphone), sur combien d'écrans. */
+    private boolean bsodUp;
+    private long bsodSince;
+    private int bsodScreens;
+    /** Dernière lecture de bsod_status (uptime) : relue toutes les 5 s, pour voir un Échap sur le PC. */
+    private long bsodAsked;
+    private static final long BSOD_CHECK_MS = 5000;
+    private final Runnable bsodTick = this::tickBsod;
     private final Runnable abortTick = new Runnable() {
         @Override
         public void run() {
@@ -242,6 +252,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         stage.show(card, stateOf(card), index, cards.size(), glitch);
         showLastRun(card);
         if (timerFor(card)) tickTimer();
+        if (bsodUp) tickBsod();
         if (card.is(CommandIds.BLACKOUT)) {
             showBlackout();
             tickBlackout();
@@ -436,7 +447,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         Card card = card();
         if (down) {
             holdSent = false;
-            if (card != null && !console(card) && Prefs.holdToRun(this, card.def) && state != State.RUNNING && agent.isOnline()) startHold(card);
+            if (card != null && !console(card) && Prefs.holdToRun(this, card.def) && !bsodShown(card) && state != State.RUNNING && agent.isOnline()) startHold(card);
         } else if (holdStart >= 0) {
             cancelHold(card);
         }
@@ -499,6 +510,11 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
             return;
         }
         if (state == State.RUNNING || stage.counting()) return;
+        if (bsodShown(card)) {
+            // Affiché : un simple toucher le ferme
+            closeBsod();
+            return;
+        }
         if (console(card)) {
             // Ouvrir une page ne change rien sur le PC : un simple toucher suffit
             Sfx.select(this);
@@ -615,6 +631,15 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
             line = "> copied to your phone · " + Format.plural(text.length(), "char");
         }
         stage.done(line);
+        if (CommandIds.BSOD.equals(command.cmdId) && result != null) {
+            // Affiché : après la case cyan, le bord cyan et le temps écoulé
+            setBsod(result, false);
+            final int mine = generation;
+            handler.postDelayed(() -> {
+                if (mine == generation && state == State.RESULT) show(false);
+            }, Timing.GRANTED_MS);
+            return;
+        }
         if (result != null && result.optJSONObject("timer") != null) {
             // La minuterie est posée : après la case cyan, l'hexagone devient l'horloge
             setTimer(result.optJSONObject("timer"));
@@ -906,6 +931,85 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         return new java.text.SimpleDateFormat("HH:mm", Locale.ROOT).format(new java.util.Date(when));
     }
 
+    // --- BSOD -----------------------------------------------------------------------------------
+
+    /** Vrai si cette carte est celle du BSOD et qu'il est affiché sur le PC. */
+    private boolean bsodShown(Card card) {
+        return bsodUp && card != null && CommandIds.BSOD.equals(card.def.id);
+    }
+
+    /** Lit l'état du faux écran bleu (bsod_status). */
+    private void readBsod() {
+        if (!agent.isOnline() || !agent.commands.contains(CommandIds.BSOD_STATUS)) return;
+        bsodAsked = SystemClock.uptimeMillis();
+        Runner.run(this, agent.id, CommandIds.BSOD_STATUS, null, (command, error) -> {
+            if (command == null || command.isFailed() || !(command.result instanceof JSONObject)) return;
+            setBsod((JSONObject) command.result, true);
+        });
+    }
+
+    /** Une description { up, elapsed_s, screens } du PC. fromPc : lue sur le PC, pas après un envoi d'ici. */
+    private void setBsod(JSONObject result, boolean fromPc) {
+        boolean was = bsodUp;
+        bsodUp = result.optBoolean("up", false);
+        if (bsodUp) {
+            bsodSince = System.currentTimeMillis() - result.optLong("elapsed_s", 0) * SECOND_MS;
+            bsodScreens = result.optInt("screens", 0);
+        }
+        if (was && !bsodUp && fromPc) {
+            // Fermé sur le PC (Échap, Alt+F4) : le bord redevient gris, l'étiquette rouge dit quand
+            menu.bsod(-1, null);
+            Card card = card();
+            if (card != null && CommandIds.BSOD.equals(card.def.id) && state == State.IDLE && !menuOpen()) {
+                stage.stoppedOnPc(Tags.PREFIX + "CLOSED ON THE PC · " + clock(System.currentTimeMillis()), "hold the icon to run it again");
+            }
+        }
+        tickBsod();
+    }
+
+    /** Chaque seconde : le temps écoulé sur la carte et dans le menu ; l'état du PC relu toutes les 5 s. */
+    private void tickBsod() {
+        handler.removeCallbacks(bsodTick);
+        if (!bsodUp) {
+            menu.bsod(-1, null);
+            return;
+        }
+        long elapsed = Math.max(0, System.currentTimeMillis() - bsodSince);
+        int cardIndex = -1;
+        for (int i = 0; i < cards.size(); i++) if (cards.get(i).def.id.equals(CommandIds.BSOD)) cardIndex = i;
+        menu.bsod(cardIndex, Tags.of("ON " + elapsedShort(elapsed)));
+        if (bsodShown(card()) && state == State.IDLE && holdStart < 0) {
+            String legend = "FAKE CRASH · " + (bsodScreens > 0 ? Format.plural(bsodScreens, "screen").toUpperCase(Locale.ROOT) + " · " : "") + "TAP TO CLOSE";
+            stage.live("ON SCREEN", legend, elapsed);
+        }
+        if (resumed && SystemClock.uptimeMillis() - bsodAsked >= BSOD_CHECK_MS) readBsod();
+        handler.postDelayed(bsodTick, SECOND_MS - elapsed % SECOND_MS);
+    }
+
+    /** Un toucher sur l'hexagone pendant le BSOD : bsod_close. */
+    private void closeBsod() {
+        Sfx.released(this);
+        state = State.RUNNING;
+        Runner.run(this, agent.id, CommandIds.BSOD_CLOSE, null, (command, error) -> {
+            state = State.IDLE;
+            if (command == null || command.isFailed()) {
+                Sfx.failure(this);
+                stage.notice(command == null ? "server unreachable" : command.errorCode + (command.errorMessage == null ? "" : " · " + command.errorMessage));
+                return;
+            }
+            bsodUp = false;
+            menu.bsod(-1, null);
+            show(false);
+        });
+    }
+
+    /** 0:42, ou 1:05:00 au-delà d'une heure. */
+    private static String elapsedShort(long ms) {
+        long s = ms / SECOND_MS;
+        return s >= 3600 ? String.format(Locale.ROOT, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
+                : String.format(Locale.ROOT, "%d:%02d", s / 60, s % 60);
+    }
+
     /** ABORT : seul le losange compte, tenu 0,5 s ; lâché avant, rien ne part. */
     private boolean touchAbort(android.view.View v, android.view.MotionEvent event) {
         switch (event.getActionMasked()) {
@@ -987,6 +1091,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         resumed = true;
         refreshAgents();
         readTimer();
+        readBsod();
         readBlackout();
         tickNowPlaying();
         loadRoutines();

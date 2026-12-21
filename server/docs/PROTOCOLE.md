@@ -235,6 +235,8 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 | `message_box` | `text`, 500 caractères max | 10 s |
 | `shell` | `command`, 2000 caractères max ; `cwd` (facultatif, 260) : le dossier de départ, et le résultat porte alors `cwd`, le dossier après la commande (console de l'app) | 60 s |
 | `lock` | | 10 s |
+| `bsod`, `bsod_close` | | 10 s |
+| `bsod_status` | | 5 s |
 | `blackout` | | 10 s |
 | `blackout_status` | | 5 s |
 | `media_play_pause`, `media_previous`, `media_next` | | 10 s |
@@ -286,3 +288,5 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 `traceroute` sans `host` : le serveur le remplace par l'adresse IP de l'appareil qui envoie la commande, telle qu'il la voit (derrière Caddy, la vraie adresse du client). L'agent reçoit donc toujours un `host`.
 
 `message_box` doit répondre dès que la fenêtre est affichée, sans attendre que quelqu'un la ferme.
+
+**BSOD** : `bsod` affiche un faux écran bleu sur tous les écrans du PC (une fenêtre de l'agent, au premier plan, curseur caché ; rien ne plante) et répond `{ up: true, elapsed_s, screens }`. Déjà affiché, il répond la même chose sans rien changer. `bsod_status` répond `{ up, elapsed_s, screens }` ; `bsod_close` le ferme et répond `{ closed }` (`false` s'il n'était pas affiché). Échap ou Alt+F4 le ferment aussi sur le PC.

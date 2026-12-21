@@ -1,5 +1,9 @@
 # Changelog — Nexus Android app
 
+## 0.17.0 — 2026-12-21
+- New POWER command **BSOD** (needs agent 0.13.0): hold the hex to show a fake blue screen on the PC. While it is up, the main hex keeps a cyan edge and the timer bar shows `ON SCREEN` with the elapsed time only; a plain tap closes it. The menu hex stays cyan with `\\ON 0:42`.
+- If someone closes it on the PC (Esc, Alt+F4), the page shows `\\CLOSED ON THE PC · 17:51` in red within 5 s.
+
 ## 0.16.0 — 2026-12-20
 - Shell: a MODE rail under the title, RUN | CONSOLE (kept between launches). RUN works as before: type one command, hold the icon, RESULT IN and AUTO at the bottom.
 - CONSOLE hides the input, RESULT IN and AUTO. A tap (or a hold) on the icon opens the console page.

@@ -43,6 +43,11 @@ const commands = [
   // (cachée) donne l'état, que l'application montre sur la page.
   { cmd_id: 'blackout', category: 'power', label: 'Blackout', icon: 'blackout' },
   { cmd_id: 'blackout_status', category: 'power', label: 'Screens state', icon: 'blackout', timeout: 5 * SECOND, volatile: true, hidden: true },
+  // Faux écran bleu : une fenêtre de l'agent par-dessus tout, rien ne plante. Tenue pour lancer ;
+  // bsod_close la ferme (Échap ou Alt+F4 aussi, sur le PC), bsod_status dit si elle est affichée.
+  { cmd_id: 'bsod', category: 'power', label: 'BSOD', icon: 'bsod', confirm: true },
+  { cmd_id: 'bsod_close', category: 'power', label: 'Close the BSOD', icon: 'bsod', hidden: true },
+  { cmd_id: 'bsod_status', category: 'power', label: 'BSOD status', icon: 'bsod', timeout: 5 * SECOND, volatile: true, hidden: true },
 
   // Les écrans du PC, pour choisir lesquels capturer. Cachée : plus de catégorie Screen.
   { cmd_id: 'screen_list', category: 'intel', label: 'Screens', icon: 'screen', timeout: 5 * SECOND, hidden: true },
