@@ -184,17 +184,18 @@ const commands = [
     ],
   },
 
-  // Dans Intel depuis 0.9.0, en dernier. Sans « screens » : tous les écrans. Avec : seulement ceux-là, assemblés côte à côte.
+  // Dans Intel depuis 0.9.0. Sans « screens » : tous les écrans. Avec : seulement ceux-là, assemblés côte à côte.
   {
     cmd_id: 'screenshot', category: 'intel', label: 'Screenshot', icon: 'screenshot', timeout: 20 * SECOND, volatile: true,
     parameters: [{ name: 'screens', type: 'screens', label: 'Screens', required: false, placeholder: 'all, or 1,2', max: 17 }],
   },
+  // Dans Intel depuis 0.19.0, avec les autres commandes qui agissent sur la session du PC
   {
-    cmd_id: 'launch_app', routine: true, category: 'media', label: 'Launch an app', tag: 'LAUNCH', icon: 'media_launch', timeout: 20 * SECOND,
+    cmd_id: 'launch_app', routine: true, category: 'intel', label: 'Launch an app', tag: 'LAUNCH', icon: 'media_launch', timeout: 20 * SECOND,
     parameters: [{ name: 'app_id', type: 'app', label: 'Application', required: true }],
   },
   {
-    cmd_id: 'open_url', routine: true, category: 'media', label: 'Open a link', tag: 'OPEN_URL', icon: 'open_url', timeout: 15 * SECOND,
+    cmd_id: 'open_url', routine: true, category: 'intel', label: 'Open a link', tag: 'OPEN_URL', icon: 'open_url', timeout: 15 * SECOND,
     parameters: [{ name: 'url', type: 'url', label: 'Link', required: true, placeholder: 'https://…', max: 2048 }],
   },
 ]

@@ -146,6 +146,11 @@ public class TargetActivity extends NexusActivity {
         breachView.setOnTouchListener((v, event) -> {
             // Seul le bouton (les deux triangles) se maintient
             if (event.getActionMasked() == MotionEvent.ACTION_DOWN && !breachView.onButton(event.getX(), event.getY())) return false;
+            if (event.getActionMasked() == MotionEvent.ACTION_MOVE && !breachView.onButton(event.getX(), event.getY())) {
+                // Sorti du bouton : annulé, comme un doigt levé
+                cancelHold();
+                return true;
+            }
             return touchHack(v, event);
         });
         stage.addView(breachView, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -220,7 +225,8 @@ public class TargetActivity extends NexusActivity {
         boolean up = agent.isOnline() && !unreachable;
         String status = unreachable ? "UNREACHABLE" : agent.isOnline() ? "ONLINE" : "OFFLINE";
         String latency = up && agent.latencyMs >= 0 ? " · " + agent.latencyMs + " ms" : "";
-        subtitle.setText("TARGET · " + status + latency);
+        subtitle.setText("target · " + status.toLowerCase(Locale.ROOT) + latency);
+        subtitle.setTextColor(up ? Palette.BRUME : Palette.ALERTE_TEXTE);
         boolean ready = up && profile != null;
         hack.setEnabled(ready);
         hack.setBackground(new CoinDrawable(up ? Palette.ALERTE : Palette.ACIER, Ui.dp(this, CORNER_DP)));
@@ -314,15 +320,12 @@ public class TargetActivity extends NexusActivity {
 
     /** « idle 2 min » à partir d'une minute, sinon rien. */
     private static String idle(long seconds) {
-        return seconds < 60 ? null : "idle " + (seconds / 60 >= 60 ? seconds / 3600 + " h" : seconds / 60 + " min");
+        return seconds < Format.MINUTE_S ? null : "idle " + Format.span(seconds * Format.SECOND_MS);
     }
 
-    /** « up 1d 4h », « up 3h », ou rien. */
+    /** « up 1 d 4 h », « up 3 h 10 min », ou rien. */
     private static String uptime(long seconds) {
-        if (seconds < 0) return null;
-        long days = seconds / 86400;
-        long hours = seconds % 86400 / 3600;
-        return days > 0 ? "up " + days + "d " + hours + "h" : "up " + Math.max(1, hours) + "h";
+        return seconds < 0 ? null : "up " + Format.span(seconds * Format.SECOND_MS);
     }
 
     private void showProfile(JSONObject profile, String note) {

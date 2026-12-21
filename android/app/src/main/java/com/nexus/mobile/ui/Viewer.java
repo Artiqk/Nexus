@@ -56,14 +56,14 @@ final class Viewer {
         layer.addView(image, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         controls = new FrameLayout(activity);
 
-        // En haut : comme TextViewer, le titre, une ligne rouge et la croix
+        // En haut : comme TextViewer, le titre, une ligne grise et la croix
         LinearLayout top = Ui.row(activity);
         top.setBackgroundColor(Palette.VOILE);
         top.setPadding(Ui.dp(activity, PAD_X_DP), Ui.dp(activity, PAD_TOP_DP), Ui.dp(activity, PAD_X_DP), Ui.dp(activity, PAD_BOTTOM_DP));
         LinearLayout names = Ui.column(activity);
         title = Ui.title(activity, "", TextSize.HEADING, Palette.CRAIE);
         names.addView(title, Ui.fill());
-        facts = Ui.mono(activity, "", TextSize.CAPTION, Palette.ALERTE_TEXTE);
+        facts = Ui.mono(activity, "", TextSize.CAPTION, Palette.BRUME);
         names.addView(facts, Ui.fill());
         top.addView(names, Ui.weight(1));
         top.addView(Chrome.close(activity, this::close), Chrome.closeParams(activity));

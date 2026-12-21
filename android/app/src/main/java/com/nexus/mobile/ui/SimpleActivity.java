@@ -238,7 +238,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         state = State.IDLE;
         lastCommand = null;
         stage.setAgent(agent);
-        if (menu != null) menu.setStatus(stage.agentStatus());
+        if (menu != null) menu.setStatus(stage.agentStatus(), stage.agentTrouble());
         if (!agent.isOnline()) {
             stage.down("commands come back when\nthe agent reconnects");
             return;
@@ -1018,7 +1018,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
                 : String.format(Locale.ROOT, "%d:%02d", s / 60, s % 60);
     }
 
-    /** ABORT : seul le losange compte, tenu 0,5 s ; lâché avant, rien ne part. */
+    /** ABORT : seul le losange compte, tenu 0,5 s ; lâché ou quitté avant, rien ne part. */
     private boolean touchAbort(android.view.View v, android.view.MotionEvent event) {
         switch (event.getActionMasked()) {
             case android.view.MotionEvent.ACTION_DOWN:
@@ -1027,6 +1027,9 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
                 abortSound = Sfx.hold(this);
                 handler.post(abortTick);
                 return true;
+            case android.view.MotionEvent.ACTION_MOVE:
+                if (stage.abort().inside(event.getX(), event.getY())) return true;
+                // Sorti du losange : annulé, comme un doigt levé
             case android.view.MotionEvent.ACTION_UP:
             case android.view.MotionEvent.ACTION_CANCEL:
                 if (abortStart >= 0) {
@@ -1187,7 +1190,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
                 } else {
                     stage.setAgent(agent);
                 }
-                menu.setStatus(stage.agentStatus());
+                menu.setStatus(stage.agentStatus(), stage.agentTrouble());
                 menu.setAgent(agent);
                 if (resumed) handler.postDelayed(refresh, Timing.AGENT_REFRESH_MS);
             }
@@ -1211,7 +1214,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
             return;
         }
         stage.hideKeyboard();
-        menu.open(Session.catalogue(), agent, cards, chosen ? index : -1, stage.agentStatus());
+        menu.open(Session.catalogue(), agent, cards, chosen ? index : -1, stage.agentStatus(), stage.agentTrouble());
         // La minuterie : le menu reconstruit ses cases, le temps restant y revient
         tickTimer();
         tickBlackout();

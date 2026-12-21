@@ -60,16 +60,11 @@ public class PortsActivity extends ResultPage {
     }
 
     @Override
-    String title() {
-        return "Port scan";
-    }
-
-    @Override
     void show(JSONObject result) {
         ports.clear();
         JSONArray open = result.optJSONArray("open");
         for (int i = 0; open != null && i < open.length(); i++) if (open.optJSONObject(i) != null) ports.add(open.optJSONObject(i));
-        subtitle.setText(String.format(Locale.ROOT, "%s · %d OPEN", agent.name, ports.size()).toUpperCase(Locale.ROOT) + took);
+        Chrome.facts(subtitle, ports.size() + " open" + took);
         if (ports.isEmpty()) say("> no open port", false);
         draw();
     }

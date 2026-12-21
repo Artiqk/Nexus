@@ -43,11 +43,6 @@ public class ShotActivity extends ResultPage {
         return CommandIds.SCREENSHOT;
     }
 
-    @Override
-    String title() {
-        return "Screenshot";
-    }
-
     /** Les écrans à capturer se choisissent sur la page de la commande. */
     @Override
     boolean canRunAlone() {
@@ -80,7 +75,7 @@ public class ShotActivity extends ResultPage {
         final Bitmap picture = image;
         final String mime = result.optString("mime", "image/jpeg");
         String screens = result.optString("screens", "");
-        subtitle.setText((agent.name + (screens.isEmpty() ? "" : " · SCREENS " + screens)).toUpperCase(Locale.ROOT));
+        Chrome.facts(subtitle, screens.isEmpty() ? "all screens" : "screens " + screens);
 
         content.removeAllViews();
         // Pleine largeur, à la proportion de l'image, sans dépasser la moitié de l'écran

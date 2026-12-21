@@ -1,5 +1,9 @@
 # Changelog — Nexus server
 
+## 0.19.0 — 2026-12-22
+- `launch_app` and `open_url` move from Media to Intel, next to the other commands that act on the PC session. Media keeps sound and playback only.
+- Dashboard: durations use the app's format, `2 h 05 min` and `1 d 4 h` (were `2h 05m` and `1d`).
+
 ## 0.18.1 — 2026-12-22
 - The Power category has its own icon, `standby` (a power symbol); `shutdown` keeps `power`, drawn bigger. An app older than 0.31.0 does not have `standby` and shows the info icon on the POWER tab.
 - Dashboard icons redrawn like the app: `rename`, `power`, `blackout`, `server_red`, `reboot`, `play`. `blackout_off` removed.

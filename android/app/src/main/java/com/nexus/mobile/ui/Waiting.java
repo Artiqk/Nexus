@@ -39,6 +39,9 @@ final class Waiting {
             case "live_stats":
             case "event_log":
                 return "PROFILING" + DOTS;
+            case "process_list":
+            case "file_list":
+                return "LISTING" + DOTS;
             case "file_search":
                 return "SEARCHING" + DOTS;
             default:

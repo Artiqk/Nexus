@@ -40,7 +40,7 @@ final class TextViewer {
         LinearLayout names = Ui.column(activity);
         title = Ui.title(activity, "", TextSize.HEADING, Palette.CRAIE);
         names.addView(title, Ui.fill());
-        facts = Ui.mono(activity, "", TextSize.CAPTION, Palette.ALERTE_TEXTE);
+        facts = Ui.mono(activity, "", TextSize.CAPTION, Palette.BRUME);
         names.addView(facts, Ui.fill());
         top.addView(names, Ui.weight(1));
         top.addView(Chrome.close(activity, this::close), Chrome.closeParams(activity));

@@ -365,7 +365,7 @@ final class CommandSheet {
 
     /**
      * HOLD TO RUN en mode avancé : le bouton rouge ne réagit qu'à un maintien de 0,5 s ; son
-     * libellé compte le pourcentage. Lâcher avant annule ; au bout, son clic part.
+     * libellé compte le pourcentage. Lâcher ou sortir du bouton avant annule ; au bout, son clic part.
      */
     private void holdToClick(final TextView button) {
         final CharSequence label = button.getText();
@@ -396,6 +396,9 @@ final class CommandSheet {
                     sound[0] = Sfx.hold(activity);
                     v.post(tick);
                     return true;
+                case android.view.MotionEvent.ACTION_MOVE:
+                    if (event.getX() >= 0 && event.getX() < v.getWidth() && event.getY() >= 0 && event.getY() < v.getHeight()) return true;
+                    // Sorti du bouton : annulé, comme un doigt levé
                 case android.view.MotionEvent.ACTION_UP:
                 case android.view.MotionEvent.ACTION_CANCEL:
                     v.setPressed(false);
@@ -830,7 +833,7 @@ final class CommandSheet {
     private void finishActions(final Run run, final ResultView.Built built) {
         LinearLayout row = Ui.row(activity);
         if (built != null && built.image != null) {
-            TextView save = Ui.button(activity, "Save image", Ui.Kind.LINK);
+            TextView save = Ui.button(activity, "Save", Ui.Kind.LINK);
             save.setOnClickListener(v -> Gallery.save(activity, built.image, built.mime));
             row.addView(save, Ui.wrap());
         }

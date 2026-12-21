@@ -79,7 +79,10 @@ public class PairingActivity extends NexusActivity {
         brand.setTextColor(Palette.CRAIE);
         brand.setIncludeFontPadding(false);
         page.addView(brand, Ui.wrap());
-        page.addView(Ui.title(this, "Pair this phone", TITLE_SP, Palette.CRAIE), Ui.margins(Ui.fill(), this, TITLE_TOP_DP, TITLE_BOTTOM_DP));
+        TextView title = new TextView(this);
+        Tags.style(title, TITLE_SP);
+        title.setText(Tags.of("Pair this phone"));
+        page.addView(title, Ui.margins(Ui.fill(), this, TITLE_TOP_DP, TITLE_BOTTOM_DP));
 
         String notice = getIntent().getStringExtra(EXTRA_NOTICE);
         if (notice != null) page.addView(Ui.text(this, notice, TextSize.BODY, Palette.ALERTE_TEXTE), Ui.margins(Ui.fill(), this, NOTICE_DP, NOTICE_DP));

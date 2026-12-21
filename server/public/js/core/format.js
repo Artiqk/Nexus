@@ -6,13 +6,13 @@ export const syncClock = (serverNow) => { offset = serverNow - Date.now() }
 /** L'heure qu'il est côté serveur. */
 export const now = () => Date.now() + offset
 
-/** « 42s », « 3 min », « 2h 05m », « 4d » */
+/** « 42 s », « 3 min », « 2 h 05 min », « 1 d 4 h », comme dans l'application */
 export function span(ms) {
   const s = Math.max(0, Math.floor(ms / 1000))
-  if (s < 60) return `${s}s`
+  if (s < 60) return `${s} s`
   if (s < 3600) return `${Math.floor(s / 60)} min`
-  if (s < 86400) return `${Math.floor(s / 3600)}h ${String(Math.floor(s / 60) % 60).padStart(2, '0')}m`
-  return `${Math.floor(s / 86400)}d`
+  if (s < 86400) return `${Math.floor(s / 3600)} h ${String(Math.floor(s / 60) % 60).padStart(2, '0')} min`
+  return `${Math.floor(s / 86400)} d ${Math.floor((s % 86400) / 3600)} h`
 }
 /** « 3 min ago » */
 export const ago = (at) => (!at ? 'never' : now() - at < 5000 ? 'just now' : `${span(now() - at)} ago`)

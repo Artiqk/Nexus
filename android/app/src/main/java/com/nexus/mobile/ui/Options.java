@@ -14,25 +14,22 @@ import com.nexus.mobile.data.Prefs;
 import com.nexus.mobile.widget.CoinDrawable;
 import com.nexus.mobile.widget.IntroOverlay;
 import com.nexus.mobile.widget.Palette;
+import com.nexus.mobile.widget.RailSwitch;
 
 /**
- * Les options du téléphone : sons et alertes. Les mêmes sur la feuille « This
- * phone » de la liste des PC et dans l'onglet SETTINGS des pages de commandes.
+ * Les options du téléphone : sons et alertes. Sur la feuille « This phone »
+ * de la liste des PC, la roue dentée : on l'ouvre même quand tous les PC sont éteints.
  */
 final class Options {
 
-    private static final float TOP_DP = 4;
-    private static final float BOTTOM_DP = 16;
-    private static final float NOTE_TOP_DP = 14;
     private static final float ROW_PAD_DP = 8;
     private static final float STATE_PAD_X_DP = 12;
     private static final float STATE_PAD_Y_DP = 8;
     private static final float STEP_DP = 3;
     private static final float STATE_GAP_DP = 12;
-    /** Un geste vers la droite compte s'il est nettement plus horizontal que vertical. */
-    private static final float DOMINANT_RATIO = 1.2f;
     private static final int NOTIFICATIONS_REQUEST = 1;
     private static final float PREVIEW_DP = 32;
+    private static final float RAIL_DP = 126;
     /** Les activity-alias du manifeste, une par icône. */
     private static final String ICON_DEFAULT = "com.nexus.mobile.IconDefault";
     private static final String ICON_NODE = "com.nexus.mobile.IconNode";
@@ -58,46 +55,8 @@ final class Options {
         return box;
     }
 
-    /** Le libellé et l'icône de l'onglet SETTINGS (la roue dentée de la liste des PC). */
-    static final String TAB_LABEL = "Settings";
-    static final String TAB_ICON = "process";
-
-    /**
-     * Le contenu de l'onglet SETTINGS : les options, et où trouver le reste. Glisser vers la
-     * droite revient à la page précédente (back), comme dans le menu en hexagones.
-     */
-    static View tab(final NexusActivity activity, int sideDp, View logs, final Runnable back) {
-        final android.view.GestureDetector swipe = new android.view.GestureDetector(activity,
-                new android.view.GestureDetector.SimpleOnGestureListener() {
-                    @Override
-                    public boolean onFling(android.view.MotionEvent a, android.view.MotionEvent b, float vx, float vy) {
-                        if (a == null || vx <= 0 || Math.abs(vx) < Math.abs(vy) * DOMINANT_RATIO) return false;
-                        back.run();
-                        return true;
-                    }
-                });
-        LinearLayout box = Ui.column(activity);
-        int side = Ui.dp(activity, sideDp);
-        box.setPadding(side, Ui.dp(activity, TOP_DP), side, Ui.dp(activity, BOTTOM_DP));
-        box.addView(panel(activity), Ui.fill());
-        // Les dernières commandes, sous les options, dans leur propre bloc
-        if (logs != null) box.addView(logs, Ui.margins(Ui.fill(), activity, NOTE_TOP_DP, 0));
-        box.addView(Ui.text(activity, "Pairing, server and battery settings are behind the gear on the PC list.", TextSize.SMALL, Palette.BRUME),
-                Ui.margins(Ui.fill(), activity, NOTE_TOP_DP, 0));
-        android.widget.ScrollView scroll = new android.widget.ScrollView(activity) {
-            @Override
-            public boolean dispatchTouchEvent(android.view.MotionEvent event) {
-                swipe.onTouchEvent(event);
-                return super.dispatchTouchEvent(event);
-            }
-        };
-        scroll.setVerticalScrollBarEnabled(false);
-        scroll.addView(box);
-        return scroll;
-    }
-
-    /** Une entrée qui ouvre une page de réglages : libellé, explication, et « > ». */
-    static View link(final NexusActivity activity, String name, String description, final Runnable open) {
+    /** Une ligne d'option : le libellé et l'explication ; le réglage s'ajoute à droite. */
+    private static LinearLayout labelled(NexusActivity activity, String name, String description) {
         LinearLayout row = Ui.row(activity);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(0, Ui.dp(activity, ROW_PAD_DP), 0, Ui.dp(activity, ROW_PAD_DP));
@@ -107,6 +66,12 @@ final class Options {
         texts.addView(title, Ui.fill());
         texts.addView(Ui.text(activity, description, TextSize.SMALL, Palette.BRUME), Ui.fill());
         row.addView(texts, Ui.weight(1));
+        return row;
+    }
+
+    /** Une entrée qui ouvre une page de réglages : libellé, explication, et « > ». */
+    static View link(final NexusActivity activity, String name, String description, final Runnable open) {
+        LinearLayout row = labelled(activity, name, description);
         row.addView(Ui.mono(activity, ">", TextSize.LEAD, Palette.CRAIE), Ui.wrap());
         row.setOnClickListener(v -> {
             Sfx.select(activity);
@@ -129,14 +94,7 @@ final class Options {
     /** bothValid : deux choix et non un ON / OFF, la pastille reste blanche des deux côtés. */
     private static LinearLayout toggle(final NexusActivity activity, String name, String description, boolean initial,
                                        final String onText, final String offText, final boolean bothValid, final Switch onChange) {
-        LinearLayout row = Ui.row(activity);
-        row.setPadding(0, Ui.dp(activity, ROW_PAD_DP), 0, Ui.dp(activity, ROW_PAD_DP));
-        LinearLayout texts = Ui.column(activity);
-        TextView title = Ui.text(activity, name, TextSize.LEAD, Palette.CRAIE);
-        title.setTypeface(Ui.bold(activity));
-        texts.addView(title, Ui.fill());
-        texts.addView(Ui.text(activity, description, TextSize.SMALL, Palette.BRUME), Ui.fill());
-        row.addView(texts, Ui.weight(1));
+        LinearLayout row = labelled(activity, name, description);
         final TextView state = Ui.mono(activity, "", TextSize.NOTE, Palette.NOIR);
         state.setGravity(Gravity.CENTER);
         state.setPadding(Ui.dp(activity, STATE_PAD_X_DP), Ui.dp(activity, STATE_PAD_Y_DP), Ui.dp(activity, STATE_PAD_X_DP), Ui.dp(activity, STATE_PAD_Y_DP));
@@ -199,21 +157,27 @@ final class Options {
         final Runnable paint = () -> preview.setImageResource(
                 pm.getComponentEnabledSetting(node) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ? R.mipmap.ic_launcher_node : R.mipmap.ic_launcher);
         boolean isNode = pm.getComponentEnabledSetting(node) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
-        LinearLayout row = toggle(activity, "App icon", "Home screen icon", !isNode, "\\\\N ", "NODE", true, on -> {
+        LinearLayout row = labelled(activity, "App icon", "Home screen icon");
+        RailSwitch rail = new RailSwitch(activity, Ui.pixel(activity), Ui.mono(activity), "App icon", "", "\\\\N", "NODE").width(RAIL_DP);
+        rail.setRight(isNode);
+        rail.setListener(right -> {
             // Activer d'abord la nouvelle entrée : il en reste toujours une dans le lanceur
-            pm.setComponentEnabledSetting(on ? standard : node, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
-            pm.setComponentEnabledSetting(on ? node : standard, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+            pm.setComponentEnabledSetting(right ? node : standard, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
+            pm.setComponentEnabledSetting(right ? standard : node, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
             paint.run();
             activity.toast("Icon changes in a few seconds");
         });
-        // L'aperçu de l'icône choisie, juste avant la pastille
+        // L'aperçu de l'icône choisie, juste avant le rail
         paint.run();
         preview.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         int size = Ui.dp(activity, PREVIEW_DP);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(size, size);
         params.gravity = Gravity.CENTER_VERTICAL;
         params.leftMargin = Ui.dp(activity, STATE_GAP_DP);
-        row.addView(preview, row.getChildCount() - 1, params);
+        row.addView(preview, params);
+        LinearLayout.LayoutParams railParams = Ui.wrap();
+        railParams.leftMargin = Ui.dp(activity, STATE_GAP_DP);
+        row.addView(rail, railParams);
         return row;
     }
 

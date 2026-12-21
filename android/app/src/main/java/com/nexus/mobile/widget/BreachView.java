@@ -26,6 +26,7 @@ public class BreachView extends View {
     private static final float LINE_HEIGHT_DP = 18;
     /** Lignes à puces : carré de BULLET_DP, marge de page, capitales espacées. */
     private static final float BULLET_DP = 4;
+    private static final float BULLET_SHRINK = 0.75f;
     private static final float BULLET_SIDE_DP = 20;
     private static final float BULLET_GAP_DP = 10;
     private static final float BULLET_TEXT_DP = 11;
@@ -230,8 +231,11 @@ public class BreachView extends View {
             if (lines[i] != null && !lines[i].isEmpty()) {
                 small.setColor(i < WHITE_LINES ? Palette.CRAIE : Palette.BRUME);
                 String text = lines[i].toUpperCase(java.util.Locale.ROOT);
-                // Raccourcie si elle déborde
+                // Un peu plus petite si elle déborde, puis raccourcie
                 float room = getWidth() - textX - side;
+                small.setTextSize(Pixels.dp(getContext(), BULLET_TEXT_DP));
+                float wide = small.measureText(text);
+                if (wide > room) small.setTextSize(small.getTextSize() * Math.max(BULLET_SHRINK, room / wide));
                 while (text.length() > 1 && small.measureText(text) > room) text = text.substring(0, text.length() - 2) + "…";
                 float mid = y + small.ascent() * CAP_MIDDLE;
                 fill.setColor(i < WHITE_LINES ? Palette.CRAIE : Palette.BRUME);

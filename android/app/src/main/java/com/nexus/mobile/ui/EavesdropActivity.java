@@ -39,7 +39,8 @@ public class EavesdropActivity extends NexusActivity {
 
     public static final String EXTRA_ID = NexusActivity.EXTRA_AGENT;
 
-    private static final float LIVE_TOP_DP = 40;
+    private static final float LIVE_TOP_DP = 100;
+    private static final float SIDE_DP = 20;
     private static final float DOT_DP = 10;
     private static final float DOT_GAP_DP = 8;
     private static final float WAVE_SIZE_DP = 150;
@@ -75,7 +76,8 @@ public class EavesdropActivity extends NexusActivity {
         }
 
         LinearLayout page = Ui.column(this);
-        page.addView(Chrome.header(this, "Eavesdrop", agent.name.toUpperCase(Locale.ROOT) + " · LIVE"), Ui.fill());
+        page.addView(Chrome.header(this, agent), Ui.fill());
+        Chrome.addPath(this, page, CommandIds.EAVESDROP);
 
         // La case centrale : le témoin LIVE en haut, l'oscillogramme au milieu. Un appui arrête l'écoute.
         FrameLayout center = new FrameLayout(this);
@@ -108,7 +110,7 @@ public class EavesdropActivity extends NexusActivity {
 
         // La barre-minuteur est posée par-dessus la page, calée sur l'hexagone : centrée sous la case.
         timerBar = new TimerBar(this, Ui.text(this), Ui.mono(this), Ui.bold(this));
-        int side = Ui.dp(this, LIVE_TOP_DP / 2);
+        int side = Ui.dp(this, SIDE_DP);
         timerBar.setPadding(side, 0, side, 0);
         root.addView(timerBar, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
 

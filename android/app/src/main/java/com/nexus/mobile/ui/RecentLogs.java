@@ -1,11 +1,12 @@
 package com.nexus.mobile.ui;
 
-import android.annotation.SuppressLint;
 import android.graphics.drawable.GradientDrawable;
+import android.view.GestureDetector;
 import android.view.MotionEvent;
+import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.TextView;
 
 import com.nexus.mobile.data.Agent;
 import com.nexus.mobile.data.Api;
@@ -20,32 +21,41 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Le bas de l'onglet SETTINGS : l'étiquette \\LOGS et les dernières commandes envoyées
- * depuis ce téléphone vers ce PC, dans un bloc cadré qui défile à part.
+ * L'onglet LOGS du menu : les dernières commandes envoyées depuis ce téléphone vers ce PC,
+ * dans un bloc cadré qui défile.
  */
 final class RecentLogs {
 
-    private static final float TAG_SP = 22;
-    private static final float TAG_BOTTOM_DP = 8;
-    private static final float BLOCK_HEIGHT_DP = 240;
+    /** Un geste vers la droite compte s'il est nettement plus horizontal que vertical. */
+    private static final float DOMINANT_RATIO = 1.2f;
+    private static final float BOTTOM_DP = 16;
     private static final float BLOCK_PAD_DP = 6;
     private static final float BORDER_DP = 1;
     private static final int SHOWN = 20;
 
     private final NexusActivity activity;
-    private final LinearLayout view;
+    private final FrameLayout view;
     private final LinearLayout recent;
     private String agentId;
 
-    @SuppressLint("ClickableViewAccessibility")
-    RecentLogs(NexusActivity activity) {
+    /** Glisser vers la droite revient à la page précédente (back), comme dans le menu en hexagones. */
+    RecentLogs(NexusActivity activity, int sideDp, final Runnable back) {
         this.activity = activity;
-        view = Ui.column(activity);
-        TextView tag = new TextView(activity);
-        Tags.style(tag, TAG_SP);
-        tag.setText(Tags.of("LOGS"));
-        view.addView(tag, Ui.margins(Ui.fill(), activity, 0, TAG_BOTTOM_DP));
-
+        final GestureDetector swipe = new GestureDetector(activity, new GestureDetector.SimpleOnGestureListener() {
+            @Override
+            public boolean onFling(MotionEvent a, MotionEvent b, float vx, float vy) {
+                if (a == null || vx <= 0 || Math.abs(vx) < Math.abs(vy) * DOMINANT_RATIO) return false;
+                back.run();
+                return true;
+            }
+        });
+        view = new FrameLayout(activity) {
+            @Override
+            public boolean dispatchTouchEvent(MotionEvent event) {
+                swipe.onTouchEvent(event);
+                return super.dispatchTouchEvent(event);
+            }
+        };
         recent = Ui.column(activity);
         recent.addView(Ui.mono(activity, "  loading…", TextSize.SMALL, Palette.BRUME));
         ScrollView block = new ScrollView(activity);
@@ -57,19 +67,17 @@ final class RecentLogs {
         block.setBackground(frame);
         block.setVerticalFadingEdgeEnabled(true);
         block.addView(recent);
-        // Le doigt dans le bloc fait défiler les logs, pas la page autour
-        block.setOnTouchListener((v, event) -> {
-            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) v.getParent().requestDisallowInterceptTouchEvent(true);
-            return false;
-        });
-        view.addView(block, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(activity, BLOCK_HEIGHT_DP)));
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
+        int side = Ui.dp(activity, sideDp);
+        params.setMargins(side, 0, side, Ui.dp(activity, BOTTOM_DP));
+        view.addView(block, params);
     }
 
-    LinearLayout view() {
+    View view() {
         return view;
     }
 
-    /** Le PC suivi : ses logs se rechargent à la prochaine ouverture de SETTINGS. */
+    /** Le PC suivi : ses logs se rechargent à la prochaine ouverture de LOGS. */
     void show(Agent agent) {
         agentId = agent.id;
     }

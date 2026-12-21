@@ -21,13 +21,13 @@ public final class Format {
     private Format() {
     }
 
-    /** « 42s », « 3 min », « 2h 05m », « 4d » */
+    /** « 42 s », « 3 min », « 2 h 05 min », « 1 d 4 h » : la seule forme d'une durée longue. */
     public static String span(long ms) {
         long s = Math.max(0, ms / SECOND_MS);
-        if (s < MINUTE_S) return s + "s";
+        if (s < MINUTE_S) return s + " s";
         if (s < HOUR_S) return (s / MINUTE_S) + " min";
-        if (s < DAY_S) return (s / HOUR_S) + "h " + String.format(Locale.ROOT, "%02d", (s / MINUTE_S) % MINUTE_S) + "m";
-        return (s / DAY_S) + "d";
+        if (s < DAY_S) return String.format(Locale.ROOT, "%d h %02d min", s / HOUR_S, s / MINUTE_S % MINUTE_S);
+        return (s / DAY_S) + " d " + (s % DAY_S / HOUR_S) + " h";
     }
 
     /** « 3 min ago ». L'horloge du téléphone peut différer un peu de celle du serveur. */
