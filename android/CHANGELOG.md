@@ -1,5 +1,13 @@
 # Changelog — Nexus Android app
 
+## 0.19.0 — 2026-12-21
+- New **CTOS** page: fake hacking programs that run on the phone only. Nothing is sent to a PC and nothing real is touched; every effect is visuals, sound and vibration. Open it from the new `\\CTOS` hex on the agent map (fox icon, no link, "phone only"). It stays there even when the server is unreachable.
+- Bottom rail `ZONE` NET | CITY. Hidden controls on every full screen: volume down skips to the next step, holding the top-left corner for 2 s leaves.
+- NET: type a domain (kept until you change it), pick FIREWALL WEAK (30 s) or HARDENED (90 s), tap the server hex. The full-screen breach runs (scrolling hex dump, `./breach --target`, one white triangle per firewall, a hash locking letter by letter, the timer bar), then ACCESS GRANTED with the granted sound. Tap: a map of the domain's devices, laid out like the agent map with the router in the centre (random each breach: PCs, phone, NAS, printer, CCTV DVR, with fake 10.x addresses).
+- Device menu: name, `\\domain\DEVICE`, bullet facts, then TRANSFER, TRACE and DESTRUCT. TRANSFER (↓ DOWNLOAD | ↑ UPLOAD, folder): fake files ticking off, cyan ring, jumping speed, done flash. TRACE (OWNER | LOCATION, reveal text): traceroute table with hops pulsing on the grid, hop 6 times out, then a red crosshair, TARGET FOUND and your text. DESTRUCT (10 S | 30 S, CRACKED | JUST KIDDING): hold to arm, then a red countdown with a strong vibration each second, ending on fake cracked glass or JUST KIDDING. A tap goes back to the device menu.
+- CITY: asks for location the first time (if refused, type an address or "lat, lon" instead). Loads roads, traffic lights and buildings within 500 m from OpenStreetMap (Overpass API, the only network call CTOS makes) with the timer bar, then keeps the area on the phone; the 8 last areas are kept and the nearest one is reused without signal. TRAFFIC shows the real lights cycling red and green; tap the hex: a cyan wave takes them down, they blink amber, the edge turns cyan and the status shows the time. BLACKOUT shows warm windows; tap: the grid goes dark, tap again: power comes back from the edges inward. Swipe to switch. A faint `SIM` sits in the corner.
+- New permissions: location (CITY only, asked when you first open it).
+
 ## 0.18.3 — 2026-12-21
 - Eavesdrop: the waveform bars now bounce in place with the current sound instead of scrolling right-to-left. Each bar follows one slice of the live audio, redrawn every update (needs agent 0.14.3). Nothing slides, so it reads as the sound now, not its history.
 - Eavesdrop: tapping the hex to stop listening flashes the bars and the hex edge white once as feedback, then closes the screen.

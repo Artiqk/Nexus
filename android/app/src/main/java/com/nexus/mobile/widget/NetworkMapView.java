@@ -26,6 +26,10 @@ import java.util.Locale;
  * du centre de l'écran, chaque PC sur une case voisine, des hexagones de la taille de ceux du
  * menu. Les trajets suivent les lignes du pavage ; des paquets y passent (gris au repos, cyan
  * quand une commande tourne). Serveur injoignable : le serveur seul, en rouge.
+ *
+ * 0.19 : la carte dessine des cases (Node) ; les PC en sont une sorte, la case CTOS (fox,
+ * « phone only », sans trajet) une autre, et la carte des appareils de CTOS la réutilise
+ * (routeur au centre, appareils autour).
  */
 public class NetworkMapView extends View {
 
@@ -51,9 +55,33 @@ public class NetworkMapView extends View {
     private static final int TICKS_PER_ROW = 3;
 
     public interface Listener {
-        void onAgent(Agent agent);
+        /** La case du centre (le serveur, le routeur). */
+        void onCentre();
 
-        void onServer();
+        /** La case i, dans l'ordre de setNodes (ou des PC, puis CTOS). */
+        void onNode(int index);
+    }
+
+    /** Une case de la carte : icône, étiquette, ligne d'état et trajet vers le centre. */
+    public static final class Node {
+        public final String icon;
+        public final String name;
+        public final String line;
+        public final int lineColor;
+        public int edge = Palette.TRAIT;
+        public boolean ghost;
+        public int alpha = OPAQUE;
+        /** Couleur du trajet vers le centre ; 0 : pas de trajet (CTOS, rien ne le relie). */
+        public int route = Palette.TRAIT;
+        /** Paquets sur le trajet : 0 aucun, 1 au repos, 2 deux fois plus vite (cyan). */
+        public int packets = 1;
+
+        public Node(String icon, String name, String line, int lineColor) {
+            this.icon = icon;
+            this.name = name;
+            this.line = line;
+            this.lineColor = lineColor;
+        }
     }
 
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -66,11 +94,12 @@ public class NetworkMapView extends View {
     private final TextPaint line = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final Rect box = new Rect();
     private final int[] here = new int[2];
-    private final List<Agent> agents = new ArrayList<>();
+    private final List<Node> nodes = new ArrayList<>();
+    private Node centre = new Node("server", "SERVER", "", Palette.BRUME);
+    /** Sous la carte quand il n'y a encore aucun PC, ou null. */
+    private String emptyNote;
     private Listener listener;
-    private boolean reachable = true;
-    private String serverLine = "";
-    /** La case touchée : -1 aucune, 0 le serveur, i + 1 le PC i. Seule elle se remplit de blanc. */
+    /** La case touchée : -1 aucune, 0 le centre, i + 1 la case i. Seule elle se remplit de blanc. */
     private int pressed = -1;
 
     public NetworkMapView(Context context, Typeface pixel, Typeface mono) {
@@ -95,18 +124,61 @@ public class NetworkMapView extends View {
         listener = value;
     }
 
-    /** Met à jour toute la carte. serverLine : sous le serveur (« 12 ms », « no answer »). */
+    /**
+     * La carte des agents. serverLine : sous le serveur (« 12 ms », « no answer »). Serveur
+     * injoignable : les PC disparaissent ; CTOS (sur le téléphone seul) reste, en dernier.
+     */
     public void show(boolean serverReachable, String serverText, List<Agent> list) {
-        reachable = serverReachable;
-        serverLine = serverText;
-        agents.clear();
-        agents.addAll(list);
-        pressed = -1;
+        centre = new Node(serverReachable ? "server" : "server_red", "SERVER", serverText, serverReachable ? Palette.BRUME : Palette.ALERTE_TEXTE);
+        centre.edge = serverReachable ? Palette.TRAIT : Palette.ALERTE;
+        List<Node> all = new ArrayList<>();
         StringBuilder said = new StringBuilder(serverReachable ? "Server, " : "Server unreachable, ");
-        for (Agent a : list) said.append(a.name).append(a.isOnline() ? " online, " : " offline, ");
-        setContentDescription(said.append("tap a PC to hack it").toString());
+        if (serverReachable) {
+            for (Agent a : list) {
+                all.add(agentNode(a));
+                said.append(a.name).append(a.isOnline() ? " online, " : " offline, ");
+            }
+        }
+        Node ctos = new Node("fox_c", "CTOS", "phone only", Palette.BRUME);
+        ctos.route = 0;
+        all.add(ctos);
+        emptyNote = serverReachable && list.isEmpty() ? "no PC yet · pair an agent from the dashboard" : null;
+        setNodes(centre, all);
+        setContentDescription(said.append("tap a PC to hack it, CTOS for the phone-only programs").toString());
+    }
+
+    /** Une carte quelconque : centre au milieu, les cases autour (carte des appareils de CTOS). */
+    public void setNodes(Node middle, List<Node> list) {
+        centre = middle;
+        nodes.clear();
+        nodes.addAll(list);
+        pressed = -1;
         requestLayout();
         invalidate();
+    }
+
+    private static Node agentNode(Agent a) {
+        boolean online = a.isOnline();
+        boolean busy = online && a.activeCommands > 0;
+        String text;
+        int color;
+        if (busy) {
+            text = a.activeCommands + " running";
+            color = Palette.CYAN;
+        } else if (online) {
+            text = a.latencyMs < 0 ? "online" : a.latencyMs < 1 ? "< 1 ms" : a.latencyMs + " ms";
+            color = Palette.BRUME;
+        } else {
+            text = "seen " + Format.agoRounded(a.lastSeen);
+            color = Palette.ALERTE_TEXTE;
+        }
+        Node n = new Node(online ? "computer" : "computer_off", tagName(a.name), text, color);
+        n.edge = busy ? Palette.CYAN : online ? Palette.TRAIT : Palette.OBLIQUES;
+        n.ghost = !online;
+        n.alpha = online ? OPAQUE : GHOST_ALPHA;
+        n.route = busy ? Palette.CYAN : online ? Palette.TRAIT : Palette.ACIER;
+        n.packets = busy ? 2 : online ? 1 : 0;
+        return n;
     }
 
     /** Relâche la case touchée (l'écran HACK s'est ouvert). */
@@ -173,8 +245,8 @@ public class NetworkMapView extends View {
         int width = MeasureSpec.getSize(widthSpec);
         int height = MeasureSpec.getSize(heightSpec);
         // Au-delà de quatre PC, la carte descend et défile
-        if (agents.size() > 4 && getParent() != null) {
-            int rows = (agents.size() + 1) / 2;
+        if (nodes.size() > 4 && getParent() != null) {
+            int rows = (nodes.size() + 1) / 2;
             float bottom = ((View) getParent()).getHeight() / 2f + (2 * rows - 3) * 1.5f * Hex.tile(getContext())
                     + HexMenuView.cellRadius(getContext(), width) + Pixels.dp(getContext(), LABEL_ROOM_DP);
             height = Math.max(height, (int) Math.ceil(bottom));
@@ -193,71 +265,46 @@ public class NetworkMapView extends View {
         long now = SystemClock.uptimeMillis();
         boolean moving = false;
 
-        if (reachable) {
-            // Les trajets d'abord : les hexagones (pleins de noir) les couvrent
-            for (int i = 0; i < agents.size(); i++) {
-                Agent a = agents.get(i);
-                Path path = routeTo(c, slot(c, i));
-                boolean on = a.isOnline();
-                boolean busy = on && a.activeCommands > 0;
-                int color = busy ? Palette.CYAN : on ? Palette.TRAIT : Palette.ACIER;
-                route.setColor(color);
-                canvas.drawPath(path, route);
-                if (on && !calm) {
-                    long period = busy ? PACKET_MS / 2 : PACKET_MS;
-                    PathMeasure measure = new PathMeasure(path, false);
-                    float length = measure.getLength();
-                    float[] at = new float[2];
-                    int count = busy ? 2 : 1;
-                    for (int k = 0; k < count; k++) {
-                        float t = ((now + k * period / count + i * period / TICKS_PER_ROW) % period) / (float) period;
-                        // Le paquet ne se montre qu'entre les deux hexagones
-                        float d = r + t * Math.max(0, length - 2 * r);
-                        measure.getPosTan(d, at, null);
-                        float s = Pixels.dp(getContext(), PACKET_DP) / 2f;
-                        packet.setColor(busy ? Palette.CYAN : Palette.BRUME);
-                        canvas.drawRect(at[0] - s, at[1] - s, at[0] + s, at[1] + s, packet);
-                    }
-                    moving = true;
+        // Les trajets d'abord : les hexagones (pleins de noir) les couvrent
+        for (int i = 0; i < nodes.size(); i++) {
+            Node n = nodes.get(i);
+            if (n.route == 0) continue;
+            Path path = routeTo(c, slot(c, i));
+            route.setColor(n.route);
+            canvas.drawPath(path, route);
+            if (n.packets > 0 && !calm) {
+                boolean busy = n.packets > 1;
+                long period = busy ? PACKET_MS / 2 : PACKET_MS;
+                PathMeasure measure = new PathMeasure(path, false);
+                float length = measure.getLength();
+                float[] at = new float[2];
+                int count = n.packets;
+                for (int k = 0; k < count; k++) {
+                    float t = ((now + k * period / count + i * period / TICKS_PER_ROW) % period) / (float) period;
+                    // Le paquet ne se montre qu'entre les deux hexagones
+                    float d = r + t * Math.max(0, length - 2 * r);
+                    measure.getPosTan(d, at, null);
+                    float s = Pixels.dp(getContext(), PACKET_DP) / 2f;
+                    packet.setColor(busy ? Palette.CYAN : Palette.BRUME);
+                    canvas.drawRect(at[0] - s, at[1] - s, at[0] + s, at[1] + s, packet);
                 }
+                moving = true;
             }
-            for (int i = 0; i < agents.size(); i++) drawAgent(canvas, agents.get(i), slot(c, i), r, i + 1 == pressed);
         }
-        drawServer(canvas, c, r);
+        for (int i = 0; i < nodes.size(); i++) drawNode(canvas, nodes.get(i), slot(c, i), r, i + 1 == pressed);
+        drawNode(canvas, centre, c, r, pressed == 0);
 
-        if (reachable && agents.isEmpty()) {
+        if (emptyNote != null) {
             line.setColor(Palette.BRUME);
             float y = c[1] + r + Pixels.dp(getContext(), LABEL_ROOM_DP + EMPTY_DP);
-            canvas.drawText("no PC yet · pair an agent from the dashboard", c[0], y, line);
+            canvas.drawText(emptyNote, c[0], y, line);
         }
         if (moving) postInvalidateOnAnimation();
     }
 
-    private void drawServer(Canvas canvas, float[] c, float r) {
-        boolean on = pressed == 0;
-        int edge = reachable ? Palette.TRAIT : Palette.ALERTE;
-        node(canvas, c, r, on, edge, false, reachable ? "server" : "server_red", OPAQUE);
-        label(canvas, c, r, "SERVER", serverLine, reachable ? Palette.BRUME : Palette.ALERTE_TEXTE);
-    }
-
-    private void drawAgent(Canvas canvas, Agent a, float[] p, float r, boolean on) {
-        boolean online = a.isOnline();
-        boolean busy = online && a.activeCommands > 0;
-        int edge = busy ? Palette.CYAN : online ? Palette.TRAIT : Palette.OBLIQUES;
-        node(canvas, p, r, on, edge, !online, online ? "computer" : "computer_off", online ? OPAQUE : GHOST_ALPHA);
-        String text;
-        int color;
-        if (busy) {
-            text = a.activeCommands + " running";
-            color = Palette.CYAN;
-        } else if (online) {
-            text = a.latencyMs < 0 ? "online" : a.latencyMs < 1 ? "< 1 ms" : a.latencyMs + " ms";
-            color = Palette.BRUME;
-        } else {
-            text = "seen " + Format.agoRounded(a.lastSeen);
-            color = Palette.ALERTE_TEXTE;
-        }
-        label(canvas, p, r, tagName(a.name), text, color);
+    private void drawNode(Canvas canvas, Node n, float[] p, float r, boolean on) {
+        node(canvas, p, r, on, n.edge, n.ghost, n.icon, n.alpha);
+        label(canvas, p, r, n.name, n.line, n.lineColor);
     }
 
     /** L'hexagone : plein de noir (blanc s'il est touché), bord, icône au centre. */
@@ -307,8 +354,7 @@ public class NetworkMapView extends View {
         float[] c = center();
         float r = radius();
         if (inside(x, y, c, r)) return 0;
-        if (!reachable) return -1;
-        for (int i = 0; i < agents.size(); i++) if (inside(x, y, slot(c, i), r)) return i + 1;
+        for (int i = 0; i < nodes.size(); i++) if (inside(x, y, slot(c, i), r)) return i + 1;
         return -1;
     }
 
@@ -352,9 +398,9 @@ public class NetworkMapView extends View {
         if (picked == 0) {
             pressed = -1;
             invalidate();
-            listener.onServer();
-        } else if (picked - 1 < agents.size()) {
-            listener.onAgent(agents.get(picked - 1));
+            listener.onCentre();
+        } else if (picked - 1 < nodes.size()) {
+            listener.onNode(picked - 1);
         }
     }
 }
