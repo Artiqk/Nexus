@@ -1,5 +1,8 @@
 # Changelog — Nexus Android app
 
+## 0.16.0 — 2026-12-21
+- New command `Eavesdrop` (Intel): live listening to the PC's microphone. Its own screen plays the audio as it arrives, with a cyan edge while active, the red LIVE light, a waveform, and the elapsed-time bar. The REC diamond records a clip to Downloads\NEXUS on the PC and turns into STOP while recording. The PC shows its own notice when listening and recording start.
+
 ## 0.15.1 — 2026-12-20
 - Timer bar: centred in the space between the main hex (or ABORT) and the rail at the bottom, instead of low on the page.
 - Unknown length: the cyan segment bounces right then back left, slowing at each end, instead of jumping back to the start.

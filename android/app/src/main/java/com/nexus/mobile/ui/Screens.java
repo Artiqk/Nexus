@@ -62,6 +62,8 @@ final class Screens {
                 return TraceActivity.class;
             case CommandIds.SCREEN_LIST:
                 return ScreensActivity.class;
+            case CommandIds.EAVESDROP:
+                return EavesdropActivity.class;
             default:
                 return null;
         }

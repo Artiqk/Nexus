@@ -12,6 +12,7 @@ public final class CommandIds {
     public static final String NETWORK_DEVICES = "network_devices";
     public static final String SCREEN_LIST = "screen_list";
     public static final String SCREENSHOT = "screenshot";
+    public static final String EAVESDROP = "eavesdrop";
     public static final String PORT_SCAN = "port_scan";
     public static final String TRACEROUTE = "traceroute";
     public static final String VOLUME_GET = "volume_get";

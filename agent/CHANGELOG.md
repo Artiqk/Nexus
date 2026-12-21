@@ -1,5 +1,8 @@
 # Changelog — Nexus agent (Windows)
 
+## 0.12.0 — 2026-12-21
+- New command `eavesdrop`: listens to the PC's default microphone live and streams it in short PCM chunks the phone plays back. The agent keeps the mic open only while the phone keeps asking, and releases it a few seconds after the last request. With `save=1` it also writes a WAV to Downloads\NEXUS and returns its path when stopped. The agent shows a notice on the PC itself when listening starts and when recording starts, so it can never run silently.
+
 ## 0.11.0 — 2026-12-18
 - New command `event_log`: the last 7 days from the System and Application logs (boots, shutdowns and who asked, sleep and wake, unexpected shutdowns, blue screens, program crashes and hangs, Windows updates), plus up-since time, crashes over 7 days and a pending restart (read from the registry). No admin rights needed; the Security log (failed sign-ins) is not read.
 

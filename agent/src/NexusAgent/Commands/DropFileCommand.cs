@@ -74,7 +74,7 @@ internal sealed class DropFileCommand : ICommand
     }
 
     /// <summary>Le vrai dossier Téléchargements de l'utilisateur (il peut avoir été déplacé).</summary>
-    private static string Downloads()
+    internal static string Downloads()
     {
         var id = new Guid("374DE290-123F-4565-9164-39C4925E467B"); // FOLDERID_Downloads
         if (SHGetKnownFolderPath(ref id, 0, 0, out var pointer) == 0)

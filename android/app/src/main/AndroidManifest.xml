@@ -90,6 +90,10 @@
             android:screenOrientation="portrait" />
 
         <activity
+            android:name=".ui.EavesdropActivity"
+            android:screenOrientation="portrait" />
+
+        <activity
             android:name=".ui.RoutineActivity"
             android:screenOrientation="portrait" />
 
