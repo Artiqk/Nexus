@@ -106,6 +106,12 @@ public final class Timing {
     public static final long IDLE_GLITCH_SPREAD_MS = 5000;
     /** Une onde autour d'un appareil de la carte du réseau. */
     public static final long PACKET_PULSE_MS = 420;
+    /** La vague de carrés qui part de la case principale à l'envoi, jusqu'à sa portée. */
+    public static final long WAVE_MS = 800;
+    /** La traînée de carrés qu'elle laisse derrière elle, avant de s'effacer. */
+    public static final long WAVE_TRAIL_MS = 2000;
+    /** Pendant l'attente, une nouvelle vague tous les deux tours du chargeur. */
+    public static final long WAVE_BEAT_MS = 2 * 6 * LOADER_STEP_MS;
     /** Le curseur du terminal, et le point des jauges en direct. */
     public static final long CURSOR_BLINK_MS = 600;
     /** Deux lettres du terminal qui s'écrivent. */
