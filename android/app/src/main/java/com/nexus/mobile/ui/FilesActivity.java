@@ -100,6 +100,8 @@ public class FilesActivity extends NexusActivity {
     private boolean listing;
     /** Le dossier demandé pendant une lecture : lu juste après, à la place du résultat en cours. */
     private String queued;
+    /** Où l'on en était dans chaque dossier : on y revient en remontant. */
+    private final Map<String, Integer> scrolls = new HashMap<>();
     private boolean acting;
 
     // --- 0.12 : SEARCH, TRANSFER, RENAME, DELETE ---
@@ -228,6 +230,7 @@ public class FilesActivity extends NexusActivity {
             queued = target;
             return;
         }
+        if (!searching) scrolls.put(path, scroll.getScrollY());
         listing = true;
         final Runnable slow = () -> say("> reading " + shown(target), false);
         handler.postDelayed(slow, Timing.LOADER_AFTER_MS);
@@ -274,18 +277,25 @@ public class FilesActivity extends NexusActivity {
         if (folder.isEmpty()) {
             showRoot(all);
         } else {
+            crumbs(folder);
             upRow();
             for (JSONObject entry : all) addEntry(entry);
         }
         String note = all.isEmpty() ? "> empty folder"
                 : result.optBoolean("truncated", false) ? "> only the first " + all.size() + " items are listed" : "";
         say(note, false);
-        scroll.scrollTo(0, 0);
+        Integer y = scrolls.get(folder);
+        scroll.post(() -> scroll.scrollTo(0, y == null ? 0 : y));
         if (transfer) offerTransfer();
         if (pendingSelect != null) {
             Object[] found = rows.get(pendingSelect);
             pendingSelect = null;
-            if (found != null) select((JSONObject) found[0], (Row) found[1]);
+            if (found != null) {
+                Row row = (Row) found[1];
+                select((JSONObject) found[0], row);
+                View line = (View) row.view.getParent();
+                scroll.post(() -> scroll.scrollTo(0, line.getTop()));
+            }
         }
     }
 
@@ -360,7 +370,7 @@ public class FilesActivity extends NexusActivity {
         }
         long size = entry.optLong("size", -1);
         boolean tooBig = (get || (transfer && !toPc)) && size > Limits.FILE_BYTES;
-        final Row row = row(name, Format.bytes(size) + (tooBig ? " · too big" : ""), false, false);
+        final Row row = row(name, FileTypes.describe(name, kind) + " · " + Format.bytes(size) + (tooBig ? " · too big" : ""), false, false);
         rows.put(name, new Object[]{entry, row});
         if (tooBig) {
             row.name.setTextColor(Palette.TRAIT);
@@ -377,6 +387,42 @@ public class FilesActivity extends NexusActivity {
         // ↑ PC : les fichiers du PC sont là pour voir où l'on envoie, pas pour être choisis
         if (transfer) return;
         row.view.setOnClickListener(v -> select(entry, row));
+    }
+
+    /** « ~ \ Documents \ Photos » : chaque dossier parent s'ouvre d'un toucher. */
+    private void crumbs(String folder) {
+        android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder();
+        crumb(text, HOME, "");
+        String[] parts = folder.split("\\\\");
+        String at = "";
+        for (int i = 0; i < parts.length; i++) {
+            at = i == 0 ? parts[0] : at + SEPARATOR + parts[i];
+            text.append(" ").append(SEPARATOR).append(" ");
+            if (i == parts.length - 1) text.append(parts[i]);
+            else crumb(text, parts[i], at);
+        }
+        TextView view = Ui.mono(this, text, TextSize.LEGEND, Palette.BRUME);
+        view.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());
+        list.addView(view, Ui.margins(Ui.fill(), this, 0, TOOL_GAP_DP));
+    }
+
+    private void crumb(android.text.SpannableStringBuilder text, String label, final String target) {
+        int start = text.length();
+        text.append(label);
+        text.setSpan(new android.text.style.ClickableSpan() {
+            @Override
+            public void onClick(View v) {
+                if (acting) return;
+                Sfx.select(FilesActivity.this);
+                list(target);
+            }
+
+            @Override
+            public void updateDrawState(android.text.TextPaint paint) {
+                paint.setColor(Palette.CRAIE);
+                paint.setUnderlineText(true);
+            }
+        }, start, text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     }
 
     /** « .. » : remonte d'un dossier. */
@@ -624,6 +670,15 @@ public class FilesActivity extends NexusActivity {
         LinearLayout.LayoutParams gap = Ui.wrap();
         gap.leftMargin = Ui.dp(this, TOOL_GAP_DP);
         tools.addView(transferButton, gap);
+        TextView refresh = tool("REFRESH", v -> {
+            if (acting) return;
+            Sfx.select(this);
+            if (searching) closeSearch();
+            else list(path);
+        });
+        LinearLayout.LayoutParams refreshGap = Ui.wrap();
+        refreshGap.leftMargin = Ui.dp(this, TOOL_GAP_DP);
+        tools.addView(refresh, refreshGap);
         Ui.gone(searchButton, !agent.commands.contains(CommandIds.FILE_SEARCH));
         Ui.gone(transferButton, !agent.commands.contains(CommandIds.DROP_FILE) && !agent.commands.contains(CommandIds.FILE_GET));
         direction = new com.nexus.mobile.widget.RailSwitch(this, Ui.pixel(this), Ui.mono(this), "Transfer", "", "↓ PHONE", "↑ PC").width(RAIL_DP);
