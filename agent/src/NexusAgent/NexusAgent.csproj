@@ -10,12 +10,12 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <!-- Fenêtres du faux écran bleu (bsod). -->
+    <!-- Fenêtres du faux écran bleu (bsod) et du screamer. -->
     <UseWindowsForms>true</UseWindowsForms>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AssemblyName>NexusAgent</AssemblyName>
     <RootNamespace>Nexus.Agent</RootNamespace>
-    <Version>0.15.1</Version>
+    <Version>0.16.1</Version>
     <Product>Nexus Agent</Product>
   </PropertyGroup>
 
@@ -27,7 +27,7 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
 
-  <!-- Pas d'espaces de noms WinForms implicites : seul BsodCommands.cs s'en sert. -->
+  <!-- Pas d'espaces de noms WinForms implicites : seuls BsodCommands.cs et ScreamerCommand.cs s'en servent. -->
   <ItemGroup>
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />
@@ -42,6 +42,9 @@
     <None Include="Resources/OUI-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
     <!-- Dans l'exécutable autonome, la licence voyage à l'intérieur. -->
     <EmbeddedResource Include="Resources/OUI-LICENSE.txt" LogicalName="Nexus.Agent.OUI-LICENSE.txt" />
+    <!-- Le visage et le cri du screamer, créés pour Nexus. -->
+    <EmbeddedResource Include="Resources/screamer.jpg" LogicalName="Nexus.Agent.screamer.jpg" />
+    <EmbeddedResource Include="Resources/screamer.wav" LogicalName="Nexus.Agent.screamer.wav" />
   </ItemGroup>
 
 </Project>

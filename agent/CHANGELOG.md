@@ -1,7 +1,12 @@
 # Changelog — Nexus agent (Windows)
 
-## 0.15.1 — 2026-12-21
+## 0.16.1 — 2026-12-21
 - Blackout: the screens command now goes through a hidden window of the agent instead of being broadcast to every open window, where a single app reacting to it could turn the screens back on right away.
+
+## 0.16.0 — 2026-12-21
+- New command `screamer`: a face jumps out on every monitor with a scream, shaking and flashing in negative, for 2.6 s. It closes by itself; Esc or Alt+F4 closes it sooner. Image and sound are original and embedded in the agent.
+- During the scream the PC is unmuted and set to 60 %, then put back as it was, unless someone changed the volume meanwhile. Never more than 3 flashes per second.
+- A locked PC answers `SESSION_LOCKED`.
 
 ## 0.15.0 — 2026-12-21
 - `file_get`: files up to 100 MB (was 25 MB, `Limits.DownloadMaxBytes`). `drop_file` keeps 25 MB. Needs server 0.16.0, which accepts the larger message.

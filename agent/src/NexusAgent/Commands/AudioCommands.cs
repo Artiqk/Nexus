@@ -46,6 +46,46 @@ internal sealed class AudioCommand(string id, string[] allowed, Action<IAudioEnd
         }
     }
 
+    /// <summary>
+    /// Met la sortie par défaut à ce niveau, son rétabli, et rend de quoi tout remettre comme
+    /// avant. Si quelqu'un a touché au son entre-temps, son choix est gardé.
+    /// </summary>
+    public static Action Force(int percent)
+    {
+        var volume = DefaultOutput();
+        try
+        {
+            Check(volume.GetMasterVolumeLevelScalar(out var level));
+            Check(volume.GetMute(out var muted));
+            Check(volume.SetMasterVolumeLevelScalar(percent / 100f, 0));
+            Check(volume.SetMute(false, 0));
+            return () =>
+            {
+                try
+                {
+                    Check(volume.GetMasterVolumeLevelScalar(out var now));
+                    Check(volume.GetMute(out var mutedNow));
+                    if (mutedNow || Math.Abs(now - percent / 100f) > 0.01f) return;
+                    Check(volume.SetMute(muted, 0));
+                    Check(volume.SetMasterVolumeLevelScalar(level, 0));
+                }
+                catch (Exception error)
+                {
+                    Log.Error($"volume not restored: {error.Message}"); // Sortie débranchée pendant le cri.
+                }
+                finally
+                {
+                    Marshal.ReleaseComObject(volume);
+                }
+            };
+        }
+        catch
+        {
+            Marshal.ReleaseComObject(volume);
+            throw;
+        }
+    }
+
     private static IAudioEndpointVolume DefaultOutput()
     {
         var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumerator();

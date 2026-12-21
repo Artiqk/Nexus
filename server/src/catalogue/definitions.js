@@ -49,6 +49,9 @@ const commands = [
   { cmd_id: 'bsod_close', category: 'power', label: 'Close the BSOD', icon: 'bsod', hidden: true },
   { cmd_id: 'bsod_status', category: 'power', label: 'BSOD status', icon: 'bsod', timeout: 5 * SECOND, volatile: true, hidden: true },
 
+  // Un visage et un cri sur tous les écrans, 2,6 s : se ferme seul, rien à suivre.
+  { cmd_id: 'screamer', category: 'power', label: 'Screamer', icon: 'screamer', confirm: true },
+
   // Les écrans du PC, pour choisir lesquels capturer. Cachée : plus de catégorie Screen.
   { cmd_id: 'screen_list', category: 'intel', label: 'Screens', icon: 'screen', timeout: 5 * SECOND, hidden: true },
   // Pas encore disponible : cachée tant qu'elle n'existe pas.
