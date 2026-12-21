@@ -1,5 +1,11 @@
 # Changelog — Nexus Android app
 
+## 0.25.0 — 2026-12-21
+- New sound set, more "hacking": very high, saturated tones in two bursts, with a digital crackle. All five sounds come from one synth, so they sound like a family.
+- New **launch** sound when a command is sent (it was silent) or released on its command page (it played the confirm sound): two short bursts, the second one lower, then a crackle.
+- New confirm (two quick rising ticks), failure (lower, the second burst drops and breaks up), hold rise (0.5 s of ticks that climb and speed up) and ACCESS GRANTED.
+- Original sounds, inspired by the genre only. Mockups, the tuning console and the generator (`gen_family_v19.js`) are in the Nexus project files (`nexus/maquettes-sons/`).
+
 ## 0.24.1 — 2026-12-21
 - Fix: after picking the **NODE** icon, Android Studio and `adb` failed with `Activity class {com.nexus.mobile/com.nexus.mobile.IconDefault} does not exist`, because that launcher entry is turned off. `BootActivity` is now exported and is the fixed launch target. The new shared run configuration `android/.run/Nexus.run.xml` opens it in Android Studio. From a shell: `adb shell am start -n com.nexus.mobile/.ui.BootActivity`.
 

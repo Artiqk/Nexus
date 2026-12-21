@@ -128,7 +128,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 
 ## 6. Feedback
 
-- Four sounds only: release confirmation, hold rise, failure, ACCESS GRANTED. Taps, sends and success are silent (the done flash says it).
+- Five sounds only: launch (a command is sent, or released on its page), success confirmation, hold rise, failure, ACCESS GRANTED. Menu taps are silent.
 - Vibrations follow the Sounds setting: tick on swipe and rail switch, rise on hold, double on failure, strong on granted.
 - A new sound needs a mockup round first.
 

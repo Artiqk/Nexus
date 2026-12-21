@@ -15,11 +15,13 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
 /**
- * Sons d'interface « cyber » : ondes pulsées nettes, chirps numériques, presque sans écho.
- * Quatre sons seulement, jamais empilés : une confirmation brève (résultat reçu), la
- * montée du maintien, l'échec et ACCESS GRANTED. Les taps et l'envoi restent muets.
+ * Sons d'interface « piratage » : tons très aigus et saturés, en deux rafales, avec un
+ * grésillement numérique. Cinq sons, jamais empilés : le lancement d'une commande (deux
+ * rafales qui descendent, puis un grésillement), la confirmation brève (résultat reçu), la
+ * montée du maintien, l'échec et ACCESS GRANTED. Les taps dans le menu restent muets.
  * Fabriqués à l'avance (res/raw, PCM 16 bits mono 44,1 kHz) par
- * sons-v2/round5/gen_round5.py. Désactivables dans les réglages, avec les vibrations (Haptics).
+ * maquettes-sons/v19/gen_family_v19.js dans les fichiers du projet. Désactivables dans les
+ * réglages, avec les vibrations (Haptics).
  */
 public final class Sfx {
 
@@ -28,6 +30,7 @@ public final class Sfx {
     private static final int FAILURE = 1;
     private static final int HOLD = 2;
     private static final int GRANTED = 3;
+    private static final int SELECT = 4;
     private static final int READ_BUFFER = 8192;
 
     private static final int RATE = 44_100;
@@ -40,7 +43,7 @@ public final class Sfx {
     private static final Playing NOTHING = () -> {
     };
 
-    private static final int[] RAW = {R.raw.sfx_confirm, R.raw.sfx_failure, R.raw.sfx_hack_hold, R.raw.sfx_granted};
+    private static final int[] RAW = {R.raw.sfx_confirm, R.raw.sfx_failure, R.raw.sfx_hack_hold, R.raw.sfx_granted, R.raw.sfx_select};
     private static final short[][] CACHE = new short[RAW.length][];
 
     private Sfx() {
@@ -50,13 +53,14 @@ public final class Sfx {
     public static void select(Context context) {
     }
 
-    /** Commande envoyée : muet, la confirmation viendra avec le résultat. */
+    /** Commande envoyée : les deux rafales du lancement. */
     public static void send(Context context) {
+        play(context, SELECT);
     }
 
-    /** Page d'une commande : la confirmation part au lever du doigt (ou à la fin du maintien). */
+    /** Page d'une commande : le lancement part au lever du doigt (ou à la fin du maintien). */
     public static void released(Context context) {
-        play(context, CONFIRM);
+        play(context, SELECT);
     }
 
     /** Résultat reçu : la confirmation brève, une seule fois par action. */
