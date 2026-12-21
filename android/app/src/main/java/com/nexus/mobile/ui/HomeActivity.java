@@ -147,21 +147,16 @@ public class HomeActivity extends NexusActivity {
         map = new NetworkMapView(this, Ui.pixel(this), Ui.mono(this));
         map.setListener(new NetworkMapView.Listener() {
             @Override
-            public void onNode(int index) {
+            public void onAgent(Agent agent) {
                 Sfx.select(HomeActivity.this);
-                if (index >= agents.size() || downSince >= 0) {
-                    // La dernière case : CTOS, sur le téléphone seul (aussi sans serveur)
-                    startActivity(new Intent(HomeActivity.this, CtosActivity.class));
-                    return;
-                }
                 // Le PC devient la cible : profil, puis HACK
                 Intent intent = new Intent(HomeActivity.this, TargetActivity.class);
-                intent.putExtra(TargetActivity.EXTRA_ID, agents.get(index).id);
+                intent.putExtra(TargetActivity.EXTRA_ID, agent.id);
                 startActivity(intent);
             }
 
             @Override
-            public void onCentre() {
+            public void onServer() {
                 Sfx.select(HomeActivity.this);
                 settings();
             }

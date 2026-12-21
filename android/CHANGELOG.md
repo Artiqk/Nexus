@@ -1,5 +1,8 @@
 # Changelog — Nexus Android app
 
+## 0.20.0 — 2026-12-21
+- CTOS removed: the `\\CTOS` hex, its pages (NET, CITY, TRANSFER, TRACE, DESTRUCT, TRAFFIC, BLACKOUT), its two icons and the location permission are gone. The agent map shows the PCs only again, as in 0.18.3. The code is archived at commit `db316de` (the merge of PR #18), and with the mockups in the Nexus project files (`nexus/maquettes-ctos/`).
+
 ## 0.19.1 — 2026-12-21
 - CTOS follows the tap rules of the command page: the finger on the main hex inverts the whole screen (black on chalk, tags, rails, captions), sliding off cancels, the confirmation sound plays on release. DESTRUCT holds the same way and fills red while inverted. CITY inverts the map and header too.
 - After TRANSFER or TRACE the page shows the done flash (cyan hex, black check).

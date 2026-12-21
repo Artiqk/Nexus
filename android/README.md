@@ -4,7 +4,7 @@ Le client mobile du serveur Nexus : appairage, carte du réseau, fiche de chaque
 
 Interface en anglais, comme le tableau de bord. Code en anglais, commentaires en français.
 
-> **État :** ce README décrit la base de l'app. Ce qui a été ajouté depuis (onglets \\ROUTINES et SETTINGS, Files et Transfer, minuterie, Shell CONSOLE, BLACKOUT, BSOD, Eavesdrop, page CTOS, conventions d'interface…) est dans `CHANGELOG.md`, la référence pour l'état actuel. Les règles d'interface sont dans `../docs/UI-CONVENTIONS.md`.
+> **État :** ce README décrit la base de l'app. Ce qui a été ajouté depuis (onglets \\ROUTINES et SETTINGS, Files et Transfer, minuterie, Shell CONSOLE, BLACKOUT, BSOD, Eavesdrop, conventions d'interface…) est dans `CHANGELOG.md`, la référence pour l'état actuel. Les règles d'interface sont dans `../docs/UI-CONVENTIONS.md`.
 
 ## Style
 
