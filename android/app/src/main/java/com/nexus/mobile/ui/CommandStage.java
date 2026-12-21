@@ -636,6 +636,9 @@ final class CommandStage {
         } else if (param.is(Catalogue.Parameter.SCREENS)) {
             // Le sélecteur apparaît s'il y a plusieurs écrans (ScreenChoice)
             what = TAP_TO_RUN;
+        } else if (param.hidden) {
+            // Posé par l'écran (eavesdrop : REC), jamais tapé : pas de champ, juste le lancement
+            what = TAP_TO_RUN;
         } else {
             showInput(param, state.draft);
             what = !param.required && !param.hint.isEmpty()
