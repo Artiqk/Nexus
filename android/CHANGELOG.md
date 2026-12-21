@@ -1,7 +1,7 @@
 # Changelog — Nexus Android app
 
 ## 0.21.0 — 2026-12-21
-- Wave on the main hex: when a command leaves (tap released, or hold complete), a wave of small chalk squares grows from the main hex in its shape, fading as it spreads (800 ms, up to 4 tile radii). About one square in three stays lit behind it as a trail and fades over 2 s. While the command runs, a new wave beats every two loader turns (960 ms); the last ones finish after the result. Off when animations are off. Mockups in the Nexus project files (`nexus/maquettes-vague/`).
+- Wave on the main hex: when a command leaves (tap released, or hold complete), a wave of chalk squares (16 dp) grows from the main hex in its shape, fading as it spreads (750 ms, up to 6 tile radii). About one square in three stays lit behind it as a trail and fades over 0.5 s. While the command runs, a new wave beats every two loader turns (960 ms); the last ones finish after the result. Off when animations are off. Mockups in the Nexus project files (`nexus/maquettes-vague/`).
 
 ## 0.20.0 — 2026-12-21
 - CTOS removed: the `\\CTOS` hex, its pages (NET, CITY, TRANSFER, TRACE, DESTRUCT, TRAFFIC, BLACKOUT), its two icons and the location permission are gone. The agent map shows the PCs only again, as in 0.18.3. The code is archived at commit `db316de` (the merge of PR #18), and with the mockups in the Nexus project files (`nexus/maquettes-ctos/`).

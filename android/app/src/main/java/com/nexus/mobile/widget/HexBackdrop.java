@@ -74,8 +74,8 @@ public class HexBackdrop extends Drawable {
     private final Paint wavePaint = new Paint();
     private final float square;
     /** Portée de la vague, en rayons de case : assez pour sortir de l'écran. */
-    private static final float WAVE_REACH = 4;
-    private static final float WAVE_SQUARE_DP = 8;
+    private static final float WAVE_REACH = 6;
+    private static final float WAVE_SQUARE_DP = 16;
     /** Le front : une bande de deux carrés et demi. */
     private static final float WAVE_BAND = 2.5f;
     /** La traînée : environ un carré sur trois (sur 1024), moins clair que le front. */
