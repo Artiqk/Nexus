@@ -13,14 +13,21 @@ namespace Nexus.Agent.Commands;
 internal sealed class ShellCommand : ICommand
 {
     private const int MaxOutputChars = 100_000;
+    /// <summary>Ligne ajoutée par l'agent en fin de sortie (mode console) : le dossier après la commande.</summary>
+    private const string CwdMarker = "::NEXUS-CWD::";
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(55); // Sous les 60 s du serveur.
 
     public string Id => CommandIds.Shell;
 
     public async Task<object> RunAsync(JsonElement? parameters, CancellationToken cancel)
     {
-        var command = Parameters.Read(parameters, "command").OptionalText("command", 2000)
+        var values = Parameters.Read(parameters, "command", "cwd");
+        var command = values.OptionalText("command", 2000)
             ?? throw CommandError.InvalidParameter("command is required.");
+        // Mode console (app 0.16) : le dossier de la commande précédente. Absent : le dossier de l'utilisateur, comme avant.
+        var cwd = values.OptionalText("cwd", 260);
+        var console = cwd is not null;
+        if (console && !Directory.Exists(cwd)) cwd = null;
 
         // cmd.exe écrit dans la page de code « OEM » de la console (850 en français).
         var encoding = Encoding.GetEncoding((int)Native.GetOEMCP());
@@ -33,9 +40,16 @@ internal sealed class ShellCommand : ICommand
             RedirectStandardError = true,
             StandardOutputEncoding = encoding,
             StandardErrorEncoding = encoding,
-            WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            WorkingDirectory = cwd ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
         };
         start.ArgumentList.Add("/d"); // Ignore les scripts AutoRun du registre.
+        if (console)
+        {
+            // !CD! et !ERRORLEVEL! se lisent après la commande (expansion retardée), pas à la lecture de la ligne.
+            // shortcut: /v:on fait disparaître les « ! » isolés des commandes console ; passer à un cmd.exe gardé ouvert si ça gêne.
+            start.ArgumentList.Add("/v:on");
+            command += $" & set NEXUS_EXIT=!ERRORLEVEL! & echo.{CwdMarker}!CD! & exit !NEXUS_EXIT!";
+        }
         start.ArgumentList.Add("/c");
         start.ArgumentList.Add(command);
 
@@ -57,7 +71,16 @@ internal sealed class ShellCommand : ICommand
             throw new CommandError("TIMEOUT", $"The command was still running after {Timeout.TotalSeconds:0} s and was stopped.");
         }
 
-        return new { exit_code = process.ExitCode, stdout = Truncate(await stdout), stderr = Truncate(await stderr) };
+        var output = await stdout;
+        if (!console) return new { exit_code = process.ExitCode, stdout = Truncate(output), stderr = Truncate(await stderr) };
+        var at = output.LastIndexOf(CwdMarker, StringComparison.Ordinal);
+        string? after = null;
+        if (at >= 0)
+        {
+            after = output[(at + CwdMarker.Length)..].Trim();
+            output = output[..at];
+        }
+        return new { exit_code = process.ExitCode, stdout = Truncate(output), stderr = Truncate(await stderr), cwd = after };
     }
 
     private static string Truncate(string text) =>

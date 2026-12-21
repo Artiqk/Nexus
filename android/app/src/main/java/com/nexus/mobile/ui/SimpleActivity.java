@@ -275,6 +275,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         state.toPhone = toPhone(card);
         state.autoDetails = Prefs.autoDetails(this, card.key);
         state.openPage = Prefs.openPage(this, card.def.id);
+        state.console = Prefs.shellConsole(this);
         if (card.sendsClipboard() && !state.toPhone) state.clipboard = PhoneClipboard.read(this);
         state.timerOn = Boolean.TRUE.equals(timerOn.get(card.key));
         state.minutes = timerMinutes;
@@ -334,6 +335,18 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         Sfx.select(this);
         toPhone.put(card().key, value);
         show(false);
+    }
+
+    @Override
+    public void onConsole(boolean on) {
+        if (card() == null || state == State.RUNNING) return;
+        Prefs.setShellConsole(this, on);
+        show(false);
+    }
+
+    /** SHELL en mode CONSOLE : l'icône ouvre la console au lieu d'envoyer. */
+    private boolean console(Card card) {
+        return card != null && card.is(CommandIds.SHELL) && Prefs.shellConsole(this);
     }
 
     @Override
@@ -434,7 +447,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         Card card = card();
         if (down) {
             holdSent = false;
-            if (card != null && Prefs.holdToRun(this, card.def) && !bsodShown(card) && state != State.RUNNING && agent.isOnline()) startHold(card);
+            if (card != null && !console(card) && Prefs.holdToRun(this, card.def) && !bsodShown(card) && state != State.RUNNING && agent.isOnline()) startHold(card);
         } else if (holdStart >= 0) {
             cancelHold(card);
         }
@@ -500,6 +513,12 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         if (bsodShown(card)) {
             // Affiché : un simple toucher le ferme
             closeBsod();
+            return;
+        }
+        if (console(card)) {
+            // Ouvrir une page ne change rien sur le PC : un simple toucher suffit
+            Sfx.select(this);
+            startActivity(new Intent(this, ConsoleActivity.class).putExtra(ConsoleActivity.EXTRA_ID, agent.id));
             return;
         }
         if (!held && Prefs.holdToRun(this, card.def)) {

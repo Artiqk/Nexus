@@ -62,6 +62,9 @@ final class CommandStage {
 
         void onDirection(boolean toPhone);
 
+        /** SHELL : le rail MODE, RUN (faux) ou CONSOLE (vrai). */
+        void onConsole(boolean on);
+
         void onChooseFile();
 
         void onDetails();
@@ -90,6 +93,8 @@ final class CommandStage {
         boolean timerOn;
         int minutes;
         String timerWarning;
+        /** SHELL : le rail MODE sur CONSOLE (l'icône ouvre la console, pas de champ). */
+        boolean console;
     }
 
     // --- Tailles ---
@@ -168,6 +173,8 @@ final class CommandStage {
     private final HexLoader loader;
     private final GlitchTextView label;
     private final RailSwitch direction;
+    /** SHELL : MODE RUN | CONSOLE, sous le titre. */
+    private final RailSwitch mode;
     private final EditText input;
     /** OPEN_URL : colle le lien du presse-papiers du téléphone dans le champ. */
     private final TextView paste;
@@ -244,6 +251,11 @@ final class CommandStage {
         label = glitchTitle(LABEL_SP);
         Tags.style(label, LABEL_SP);
         column.addView(label, sided(Ui.margins(Ui.fill(), activity, LABEL_TOP_DP, 0)));
+        // SHELL : MODE RUN | CONSOLE, sous le titre (en bas, la place est au rail RESULT IN)
+        mode = new RailSwitch(activity, Ui.pixel(activity), Ui.mono(activity), "Mode", "MODE", "RUN", "CONSOLE");
+        mode.setVisibility(View.GONE);
+        mode.setListener(listener::onConsole);
+        column.addView(mode, sided(Ui.margins(Ui.wrap(), activity, INPUT_TOP_DP, 0)));
         // Commandes média : ce qui joue sur le PC, sous le nom
         playing = new NowPlayingView(activity, Ui.mono(activity), Ui.bold(activity));
         playing.setVisibility(View.GONE);
@@ -586,7 +598,14 @@ final class CommandStage {
             direction.setVisibility(View.VISIBLE);
         }
         String what;
-        if (toPhone) {
+        boolean console = card.is(CommandIds.SHELL) && state.console;
+        if (card.is(CommandIds.SHELL)) {
+            mode.setRight(state.console);
+            mode.setVisibility(View.VISIBLE);
+        }
+        if (console) {
+            what = "tap the icon to open the console\nfolder kept · history";
+        } else if (toPhone) {
             what = card.sendsClipboard() ? "tap the icon to copy the PC clipboard"
                     : "tap the icon to browse the PC\nyour user folder · up to " + Format.limit(Limits.FILE_BYTES);
         } else if (card.sendsClipboard()) {
@@ -623,15 +642,16 @@ final class CommandStage {
                     ? param.hint.toLowerCase(Locale.ROOT).replace(".", "") + "\nor type " + param.label.toLowerCase(Locale.ROOT) + ", then tap the icon"
                     : param.label.toLowerCase(Locale.ROOT) + (param.required ? "" : " (optional)") + ", then tap the icon";
         }
-        if (Prefs.holdToRun(activity, card.def)) what = param == null ? HOLD_TO_RUN : what.replace("tap the icon", "hold the icon");
+        if (!console && Prefs.holdToRun(activity, card.def)) what = param == null ? HOLD_TO_RUN : what.replace("tap the icon", "hold the icon");
         say(what, Palette.BRUME);
         timerWarning = state.timerWarning;
         if (timerWarning != null && state.timerOn) say(timerWarning + "\n" + what, Palette.ALERTE_TEXTE);
-        boolean hasPage = Screens.has(card.def.id);
+        // CONSOLE : pas de RESULT IN ni d'AUTO, la console est le résultat
+        boolean hasPage = !console && Screens.has(card.def.id);
         pageToggle.setVisibility(hasPage ? View.VISIBLE : View.GONE);
         pageToggle.setRight(!state.openPage);
         autoDetails.setLabel(hasPage ? AUTO : AUTO_DETAILS);
-        autoDetails.setVisibility(hasPage && state.openPage ? View.INVISIBLE : View.VISIBLE);
+        autoDetails.setVisibility(console ? View.GONE : hasPage && state.openPage ? View.INVISIBLE : View.VISIBLE);
         autoDetails.setChecked(state.autoDetails, false);
         counter.setText(String.format(Locale.ROOT, "%02d/%02d", position + 1, total));
         if (glitch) {
@@ -851,6 +871,7 @@ final class CommandStage {
 
     private void hideInputs() {
         direction.setVisibility(View.GONE);
+        mode.setVisibility(View.GONE);
         input.setVisibility(View.GONE);
         paste.setVisibility(View.GONE);
         level.setVisibility(View.GONE);
@@ -1086,6 +1107,7 @@ final class CommandStage {
         level.setInverted(inverted);
         screens.setInverted(inverted);
         direction.setInverted(inverted);
+        mode.setInverted(inverted);
         status.setTextColor(inverted ? Palette.NOIR : statusColor);
         paintHandle(inverted);
         counter.setTextColor(soft);
