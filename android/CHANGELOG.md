@@ -1,5 +1,11 @@
 # Changelog — Nexus Android app
 
+## 0.25.1 — 2026-12-21
+- Softer sounds: all five are about 8 dB quieter, rounder (less compression, highs cut above 9 kHz, lighter saturation).
+- Launch sound: the end crackle is much lighter and fades out instead of cutting.
+- ACCESS GRANTED is shorter (0.17 s instead of 0.55 s) and gentle, without the crackle and the long tail.
+- Generator: `gen_family_v20.js` (set b) in the Nexus project files (`nexus/maquettes-sons/v20/`).
+
 ## 0.25.0 — 2026-12-21
 - New sound set, more "hacking": very high, saturated tones in two bursts, with a digital crackle. All five sounds come from one synth, so they sound like a family.
 - New **launch** sound when a command is sent (it was silent) or released on its command page (it played the confirm sound): two short bursts, the second one lower, then a crackle.

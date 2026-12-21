@@ -20,7 +20,7 @@ import java.nio.ByteOrder;
  * rafales qui descendent, puis un grésillement), la confirmation brève (résultat reçu), la
  * montée du maintien, l'échec et ACCESS GRANTED. Les taps dans le menu restent muets.
  * Fabriqués à l'avance (res/raw, PCM 16 bits mono 44,1 kHz) par
- * maquettes-sons/v19/gen_family_v19.js dans les fichiers du projet. Désactivables dans les
+ * maquettes-sons/v20/gen_family_v20.js (dosage b) dans les fichiers du projet. Désactivables dans les
  * réglages, avec les vibrations (Haptics).
  */
 public final class Sfx {
