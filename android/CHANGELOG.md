@@ -1,5 +1,10 @@
 # Changelog — Nexus Android app
 
+## 0.27.2 — 2026-12-21
+- Bottom zone of Files and Processes (mockup `delete-hold-v1.png`, option A, in `nexus/maquettes-files/`): the HACK segment bar is replaced by the timer bar without its big word: caption, thin rule, fill, time and %.
+- Holding DELETE or KILL fills it in red, with `HOLD TO DELETE · name` (or `HOLD TO KILL`) as caption. The `> deleting … %` line is gone (the bar shows the %).
+- Deleting fills it in cyan, file by file, with `DELETING · n/total · name`. Loading a file shows `LOADING`.
+
 ## 0.27.1 — 2026-12-21
 - Transfer page runs like a command (mockup `transfer-v1.png` in the Nexus project files, `nexus/maquettes-transfer/`). Finger on the main hex: the whole screen inverts. Release: send sound and the wave beats from the hex. After 1 s the loader takes the hex and the transfer icon moves up, small (64 dp), next to `TRANSFERRING` and `n/total · total size`, in place of the bullet lines. The timer bar under the hex shows the file name (no second word), n/total · file size, time and %.
 - Transfer icon fixed: the bottom arrow ends one pixel earlier, so its 1 px step no longer cuts the tip. It steps every 150 ms (was 300).

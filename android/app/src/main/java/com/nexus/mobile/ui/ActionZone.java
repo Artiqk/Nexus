@@ -1,5 +1,6 @@
 package com.nexus.mobile.ui;
 
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -9,10 +10,10 @@ import android.widget.TextView;
 
 import com.nexus.mobile.widget.DiamondButton;
 import com.nexus.mobile.widget.Palette;
-import com.nexus.mobile.widget.SegmentBar;
+import com.nexus.mobile.widget.TimerBar;
 
 /**
- * Le bas des écrans FILES, TRANSFER et PROCESSES : une ligne d'état, la barre en segments,
+ * Le bas des écrans FILES, TRANSFER et PROCESSES : une ligne d'état, la barre (timer bar sans mot),
  * le bouton d'action (le losange de l'écran HACK) et sa légende. Le losange garde toujours sa place, même caché (INVISIBLE) : le
  * pavage du fond s'aligne sur lui et ne doit pas sauter.
  */
@@ -28,7 +29,10 @@ final class ActionZone {
     private final NexusActivity activity;
     private final LinearLayout view;
     private final TextView line;
-    private final SegmentBar bar;
+    private final TimerBar bar;
+    /** Légende de la barre, et début de l'action (le temps écoulé). */
+    private String legend = "";
+    private long startedAt;
     private final DiamondButton diamond;
     private final TextView caption;
     /** Un bouton est proposé (sinon seule la légende reste). */
@@ -45,7 +49,7 @@ final class ActionZone {
         line.setSingleLine(true);
         line.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
         view.addView(line, Ui.fill());
-        bar = new SegmentBar(activity);
+        bar = new TimerBar(activity, Ui.pixel(activity), Ui.mono(activity), Ui.bold(activity));
         view.addView(bar, Ui.margins(Ui.fill(), activity, BAR_TOP_DP, 0));
 
         FrameLayout slot = new FrameLayout(activity);
@@ -96,7 +100,6 @@ final class ActionZone {
         offered = true;
         diamond.set(shortLabel, danger ? Palette.ALERTE : Palette.CRAIE);
         diamond.setBusy(false);
-        bar.setColor(danger ? Palette.ALERTE : Palette.CRAIE);
         line.setText("");
         hideBar();
         caption.setText(hint);
@@ -138,15 +141,31 @@ final class ActionZone {
         line.setTextColor(alert ? Palette.ALERTE_TEXTE : Palette.CRAIE);
     }
 
-    /** La barre n'apparaît qu'avec une action en cours (ou finie). */
+    /** La barre n'apparaît qu'avec une action en cours (ou finie) : remplissage cyan, même légende. */
     void progress(float value) {
-        bar.setProgress(value);
+        progress(legend, value);
+    }
+
+    void progress(String text, float value) {
+        show(text, value, Palette.CYAN);
+    }
+
+    /** Appui maintenu (DELETE, KILL) : le remplissage en rouge. */
+    void holding(String text, float value) {
+        show(text, value, Palette.ALERTE);
+    }
+
+    private void show(String text, float value, int color) {
+        if (bar.getVisibility() != View.VISIBLE) startedAt = SystemClock.elapsedRealtime();
+        legend = text;
+        bar.setColor(color);
+        bar.set("", text, SystemClock.elapsedRealtime() - startedAt, value);
         bar.setVisibility(View.VISIBLE);
     }
 
     /** La barre se cache sans libérer sa place. */
     void hideBar() {
-        bar.setProgress(0);
+        legend = "";
         bar.setVisibility(View.INVISIBLE);
     }
 

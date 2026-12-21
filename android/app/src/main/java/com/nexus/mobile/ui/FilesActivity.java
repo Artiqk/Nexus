@@ -143,8 +143,7 @@ public class FilesActivity extends NexusActivity {
             List<JSONObject> targets = deleteTargets();
             if (holdStart < 0 || targets.isEmpty()) return;
             float p = Math.min(1, (SystemClock.uptimeMillis() - holdStart) / (float) Timing.HOLD_MS);
-            zone.progress(p);
-            zone.say(String.format(Locale.ROOT, "> deleting %s · %d %%", what(targets), Math.round(p * 100)), true);
+            zone.holding("hold to delete · " + what(targets), p);
             if (p >= 1) {
                 holdStart = -1;
                 deleteAll(targets);
@@ -740,7 +739,7 @@ public class FilesActivity extends NexusActivity {
             Session.api().download(this, String.format(Locale.ROOT, FILE_ROUTE, command.requestId), sink,
                     (got, total) -> {
                         long all = total > 0 ? total : size;
-                        zone.progress(all > 0 ? got / (float) all : 0);
+                        zone.progress("loading", all > 0 ? got / (float) all : 0);
                         zone.say("> loading " + Format.progress(got, all), false);
                     },
                     new Api.Callback() {
@@ -1009,7 +1008,7 @@ public class FilesActivity extends NexusActivity {
             return;
         }
         final JSONObject entry = targets.get(at);
-        zone.progress(at / (float) targets.size());
+        zone.progress("deleting · " + (at + 1) + "/" + targets.size() + " · " + entry.optString("name"), at / (float) targets.size());
         Runner.run(this, agent.id, CommandIds.FILE_DELETE, pathParameter(CommandIds.FILE_DELETE, pathOf(entry)), (Command command, ApiException error) -> {
             if (error != null && handleRevoked(error)) return;
             if (command == null || command.isFailed()) missed.add(entry.optString("name"));
