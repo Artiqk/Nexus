@@ -912,6 +912,7 @@ final class CommandStage {
     void sending() {
         reset();
         say("> sending", Palette.BRUME);
+        if (!Pixels.calm(activity)) backdrop.startBeat();
         ghost(generation);
     }
 
@@ -1066,6 +1067,7 @@ final class CommandStage {
         handle.setVisibility(View.GONE);
         backdrop.setDown(false);
         backdrop.setGhost(-1);
+        backdrop.stopBeat();
         backdrop.setDone(false);
         backdrop.setDrain(-1);
         backdrop.setFill(0);

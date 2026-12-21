@@ -11,6 +11,7 @@ import com.nexus.mobile.data.Prefs;
 import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.HexCheck;
 import com.nexus.mobile.widget.Palette;
+import com.nexus.mobile.widget.Pixels;
 
 import java.util.Locale;
 
@@ -26,6 +27,8 @@ public class HoldSettingsActivity extends NexusActivity {
     private static final float NOTE_BOTTOM_DP = 8;
     private static final float CATEGORY_TOP_DP = 16;
     private static final float ROW_PAD_DP = 6;
+    private static final float ICON_DP = 20;
+    private static final float ICON_GAP_DP = 12;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -67,6 +70,11 @@ public class HoldSettingsActivity extends NexusActivity {
         int padY = Ui.dp(this, ROW_PAD_DP);
         line.setPadding(0, padY, 0, padY);
         boolean always = CommandIds.PROCESS_KILL.equals(def.id);
+        // L'icône de la commande, comme dans le menu, pour la repérer d'un coup d'œil
+        android.widget.ImageView icon = Pixels.icon(this, Session.catalogue().icon(def.id), ICON_DP);
+        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(icon.getLayoutParams().width, icon.getLayoutParams().height);
+        iconParams.rightMargin = Ui.dp(this, ICON_GAP_DP);
+        line.addView(icon, iconParams);
         HexCheck check = new HexCheck(this, def.label, Ui.pixel(this));
         check.setChecked(Prefs.holdToRun(this, def), false);
         if (always) {

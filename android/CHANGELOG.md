@@ -1,7 +1,40 @@
 # Changelog — Nexus Android app
 
-## 0.21.0 — 2026-12-21
+## 0.26.0 — 2026-12-21
 - Screenshot gets its own result screen (opens when RESULT IN = SCREEN, also from SHOT on the Screens page). The picture fills the width inside viewfinder corners, with pinch and double tap to zoom in place. It reveals from top to bottom behind a cyan scan line (0.4 s). Two bullet lines replace the table: screens and size in pixels, then time and file size. The SAVE diamond saves it in Pictures/NEXUS, then turns to an outline and the hint says "saved". The panel is unchanged.
+
+## 0.25.1 — 2026-12-21
+- Softer sounds: all five are about 8 dB quieter, rounder (less compression, highs cut above 9 kHz, lighter saturation).
+- Launch sound: the end crackle is much lighter and fades out instead of cutting.
+- ACCESS GRANTED is shorter (0.17 s instead of 0.55 s) and gentle, without the crackle and the long tail.
+- Generator: `gen_family_v20.js` (set b) in the Nexus project files (`nexus/maquettes-sons/v20/`).
+
+## 0.25.0 — 2026-12-21
+- New sound set, more "hacking": very high, saturated tones in two bursts, with a digital crackle. All five sounds come from one synth, so they sound like a family.
+- New **launch** sound when a command is sent (it was silent) or released on its command page (it played the confirm sound): two short bursts, the second one lower, then a crackle.
+- New confirm (two quick rising ticks), failure (lower, the second burst drops and breaks up), hold rise (0.5 s of ticks that climb and speed up) and ACCESS GRANTED.
+- Original sounds, inspired by the genre only. Mockups, the tuning console and the generator (`gen_family_v19.js`) are in the Nexus project files (`nexus/maquettes-sons/`).
+
+## 0.24.1 — 2026-12-21
+- Fix: after picking the **NODE** icon, Android Studio and `adb` failed with `Activity class {com.nexus.mobile/com.nexus.mobile.IconDefault} does not exist`, because that launcher entry is turned off. `BootActivity` is now exported and is the fixed launch target. The new shared run configuration `android/.run/Nexus.run.xml` opens it in Android Studio. From a shell: `adb shell am start -n com.nexus.mobile/.ui.BootActivity`.
+
+## 0.24.0 — 2026-12-21
+- New opening animation from HACK to the menu. The screen goes black and four connection lines type themselves (`> handshake <pc>`, `> session key ...... ok`, `> commands mounted`, `> ready`). Then the menu is revealed in one of two ways: **Iris**, where a cyan hexagon opens from the centre, or **Wave**, where a cyan wave crosses the backdrop tiling. The menu title still decrypts and the tabs still slide up. The red and cyan glitch is gone.
+- SETTINGS › Opening animation: a tap cycles through `IRIS` (default), `WAVE` and `OFF`. If the animation was turned off before, it stays off. A tap still skips the animation, and Android's "remove animations" still turns it off.
+- Mockups in the Nexus project files (`nexus/maquettes-ouverture/`).
+
+## 0.23.0 — 2026-12-21
+- New app icon: `\\N` in pixel blocks inside the six corners of a hexagon, in the app palette (no more red glitch hexagon). A second icon, **NODE** (a server node linked to three PCs, one vertex cyan), can be picked instead.
+- SETTINGS: new **App icon** row (`\\N` / `NODE`, with a preview). Each icon is an `activity-alias` of `BootActivity`, and only one is enabled at a time. The launcher may take a few seconds to follow, and a shortcut pinned on the home screen can disappear when the icon changes.
+- SETTINGS tab cleaned up: the PC header and the "This PC" facts are gone (the Profiler shows them). The options come first, with one-line descriptions. The last 20 commands from this phone now sit under a full-width `\\LOGS` tag, in their own framed block that scrolls on its own.
+- Hold to run: each command shows its icon next to its check hex.
+- Mockups in the Nexus project files (`nexus/maquettes-logo/`).
+
+## 0.22.0 — 2026-12-21
+- Quieter backdrop: the grid lines, facets, hatching and scan lines are drawn at 70 % of their old intensity, so the interface reads first. Same tiling and facets; the main hex, text and state colours are unchanged, and the inverted screen too. Mockups in the Nexus project files (`nexus/maquettes-fond/`).
+
+## 0.21.0 — 2026-12-21
+- Wave on the main hex: when a command leaves (tap released, or hold complete), a wave of chalk squares (16 dp) grows from the main hex in its shape, fading as it spreads (750 ms, up to 6 tile radii). About one square in three stays lit behind it as a trail and fades over 0.5 s. While the command runs, a new wave beats every two loader turns (960 ms); the last ones finish after the result. Off when animations are off. Mockups in the Nexus project files (`nexus/maquettes-vague/`).
 
 ## 0.20.0 — 2026-12-21
 - CTOS removed: the `\\CTOS` hex, its pages (NET, CITY, TRANSFER, TRACE, DESTRUCT, TRAFFIC, BLACKOUT), its two icons and the location permission are gone. The agent map shows the PCs only again, as in 0.18.3. The code is archived at commit `db316de` (the merge of PR #18), and with the mockups in the Nexus project files (`nexus/maquettes-ctos/`).

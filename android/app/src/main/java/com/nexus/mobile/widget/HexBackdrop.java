@@ -11,6 +11,7 @@ import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewTreeObserver;
 
@@ -63,26 +64,47 @@ public class HexBackdrop extends Drawable {
     /** Triangle pâle qui tourne dans la case principale pendant l'envoi ; -1 : aucun. */
     private int ghost = -1;
     private final Paint ghostPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    /**
+     * Battement : une vague de carrés part de la case principale à beatStart, puis toutes les
+     * WAVE_BEAT_MS jusqu'à beatEnd. Les vagues déjà parties finissent leur course. -1 : aucune.
+     */
+    private long beatStart = -1;
+    private long beatEnd;
+    private final Paint wavePaint = new Paint();
+    private final float square;
+    /** Portée de la vague, en rayons de case : assez pour sortir de l'écran. */
+    private static final float WAVE_REACH = 6;
+    private static final float WAVE_SQUARE_DP = 16;
+    /** Le front : une bande de deux carrés et demi. */
+    private static final float WAVE_BAND = 2.5f;
+    /** La traînée : environ un carré sur trois (sur 1024), moins clair que le front. */
+    private static final int TRAIL_SHARE = 358;
+    private static final float TRAIL_ALPHA = 0.45f;
     private static final int GHOST_ALPHA = 34;
 
     /** Facettes : grises (deux tons) ou hachurées, tirées au sort ; le reste reste noir. */
-    private static final int FACET_ALPHA = 7;
-    private static final int FACET_LIGHT_ALPHA = 14;
+    private static final int FACET_ALPHA = 5;
+    private static final int FACET_LIGHT_ALPHA = 10;
     /** Parts du tirage (sur 100) : au-dessus de DIM grise, de LIGHT gris clair, de HATCH hachurée. */
     private static final int DIM_FROM = 55;
     private static final int LIGHT_FROM = 80;
     private static final int HATCH_FROM = 91;
     private static final float HATCH_PERIOD_DP = 4;
     private static final int HATCH_DEGREES = 30;
-    private static final int HATCH_COLOR = 0xFF1F2327;
-    private static final int SCAN_ALPHA = 10;
+    private static final int HATCH_COLOR = 0xFF16181B;
+    private static final int HATCH_GAP_COLOR = 0xFF050606;
+    private static final int SCAN_ALPHA = 7;
+    /** Traits du pavage : GRILLE à 70 % (0.22), pour que le fond ne gêne plus la lecture. */
+    private static final int GRID_COLOR = 0xFF1B1E21;
     private static final float SCAN_PERIOD_DP = 3;
 
     public HexBackdrop(Context context) {
         r = Hex.tile(context);
+        square = Pixels.dp(context, WAVE_SQUARE_DP);
         line.setStyle(Paint.Style.STROKE);
         line.setStrokeWidth(Hex.line(context));
-        line.setColor(Palette.GRILLE);
+        line.setColor(GRID_COLOR);
         main.setStyle(Paint.Style.STROKE);
         main.setStrokeWidth(Hex.mainLine(context));
         main.setColor(Palette.TRAIT);
@@ -96,7 +118,7 @@ public class HexBackdrop extends Drawable {
         int hp = Math.max(3, Math.round(Pixels.dp(context, HATCH_PERIOD_DP)));
         Bitmap hatch = Bitmap.createBitmap(hp, hp, Bitmap.Config.ARGB_8888);
         int stroke = Math.max(1, hp / 3);
-        for (int y = 0; y < hp; y++) for (int x = 0; x < hp; x++) hatch.setPixel(x, y, x < stroke ? HATCH_COLOR : 0xFF070808);
+        for (int y = 0; y < hp; y++) for (int x = 0; x < hp; x++) hatch.setPixel(x, y, x < stroke ? HATCH_COLOR : HATCH_GAP_COLOR);
         BitmapShader hatchShader = new BitmapShader(hatch, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
         android.graphics.Matrix rotate = new android.graphics.Matrix();
         rotate.setRotate(HATCH_DEGREES);
@@ -118,6 +140,19 @@ public class HexBackdrop extends Drawable {
         drainPaint.setStrokeWidth(Hex.mainLine(context));
         drainPaint.setStrokeCap(Paint.Cap.SQUARE);
         drainPaint.setColor(Palette.CYAN);
+    }
+
+    /** L'envoi : une vague part tout de suite, puis bat tant que stopBeat() n'est pas appelé. */
+    public void startBeat() {
+        if (!hasMain) return;
+        beatStart = SystemClock.uptimeMillis();
+        beatEnd = beatStart;
+        invalidateSelf();
+    }
+
+    /** Plus de nouvelle vague ; celles qui sont parties finissent. */
+    public void stopBeat() {
+        if (beatStart >= 0) beatEnd = Math.min(beatEnd, SystemClock.uptimeMillis());
     }
 
     /** Minuterie d'alimentation : le bord de la case principale en cyan, qui se vide jusqu'à 0. -1 l'efface. */
@@ -182,7 +217,7 @@ public class HexBackdrop extends Drawable {
     public void setInverted(boolean value) {
         if (inverted == value) return;
         inverted = value;
-        line.setColor(value ? Palette.negative(Palette.GRILLE) : Palette.GRILLE);
+        line.setColor(value ? Palette.negative(Palette.GRILLE) : GRID_COLOR);
         main.setColor(value ? Palette.negative(Palette.TRAIT) : Palette.TRAIT);
         invalidateSelf();
     }
@@ -385,6 +420,7 @@ public class HexBackdrop extends Drawable {
                 }
             }
         }
+        if (beatStart >= 0) drawWaves(canvas, b, ox, oy);
         // La case principale en dernier : les bords fins de ses voisines passeraient sinon
         // au milieu de son trait épais, qui paraîtrait creux par endroits
         if (skipMain) {
@@ -412,6 +448,56 @@ public class HexBackdrop extends Drawable {
             // Agent tombé : la croix noire suit les diagonales du pavage (±30°), comme celle du chargeur
             if (down) Hex.cross(canvas, ox, oy, r * Hex.CROSS_RATIO, crossPaint);
         }
+    }
+
+    /**
+     * Les vagues de carrés, en forme d'hexagone autour de (ox, oy) : le front pâlit en
+     * s'étendant, la traînée s'efface. Un carré touché par plusieurs vagues garde la plus forte.
+     */
+    private void drawWaves(Canvas canvas, Rect b, float ox, float oy) {
+        long now = SystemClock.uptimeMillis();
+        long life = Timing.WAVE_MS + Timing.WAVE_TRAIL_MS;
+        long last = Math.min(now, beatEnd) - beatStart;
+        if (now - beatStart - (last - last % Timing.WAVE_BEAT_MS) > life) {
+            beatStart = -1;
+            return;
+        }
+        long first = Math.max(0, (now - beatStart - life) / Timing.WAVE_BEAT_MS);
+        long lastWave = last / Timing.WAVE_BEAT_MS;
+        float reach = r * WAVE_REACH;
+        float gap = Math.max(1, square / 5);
+        wavePaint.setColor(inverted ? Palette.NOIR : Palette.CRAIE);
+        int nx = (int) (Math.max(ox - b.left, b.right - ox) / square) + 1;
+        int ny = (int) (Math.max(oy - b.top, b.bottom - oy) / square) + 1;
+        for (int j = -ny; j <= ny; j++) {
+            for (int i = -nx; i <= nx; i++) {
+                float ax = Math.abs(i * square);
+                float ay = Math.abs(j * square);
+                // Le « rayon » hexagonal du carré : la case de ce rayon passe par lui
+                float h = Math.max(ax / Hex.HALF_WIDTH, ay + ax * Hex.SLOPE);
+                if (h <= r || h > reach) continue;
+                float near = 1 - (h - r) / (reach - r);
+                boolean trail = (((i * 73856093) ^ (j * 19349663)) & 1023) < TRAIL_SHARE;
+                float alpha = 0;
+                for (long n = first; n <= lastWave; n++) {
+                    long age = now - beatStart - n * Timing.WAVE_BEAT_MS;
+                    float front = r + (reach - r) * Math.min(1, (float) age / Timing.WAVE_MS);
+                    if (h > front) continue;
+                    if (age < Timing.WAVE_MS && h > front - square * WAVE_BAND) {
+                        alpha = Math.max(alpha, near);
+                    } else if (trail) {
+                        float since = age - (1 - near) * Timing.WAVE_MS;
+                        alpha = Math.max(alpha, TRAIL_ALPHA * near * Math.max(0, 1 - since / Timing.WAVE_TRAIL_MS));
+                    }
+                }
+                if (alpha <= 0) continue;
+                wavePaint.setAlpha((int) (255 * alpha));
+                float x = ox + i * square;
+                float y = oy + j * square;
+                canvas.drawRect(x - square / 2 + gap / 2, y - square / 2 + gap / 2, x + square / 2 - gap / 2, y + square / 2 - gap / 2, wavePaint);
+            }
+        }
+        invalidateSelf();
     }
 
     @Override
