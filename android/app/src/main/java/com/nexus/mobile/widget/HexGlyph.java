@@ -21,9 +21,9 @@ public class HexGlyph extends Drawable {
     public static final float CLOSE_DP = 30;
     private static final float BOX_LINE_DP = 1.5f;
     private static final float CLOSE_LINE_DP = 1.5f;
-    /** La croix de la case : la moitié du rayon ; celle du bouton de fermeture va plus loin. */
+    /** La croix de la case : la moitié du rayon ; celle du bouton de fermeture, comme dans le main hex. */
     private static final float BOX_CROSS = 0.5f;
-    private static final float CLOSE_CROSS = 0.62f;
+    private static final float CLOSE_CROSS = Hex.CROSS_RATIO;
 
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);

@@ -10,6 +10,8 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -23,9 +25,11 @@ import com.nexus.mobile.data.Runner;
 import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.BigIconView;
 import com.nexus.mobile.widget.HexBackdrop;
+import com.nexus.mobile.widget.HexLoader;
 import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.Pixels;
 import com.nexus.mobile.widget.TimerBar;
+import com.nexus.mobile.widget.Timing;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -37,9 +41,10 @@ import java.util.Locale;
 
 /**
  * TRANSFER : les fichiers cochés dans FILES arrivent sur le téléphone (Téléchargements/NEXUS).
- * Une page de commande : le main hex et l'icône transfer ; un toucher sur le hex lance le
- * téléchargement, un fichier après l'autre, sous la barre-minuteur DOWNLOADING... Pendant ce
- * temps, la flèche du bas de l'icône fait un pas d'un pixel à droite et revient.
+ * Une page de commande : le main hex et l'icône transfer. Comme une commande : l'écran
+ * s'inverse sous le doigt, puis la vague part ; après 1 s le chargeur prend le hex et l'icône
+ * monte en haut, à côté de TRANSFERRING, sa flèche du bas faisant un pas d'un pixel à droite
+ * et revenant. Un fichier après l'autre, sous la barre-minuteur. À la fin, la coche cyan seule.
  * L'envoi vers le PC (↑ PC) viendra plus tard.
  */
 public class TransferActivity extends NexusActivity {
@@ -58,7 +63,11 @@ public class TransferActivity extends NexusActivity {
     private static final float HINT_TOP_DP = 6;
     /** La flèche du bas de l'icône transfer : lignes 9 à 11 de la grille de 16. */
     private static final int ARROW_FIRST_ROW = 9;
-    private static final long STEP_MS = 300;
+    private static final long STEP_MS = 150;
+    /** L'icône en haut pendant le transfert, et le mot TRANSFERRING à côté. */
+    private static final int TOP_ICON_DP = 64;
+    private static final float TOP_WORD_SP = 44;
+    private static final float TOP_GAP_DP = 14;
     /** La coche cyan reste un instant avant le retour à FILES. */
     private static final long DONE_MS = 600;
     private static final String ICON = "transfer";
@@ -69,6 +78,14 @@ public class TransferActivity extends NexusActivity {
     private final List<JSONObject> files = new ArrayList<>();
     private HexBackdrop backdrop;
     private BigIconView icon;
+    private BigIconView topIcon;
+    private HexLoader loader;
+    private TextView title;
+    private TextView tag;
+    private TextView word;
+    private TextView topLegend;
+    private LinearLayout top;
+    private final List<TextView> bullets = new ArrayList<>();
     private Bitmap rest;
     private Bitmap stepped;
     private boolean step;
@@ -84,7 +101,7 @@ public class TransferActivity extends NexusActivity {
         public void run() {
             if (!running) return;
             step = !step;
-            icon.setBitmap(step ? stepped : rest);
+            topIcon.setBitmap(step ? stepped : rest);
             handler.postDelayed(this, STEP_MS);
         }
     };
@@ -109,26 +126,54 @@ public class TransferActivity extends NexusActivity {
         }
 
         LinearLayout page = Ui.column(this);
-        LinearLayout top = Chrome.header(this, agent.name, "");
-        Ui.gone(Chrome.subtitle(top), true);
-        Chrome.addExit(this, top);
-        page.addView(top, Ui.fill());
+        LinearLayout header = Chrome.header(this, agent.name, "");
+        title = Chrome.title(header);
+        Ui.gone(Chrome.subtitle(header), true);
+        Chrome.addExit(this, header);
+        page.addView(header, Ui.fill());
         LinearLayout head = Ui.column(this);
         int pad = Ui.dp(this, PAD_X_DP);
         head.setPadding(pad, 0, pad, 0);
-        TextView tag = new TextView(this);
+        tag = new TextView(this);
         Tags.style(tag, STATUS_SP);
         tag.setText(Tags.path("FILES", "TRANSFER"));
         head.addView(tag, Ui.fill());
         head.addView(bullet(Format.plural(files.size(), "file") + " · " + Format.bytes(total()), true), Ui.margins(Ui.fill(), this, BULLETS_TOP_DP, 0));
         head.addView(bullet(names(), false), Ui.fill());
         head.addView(bullet("to phone · " + Downloads.WHERE, false), Ui.fill());
+        // Pendant le transfert, à la place des puces : l'icône animée et TRANSFERRING
+        top = Ui.row(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        topIcon = new BigIconView(this);
+        topIcon.setFill(1f);
+        top.addView(topIcon, new LinearLayout.LayoutParams(Ui.dp(this, TOP_ICON_DP), Ui.dp(this, TOP_ICON_DP)));
+        LinearLayout words = Ui.column(this);
+        word = Ui.title(this, "TRANSFERRING", TOP_WORD_SP, Palette.CRAIE);
+        word.setTypeface(Ui.pixel(this));
+        word.setSingleLine(true);
+        words.addView(word, Ui.fill());
+        topLegend = Ui.mono(this, "", TextSize.CAPTION, Palette.BRUME);
+        topLegend.setSingleLine(true);
+        topLegend.setEllipsize(TextUtils.TruncateAt.END);
+        words.addView(topLegend, Ui.fill());
+        LinearLayout.LayoutParams wordsParams = Ui.weight(1);
+        wordsParams.leftMargin = Ui.dp(this, TOP_GAP_DP);
+        top.addView(words, wordsParams);
+        Ui.gone(top, true);
+        head.addView(top, Ui.margins(Ui.fill(), this, BULLETS_TOP_DP, 0));
         page.addView(head, Ui.fill());
 
         // La case centrale : l'icône transfer ; un toucher lance le téléchargement
         FrameLayout center = new FrameLayout(this);
         center.setClickable(true);
         center.setOnClickListener(v -> start());
+        // Comme sur les pages de commande : l'écran s'inverse tant que le doigt est sur le hex
+        center.setOnTouchListener((v, event) -> {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) paint(!running && !files.isEmpty() && !Pixels.calm(this));
+            else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) paint(false);
+            return false;
+        });
         center.setContentDescription("Tap to download the files");
         icon = new BigIconView(this);
         icon.setFill(1f);
@@ -136,6 +181,9 @@ public class TransferActivity extends NexusActivity {
         stepped = stepArrow(rest);
         icon.setBitmap(rest);
         center.addView(icon, new FrameLayout.LayoutParams(Ui.dp(this, ICON_DP), Ui.dp(this, ICON_DP), Gravity.CENTER));
+        loader = new HexLoader(this);
+        Ui.gone(loader, true);
+        center.addView(loader, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         page.addView(center, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
         backdrop = new HexBackdrop(this);
@@ -170,6 +218,8 @@ public class TransferActivity extends NexusActivity {
         TextView view = Ui.mono(this, "▪ " + text.toUpperCase(Locale.ROOT), TextSize.CAPTION, strong ? Palette.CRAIE : Palette.BRUME);
         view.setSingleLine(true);
         view.setEllipsize(TextUtils.TruncateAt.END);
+        view.setTag(strong);
+        bullets.add(view);
         return view;
     }
 
@@ -185,7 +235,7 @@ public class TransferActivity extends NexusActivity {
         return TextUtils.join(" · ", all);
     }
 
-    /** L'icône, la flèche du bas décalée d'un pixel à droite (le bout sort de la grille, coupé). */
+    /** L'icône, la flèche du bas décalée d'un pixel à droite (elle s'arrête colonne 14 : le bout tient dans la grille). */
     private static Bitmap stepArrow(Bitmap icon) {
         int size = icon.getWidth();
         Bitmap out = Bitmap.createBitmap(size, icon.getHeight(), Bitmap.Config.ARGB_8888);
@@ -195,6 +245,19 @@ public class TransferActivity extends NexusActivity {
         Rect bottom = new Rect(0, ARROW_FIRST_ROW, size, icon.getHeight());
         canvas.drawBitmap(icon, bottom, new Rect(1, ARROW_FIRST_ROW, size + 1, icon.getHeight()), null);
         return out;
+    }
+
+    /** Écran normal ou inversé (doigt sur le hex), le pavage restant en place. */
+    private void paint(boolean inverted) {
+        if (backdrop.inverted() == inverted) return;
+        backdrop.setInverted(inverted);
+        icon.setTone(inverted ? BigIconView.BLACK : BigIconView.WHITE);
+        title.setTextColor(inverted ? Palette.NOIR : Palette.CRAIE);
+        Tags.paint(tag, inverted);
+        for (TextView bullet : bullets) bullet.setTextColor(Boolean.TRUE.equals(bullet.getTag()) ? (inverted ? Palette.NOIR : Palette.CRAIE) : (inverted ? Palette.ENCRE_DOUCE : Palette.BRUME));
+        boolean failed = statusTag.getCurrentTextColor() == Palette.ALERTE_TEXTE || statusTag.getCurrentTextColor() == Palette.ALERTE_SUR_BLANC;
+        statusTag.setTextColor(failed ? (inverted ? Palette.ALERTE_SUR_BLANC : Palette.ALERTE_TEXTE) : inverted ? Palette.NOIR : Palette.CATEGORIE);
+        hint.setTextColor(inverted ? Palette.ENCRE_DOUCE : Palette.CRAIE);
     }
 
     /** Status tag et hint sous la pointe du hex ; la barre-minuteur au même endroit. */
@@ -223,9 +286,34 @@ public class TransferActivity extends NexusActivity {
             startedAt = SystemClock.elapsedRealtime();
             Ui.gone(under, true);
             Ui.gone(timerBar, false);
-            if (!Pixels.calm(this)) handler.postDelayed(animate, STEP_MS);
+            if (!Pixels.calm(this)) backdrop.startBeat();
+            backdrop.setGhost(HexLoader.sharedStep());
+            handler.postDelayed(this::transferring, Timing.COMMAND_LOADER_AFTER_MS);
             next(0);
         });
+    }
+
+    /** Après 1 s : le chargeur prend le hex, l'icône monte en haut et s'anime. */
+    private void transferring() {
+        if (!running) return;
+        backdrop.setGhost(-1);
+        icon.setVisibility(View.INVISIBLE);
+        Ui.gone(loader, false);
+        for (TextView bullet : bullets) Ui.gone(bullet, true);
+        topIcon.setBitmap(rest);
+        Ui.gone(top, false);
+        if (!Pixels.calm(this)) handler.postDelayed(animate, STEP_MS);
+    }
+
+    /** Fin du transfert : plus de vague ni de chargeur, les puces reviennent (l'icône, selon le cas). */
+    private void settle() {
+        running = false;
+        handler.removeCallbacks(animate);
+        backdrop.stopBeat();
+        backdrop.setGhost(-1);
+        Ui.gone(loader, true);
+        Ui.gone(top, true);
+        for (TextView bullet : bullets) Ui.gone(bullet, false);
     }
 
     /** Un fichier après l'autre ; un échec est noté, puis le suivant. */
@@ -237,8 +325,10 @@ public class TransferActivity extends NexusActivity {
         final JSONObject file = files.get(at);
         final String name = file.optString("name");
         final long size = file.optLong("size", -1);
-        final String legend = (at + 1) + "/" + files.size() + " · " + name;
-        timerBar.set("DOWNLOADING...", legend, elapsed(), 0);
+        // TRANSFERRING est déjà en haut : la barre porte le nom du fichier, pas un second mot
+        topLegend.setText((at + 1) + "/" + files.size() + " · " + Format.bytes(total()));
+        final String legend = (at + 1) + "/" + files.size() + (size >= 0 ? " · " + Format.bytes(size) : "");
+        timerBar.set(name, legend, elapsed(), 0);
         String where = folder.isEmpty() ? name : folder + FilesActivity.SEPARATOR + name;
         Runner.run(this, agent.id, CommandIds.FILE_GET, FilesActivity.pathParameter(CommandIds.FILE_GET, where), (Command command, ApiException error) -> {
             if (error != null && handleRevoked(error)) return;
@@ -251,7 +341,7 @@ public class TransferActivity extends NexusActivity {
                     Downloads.file(this, result.optString("name", name), result.optString("mime", null)),
                     (got, all) -> {
                         long whole = all > 0 ? all : size;
-                        timerBar.set("DOWNLOADING...", legend, elapsed(), whole > 0 ? got / (float) whole : 0);
+                        timerBar.set(name, legend, elapsed(), whole > 0 ? got / (float) whole : 0);
                     },
                     new Api.Callback() {
                         @Override
@@ -276,15 +366,14 @@ public class TransferActivity extends NexusActivity {
         return SystemClock.elapsedRealtime() - startedAt;
     }
 
-    /** Coche cyan, toast, puis retour à FILES (qui vide ses cases si au moins un fichier est arrivé). */
+    /** Coche cyan seule, toast, puis retour à FILES (qui vide ses cases si au moins un fichier est arrivé). */
     private void done() {
-        running = false;
-        handler.removeCallbacks(animate);
-        icon.setBitmap(rest);
+        settle();
         int saved = files.size() - missed.size();
         String line = Format.plural(saved, "file") + " saved in " + Downloads.WHERE;
         if (missed.isEmpty()) {
             Sfx.success(this);
+            icon.setVisibility(View.INVISIBLE);
             backdrop.setDone(true);
             toast(line);
             setResult(RESULT_OK);
@@ -292,6 +381,7 @@ public class TransferActivity extends NexusActivity {
             return;
         }
         Sfx.failure(this);
+        icon.setVisibility(View.VISIBLE);
         toast(line + " · failed: " + TextUtils.join(", ", missed));
         if (saved > 0) setResult(RESULT_OK);
         idle("\\\\FAILED · " + missed.size(), "tap to try again");

@@ -1,5 +1,11 @@
 # Changelog — Nexus Android app
 
+## 0.27.1 — 2026-12-21
+- Transfer page runs like a command (mockup `transfer-v1.png` in the Nexus project files, `nexus/maquettes-transfer/`). Finger on the main hex: the whole screen inverts. Release: send sound and the wave beats from the hex. After 1 s the loader takes the hex and the transfer icon moves up, small (64 dp), next to `TRANSFERRING` and `n/total · total size`, in place of the bullet lines. The timer bar under the hex shows the file name (no second word), n/total · file size, time and %.
+- Transfer icon fixed: the bottom arrow ends one pixel earlier, so its 1 px step no longer cuts the tip. It steps every 150 ms (was 300).
+- Transfer done: the cyan check shows alone (the icon stayed on top of it).
+- Close hex: its cross has the main hex proportions (0.42 of the radius, was 0.62).
+
 ## 0.27.0 — 2026-12-21
 - Files redesign (mockup `files-v7.png` in the Nexus project files, `nexus/maquettes-files/`).
 - Files: the PC name is the title and the path tag shows only the path (`~\DOCUMENTS\PHOTOS`). Grey parent folders in it open in one tap. Long paths become `~\…\Parent\Folder`.
