@@ -53,7 +53,7 @@ public class CtosProgramActivity extends CtosBase {
 
     private void back(boolean finished) {
         closeFull();
-        page.reset();
+        page.reset(finished);
     }
 
     @Override

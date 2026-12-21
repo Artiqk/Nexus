@@ -38,6 +38,9 @@ final class CtosCityView extends View {
 
         /** Toucher la case quand il n'y a pas (encore) de carte : réessayer. */
         void onRetry();
+
+        /** Le doigt est sur la case (l'écran s'inverse) ou l'a quittée. */
+        void onPressed(boolean down);
     }
 
     static final int TRAFFIC = 0;
@@ -104,6 +107,9 @@ final class CtosCityView extends View {
     private String problem;
     private String problemHint;
 
+    /** Le doigt sur la case : tout l'écran s'inverse, comme la page de commande. */
+    private boolean pressed;
+    private final Paint negative = new Paint();
     private float downX;
     private float downY;
 
@@ -123,6 +129,12 @@ final class CtosCityView extends View {
         sim = CtosFull.paint(Ui.mono(context), Pixels.dp(context, 9), Palette.ENCRE_DOUCE, 0.2f);
         sim.setTextAlign(Paint.Align.RIGHT);
         bar = new TimerBar(context, Ui.text(context), Ui.mono(context), Ui.bold(context));
+        negative.setColorFilter(new android.graphics.ColorMatrixColorFilter(new float[]{
+                -1, 0, 0, 0, 255,
+                0, -1, 0, 0, 255,
+                0, 0, -1, 0, 255,
+                0, 0, 0, 1, 0,
+        }));
         setClickable(true);
     }
 
@@ -323,6 +335,7 @@ final class CtosCityView extends View {
         long now = SystemClock.uptimeMillis();
         boolean animate = false;
         if (map != null && (base == null || baseW != getWidth() || baseH != getHeight())) build();
+        if (pressed) canvas.saveLayer(0, 0, getWidth(), getHeight(), negative);
         float ox = cx();
         float oy = cy();
         float r = radius();
@@ -408,6 +421,7 @@ final class CtosCityView extends View {
         if (next != null) canvas.drawText(next, ox, y + dp(24), hint);
         if (isDown) animate = true; // le temps défile
         canvas.drawText("SIM", getWidth() - dp(12), getHeight() - dp(10), sim);
+        if (pressed) canvas.restore();
         if (animate || (map != null && !calm)) postInvalidateOnAnimation();
     }
 
@@ -466,7 +480,7 @@ final class CtosCityView extends View {
         stroke.setStrokeWidth(Hex.mainLine(getContext()));
         Hex.cross(canvas, x, y, r * Hex.CROSS_RATIO, stroke);
         stroke.setStrokeCap(Paint.Cap.ROUND);
-        int s = Pixels.GRID * Math.max(1, (int) (Math.min(dp(96), r * 0.8f) / Pixels.GRID));
+        int s = Pixels.GRID * Math.max(1, (int) (CtosFull.iconSize(getContext()) / Pixels.GRID));
         int left = Math.round(x - s / 2f);
         int top = Math.round(y - s / 2f);
         box.set(left, top, left + s, top + s);
@@ -503,16 +517,26 @@ final class CtosCityView extends View {
             case MotionEvent.ACTION_DOWN:
                 downX = event.getX();
                 downY = event.getY();
+                press(insideHex(downX, downY));
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                // Sorti de la case : l'inversion s'annule, et rien ne partira
+                if (pressed && !insideHex(event.getX(), event.getY())) press(false);
+                return true;
+            case MotionEvent.ACTION_CANCEL:
+                press(false);
                 return true;
             case MotionEvent.ACTION_UP:
                 float dx = event.getX() - downX;
                 float dy = event.getY() - downY;
+                boolean wasPressed = pressed;
+                press(false);
                 if (Math.abs(dx) > dp(SWIPE_DP) && Math.abs(dx) > Math.abs(dy)) {
                     program = program == TRAFFIC ? BLACKOUT : TRAFFIC;
                     Haptics.tick(this);
                     listener.onProgram(program);
                     invalidate();
-                } else if (Math.abs(dx) < dp(12) && Math.abs(dy) < dp(12) && insideHex(downX, downY)) {
+                } else if (wasPressed && insideHex(event.getX(), event.getY())) {
                     if (map == null) listener.onRetry();
                     else toggle();
                 }
@@ -520,6 +544,13 @@ final class CtosCityView extends View {
             default:
                 return true;
         }
+    }
+
+    private void press(boolean down) {
+        if (pressed == down) return;
+        pressed = down;
+        listener.onPressed(down);
+        invalidate();
     }
 
     @Override
