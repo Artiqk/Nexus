@@ -1,5 +1,11 @@
 # Changelog — Nexus Android app
 
+## 0.25.0 — 2026-12-21
+- New sound set, more "hacking": very high, saturated tones in two bursts, with a digital crackle. All five sounds come from one synth, so they sound like a family.
+- New **launch** sound when a command is sent (it was silent) or released on its command page (it played the confirm sound): two short bursts, the second one lower, then a crackle.
+- New confirm (two quick rising ticks), failure (lower, the second burst drops and breaks up), hold rise (0.5 s of ticks that climb and speed up) and ACCESS GRANTED.
+- Original sounds, inspired by the genre only. Mockups, the tuning console and the generator (`gen_family_v19.js`) are in the Nexus project files (`nexus/maquettes-sons/`).
+
 ## 0.24.0 — 2026-12-21
 - New opening animation from HACK to the menu. The screen goes black and four connection lines type themselves (`> handshake <pc>`, `> session key ...... ok`, `> commands mounted`, `> ready`). Then the menu is revealed in one of two ways: **Iris**, where a cyan hexagon opens from the centre, or **Wave**, where a cyan wave crosses the backdrop tiling. The menu title still decrypts and the tabs still slide up. The red and cyan glitch is gone.
 - SETTINGS › Opening animation: a tap cycles through `IRIS` (default), `WAVE` and `OFF`. If the animation was turned off before, it stays off. A tap still skips the animation, and Android's "remove animations" still turns it off.
