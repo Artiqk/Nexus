@@ -1,20 +1,15 @@
 package com.nexus.mobile.ui;
 
-import android.content.ComponentName;
-import android.content.pm.PackageManager;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import com.nexus.mobile.R;
 import com.nexus.mobile.alerts.AlertService;
 import com.nexus.mobile.data.Prefs;
 import com.nexus.mobile.widget.CoinDrawable;
 import com.nexus.mobile.widget.IntroOverlay;
 import com.nexus.mobile.widget.Palette;
-import com.nexus.mobile.widget.RailSwitch;
 
 /**
  * Les options du téléphone : sons et alertes. Sur la feuille « This phone »
@@ -28,11 +23,6 @@ final class Options {
     private static final float STEP_DP = 3;
     private static final float STATE_GAP_DP = 12;
     private static final int NOTIFICATIONS_REQUEST = 1;
-    private static final float PREVIEW_DP = 32;
-    private static final float RAIL_DP = 126;
-    /** Les activity-alias du manifeste, une par icône. */
-    private static final String ICON_DEFAULT = "com.nexus.mobile.IconDefault";
-    private static final String ICON_NODE = "com.nexus.mobile.IconNode";
 
     interface Switch {
         void set(boolean on);
@@ -50,7 +40,6 @@ final class Options {
         showAlerts(activity, alerts);
         box.addView(alerts, Ui.fill());
         box.addView(opening(activity), Ui.fill());
-        box.addView(appIcon(activity), Ui.fill());
         box.addView(link(activity, "Hold to run", "Commands you hold 0.5 s",
                 () -> activity.startActivity(new android.content.Intent(activity, HoldSettingsActivity.class))), Ui.fill());
         return box;
@@ -143,42 +132,6 @@ final class Options {
             paint.run();
             Prefs.setOpeningStyle(activity, OPENING[at[0]]);
         });
-        return row;
-    }
-
-    /**
-     * L'icône du lanceur : \\N (par défaut) ou NODE. Chaque icône est un activity-alias du
-     * manifeste ; on en active un seul. Le lanceur peut mettre quelques secondes à suivre.
-     */
-    private static View appIcon(final NexusActivity activity) {
-        final PackageManager pm = activity.getPackageManager();
-        final ComponentName standard = new ComponentName(activity, ICON_DEFAULT);
-        final ComponentName node = new ComponentName(activity, ICON_NODE);
-        final ImageView preview = new ImageView(activity);
-        final Runnable paint = () -> preview.setImageResource(
-                pm.getComponentEnabledSetting(node) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ? R.mipmap.ic_launcher_node : R.mipmap.ic_launcher);
-        boolean isNode = pm.getComponentEnabledSetting(node) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
-        LinearLayout row = labelled(activity, "App icon", "Home screen icon");
-        RailSwitch rail = new RailSwitch(activity, Ui.pixel(activity), Ui.mono(activity), "App icon", "", "\\\\N", "NODE").width(RAIL_DP);
-        rail.setRight(isNode);
-        rail.setListener(right -> {
-            // Activer d'abord la nouvelle entrée : il en reste toujours une dans le lanceur
-            pm.setComponentEnabledSetting(right ? node : standard, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
-            pm.setComponentEnabledSetting(right ? standard : node, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
-            paint.run();
-            activity.toast("Icon changes in a few seconds");
-        });
-        // L'aperçu de l'icône choisie, juste avant le rail
-        paint.run();
-        preview.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        int size = Ui.dp(activity, PREVIEW_DP);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(size, size);
-        params.gravity = Gravity.CENTER_VERTICAL;
-        params.leftMargin = Ui.dp(activity, STATE_GAP_DP);
-        row.addView(preview, params);
-        LinearLayout.LayoutParams railParams = Ui.wrap();
-        railParams.leftMargin = Ui.dp(activity, STATE_GAP_DP);
-        row.addView(rail, railParams);
         return row;
     }
 

@@ -1,5 +1,10 @@
 # Changelog — Nexus Android app
 
+## 0.34.2 — 2026-12-22
+Mockup in the Nexus project files: `node-only-v1.png` (`nexus/maquettes-logo/node-only/`).
+- **NODE** is now the only app icon. The `\\N` icon and the App icon option are gone.
+- The launcher opens `BootActivity` directly; the two `activity-alias` entries are removed. A shortcut pinned on the home screen can disappear once after the update: pin it again from the app drawer.
+
 ## 0.34.1 — 2026-12-22
 - Agent map: tapping a PC or the server plays the launch sound. It was silent. Menu taps stay silent.
 
