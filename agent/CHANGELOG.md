@@ -1,5 +1,8 @@
 # Changelog — Nexus agent (Windows)
 
+## 1.0.0 — 2026-12-22
+First stable version. Same behaviour as 0.18.0. The pairing is kept.
+
 ## 0.18.0 — 2026-12-22
 - Plain `http://` is refused outside the local network, at pairing and at start (it was only a warning): the token would be readable on the way. The token is not sent. Still allowed: `localhost`, private addresses (`10.x`, `172.16` to `172.31`, `192.168.x`, local IPv6), names ending in `.local`, `.lan` or `.home.arpa`, and names without a dot.
 - **A PC paired with an `http://` address on the internet stops connecting after this update.** Give the server `https://`, then pair the PC again.

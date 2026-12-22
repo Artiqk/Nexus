@@ -218,7 +218,7 @@ En cas d'échec :
 { "type": "result", "request_id": "f55fe7e1-...", "status": "failed", "error": { "code": "HOST_UNREACHABLE", "message": "..." } }
 ```
 
-Au-delà de 8 Mo par message, la connexion est coupée. Compresser les captures d'écran en JPEG.
+Au-delà d’environ 134 Mo par message (un fichier de 100 Mo en base64, plus 1 Mo), la connexion est coupée : voir `AGENT_MESSAGE_BYTES_MAX` dans `src/shared/limits.js`. Compresser les captures d'écran en JPEG.
 
 ### L'agent signale les sessions Windows
 

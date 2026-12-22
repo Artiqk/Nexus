@@ -1,5 +1,9 @@
 # Changelog — Nexus Android app
 
+## 1.0.0 — 2026-12-22
+First stable version. Needs server 0.24.0 or later. No new pairing if the phone was paired with app 0.34.0 or later.
+- Logs tab of the Agent map: an error replaces `loading…` when the server cannot be reached.
+
 ## 0.41.1 — 2026-12-22
 Mockup in the Nexus project files: `tick-area-v1.png` (`nexus/maquettes-files/`).
 - FILES: the box is easier to tick. The tap area takes the full row height, from the left edge of the row to the end of the type tag. The name and the rest of the row still choose the file. Same look.

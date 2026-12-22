@@ -23,7 +23,7 @@ Antoine's personal project: control Windows PCs from an Android phone through a 
 |---|---|---|---|
 | `server/` | Node.js 22, Express, `ws`, built-in SQLite; REST API for the app, WebSocket for agents, local dashboard | `package.json` | `npm run check` (lint, types, tests); `npm run demo` for a simulated network on :3001 |
 | `agent/` | Windows agent, C# .NET 10, windowless, started by the HKCU `Run` key | `src/NexusAgent/NexusAgent.csproj` `<Version>` | `dotnet build -c Release` (also builds on Linux) |
-| `android/` | Android app | `app/build.gradle` `versionName` / `versionCode` | see below |
+| `android/` | Android app | `app/build.gradle` `versionName` / `versionCode` | `./gradlew assembleDebug`, see below |
 | `docs/` | UI conventions and their sheets | | |
 
 - Protocol between the three: `server/docs/PROTOCOLE.md` (a server test checks it matches the catalogue). Architecture: `server/docs/ARCHITECTURE.md`.
@@ -33,7 +33,9 @@ Antoine's personal project: control Windows PCs from an Android phone through a 
 
 ## Android build
 
-The Gradle path (`gradlew assembleDebug`) has never been tested. Builds so far were done without Gradle: aapt, javac 8, retrolambda, dx, apksigner, signed with a debug keystore (password `android`, alias `debug`). That script, the keystore, the SDK jars and the Robolectric screenshot run live in the Nexus project files (`nexus/git/build-tools/`, `nexus/git/rtest-src.tgz`), not in this repo. Before the Robolectric run, restart `node simulator/demo.js` in `server/`: a run changes its state.
+`./gradlew assembleDebug` in `android/` (Gradle 9.6, JDK 21, SDK platform 35 and build-tools 36.0.0, `ANDROID_HOME` set). The APK is in `app/build/outputs/apk/debug/`, signed with the debug key of the machine that built it. In a cloud session, the SDK packages come from `dl.google.com/android/repository`.
+
+The release key belongs to Antoine: never create it, ask for it, or commit it. `assembleRelease` gives an unsigned APK; he signs it in Android Studio.
 
 ## Outside the repo
 

@@ -10,7 +10,7 @@ namespace Nexus.Agent.Commands;
 /// </summary>
 internal sealed class ScreenshotCommand : ICommand
 {
-    private const long Quality = 70; // Bon compromis lisibilité / taille, loin de la limite de 8 Mo.
+    private const long Quality = 70; // Bon compromis lisibilité / taille, loin de la limite du serveur.
 
     public string Id => CommandIds.Screenshot;
 

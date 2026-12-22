@@ -1,5 +1,9 @@
 # Changelog — Nexus server
 
+## 1.0.0 — 2026-12-22
+First stable version. Same behaviour as 0.24.0. No migration.
+- Docs: `PROTOCOLE.md` gives the real size limit of an agent message (it still said 8 MB).
+
 ## 0.24.0 — 2026-12-22
 0.23.0 is the agent update, in its own pull request.
 - **The HACK lock can be turned off for one PC, from one phone** (`PUT /api/v1/unlock/lock`). Turning it off needs a challenge signed with the phone's fingerprint or PIN; a HACK signature is refused. Turning it back on needs nothing and locks the PC at once. The setting survives a restart. Other phones and other PCs keep their lock; a phone paired again starts with every lock on.

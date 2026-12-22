@@ -37,11 +37,11 @@ Un seul affichage depuis 0.9.4 (l'affichage avancé, ADV, a été retiré) : car
 - **Paramètres** : un champ apparaît sous le nom de la commande (message, hôte du ping ou du traceroute, commande shell). On tape, puis on touche l'icône. Ce qui est tapé est gardé pour chaque commande.
 - Toucher l'icône envoie : l'écran s'inverse trois fois, l'icône bat pendant l'attente, un flash blanc marque la réussite, l'icône rouge clignote en cas d'échec. Toucher ailleurs ferme seulement le clavier.
 - **Règle du chargeur** : sans réponse après 0,4 s, l'icône laisse sa place au chargeur en hexagone, dans la même case principale, avec « > running x.x s » dessous. Les commandes instantanées gardent seulement le flash.
-- Profiler et Network scan ont leur propre écran : l'écran s'inverse trois fois (avec le son d'envoi) avant qu'il s'ouvre, dans les deux affichages.
+- Profiler et Network scan ont leur propre écran : l'écran s'inverse trois fois (avec le son d'envoi) avant qu'il s'ouvre.
 - Le résultat tient en une ou deux lignes (`Summary`). « Details » ouvre le résultat complet.
 - **Capture d'écran** : l'image prend la place de l'icône. La toucher l'ouvre en plein écran (`ui/Viewer.java`, `widget/ZoomImageView.java`) : pincer ou toucher deux fois pour agrandir, glisser pour se déplacer, le losange SAVE l'enregistre dans Images/NEXUS du téléphone (sans permission depuis Android 10, permission de stockage demandée une fois avant). Toucher l'image ne reprend plus de capture : c'est le bouton « Capture again » dessous.
 - **VOLUME** (`volume_set`) : un curseur en 20 segments (pas de 5 %) remplace le champ (`widget/LevelSlider.java`), avec un repère rouge au niveau actuel du PC, lu par `volume_get` (cachée). On glisse, on touche l'icône une fois : le PC passe directement à ce niveau. Mute reste à part.
-- **DROP** (`drop_file`, catégorie Intel, icône deux flèches) : toucher la ligne du fichier ouvre le sélecteur d'Android (aucune permission), puis l'icône envoie. Le chargeur montre « > uploading 1.1 / 2.4 MB » avec une barre, puis « dropped in Downloads\NEXUS ». 25 Mo au plus (`ui/Upload.java`). Dans l'affichage avancé, le volet propose le même choix de fichier.
+- **DROP** (`drop_file`, catégorie Intel, icône deux flèches) : toucher la ligne du fichier ouvre le sélecteur d'Android (aucune permission), puis l'icône envoie. Le chargeur montre « > uploading 1.1 / 2.4 MB » avec une barre, puis « dropped in Downloads\NEXUS ». 25 Mo au plus (`ui/Upload.java`).
 - **AUTO DETAILS** (`widget/HexCheck.java`) : un petit hexagone sous chaque commande, retenu commande par commande ; coché (rempli avec la croix), le résultat complet s'ouvre tout seul à la fin.
 - Plus aucun bouton « again » (Capture again, Run again, Scan again) : on revient et on touche à nouveau.
 - Réglage **Send effect** : FLASH (l'écran s'inverse trois fois, par défaut) ou BLINK (seule l'icône clignote une fois).
@@ -80,20 +80,19 @@ Le catalogue du serveur utilise maintenant les mêmes icônes que l'app (œil po
 | `PairingActivity` | Serveur, trouvé sur le réseau local (`data/Discovery.java`) ou tapé, et code **Application** du tableau de bord |
 | `TargetActivity` | HACK : le verrou d'un PC, ouvert par l'empreinte ou le code du téléphone |
 | `LockSettingsActivity` | Fingerprint lock : les PC qui demandent l'empreinte à HACK |
-| `SimpleActivity` | Affichage simple : une grande icône, menu en hexagones, toucher l'icône pour envoyer |
+| `SimpleActivity` | Page de commande : une grande icône, menu en hexagones, toucher l'icône pour envoyer |
 | `HomeActivity` | Onglet Network (carte) et Logs (50 dernières commandes de ce téléphone) ; roue dentée = réglages, oubli de l'appairage |
-| `AgentActivity` | Affichage avancé : fiche du PC, menu en hexagones, commandes récentes |
 | `CommandSheet` | Volet du bas : formulaire, confirmation, suivi en direct, résultat |
 | `ProfileActivity` | PROFILER : jauges en direct, puis chargeur et profil en trois blocs |
 | `LanActivity` | Network scan : chargeur, puis liste des appareils du réseau local |
 | `alerts/AlertService` | Écoute des alertes en arrière-plan, notifications |
 
-Une commande grisée (affichage avancé) reste touchable et dit pourquoi : PC hors ligne, `shell` non activé sur le PC, `live_feed` pas encore disponible.
+Une commande grisée reste touchable et dit pourquoi : PC hors ligne, `shell` non activé sur le PC, `live_feed` pas encore disponible.
 
 ## Compiler
 
 1. Ouvrir ce dossier dans Android Studio (version récente).
-2. Laisser Gradle se synchroniser. Si Android Studio propose de mettre à jour le plugin Android (AGP 8.11.1 ici), accepter.
+2. Laisser Gradle se synchroniser.
 3. Run ▶ sur le téléphone branché en USB (débogage USB activé).
 
 Sans Android Studio : `gradlew.bat assembleDebug`, l'APK est dans `app/build/outputs/apk/debug/`.
@@ -114,7 +113,7 @@ Un code d'agent saisi par erreur crée un faux PC sur le serveur : l'app le sign
 - HACK : à l'appairage, le Keystore crée une clé qui ne signe qu'après l'empreinte ou le code du téléphone (`data/UnlockKey.java`). Le serveur vérifie la signature et refuse toute commande sans elle : un jeton volé ne suffit pas à commander un PC, sauf ceux dont le verrou a été coupé (« Fingerprint lock »). Le téléphone doit avoir un verrouillage d'écran.
 - Pas de sauvegarde Android ni de transfert : `allowBackup="false"`.
 - `http://` est autorisé pour le réseau local de développement. Une adresse `http://` hors réseau local est refusée, rien n'y est envoyé : sur le VPS, utiliser `https://` (Caddy).
-- « Forget this pairing » efface le jeton du téléphone seulement. Pour l'invalider côté serveur : Revoke dans le tableau de bord. Si le serveur refuse le jeton (révoqué), l'app revient d'elle-même à l'appairage.
+- « Forget this pairing » annule l'accès sur le serveur, puis efface le jeton. Si le serveur ne répond pas, l'app le dit : utiliser alors Revoke dans le tableau de bord. Si le serveur refuse le jeton (révoqué), l'app revient d'elle-même à l'appairage.
 
 ## Fichiers
 
@@ -132,4 +131,4 @@ Les résultats s'affichent comme sur le web (`ResultView`) : une commande ajout�
 
 ## Vérifié
 
-Compilé hors Gradle (aapt, javac, dx, apksigner) et parcouru de bout en bout avec Robolectric contre `npm run demo` : appairage, démarrage, carte, cible (chargeur, fiche, HACK relâché trop tôt puis maintenu, ACCESS GRANTED), affichage avancé (menu par catégorie, onglet NETWORK, flash puis Profiler, Ping, Shut down, Shell grisé, Screenshot), bouton SIMPLE / ADV dans les deux sens, Logs, réglages ; en simple : menu à l'arrivée (page POWER, sélection, SCREEN en glissant, MEDIA par l'onglet, retour commande → menu → carte), armement de Shut down, Port scan, chargeur après 0,4 s (traceroute), Screenshot (plein écran puis retour, « Capture again »), flash puis Profiler, WHISPER saisi sous l'icône, échec de traceroute ; PROFILER avec jauges en direct ; Network scan ; alertes (une vraie alerte d'intrusion reçue du serveur de démo). **Pas encore testé sur un vrai téléphone**, ni avec Gradle et Android Studio : le pincement pour zoomer et l'enregistrement dans la galerie sont à essayer sur le téléphone.
+Compile avec Gradle (`assembleDebug`). Chaque version du `CHANGELOG.md` a été vérifiée à part ; l'essai complet se fait sur un vrai téléphone.
