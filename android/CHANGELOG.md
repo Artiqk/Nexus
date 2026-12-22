@@ -1,5 +1,13 @@
 # Changelog — Nexus Android app
 
+## 0.36.0 — 2026-12-22
+Mockups in the Nexus project files: `shell-send-v2.png` to `shell-send-v4.png` (`nexus/maquettes-shell/`).
+- Console: a send hexagon at the right of the chips. A command can be sent without the keyboard. White when there is a command to send, grey outline when the line is empty or a command is running. Enter still works.
+- Console: you type inside the terminal, after the path, under the last result. The prompt bar at the bottom is gone. Tap anywhere in the terminal to type. The line hides while a command runs.
+- Console: past commands show the folder they ran in.
+- Console: the terminal lets the backdrop show through, with light scan lines and a thin grey frame.
+- Fix: the app did not compile since 0.35.1 (`Sfx.target` was removed but still used). Tapping the server on the Agent map now vibrates like tapping a PC.
+
 ## 0.35.1 — 2026-12-22
 - Removed SELECT sound in agent selection menu. Replaced it with small tap haptic vibration feedback.
 

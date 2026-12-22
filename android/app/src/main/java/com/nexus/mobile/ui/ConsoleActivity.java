@@ -1,13 +1,23 @@
 package com.nexus.mobile.ui;
 
 import android.content.Intent;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.SpannableString;
+import android.text.Spanned;
 import android.text.TextUtils;
+import android.text.TextWatcher;
+import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -28,12 +38,16 @@ import com.nexus.mobile.data.CommandIds;
 import com.nexus.mobile.data.Runner;
 import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.HexBackdrop;
+import com.nexus.mobile.widget.HexGlyph;
 import com.nexus.mobile.widget.Palette;
+import com.nexus.mobile.widget.Pixels;
+import com.nexus.mobile.widget.Scanlines;
 
 /**
- * SHELL en mode CONSOLE (maquette H1) : l'historique de la session, l'invite en bas, le dossier
- * gardé d'une commande à l'autre (cd marche). Un carré cyan ou rouge donne le code de sortie.
- * Les puces remplissent l'invite. La session vit tant que l'application tourne, par PC.
+ * SHELL en mode CONSOLE : l'historique de la session, puis l'invite à la suite, comme dans cmd.exe
+ * (maquette shell-send-v2). Le dossier est gardé d'une commande à l'autre (cd marche). Un carré cyan
+ * ou rouge donne le code de sortie. Les puces remplissent l'invite, l'hexagone l'envoie sans clavier.
+ * La session vit tant que l'application tourne, par PC.
  */
 public class ConsoleActivity extends NexusActivity {
 
@@ -54,19 +68,26 @@ public class ConsoleActivity extends NexusActivity {
     private static final float CHIP_GAP_DP = 6;
     private static final float CHIP_PAD_X_DP = 8;
     private static final float CHIP_PAD_Y_DP = 4;
-    private static final float PROMPT_PAD_DP = 10;
+    /** La barre du bas (puces et envoi), aussi la zone à toucher de l'hexagone. */
+    private static final float FOOT_DP = 48;
+    private static final float SEND_PAD_DP = 7;
+    private static final float SEND_ICON_DP = 16;
+    private static final float VEIL_LINE_DP = 4;
 
     /** Une commande passée et sa réponse. */
     private static final class Entry {
         final String command;
+        /** Le dossier où elle a été lancée. */
+        final String cwd;
         String out = "";
         String err = "";
         /** null : pas de code (échec avant le PC, ou en cours). */
         Integer exit;
         double seconds;
 
-        Entry(String command) {
+        Entry(String command, String cwd) {
             this.command = command;
+            this.cwd = cwd;
         }
     }
 
@@ -85,8 +106,11 @@ public class ConsoleActivity extends NexusActivity {
     private Shell shell;
     private ScrollView scroll;
     private LinearLayout history;
+    /** La ligne de saisie, sous la dernière réponse : cachée pendant qu'une commande tourne. */
+    private LinearLayout line;
     private TextView prompt;
     private EditText input;
+    private ImageView send;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -119,38 +143,73 @@ public class ConsoleActivity extends NexusActivity {
         page.addView(about, Ui.fill());
 
         scroll = new ScrollView(this);
-        scroll.setBackgroundColor(0xC7000000);
+        GradientDrawable veil = new GradientDrawable();
+        veil.setColor(Palette.VOILE_TERMINAL);
+        veil.setStroke(Ui.dp(this, 1), Palette.TRAIT);
+        scroll.setBackground(new LayerDrawable(new Drawable[]{
+                new Scanlines(Ui.dp(this, VEIL_LINE_DP), Ui.dp(this, 1), Palette.LIGNES_TERMINAL), veil}));
+        scroll.setFillViewport(true);
+        // La ligne de saisie garde sa marge avec le cadre quand le champ se ramène dans la vue
+        scroll.setVerticalFadingEdgeEnabled(true);
+        scroll.setFadingEdgeLength(pad);
+        LinearLayout terminal = Ui.column(this);
+        terminal.setPadding(pad, pad, pad, pad);
+        terminal.setOnClickListener(v -> type());
         history = Ui.column(this);
-        history.setPadding(pad, pad, pad, pad);
-        scroll.addView(history);
-        page.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        terminal.addView(history, Ui.fill());
+        scroll.addView(terminal);
+        LinearLayout.LayoutParams frame = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1);
+        frame.setMargins(Ui.dp(this, 20), 0, Ui.dp(this, 20), Ui.dp(this, 12));
+        page.addView(scroll, frame);
 
-        page.addView(chips(), Ui.fill());
-
-        LinearLayout bar = Ui.row(this);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackgroundColor(Palette.GRAPHITE);
-        bar.setPadding(pad, 0, pad, 0);
-        prompt = Ui.mono(this, "", TextSize.SMALL, Palette.CYAN);
+        line = Ui.row(this);
+        prompt = Ui.mono(this, "", TextSize.CAPTION, Palette.CYAN);
         prompt.setSingleLine(true);
         prompt.setEllipsize(TextUtils.TruncateAt.START);
         prompt.setMaxWidth(getResources().getDisplayMetrics().widthPixels / 2);
-        bar.addView(prompt, Ui.wrap());
+        line.addView(prompt, Ui.wrap());
         input = new EditText(this);
         input.setBackground(null);
         input.setTypeface(Ui.mono(this));
-        input.setTextSize(TextSize.SMALL);
+        input.setTextSize(TextSize.CAPTION);
         input.setTextColor(Palette.CRAIE);
         input.setSingleLine(true);
-        input.setPadding(Ui.dp(this, 6), Ui.dp(this, PROMPT_PAD_DP), 0, Ui.dp(this, PROMPT_PAD_DP));
+        input.setPadding(0, 0, 0, 0);
         input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(COMMAND_MAX)});
         input.setImeOptions(EditorInfo.IME_ACTION_GO);
         input.setOnEditorActionListener((v, action, event) -> {
             run();
             return true;
         });
-        bar.addView(input, Ui.weight(1));
-        page.addView(bar, Ui.fill());
+        input.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence text, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence text, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable text) {
+                showSend();
+            }
+        });
+        line.addView(input, Ui.weight(1));
+        terminal.addView(line, Ui.fill());
+
+        LinearLayout foot = Ui.row(this);
+        foot.setGravity(Gravity.CENTER_VERTICAL);
+        foot.setBackgroundColor(Palette.GRAPHITE);
+        foot.addView(chips(), Ui.weight(1));
+        send = new ImageView(this);
+        int inset = Ui.dp(this, SEND_PAD_DP);
+        send.setPadding(inset, inset, inset, inset);
+        send.setContentDescription("Send");
+        send.setOnClickListener(v -> run());
+        int side = Ui.dp(this, FOOT_DP);
+        foot.addView(send, new LinearLayout.LayoutParams(side, side));
+        page.addView(foot, Ui.fill());
 
         page.setBackground(new HexBackdrop(this));
         setPage(page);
@@ -168,7 +227,7 @@ public class ConsoleActivity extends NexusActivity {
         names.add(LAST);
         for (final String name : names) {
             TextView chip = Ui.mono(this, name, TextSize.CAPTION, Palette.CRAIE_ENFONCEE);
-            android.graphics.drawable.GradientDrawable edge = new android.graphics.drawable.GradientDrawable();
+            GradientDrawable edge = new GradientDrawable();
             edge.setStroke(Ui.dp(this, 1), Palette.ENCRE_DOUCE);
             chip.setBackground(edge);
             chip.setPadding(Ui.dp(this, CHIP_PAD_X_DP), Ui.dp(this, CHIP_PAD_Y_DP), Ui.dp(this, CHIP_PAD_X_DP), Ui.dp(this, CHIP_PAD_Y_DP));
@@ -192,10 +251,34 @@ public class ConsoleActivity extends NexusActivity {
         input.setText(text);
         input.setSelection(input.getText().length());
         input.requestFocus();
+        scrollDown();
     }
 
     private void showPrompt() {
-        prompt.setText(shell.cwd + ">");
+        prompt.setText(shell.cwd + "> ");
+        // Transparente et non GONE : le curseur reste dans le champ, et le clavier ouvert
+        line.setAlpha(shell.running ? 0 : 1);
+        showSend();
+    }
+
+    /** Hexagone blanc : prêt à envoyer. Contour gris : ligne vide, ou une commande tourne. */
+    private void showSend() {
+        boolean ready = !shell.running && !input.getText().toString().trim().isEmpty();
+        Drawable play = Pixels.drawable(this, "play");
+        play.setTint(ready ? Palette.NOIR : Palette.TRAIT);
+        LayerDrawable hex = new LayerDrawable(new Drawable[]{HexGlyph.send(this, ready), play});
+        int icon = Ui.dp(this, SEND_ICON_DP);
+        hex.setLayerSize(1, icon, icon);
+        hex.setLayerGravity(1, Gravity.CENTER);
+        send.setImageDrawable(hex);
+        send.setEnabled(ready);
+    }
+
+    /** Un toucher dans le terminal : on écrit au bout de la ligne. */
+    private void type() {
+        if (shell.running) return;
+        input.requestFocus();
+        getSystemService(InputMethodManager.class).showSoftInput(input, 0);
     }
 
     private void run() {
@@ -203,9 +286,10 @@ public class ConsoleActivity extends NexusActivity {
         if (command.isEmpty() || shell.running) return;
         shell.running = true;
         input.setText("");
-        final Entry entry = new Entry(command);
+        final Entry entry = new Entry(command, shell.cwd);
         shell.entries.add(entry);
         history.addView(view(entry));
+        showPrompt();
         scrollDown();
         JSONObject params = new JSONObject();
         try {
@@ -251,7 +335,9 @@ public class ConsoleActivity extends NexusActivity {
     /** Une commande : la ligne tapée, la sortie (grise), les erreurs (rouges), le code de sortie. */
     private View view(Entry entry) {
         LinearLayout block = Ui.column(this);
-        block.addView(Ui.mono(this, "> " + entry.command, TextSize.CAPTION, Palette.CRAIE), Ui.fill());
+        SpannableString typed = new SpannableString(entry.cwd + "> " + entry.command);
+        typed.setSpan(new ForegroundColorSpan(Palette.CYAN), 0, entry.cwd.length() + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        block.addView(Ui.mono(this, typed, TextSize.CAPTION, Palette.CRAIE), Ui.fill());
         boolean pending = entry.exit == null && entry.err.isEmpty();
         if (pending) {
             block.addView(Ui.mono(this, "running…", TextSize.LEGEND, Palette.BRUME), Ui.fill());
@@ -286,6 +372,7 @@ public class ConsoleActivity extends NexusActivity {
     }
 
     private void scrollDown() {
-        scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
+        // Pas fullScroll : il donnerait le curseur à l'invite, et le clavier s'ouvrirait tout seul
+        scroll.post(() -> scroll.scrollTo(0, scroll.getChildAt(0).getBottom()));
     }
 }

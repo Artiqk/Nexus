@@ -161,7 +161,7 @@ public class HomeActivity extends NexusActivity {
 
             @Override
             public void onServer() {
-                Sfx.target(HomeActivity.this);
+                map.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                 settings();
             }
         });
