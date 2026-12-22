@@ -67,6 +67,9 @@ public final class Palette {
     public static final int VOILE = 0xCC000000;
     /** Les lignes de balayage, à peine visibles, sur tout l'écran. */
     public static final int BALAYAGE = 0x16000000;
+    /** Le terminal de SHELL : un voile léger sur le fond, et ses lignes. */
+    public static final int VOILE_TERMINAL = 0x66000000;
+    public static final int LIGNES_TERMINAL = 0x0FFFFFFF;
     public static final int TRANSPARENT = 0x00000000;
 
     private Palette() {

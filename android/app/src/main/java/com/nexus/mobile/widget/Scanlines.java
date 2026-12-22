@@ -15,16 +15,22 @@ public class Scanlines extends Drawable {
 
     private final Paint paint = new Paint();
     private final int gap;
+    private final int line;
 
     public Scanlines(int gap) {
+        this(gap, 1, Palette.BALAYAGE);
+    }
+
+    public Scanlines(int gap, int line, int color) {
         this.gap = Math.max(2, gap);
-        paint.setColor(Palette.BALAYAGE);
+        this.line = line;
+        paint.setColor(color);
     }
 
     @Override
     public void draw(Canvas canvas) {
         Rect b = getBounds();
-        for (int y = b.top; y < b.bottom; y += gap) canvas.drawRect(b.left, y, b.right, y + 1, paint);
+        for (int y = b.top; y < b.bottom; y += gap) canvas.drawRect(b.left, y, b.right, y + line, paint);
     }
 
     @Override

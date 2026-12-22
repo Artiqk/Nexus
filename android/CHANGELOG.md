@@ -1,6 +1,11 @@
 # Changelog — Nexus Android app
 
 ## 0.36.0 — 2026-12-22
+Mockups in the Nexus project files: `shell-send-v2.png` to `shell-send-v4.png` (`nexus/maquettes-shell/`).
+- Console: a send hexagon at the right of the chips. A command can be sent without the keyboard. White when there is a command to send, grey outline when the line is empty or a command is running. Enter still works.
+- Console: you type inside the terminal, after the path, under the last result. The prompt bar at the bottom is gone. Tap anywhere in the terminal to type. The line hides while a command runs.
+- Console: past commands show the folder they ran in.
+- Console: the terminal lets the backdrop show through, with light scan lines and a thin grey frame.
 Mockup in the Nexus project files: `wave-toggle-v1.png` (`nexus/maquettes-vague/`).
 - New option **Command wave** behind the gear on the Agent map: ON (default) or OFF. OFF removes the wave of squares around the main hex while a command, a routine or a transfer runs. The loader, the timer bar and the sounds stay.
 

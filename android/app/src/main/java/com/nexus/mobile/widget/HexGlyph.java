@@ -19,6 +19,8 @@ public class HexGlyph extends Drawable {
     public static final float BOX_DP = 16;
     /** Bouton de fermeture (en-tête des écrans-outils). */
     public static final float CLOSE_DP = 30;
+    /** Bouton d'envoi (SHELL). */
+    public static final float SEND_DP = 34;
     private static final float BOX_LINE_DP = 1.5f;
     private static final float CLOSE_LINE_DP = 1.5f;
     /** La croix de la case : la moitié du rayon ; celle du bouton de fermeture, comme dans le main hex. */
@@ -52,6 +54,12 @@ public class HexGlyph extends Drawable {
         return on
                 ? new HexGlyph(context, BOX_DP, BOX_LINE_DP, BOX_CROSS, Palette.CRAIE, Palette.CRAIE, Palette.NOIR)
                 : new HexGlyph(context, BOX_DP, BOX_LINE_DP, BOX_CROSS, Palette.TRANSPARENT, Palette.TRAIT, Palette.TRAIT);
+    }
+
+    /** Le bouton d'envoi de SHELL, sans croix : blanc quand il y a une commande à envoyer, sinon un contour gris. */
+    public static HexGlyph send(Context context, boolean ready) {
+        return new HexGlyph(context, SEND_DP, BOX_LINE_DP, 0, ready ? Palette.CRAIE : Palette.TRANSPARENT,
+                ready ? Palette.CRAIE : Palette.TRAIT, Palette.TRANSPARENT);
     }
 
     /** Le bouton de fermeture : hexagone rouge plein, croix noire fine. */
