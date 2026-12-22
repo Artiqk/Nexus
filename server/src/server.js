@@ -2,8 +2,7 @@
 
 const config = require('./config')
 const { createNexus } = require('./nexus')
-
-const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1'])
+const { LOOPBACK } = require('./shared/address')
 
 async function main() {
   const nexus = createNexus()

@@ -53,6 +53,7 @@ Le simulateur ne touche jamais à ta machine : « Éteindre » ou « Verrouiller
 ## Choix de sécurité
 
 - **Jetons.** 256 bits d'aléa par appareil. Le serveur ne garde que leur empreinte SHA-256.
+- **HACK.** Un jeton d'application ne commande rien seul : le téléphone signe un défi avec une clé que débloque l'empreinte ou le code. Cinq minutes sans s'en servir, et le PC se reverrouille.
 - **Double liste.** Le serveur refuse toute commande absente du catalogue, et chaque agent annonce celles qu'il accepte. Un serveur compromis ne peut pas forcer un agent à en accepter une de plus.
 - **`shell` est désactivé par défaut.** Il figure au catalogue, mais le simulateur ne l'annonce pas. Dans l'agent C#, il devra s'activer dans un fichier local au PC, jamais à distance.
 - **Captures d'écran.** Gardées 5 minutes en mémoire, jamais écrites sur le disque.

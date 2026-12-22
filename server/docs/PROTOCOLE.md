@@ -13,6 +13,8 @@ POST /api/v1/pairing
 { "code": "K7QF-2M9X" }
 ```
 
+Une application ajoute `unlock_key`, sa clé publique de déverrouillage (voir « Déverrouillage ») : EC P-256, SPKI en base64. Sans elle, `400 INVALID_PARAMETER`, et le code reste valable.
+
 ```
 201
 { "device_id": "AGENT-001", "type": "agent", "name": "PC Bureau", "token": "nxs_..." }
@@ -32,6 +34,18 @@ Jamais le jeton dans l'URL : les URL finissent dans les logs.
 
 Après 30 jetons refusés en une minute depuis une même adresse IP, tous ceux de cette adresse reçoivent `429 TOO_MANY_ATTEMPTS` jusqu'à la fin de la minute, valables ou non. Ce n'est pas une révocation : garder le jeton et réessayer plus tard.
 
+### Trouver le serveur sur le réseau local
+
+Pour ne pas taper l'adresse, l'application envoie `NEXUS?1` en UDP à `255.255.255.255`, port 3000 (toujours ce port, même si `PORT` change). Le serveur répond à l'expéditeur :
+
+```
+{ "nexus": 1, "name": "HOME-SERVER", "url": "http://192.168.1.10:3000", "port": 3000 }
+```
+
+`url` vaut `PUBLIC_URL`, ou `null` si elle n'est pas réglée : prendre alors l'adresse d'où vient la réponse, avec `port`. Le serveur ne répond qu'aux adresses privées, et seulement si `HOST` l'ouvre au réseau.
+
+N'importe quelle machine du réseau peut répondre à sa place. L'application montre donc l'adresse et n'envoie rien avant que l'utilisateur ne le demande ; le tableau de bord affiche la bonne adresse à côté du code.
+
 ## 2. API REST (application)
 
 | Route | Effet |
@@ -41,6 +55,8 @@ Après 30 jetons refusés en une minute depuis une même adresse IP, tous ceux d
 | `GET /api/v1/catalogue` | Catégories et commandes : libellés, `tag` (nom court en majuscules, ex. `SMAP`, `DISCOVER`), icônes, paramètres, `confirm`, `planned`, `hidden`, `routine` |
 | `GET /api/v1/agents` | Les agents, leur état, les commandes et applications de chacun |
 | `GET /api/v1/agents/:id` | Un agent |
+| `POST /api/v1/unlock/challenge` | Demande un défi pour déverrouiller un PC (voir « Déverrouillage ») |
+| `POST /api/v1/unlock` | Déverrouille un PC avec le défi signé |
 | `POST /api/v1/commands` | Envoie une commande, répond `202` tout de suite |
 | `GET /api/v1/commands/:request_id` | Son état, et son résultat une fois finie |
 | `GET /api/v1/commands/:request_id/file` | Le fichier rendu par `file_get` ou `file_preview`, en octets (voir « Fichiers ») |
@@ -69,6 +85,26 @@ Puis interroger `GET /api/v1/commands/:request_id` (toutes les 300 à 500 ms) ju
 Une application peut envoyer 60 commandes d'un coup, puis 3 par seconde. Au-delà : `429 TOO_MANY_COMMANDS`, et la commande n'est pas enregistrée.
 
 `cmd_id` désigne le type de commande, `request_id` un envoi précis.
+
+### Déverrouillage
+
+Le jeton seul ne suffit pas à commander un PC. Le téléphone prouve d'abord que son propriétaire est là : il signe un défi avec une clé du Keystore que seuls l'empreinte ou le code du téléphone débloquent.
+
+```
+POST /api/v1/unlock/challenge
+{ "agent_id": "AGENT-001" }
+→ { "challenge": "q1w2...", "expires_in": 30000 }
+
+POST /api/v1/unlock
+{ "agent_id": "AGENT-001", "signature": "MEUCIQ..." }
+→ { "idle_ms": 300000 }
+```
+
+- Texte signé, en UTF-8 : `nexus-unlock:1:<device_id>:<agent_id>:<challenge>`. ECDSA P-256 avec SHA-256, signature DER en base64.
+- Un défi sert une seule fois, même raté. Après 10 refus en une minute, `429 TOO_MANY_ATTEMPTS` pour ce téléphone.
+- Le PC reste ouvert à ce téléphone tant qu'il s'en sert. Après `idle_ms` sans requête sur ce PC, ou après un redémarrage du serveur, il se reverrouille.
+- PC verrouillé : `423 LOCKED` pour envoyer une commande, lire un résultat ou un fichier, et pour les routines. La liste des agents, les alertes et `GET /api/v1/commands` sans filtre (sans résultats) restent ouvertes.
+- Téléphone appairé sans clé (avant le serveur 0.21.0) : `403 PAIR_AGAIN`. Il faut l'appairer à nouveau.
 
 ### Alertes
 
@@ -126,10 +162,11 @@ Se fier à `code`, le texte peut changer.
 |---|---|
 | 400 | `INVALID_JSON`, `INVALID_PARAMETER`, `UNKNOWN_COMMAND`, `INVALID_NAME`, `INVALID_TYPE` |
 | 401 | `UNAUTHORIZED`, `INVALID_CODE` |
-| 403 | `FORBIDDEN` |
+| 403 | `FORBIDDEN`, `UNLOCK_REFUSED`, `PAIR_AGAIN` |
 | 404 | `NOT_FOUND`, `AGENT_NOT_FOUND`, `COMMAND_NOT_FOUND`, `DEVICE_NOT_FOUND`, `FILE_NOT_AVAILABLE`, `ROUTINE_NOT_FOUND` |
 | 409 | `AGENT_OFFLINE`, `COMMAND_NOT_ALLOWED`, `TOO_MANY_ROUTINES` |
 | 413 | `BODY_TOO_LARGE` |
+| 423 | `LOCKED` |
 | 429 | `TOO_MANY_ATTEMPTS`, `TOO_MANY_COMMANDS` |
 | 500 | `INTERNAL_ERROR` |
 | 501 | `NOT_IMPLEMENTED` |

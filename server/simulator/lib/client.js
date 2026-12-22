@@ -1,6 +1,7 @@
 /** Ce que les simulateurs ont en commun : les appels à l'API et les jetons, gardés dans .sim/. */
 const fs = require('node:fs')
 const path = require('node:path')
+const { createKey } = require('./phone-key')
 
 const folder = process.env.NEXUS_SIM_DIR ?? path.join(__dirname, '..', '..', '.sim')
 const url = process.env.NEXUS_URL ?? 'http://127.0.0.1:3000'
@@ -33,7 +34,9 @@ async function identity(type, argument) {
     : []
 
   if (argument && !new RegExp(`^${prefix}-\\d+$`).test(argument)) {
-    const device = await call('/pairing', { method: 'POST', body: { code: argument } })
+    const key = type === 'application' ? createKey() : null
+    const device = await call('/pairing', { method: 'POST', body: { code: argument, unlock_key: key?.publicKey } })
+    if (key) device.private_key = key.privateKey
     if (device.type !== type) throw new Error(`This code was meant for a device of type “${device.type}”. It has now been used: generate another one.`)
     fs.mkdirSync(folder, { recursive: true })
     fs.writeFileSync(path.join(folder, `${device.device_id}.json`), JSON.stringify(device, null, 2), { mode: 0o600 })

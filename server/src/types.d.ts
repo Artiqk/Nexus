@@ -273,6 +273,9 @@ export interface Config {
   pairingTtl: number
   heartbeatInterval: number
   helloTimeout: number
+  unlockIdle: number
+  /** Port UDP de la détection sur le réseau local (services/discovery.js). */
+  discoveryPort: number
   retention: number
   volatileTtl: number
   /** Octets de résultats gardés en mémoire, au total. */

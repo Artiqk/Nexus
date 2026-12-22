@@ -5,6 +5,7 @@
 const assert = require('node:assert/strict')
 const { WebSocket } = require('ws')
 const { createNexus } = require('../../src/nexus')
+const { createKey, unlock } = require('../../simulator/lib/phone-key')
 
 /** Un serveur vide, et de quoi l'appeler, appairer un appareil ou connecter un agent. */
 async function setup(t, overrides = {}) {
@@ -27,8 +28,11 @@ async function setup(t, overrides = {}) {
 
   const pair = async (type, name = 'Test') => {
     const { body: { code } } = await admin('/pairing-codes', { method: 'POST', body: { type, name } })
-    return (await api('/pairing', { method: 'POST', body: { code } })).body
+    const key = createKey()
+    return { ...(await api('/pairing', { method: 'POST', body: { code, unlock_key: key.publicKey } })).body, private_key: key.privateKey }
   }
+  /** HACK : ouvre un PC à un téléphone. */
+  const hack = (app, agentId) => unlock(async (route, body) => (await api(route, { method: 'POST', token: app.token, body })).body, app, agentId)
 
   // Agent minimal, piloté à la main par le test.
   const connect = async (token, { hello = {}, skipHello = false } = {}) => {
@@ -48,7 +52,7 @@ async function setup(t, overrides = {}) {
     }
     return agent
   }
-  return { nexus, apiUrl, adminUrl, api, admin, pair, connect }
+  return { nexus, apiUrl, adminUrl, api, admin, pair, hack, connect }
 }
 
 /** Attend qu'une condition devienne vraie, 3 secondes au plus. */
@@ -68,6 +72,7 @@ async function scene(t, overrides) {
   const app = await s.pair('application', 'Téléphone')
   const agent = await s.connect(agentDevice.token)
   const agentId = agentDevice.device_id
+  await s.hack(app, agentId)
   const status = async () => (await s.api(`/agents/${agentId}`, { token: app.token })).body.status
   await until(async () => (await status()) === 'online')
   const command = (cmd_id, parameters, token = app.token) => s.api('/commands', { method: 'POST', token, body: { cmd_id, agent_id: agentId, parameters } })

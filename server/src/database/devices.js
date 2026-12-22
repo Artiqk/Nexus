@@ -8,7 +8,7 @@
  */
 function toDevice(row) {
   if (!row) return null
-  const { token_hash, info, ...device } = row // l'empreinte du jeton ne sort pas d'ici
+  const { token_hash, unlock_key, info, ...device } = row // l'empreinte du jeton ne sort pas d'ici
   return { ...device, info: info ? JSON.parse(info) : null }
 }
 
@@ -16,7 +16,8 @@ function toDevice(row) {
 function createDeviceTable(db) {
   const sql = {
     count: db.prepare('SELECT COUNT(*) AS n FROM devices WHERE type = ?'),
-    insert: db.prepare('INSERT INTO devices (device_id, type, name, token_hash, created_at) VALUES (?, ?, ?, ?, ?)'),
+    insert: db.prepare('INSERT INTO devices (device_id, type, name, token_hash, unlock_key, created_at) VALUES (?, ?, ?, ?, ?, ?)'),
+    unlockKey: db.prepare('SELECT unlock_key FROM devices WHERE device_id = ? AND revoked_at IS NULL'),
     byId: db.prepare('SELECT * FROM devices WHERE device_id = ? AND revoked_at IS NULL'),
     byToken: db.prepare('SELECT * FROM devices WHERE token_hash = ? AND revoked_at IS NULL'),
     all: db.prepare('SELECT * FROM devices WHERE revoked_at IS NULL ORDER BY created_at, device_id'),
@@ -30,8 +31,11 @@ function createDeviceTable(db) {
     /** Nombre d'appareils jamais créés de ce type, révoqués compris. @param {DeviceType} type */
     count: (type) => Number(sql.count.get(type)?.n),
 
-    /** @param {{ device_id: string, type: DeviceType, name: string, token_hash: string, created_at: number }} device */
-    insert: ({ device_id, type, name, token_hash, created_at }) => { sql.insert.run(device_id, type, name, token_hash, created_at) },
+    /** @param {{ device_id: string, type: DeviceType, name: string, token_hash: string, unlock_key: string | null, created_at: number }} device */
+    insert: ({ device_id, type, name, token_hash, unlock_key, created_at }) => { sql.insert.run(device_id, type, name, token_hash, unlock_key, created_at) },
+
+    /** @param {string} id @returns {string | null} */
+    unlockKey: (id) => /** @type {{ unlock_key: string | null } | undefined} */ (sql.unlockKey.get(id))?.unlock_key ?? null,
 
     /** @param {string} id */
     find: (id) => toDevice(sql.byId.get(id)),

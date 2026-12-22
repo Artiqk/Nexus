@@ -10,6 +10,7 @@ const { commandRoutes } = require('./routes/commands')
 const { meRoutes } = require('./routes/me')
 const { pairingRoutes } = require('./routes/pairing')
 const { routineRoutes } = require('./routes/routines')
+const { unlockRoutes } = require('./routes/unlock')
 
 /**
  * @param {{
@@ -19,9 +20,10 @@ const { routineRoutes } = require('./routes/routines')
  *   views: import('../../services/views').Views,
  *   alerts: import('../../services/alerts').Alerts,
  *   routines: import('../../services/routines').Routines,
+ *   unlocks: import('../../services/unlocks').Unlocks,
  * }} deps
  */
-function createApi({ devices, pairing, commands, views, alerts, routines }) {
+function createApi({ devices, pairing, commands, views, alerts, routines, unlocks }) {
   const app = express()
   app.disable('x-powered-by')
   app.set('trust proxy', 'loopback') // vraie adresse IP du client derrière Caddy
@@ -40,9 +42,10 @@ function createApi({ devices, pairing, commands, views, alerts, routines }) {
   v1.use(requireApplication)
   v1.use('/catalogue', catalogueRoutes())
   v1.use('/agents', agentRoutes({ devices, views }))
-  v1.use('/commands', commandRoutes({ commands }))
+  v1.use('/commands', commandRoutes({ commands, unlocks }))
   v1.use('/alerts', alertRoutes({ alerts }))
-  v1.use('/routines', routineRoutes({ routines }))
+  v1.use('/routines', routineRoutes({ routines, unlocks }))
+  v1.use('/unlock', unlockRoutes({ unlocks }))
 
   app.use('/api/v1', v1)
   app.use(notFound)

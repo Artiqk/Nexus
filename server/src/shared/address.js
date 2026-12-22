@@ -26,4 +26,10 @@ function upgradeAddress(req) {
   return clientAddress(String(forwarded).split(',').at(-1)?.trim()) ?? direct
 }
 
-module.exports = { clientAddress, upgradeAddress }
+/** Joignable depuis cette machine seulement. */
+const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1'])
+
+/** Vrai pour une adresse IPv4 de cette machine ou d'un réseau privé. @param {string} ip */
+const isLocalAddress = (ip) => /^(127|10|192\.168|172\.(1[6-9]|2\d|3[01]))\./.test(ip)
+
+module.exports = { clientAddress, upgradeAddress, isLocalAddress, LOOPBACK }
