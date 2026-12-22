@@ -11,6 +11,7 @@ import android.graphics.Typeface;
 import android.os.SystemClock;
 import android.text.TextPaint;
 import android.text.TextUtils;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 
@@ -334,6 +335,7 @@ public class NetworkMapView extends View {
             case MotionEvent.ACTION_UP:
                 if (pressed >= 0) {
                     int picked = pressed;
+                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     // Laisse voir la case remplie un instant, comme dans le menu
                     postDelayed(() -> open(picked), Pixels.calm(getContext()) ? 0 : Timing.MENU_PICKED_MS);
                 }
