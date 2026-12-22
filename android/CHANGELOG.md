@@ -1,5 +1,10 @@
 # Changelog — Nexus Android app
 
+## 0.35.0 — 2026-12-22
+Mockup in the Nexus project files: `fonts-v4.png` (`nexus/maquettes-fonts/`).
+- New option **Title font** behind the gear on the Agent map: PIXEL (default) or SANS. SANS draws titles, tags, tab names and diamond words in IBM Plex Sans SemiBold. Text, data and icons do not change.
+- The font file is IBM Plex Sans scaled to the size of the pixel font, so the layout stays the same. It is named `nexus_title` because its licence reserves the name "Plex" for the original.
+
 ## 0.34.2 — 2026-12-22
 Mockup in the Nexus project files: `node-only-v1.png` (`nexus/maquettes-logo/node-only/`).
 - **NODE** is now the only app icon. The `\\N` icon and the App icon option are gone.

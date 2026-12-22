@@ -16,6 +16,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.nexus.mobile.R;
+import com.nexus.mobile.data.Prefs;
 import com.nexus.mobile.widget.CoinDrawable;
 import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.Pixels;
@@ -49,9 +50,16 @@ public final class Ui {
     private Ui() {
     }
 
+    /** La police des titres : Jersey 10, ou nexus_title (option Title font), mise à la même échelle. */
     public static Typeface pixel(Context c) {
-        if (pixel == null) pixel = c.getResources().getFont(R.font.jersey10);
+        if (pixel == null) pixel = c.getResources().getFont(Prefs.sansTitles(c) ? R.font.nexus_title : R.font.jersey10);
         return pixel;
+    }
+
+    /** L'option a changé : la police est relue au prochain écran construit. */
+    static void setSansTitles(Context c, boolean on) {
+        Prefs.setSansTitles(c, on);
+        pixel = null;
     }
 
     public static Typeface text(Context c) {
