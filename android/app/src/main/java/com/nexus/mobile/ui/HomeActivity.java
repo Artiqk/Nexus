@@ -87,6 +87,7 @@ public class HomeActivity extends NexusActivity {
     private View mapPage;
     private View logsPage;
     private LinearLayout logs;
+    private boolean logsLoaded;
     private TimerBar timerBar;
     private View bottomRow;
     private List<Agent> agents = new ArrayList<>();
@@ -325,6 +326,7 @@ public class HomeActivity extends NexusActivity {
         Session.api().get(this, "/api/v1/commands", new Api.Callback() {
             @Override
             public void done(JSONObject body) {
+                logsLoaded = true;
                 LogLines.fill(HomeActivity.this, logs, Command.list(body), true, command -> sheet().show(command));
                 if (resumed && showingLogs) handler.postDelayed(refreshLogs, Timing.LOGS_REFRESH_MS);
             }
@@ -332,6 +334,10 @@ public class HomeActivity extends NexusActivity {
             @Override
             public void failed(ApiException error) {
                 if (handleRevoked(error)) return;
+                if (!logsLoaded) {
+                    logs.removeAllViews();
+                    logs.addView(Ui.mono(HomeActivity.this, "> cannot read the logs\n> " + error.getMessage(), TextSize.SMALL, Palette.ALERTE_TEXTE));
+                }
                 if (resumed && showingLogs) handler.postDelayed(refreshLogs, Timing.LOGS_REFRESH_MS);
             }
         });
