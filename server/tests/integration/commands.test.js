@@ -164,8 +164,9 @@ test('mémoire : au-delà de la place prévue, les fichiers les plus anciens par
 
 test('shell : ni la ligne ni la sortie ne sont écrites en base', async (t) => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-test-'))
-  t.after(() => fs.rmSync(folder, { recursive: true, force: true }))
   const { command, agentDevice, connect, read } = await scene(t, { dbPath: path.join(folder, 'nexus.db'), backupKeep: 0 })
+  // Après scene() : le serveur s'arrête d'abord, Windows refuse d'effacer une base ouverte
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }))
   const agent = await connect(agentDevice.token, { hello: { commands: ['shell'] } })
   const sent = await until(async () => {
     const { status, body } = await command('shell', { command: 'echo MOT-DE-PASSE', cwd: 'C:\\DOSSIER-PRIVE' })

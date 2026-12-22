@@ -10,11 +10,15 @@ const { createKey, unlock } = require('../../simulator/lib/phone-key')
 
 test('redémarrage : les jetons restent valables, les commandes en cours échouent', async (t) => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-test-'))
-  t.after(() => fs.rmSync(folder, { recursive: true, force: true }))
   const options = { dbPath: path.join(folder, 'nexus.db'), port: 0, adminPort: 0, host: '127.0.0.1' }
   const json = { 'content-type': 'application/json', 'x-nexus-admin': '1' }
 
   let nexus = createNexus(options)
+  // Le serveur d'abord : Windows refuse d'effacer une base ouverte
+  t.after(async () => {
+    await nexus.stop()
+    fs.rmSync(folder, { recursive: true, force: true })
+  })
   const first = await nexus.start()
   let apiUrl = first.apiUrl
   const post = async (url, body, headers) => (await fetch(url, { method: 'POST', headers: { ...json, ...headers }, body: JSON.stringify(body) })).json()
@@ -37,7 +41,6 @@ test('redémarrage : les jetons restent valables, les commandes en cours échoue
 
   nexus = createNexus(options)
   ;({ apiUrl } = await nexus.start())
-  t.after(() => nexus.stop())
   const read = async () => (await fetch(`${apiUrl}/api/v1/commands/${sent.request_id}`, { headers: auth })).json()
   assert.equal((await read()).error.code, 'LOCKED') // un redémarrage reverrouille
   await hack()
