@@ -46,6 +46,15 @@ public final class Prefs {
         prefs(context).edit().putBoolean("sounds", on).apply();
     }
 
+    /** Vague de carrés autour de la case principale pendant une commande. Active par défaut. */
+    public static boolean commandWave(Context context) {
+        return prefs(context).getBoolean("command_wave", true);
+    }
+
+    public static void setCommandWave(Context context, boolean on) {
+        prefs(context).edit().putBoolean("command_wave", on).apply();
+    }
+
     /** Police des titres : IBM Plex Sans (SANS) au lieu de Jersey 10 (PIXEL, par défaut). */
     public static boolean sansTitles(Context context) {
         return prefs(context).getBoolean("sans_titles", false);

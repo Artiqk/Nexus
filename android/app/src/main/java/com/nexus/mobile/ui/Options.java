@@ -43,6 +43,8 @@ final class Options {
         showAlerts(activity, alerts);
         box.addView(alerts, Ui.fill());
         box.addView(opening(activity), Ui.fill());
+        box.addView(toggle(activity, "Command wave", "Squares spread while a command runs", Prefs.commandWave(activity),
+                on -> Prefs.setCommandWave(activity, on)), Ui.fill());
         box.addView(titleFont(activity, restyle), Ui.fill());
         box.addView(link(activity, "Hold to run", "Commands you hold 0.5 s",
                 () -> activity.startActivity(new android.content.Intent(activity, HoldSettingsActivity.class))), Ui.fill());
