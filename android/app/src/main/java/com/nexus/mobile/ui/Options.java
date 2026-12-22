@@ -46,8 +46,9 @@ final class Options {
         LinearLayout box = Ui.column(activity);
         box.addView(toggle(activity, "Sounds", "Cues on success, failure and hold", Prefs.sounds(activity),
                 on -> Prefs.setSounds(activity, on)), Ui.fill());
-        box.addView(toggle(activity, "Alerts", "PC online, offline, sign-in, unlock",
-                Prefs.alerts(activity), on -> setAlerts(activity, on)), Ui.fill());
+        LinearLayout alerts = Ui.column(activity);
+        showAlerts(activity, alerts);
+        box.addView(alerts, Ui.fill());
         box.addView(opening(activity), Ui.fill());
         box.addView(appIcon(activity), Ui.fill());
         box.addView(link(activity, "Hold to run", "Commands you hold 0.5 s",
@@ -181,11 +182,23 @@ final class Options {
         return row;
     }
 
-    static void setAlerts(NexusActivity activity, boolean on) {
+    /** La ligne Alerts, redessinée si Android refuse les notifications : elle ne reste pas sur ON. */
+    private static void showAlerts(NexusActivity activity, LinearLayout slot) {
+        slot.removeAllViews();
+        slot.addView(toggle(activity, "Alerts", "PC online, offline, sign-in, unlock",
+                AlertService.enabled(activity), on -> setAlerts(activity, on, slot)), Ui.fill());
+    }
+
+    private static void setAlerts(NexusActivity activity, boolean on, LinearLayout slot) {
         Prefs.setAlerts(activity, on);
-        if (on && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU
-                && activity.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+        if (on && !AlertService.canNotify(activity)) {
+            activity.afterPermission(() -> setAlerts(activity, true, slot), () -> {
+                Prefs.setAlerts(activity, false);
+                showAlerts(activity, slot);
+                activity.toast("Alerts need notifications. Allow them for this app in Android settings.");
+            });
             activity.requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATIONS_REQUEST);
+            return;
         }
         AlertService.sync(activity);
         activity.toast(on ? "Listening for alerts" : "Alerts off");

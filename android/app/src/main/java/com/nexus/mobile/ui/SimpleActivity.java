@@ -438,7 +438,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
 
     @Override
     public boolean canPress() {
-        return !Pixels.calm(this) && state != State.RUNNING && card() != null && agent.isOnline() && !stage.counting();
+        return state != State.RUNNING && card() != null && agent.isOnline() && !stage.counting();
     }
 
     @Override
@@ -448,7 +448,8 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
 
     @Override
     public void pressed(boolean down) {
-        stage.paint(down);
+        // Sans animations : pas d'écran inversé, mais le maintien marche
+        stage.paint(down && !Pixels.calm(this));
         Card card = card();
         if (down) {
             holdSent = false;
@@ -476,6 +477,8 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
     @Override
     public void send() {
         stage.hideKeyboard();
+        // Le menu s'est ouvert sous le doigt (commande disparue) : rien ne part
+        if (menuOpen()) return;
         if (holdSent) {
             // Déjà partie à la fin du maintien : le doigt qui se lève n'envoie rien de plus
             holdSent = false;
@@ -1185,8 +1188,21 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
                 agent = fresh;
                 // On ne touche pas à la page pendant un envoi ou un résultat affiché
                 if (state == State.IDLE) {
-                    if (changed) buildCards();
-                    show(changed);
+                    String open = card() == null ? null : card().key;
+                    if (changed) {
+                        buildCards();
+                        if (menuOpen()) refillMenu();
+                    }
+                    boolean gone = open != null && (card() == null || !card().key.equals(open));
+                    if (gone && holdStart >= 0) cancelHold(null);
+                    // Pendant la frappe, redessiner la carte ferait perdre le focus au champ
+                    if (changed || !stage.typing()) show(changed);
+                    else stage.setAgent(agent);
+                    if (gone && !menuOpen()) {
+                        // La commande affichée n'existe plus : au menu, pas sur une autre commande
+                        chosen = false;
+                        openMenu();
+                    }
                 } else {
                     stage.setAgent(agent);
                 }
@@ -1218,6 +1234,14 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         // La minuterie : le menu reconstruit ses cases, le temps restant y revient
         tickTimer();
         tickBlackout();
+    }
+
+    /** Les cartes ont changé, menu ouvert : ses cases portent leur rang, elles doivent suivre. */
+    private void refillMenu() {
+        menu.fill(Session.catalogue(), cards, -1);
+        tickTimer();
+        tickBlackout();
+        tickBsod();
     }
 
     @Override

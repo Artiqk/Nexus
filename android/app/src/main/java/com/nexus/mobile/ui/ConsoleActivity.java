@@ -74,6 +74,9 @@ public class ConsoleActivity extends NexusActivity {
     private static final class Shell {
         String cwd = HOME;
         final List<Entry> entries = new ArrayList<>();
+        boolean running;
+        /** La console affichée, ou null : une commande finit même si on a quitté l'écran. */
+        ConsoleActivity screen;
     }
 
     private static final Map<String, Shell> SHELLS = new HashMap<>();
@@ -84,7 +87,6 @@ public class ConsoleActivity extends NexusActivity {
     private LinearLayout history;
     private TextView prompt;
     private EditText input;
-    private boolean running;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -98,6 +100,7 @@ public class ConsoleActivity extends NexusActivity {
         }
         shell = SHELLS.get(agent.id);
         if (shell == null) SHELLS.put(agent.id, shell = new Shell());
+        shell.screen = this;
         int pad = Ui.dp(this, PAD_X_DP);
 
         LinearLayout page = Ui.column(this);
@@ -197,13 +200,12 @@ public class ConsoleActivity extends NexusActivity {
 
     private void run() {
         final String command = input.getText().toString().trim();
-        if (command.isEmpty() || running) return;
-        running = true;
+        if (command.isEmpty() || shell.running) return;
+        shell.running = true;
         input.setText("");
         final Entry entry = new Entry(command);
         shell.entries.add(entry);
-        final View pending = view(entry);
-        history.addView(pending);
+        history.addView(view(entry));
         scrollDown();
         JSONObject params = new JSONObject();
         try {
@@ -212,25 +214,38 @@ public class ConsoleActivity extends NexusActivity {
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }
-        Runner.run(this, agent.id, CommandIds.SHELL, params, (Command done, ApiException error) -> {
-            running = false;
+        // Sans écran propriétaire : la réponse arrive dans la session, même console fermée
+        final Shell session = shell;
+        Runner.run(null, agent.id, CommandIds.SHELL, params, (Command done, ApiException error) -> {
+            session.running = false;
             if (done != null && !done.isFailed() && done.result instanceof JSONObject) {
                 JSONObject result = (JSONObject) done.result;
                 entry.out = result.optString("stdout", "");
                 entry.err = result.optString("stderr", "");
                 entry.exit = result.optInt("exit_code", 0);
                 String cwd = result.optString("cwd", "");
-                if (!cwd.isEmpty()) shell.cwd = cwd;
+                if (!cwd.isEmpty()) session.cwd = cwd;
                 if (done.took() > 0) entry.seconds = done.took() / 1000.0;
             } else {
                 entry.err = Runner.why(done, error);
             }
-            int at = history.indexOfChild(pending);
-            history.removeView(pending);
-            history.addView(view(entry), at);
-            showPrompt();
-            scrollDown();
+            if (session.screen != null) session.screen.answered(entry);
         });
+    }
+
+    /** La réponse est là : l'entrée se redessine à sa place (une vue par entrée, même ordre). */
+    private void answered(Entry entry) {
+        int at = shell.entries.indexOf(entry);
+        history.removeViewAt(at);
+        history.addView(view(entry), at);
+        showPrompt();
+        scrollDown();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (shell != null && shell.screen == this) shell.screen = null;
+        super.onDestroy();
     }
 
     /** Une commande : la ligne tapée, la sortie (grise), les erreurs (rouges), le code de sortie. */
