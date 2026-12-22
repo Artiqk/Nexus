@@ -33,3 +33,21 @@ test('révocation : connexion coupée et jeton inutilisable', async (t) => {
   assert.equal((await api('/me', { token: app.token })).status, 401)
   assert.equal((await pair('agent')).device_id, 'AGENT-002') // identifiant jamais réattribué
 })
+
+test('oubli : un téléphone révoque son propre jeton', async (t) => {
+  const { api, app } = await scene(t)
+  assert.equal((await api('/me', { method: 'DELETE', token: app.token })).status, 204)
+  assert.equal((await api('/me', { token: app.token })).status, 401)
+})
+
+test('jetons faux : une adresse qui insiste est bloquée, les autres non', async (t) => {
+  const { api, app, connect } = await scene(t)
+  const from = (ip) => ({ 'x-forwarded-for': ip })
+  for (let i = 0; i < 30; i++) assert.equal((await api('/me', { token: `nxs_${i}`, headers: from('203.0.113.5') })).status, 401)
+  const blocked = await api('/me', { token: app.token, headers: from('203.0.113.5') })
+  assert.equal(blocked.status, 429)
+  assert.equal(blocked.body.error.code, 'TOO_MANY_ATTEMPTS')
+  assert.equal((await api('/me', { token: app.token, headers: from('203.0.113.6') })).status, 200)
+  for (let i = 0; i < 30; i++) await assert.rejects(connect(`nxs_${i}`), /401/)
+  await assert.rejects(connect('nxs_faux'), /429/)
+})

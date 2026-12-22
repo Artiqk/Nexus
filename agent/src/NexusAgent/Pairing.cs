@@ -30,8 +30,11 @@ internal static class Pairing
             Log.Error($"Invalid server address: {server}. Expected http://… or https://…");
             return false;
         }
-        if (uri.Scheme == Uri.UriSchemeHttp && !uri.IsLoopback)
-            Log.Info("Warning: plain http, the token will travel unencrypted. Use https outside of local tests.");
+        if (ServerAddress.IsExposed(uri))
+        {
+            Log.Error(ServerAddress.Refusal);
+            return false;
+        }
 
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
         HttpResponseMessage response;

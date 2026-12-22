@@ -20,7 +20,7 @@ const HOUR = 60 * 60 * 1000
 const failure = (code, message) => ({ status: 'failed', error: { code, message } })
 
 /** @typedef {{ name: string, bytes: Buffer }} DownloadedFile */
-/** @typedef {{ result: unknown, file: DownloadedFile | null, expires_at: number }} KeptResult */
+/** @typedef {{ result: unknown, file: DownloadedFile | null, size: number, expires_at: number }} KeptResult */
 
 /**
  * Sépare le contenu d'un fichier (« data », en base64) du reste du résultat : le JSON
@@ -58,11 +58,30 @@ function readOutcome(message) {
  *   journal: import('./journal').Journal,
  *   changes: import('./changes').Changes,
  *   volatileTtl: number,
+ *   volatileBytesMax: number,
  * }} deps
  */
-function createCommands({ table, devices, hub, journal, changes, volatileTtl }) {
+function createCommands({ table, devices, hub, journal, changes, volatileTtl, volatileBytesMax }) {
   /** @type {Map<string, KeptResult>} résultats jamais écrits en base */
   const volatileResults = new Map()
+  let volatileBytes = 0
+
+  /** @param {string} id */
+  function forget(id) {
+    volatileBytes -= volatileResults.get(id)?.size ?? 0
+    volatileResults.delete(id)
+  }
+
+  /** Garde un résultat en mémoire, en retirant les plus anciens s'il n'y a plus la place. @param {string} id @param {ReturnType<typeof splitFile>} kept */
+  function keep(id, kept) {
+    const size = (kept.file?.bytes.length ?? 0) + Buffer.byteLength(JSON.stringify(kept.result) ?? '')
+    volatileResults.set(id, { ...kept, size, expires_at: Date.now() + volatileTtl })
+    volatileBytes += size
+    for (const oldest of volatileResults.keys()) {
+      if (volatileBytes <= volatileBytesMax || oldest === id) break
+      forget(oldest)
+    }
+  }
 
   /**
    * La commande, si elle existe et que le demandeur peut la lire.
@@ -101,8 +120,7 @@ function createCommands({ table, devices, hub, journal, changes, volatileTtl }) 
     if (!table.finish(command.request_id, stored, Date.now())) return false
 
     if (volatile) {
-      const kept = definition.download ? splitFile(outcome.result) : { result: outcome.result, file: null }
-      volatileResults.set(command.request_id, { ...kept, expires_at: Date.now() + volatileTtl })
+      keep(command.request_id, definition.download ? splitFile(outcome.result) : { result: outcome.result, file: null })
     }
     if (outcome.status === 'failed') {
       const agent = devices.get(command.agent_id)
@@ -243,7 +261,7 @@ function createCommands({ table, devices, hub, journal, changes, volatileTtl }) 
       for (const command of table.listExpired(now)) {
         finish(command, failure('TIMEOUT', 'The agent did not respond in time.'))
       }
-      for (const [id, kept] of volatileResults) if (kept.expires_at < now) volatileResults.delete(id)
+      for (const [id, kept] of volatileResults) if (kept.expires_at < now) forget(id)
     },
 
     /** @param {number} date */

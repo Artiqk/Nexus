@@ -4,6 +4,7 @@
  */
 const fs = require('node:fs')
 const path = require('node:path')
+const { VOLATILE_BYTES_MAX } = require('./shared/limits')
 
 const root = path.join(__dirname, '..')
 const envFile = path.join(root, '.env')
@@ -28,7 +29,8 @@ const config = {
   heartbeatInterval: 10 * SECOND, // fréquence des pings envoyés aux agents
   helloTimeout: 5 * SECOND, // délai laissé à l'agent pour se présenter
   retention: 30 * DAY, // conservation de l'historique
-  volatileTtl: 5 * MINUTE, // durée de vie en mémoire des captures d'écran
+  volatileTtl: 5 * MINUTE, // durée de vie en mémoire des captures, des fichiers et du shell
+  volatileBytesMax: VOLATILE_BYTES_MAX, // place totale de ces résultats en mémoire
   offlineGrace: 20 * SECOND, // une coupure plus courte ne prévient pas le téléphone
 }
 

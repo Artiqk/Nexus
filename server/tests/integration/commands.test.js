@@ -1,4 +1,7 @@
 const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
 const test = require('node:test')
 const { scene, until, pause } = require('../helpers/scene')
 
@@ -133,4 +136,46 @@ test('LAST RUN : le dernier lancement d’une commande sur ce PC, résultat et s
   assert.deepEqual(runs[0].parameters, { host: '8.8.8.8' })
   assert.deepEqual(await last(`agent_id=${agentId}&cmd_id=traceroute`), [])
   assert.deepEqual(await last('agent_id=nope&cmd_id=ping'), [])
+})
+
+test('débit : une rafale de commandes est freinée, par application', async (t) => {
+  const { command, pair, agent, agentId, api } = await scene(t)
+  const sent = await Promise.all(Array.from({ length: 100 }, () => command('ping')))
+  const refused = sent.filter(({ status }) => status === 429)
+  assert.ok(refused.length >= 20 && refused.length <= 40, `${refused.length} refus`)
+  assert.equal(refused[0].body.error.code, 'TOO_MANY_COMMANDS')
+  const other = await pair('application')
+  assert.equal((await api('/commands', { method: 'POST', token: other.token, body: { cmd_id: 'ping', agent_id: agentId } })).status, 202)
+  await until(() => agent.inbox.length === 101 - refused.length)
+})
+
+test('mémoire : au-delà de la place prévue, les fichiers les plus anciens partent', async (t) => {
+  const { command, agent, read } = await scene(t, { volatileBytesMax: 2500 })
+  const ids = []
+  for (let i = 0; i < 3; i++) {
+    const id = (await command('file_get', { path: `${i}.bin` })).body.request_id
+    agent.send({ type: 'result', request_id: id, status: 'done', result: { name: `${i}.bin`, data: Buffer.alloc(1000).toString('base64') } })
+    await until(async () => (await read(id)).status === 'done')
+    ids.push(id)
+  }
+  assert.deepEqual(await Promise.all(ids.map(async (id) => (await read(id)).result_expired)), [true, false, false])
+})
+
+test('shell : ni la ligne ni la sortie ne sont écrites en base', async (t) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-test-'))
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }))
+  const { command, agentDevice, connect, read } = await scene(t, { dbPath: path.join(folder, 'nexus.db'), backupKeep: 0 })
+  const agent = await connect(agentDevice.token, { hello: { commands: ['shell'] } })
+  const sent = await until(async () => {
+    const { status, body } = await command('shell', { command: 'echo MOT-DE-PASSE', cwd: 'C:\\DOSSIER-PRIVE' })
+    return status === 202 && body
+  })
+  assert.equal((await until(() => agent.inbox.at(-1))).parameters.command, 'echo MOT-DE-PASSE')
+  agent.send({ type: 'result', request_id: sent.request_id, status: 'done', result: { exit_code: 0, stdout: 'SORTIE-PRIVEE', stderr: '' } })
+  const done = await until(async () => { const c = await read(sent.request_id); return c.status === 'done' && c })
+  assert.equal(done.result.stdout, 'SORTIE-PRIVEE')
+  assert.deepEqual(done.parameters, { command: '17 characters', cwd: '16 characters' })
+  const written = fs.readdirSync(folder).map((file) => fs.readFileSync(path.join(folder, file), 'latin1')).join('')
+  assert.ok(written.includes(sent.request_id))
+  for (const secret of ['MOT-DE-PASSE', 'DOSSIER-PRIVE', 'SORTIE-PRIVEE']) assert.ok(!written.includes(secret), secret)
 })

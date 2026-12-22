@@ -36,7 +36,7 @@ function createApi({ devices, pairing, commands, views, alerts, routines }) {
   const v1 = express.Router()
   v1.use('/pairing', pairingRoutes({ pairing }))
   v1.use(authenticate(devices))
-  v1.use('/me', meRoutes())
+  v1.use('/me', meRoutes({ devices }))
   v1.use(requireApplication)
   v1.use('/catalogue', catalogueRoutes())
   v1.use('/agents', agentRoutes({ devices, views }))

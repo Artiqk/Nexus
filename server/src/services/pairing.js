@@ -8,6 +8,7 @@
 
 const crypto = require('node:crypto')
 const { NexusError } = require('../shared/errors')
+const { createFailures } = require('../shared/limiter')
 const { checkName } = require('./devices')
 
 // 32 caractères, sans I, L, O ni U, faciles à confondre. 8 caractères = 40 bits.
@@ -31,19 +32,10 @@ const normalize = (code) => String(code ?? '').toUpperCase().replace(/[^0-9A-Z]/
 function createPairing({ devices, journal, changes, ttl }) {
   /** @type {Map<string, PairingCode>} code normalisé → code */
   const codes = new Map()
-  /** @type {Map<string, { count: number, resetAt: number }>} adresse IP → échecs récents */
-  const failures = new Map()
+  const failures = createFailures({ max: MAX_FAILURES, window: FAILURE_WINDOW }) // par adresse IP
 
   const list = () => [...codes.values()]
   const publish = () => changes.publish('codes', list())
-
-  /** @param {string} ip */
-  function failuresOf(ip) {
-    const now = Date.now()
-    let counter = failures.get(ip)
-    if (!counter || counter.resetAt < now) failures.set(ip, (counter = { count: 0, resetAt: now + FAILURE_WINDOW }))
-    return counter
-  }
 
   return {
     list,
@@ -74,15 +66,14 @@ function createPairing({ devices, journal, changes, ttl }) {
      * @returns {{ device: Device, token: string }}
      */
     claim(code, ip) {
-      const counter = failuresOf(ip)
-      if (counter.count >= MAX_FAILURES) {
+      if (failures.blocked(ip)) {
         throw new NexusError('TOO_MANY_ATTEMPTS', 'Too many attempts. Try again in a minute.')
       }
 
       const key = normalize(code)
       const entry = codes.get(key)
       if (!entry || entry.expires_at < Date.now()) {
-        counter.count++
+        failures.add(ip)
         journal.warning(`Pairing code rejected (from ${ip})`)
         // Même réponse pour un code inconnu ou expiré : on ne donne pas d'indice.
         throw new NexusError('INVALID_CODE', 'This code is unknown or expired.')
@@ -90,6 +81,7 @@ function createPairing({ devices, journal, changes, ttl }) {
 
       codes.delete(key) // usage unique
       const created = devices.create(entry.type, entry.name)
+      changes.publish('paired', created.device.device_id)
       publish()
       return created
     },
@@ -104,7 +96,7 @@ function createPairing({ devices, journal, changes, ttl }) {
       const now = Date.now()
       let expired = false
       for (const [key, entry] of codes) if (entry.expires_at < now) expired = codes.delete(key)
-      for (const [ip, counter] of failures) if (counter.resetAt < now) failures.delete(ip)
+      failures.sweep()
       if (expired) publish()
     },
   }
