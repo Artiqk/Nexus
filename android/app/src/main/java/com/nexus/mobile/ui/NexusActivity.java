@@ -350,7 +350,7 @@ public abstract class NexusActivity extends Activity {
                 // Serveur injoignable : l'ancien accès reste dans le tableau de bord, à révoquer là-bas
             }
         });
-        toPairing("HACK now asks for your fingerprint or PIN, with a key made at pairing. Pair this phone again with a new code.");
+        toPairing("UNLOCK now asks for your fingerprint or PIN, with a key made at pairing. Pair this phone again with a new code.");
     }
 
     private void toPairing(String notice) {

@@ -43,7 +43,7 @@ public class LockSettingsActivity extends NexusActivity {
         LinearLayout box = Ui.column(this);
         int pad = Ui.dp(this, PAD_X_DP);
         box.setPadding(pad, 0, pad, Ui.dp(this, PAD_BOTTOM_DP));
-        box.addView(Ui.mono(this, "on = HACK asks for your fingerprint or PIN\noff = a tap on HACK is enough", TextSize.CAPTION, Palette.BRUME),
+        box.addView(Ui.mono(this, "on = UNLOCK asks for your fingerprint or PIN\noff = a tap on UNLOCK is enough", TextSize.CAPTION, Palette.BRUME),
                 Ui.margins(Ui.fill(), this, 0, NOTE_BOTTOM_DP));
         if (Session.agents().isEmpty()) box.addView(Ui.mono(this, "no PC yet", TextSize.CAPTION, Palette.BRUME), Ui.fill());
         for (Agent agent : Session.agents()) {
@@ -60,7 +60,7 @@ public class LockSettingsActivity extends NexusActivity {
     /** La ligne d'un PC, redessinée après chaque bascule : elle dit toujours l'état réel. */
     private void show(LinearLayout slot, Agent agent) {
         slot.removeAllViews();
-        slot.addView(Options.toggle(this, agent.name, agent.lock ? "Asks at HACK, and after 5 min idle" : "Never asks", agent.lock,
+        slot.addView(Options.toggle(this, agent.name, agent.lock ? "Asks at UNLOCK, and after 5 min idle" : "Never asks", agent.lock,
                 on -> change(slot, agent, on)), Ui.fill());
     }
 

@@ -1,5 +1,12 @@
 # Changelog — Nexus Android app
 
+## 0.41.0 — 2026-12-22
+Mockup in the Nexus project files: `fonts-v8.png` (`nexus/maquettes-fonts/`).
+- **Title font** has four choices on its own line: PIXEL (default), PLEX, INTER and ALBERT. PLEX is the old SANS; your choice is kept. INTER is Inter Display, ALBERT is Albert Sans.
+- **Title weight** goes from 100 to 900 with INTER and ALBERT, 100 to 700 with PLEX. The weight is shared: 900 shows as 700 on PLEX.
+- The HACK diamond now says **UNLOCK**, with an edge along its two bottom sides. The hint, the fingerprint prompt and the settings say unlock too.
+- With the lock off for a PC, the tag says `\\SECURITY DISABLED` instead of `\\LOCK OFF`.
+
 ## 0.40.1 — 2026-12-22
 - No more automatic capitals when you type in a command field, SHELL included. The pairing code keeps its capitals.
 

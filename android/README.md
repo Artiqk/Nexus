@@ -12,7 +12,7 @@ Le même langage visuel que le tableau de bord web :
 
 - Noir, blanc, gris. Le rouge est réservé à ce qui demande une action (Shut down, Forget, échec). Ce qui est sélectionné s'inverse : noir sur blanc (fiche du PC, tuile appuyée).
 - Tes icônes 16×16, agrandies par multiples entiers sans lissage (`widget/Pixels.java`). Les huit icônes provisoires sont incluses aussi (`px_provisoires_*`).
-- Jersey 10 pour les titres, Sofia Sans Semi Condensed pour le texte, JetBrains Mono pour ce qui vient des machines. L'option Title font remplace Jersey 10 par `nexus_title_100` à `nexus_title_700` (IBM Plex Sans, une police par graisse de l'option Title weight, réduite à la même taille et renommée comme sa licence l'exige). Les autres polices sont celles du site, converties en TTF (licences dans `licences/`).
+- Jersey 10 pour les titres, Sofia Sans Semi Condensed pour le texte, JetBrains Mono pour ce qui vient des machines. L'option Title font (PIXEL, PLEX, INTER, ALBERT) remplace Jersey 10 par `nexus_title_100` à `nexus_title_700` (IBM Plex Sans, une police par graisse de l'option Title weight, réduite à la même taille et renommée comme sa licence l'exige), ou par `assets/nexus_inter.ttf` (Inter Display) ou `assets/nexus_albert.ttf` (Albert Sans), variables de 100 à 900 et réduites de la même façon. Les autres polices sont celles du site, converties en TTF (licences dans `licences/`).
 - Angles en marche d'escalier (`CoinDrawable`), lignes de balayage discrètes, titres qui « glitchent » de temps en temps, terminal avec curseur clignotant.
 - La carte du réseau reprend celle du web en vertical : chaque paquet qui circule est une vraie requête (rafraîchissement toutes les 3 s, envoi d'une commande, réponse rouge en cas d'échec).
 
@@ -21,7 +21,7 @@ Les animations se coupent si elles sont désactivées dans les réglages d'Andro
 ## Parcours
 
 1. **Carte** (`HomeActivity`) : le réseau (ce téléphone, le serveur, les PC) et l'onglet Logs. C'est l'écran parent.
-2. **HACK** (`TargetActivity`) : toucher un PC ouvre son verrou. Toucher le losange HACK : Android demande l'empreinte ou le code du téléphone, puis l'hexagone se remplit pendant que le serveur ouvre ce PC à ce téléphone. Le réglage « Fingerprint lock » coupe cette demande pour un PC.
+2. **HACK** (`TargetActivity`) : toucher un PC ouvre son verrou. Toucher le losange UNLOCK : Android demande l'empreinte ou le code du téléphone, puis l'hexagone se remplit pendant que le serveur ouvre ce PC à ce téléphone. Le réglage « Fingerprint lock » coupe cette demande pour un PC.
 3. **ACCESS GRANTED** : l'hexagone cyan coché, puis le menu. Retour ramène à la carte.
 4. Après 5 minutes sans commande, le PC se reverrouille : la commande suivante ramène à HACK, qui rend ensuite la page d'où l'on vient.
 

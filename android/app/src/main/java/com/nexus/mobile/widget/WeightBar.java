@@ -10,7 +10,7 @@ import android.view.ViewConfiguration;
 import com.nexus.mobile.ui.Haptics;
 
 /**
- * La graisse des titres, de 100 à 700 par pas de 100 : un bloc par pas, blanc jusqu'au choix.
+ * La graisse des titres, de 100 à 700 ou 900 selon la police, par pas de 100 : un bloc par pas, blanc jusqu'au choix.
  * On glisse de côté ou on touche un bloc. Un geste vertical reste au volet, qui défile.
  */
 public class WeightBar extends View {
@@ -24,7 +24,6 @@ public class WeightBar extends View {
     }
 
     private static final int STEP = 100;
-    private static final int BLOCKS = 7;
     private static final float GAP_DP = 3;
     private static final float BLOCK_DP = 20;
     /** Une cible de toucher confortable autour des blocs. */
@@ -32,6 +31,7 @@ public class WeightBar extends View {
 
     private final Paint paint = new Paint();
     private final int slop;
+    private final int blocks;
     private final Listener listener;
     private int weight;
     /** Graisse au début du geste, pour y revenir s'il est annulé. */
@@ -39,10 +39,11 @@ public class WeightBar extends View {
     private float downX;
     private boolean dragging;
 
-    public WeightBar(Context context, int initial, Listener listener) {
+    public WeightBar(Context context, int initial, int max, Listener listener) {
         super(context);
         slop = ViewConfiguration.get(context).getScaledTouchSlop();
         this.listener = listener;
+        blocks = max / STEP;
         weight = initial;
         setClickable(true);
         describe();
@@ -61,8 +62,8 @@ public class WeightBar extends View {
     }
 
     private int at(float x) {
-        int block = (int) (x * BLOCKS / getWidth());
-        return STEP * (1 + Math.max(0, Math.min(BLOCKS - 1, block)));
+        int block = (int) (x * blocks / getWidth());
+        return STEP * (1 + Math.max(0, Math.min(blocks - 1, block)));
     }
 
     @Override
@@ -74,9 +75,9 @@ public class WeightBar extends View {
     protected void onDraw(Canvas canvas) {
         float gap = Pixels.dp(getContext(), GAP_DP);
         float height = Pixels.dp(getContext(), BLOCK_DP);
-        float width = (getWidth() - gap * (BLOCKS - 1)) / BLOCKS;
+        float width = (getWidth() - gap * (blocks - 1)) / blocks;
         float top = (getHeight() - height) / 2f;
-        for (int i = 0; i < BLOCKS; i++) {
+        for (int i = 0; i < blocks; i++) {
             paint.setColor((i + 1) * STEP <= weight ? Palette.CRAIE : Palette.ACIER);
             float x = i * (width + gap);
             canvas.drawRect(x, top, x + width, top + height, paint);

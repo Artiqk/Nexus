@@ -19,7 +19,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 ### Screens
 | Word | What it is | Code |
 |---|---|---|
-| **HACK screen** | The lock of a PC: bullet info, the HACK diamond, then the phone's fingerprint or PIN (unless the lock is off for that PC) | TargetActivity, BulletInfo |
+| **HACK screen** | The lock of a PC: bullet info, the UNLOCK diamond, then the phone's fingerprint or PIN (unless the lock is off for that PC) | TargetActivity, BulletInfo |
 | **Pairing screen** | Server (found on the local network, or typed), code, the PAIR diamond | PairingActivity |
 | **Menu** | Category pages with the small hexagons | SimpleMenu, HexMenuView |
 | **Command page** | One command at a time, swipe left/right to the next | SimpleActivity, CommandStage |
@@ -93,8 +93,9 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 ## 2. Diamond (sheet 2)
 
 - Two grid triangles under the main hex bottom tip. **One diamond per screen, max.**
-- The main hex is the command; the diamond is the one extra action (HACK, ABORT, GET, KILL, DELETE, REC).
+- The main hex is the command; the diamond is the one extra action (UNLOCK, ABORT, GET, KILL, DELETE, REC).
 - **Rest**: filled. White = normal, red = dangerous (ABORT, KILL, DELETE), steel grey = something is still missing, the hint line says what (PAIR).
+- Only UNLOCK has the **edge**: a V inside, along the two bottom sides, in the color of the word (`DiamondButton.showEdge()`).
 - **Held or busy**: outline only. Holding fills the **main hex**, never the diamond.
 - Dangerous diamonds are always held. Sliding off cancels, like letting go; coming back does not resume.
 - Label: one short verb in caps. A diamond can change label while busy (REC → STOP, text only, no dot).
@@ -112,7 +113,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 ## 4. Text, small parts, colours (sheets 4, 4b)
 
 - **All UI text in English.** Code in English, comments in French.
-- Title font: pixel (Jersey 10) by default, or IBM Plex Sans with the Title font option (weight 100 to 700, 600 by default). Every "pixel font" in this document means the chosen one; always get it from `Ui.pixel()`.
+- Title font: pixel (Jersey 10) by default, or IBM Plex Sans, Inter Display or Albert Sans with the Title font option (weight 100 to 700 for Plex, 900 for the others, 600 by default). Every "pixel font" in this document means the chosen one; always get it from `Ui.pixel()`.
 - Tags: black on white, pixel font, caps, `_` for spaces, short (server `tag` field for long names). Section headers use tags; the old `////` lines go when a screen is touched.
 - Header of every screen about a PC: its name, one grey line (status, or the facts of the result), then the path tag. That line is red only when the PC is offline or the server unreachable. An opened file or picture keeps its file name as title.
 - Durations: `42 s`, `3 min`, `2 h 05 min`, `1 d 4 h` (`Format.span`). "Ago" on a PC keeps one unit: `2 h ago`.
