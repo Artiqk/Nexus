@@ -50,24 +50,37 @@ public final class Ui {
     private Ui() {
     }
 
+    /** Les polices des titres, dans l'ordre du rail de l'option Title font. */
+    static final int PIXEL = 0;
+    static final int PLEX = 1;
+    static final int INTER = 2;
+
     /** nexus_title (IBM Plex Sans), de 100 à 700 : une police par graisse. */
-    private static final int[] SANS = {R.font.nexus_title_100, R.font.nexus_title_200, R.font.nexus_title_300,
+    private static final int[] PLEX_WEIGHTS = {R.font.nexus_title_100, R.font.nexus_title_200, R.font.nexus_title_300,
             R.font.nexus_title_400, R.font.nexus_title_500, R.font.nexus_title_600, R.font.nexus_title_700};
 
-    /** La police SANS des titres dans une graisse donnée. */
-    static Typeface sans(Context c, int weight) {
-        return c.getResources().getFont(SANS[weight / 100 - 1]);
+    /** IBM Plex Sans s'arrête à 700. */
+    static int maxWeight(int font) {
+        return font == PLEX ? 700 : 900;
     }
 
-    /** La police des titres : Jersey 10, ou nexus_title (options Title font et Title weight), mise à la même échelle. */
+    /** Une police des titres dans une graisse donnée ; INTER et ALBERT tiennent dans un seul fichier variable. */
+    static Typeface title(Context c, int font, int weight) {
+        if (font == PIXEL) return c.getResources().getFont(R.font.jersey10);
+        if (font == PLEX) return c.getResources().getFont(PLEX_WEIGHTS[Math.min(weight, maxWeight(PLEX)) / 100 - 1]);
+        return new Typeface.Builder(c.getAssets(), font == INTER ? "nexus_inter.ttf" : "nexus_albert.ttf")
+                .setFontVariationSettings("'wght' " + weight).build();
+    }
+
+    /** La police des titres (options Title font et Title weight). Toutes sont à l'échelle de Jersey 10. */
     public static Typeface pixel(Context c) {
-        if (pixel == null) pixel = Prefs.sansTitles(c) ? sans(c, Prefs.titleWeight(c)) : c.getResources().getFont(R.font.jersey10);
+        if (pixel == null) pixel = title(c, Prefs.titleFont(c), Prefs.titleWeight(c));
         return pixel;
     }
 
     /** L'option a changé : la police est relue au prochain écran construit. */
-    static void setSansTitles(Context c, boolean on) {
-        Prefs.setSansTitles(c, on);
+    static void setTitleFont(Context c, int font) {
+        Prefs.setTitleFont(c, font);
         pixel = null;
     }
 

@@ -55,16 +55,16 @@ public final class Prefs {
         prefs(context).edit().putBoolean("command_wave", on).apply();
     }
 
-    /** Police des titres : IBM Plex Sans (SANS) au lieu de Jersey 10 (PIXEL, par défaut). */
-    public static boolean sansTitles(Context context) {
-        return prefs(context).getBoolean("sans_titles", false);
+    /** Police des titres : Ui.PIXEL (par défaut), PLEX, INTER ou ALBERT. "sans_titles" est le choix d'avant la 0.41. */
+    public static int titleFont(Context context) {
+        return prefs(context).getInt("title_font", prefs(context).getBoolean("sans_titles", false) ? 1 : 0);
     }
 
-    public static void setSansTitles(Context context, boolean on) {
-        prefs(context).edit().putBoolean("sans_titles", on).apply();
+    public static void setTitleFont(Context context, int font) {
+        prefs(context).edit().putInt("title_font", font).apply();
     }
 
-    /** Graisse des titres en SANS : 100 à 700 par pas de 100. */
+    /** Graisse des titres, commune aux polices réglables : 100 à 900 par pas de 100 (Ui.maxWeight). */
     public static int titleWeight(Context context) {
         return prefs(context).getInt("title_weight", 600);
     }

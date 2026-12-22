@@ -62,7 +62,7 @@ public class RailSwitch extends View {
 
     /**
      * Un rail : what nomme le choix pour la lecture d'écran, captionText est la légende grise
-     * (vide : pas de légende), labels les deux ou trois libellés, de gauche à droite.
+     * (vide : pas de légende), labels les libellés (deux à quatre), de gauche à droite.
      */
     public RailSwitch(Context context, Typeface pixel, Typeface mono, String what, String captionText, String... labels) {
         super(context);

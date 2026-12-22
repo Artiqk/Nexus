@@ -23,7 +23,6 @@ final class Options {
     private static final float RAIL_GAP_DP = 12;
     private static final float SWITCH_RAIL_DP = 88;
     private static final float OPENING_RAIL_DP = 150;
-    private static final float FONT_RAIL_DP = 132;
     private static final int NOTIFICATIONS_REQUEST = 1;
 
     private Options() {
@@ -41,10 +40,10 @@ final class Options {
         box.addView(toggle(activity, "Command wave", "Squares spread while a command runs", Prefs.commandWave(activity),
                 on -> Prefs.setCommandWave(activity, on)), Ui.fill());
         box.addView(titleFont(activity, restyle), Ui.fill());
-        if (Prefs.sansTitles(activity)) box.addView(titleWeight(activity, restyle), Ui.fill());
+        if (Prefs.titleFont(activity) != Ui.PIXEL) box.addView(titleWeight(activity, restyle), Ui.fill());
         box.addView(link(activity, "Hold to run", "Commands you hold 0.5 s",
                 () -> activity.startActivity(new android.content.Intent(activity, HoldSettingsActivity.class))), Ui.fill());
-        box.addView(link(activity, "Fingerprint lock", "PCs that ask for it at HACK",
+        box.addView(link(activity, "Fingerprint lock", "PCs that ask for it at UNLOCK",
                 () -> activity.startActivity(new android.content.Intent(activity, LockSettingsActivity.class))), Ui.fill());
         return box;
     }
@@ -106,32 +105,38 @@ final class Options {
         while (OPENING[at] != Prefs.openingStyle(activity)) at++;
         rail.setChoice(at);
         rail.setChoiceListener(choice -> Prefs.setOpeningStyle(activity, OPENING[choice]));
-        return withRail(activity, "Opening animation", "From HACK to the menu", rail);
+        return withRail(activity, "Opening animation", "From UNLOCK to the menu", rail);
     }
 
-    /** La police des titres : PIXEL ou SANS. L'écran est redessiné une fois le rail arrivé. */
+    /** La police des titres, sur sa propre ligne (quatre choix). L'écran est redessiné une fois le rail arrivé. */
     private static View titleFont(final NexusActivity activity, final Runnable restyle) {
-        RailSwitch rail = rail(activity, "Title font", FONT_RAIL_DP, "PIXEL", "SANS");
-        rail.setRight(Prefs.sansTitles(activity));
-        rail.setListener(sans -> {
-            Ui.setSansTitles(activity, sans);
+        RailSwitch rail = new RailSwitch(activity, Ui.pixel(activity), Ui.mono(activity), "Title font", "",
+                "PIXEL", "PLEX", "INTER", "ALBERT").wide();
+        rail.setChoice(Prefs.titleFont(activity));
+        rail.setChoiceListener(font -> {
+            Ui.setTitleFont(activity, font);
             rail.removeCallbacks(restyle);
             rail.postDelayed(restyle, Timing.RAIL_SWITCH_MS);
         });
-        return withRail(activity, "Title font", "Titles, tags and buttons", rail);
+        LinearLayout box = Ui.column(activity);
+        box.addView(labelled(activity, "Title font", "Titles, tags and buttons"), Ui.fill());
+        box.addView(rail, Ui.fill());
+        return box;
     }
 
     /** La graisse des titres : le nombre suit le doigt, l'écran est redessiné quand il se lève. */
     private static View titleWeight(final NexusActivity activity, final Runnable restyle) {
-        int weight = Prefs.titleWeight(activity);
+        int font = Prefs.titleFont(activity);
+        int max = Ui.maxWeight(font);
+        int weight = Math.min(Prefs.titleWeight(activity), max);
         LinearLayout row = labelled(activity, "Title weight", "How bold the titles are");
         final TextView value = Ui.title(activity, String.valueOf(weight), TextSize.HEADING, Palette.CRAIE);
         row.addView(value, Ui.wrap());
-        WeightBar bar = new WeightBar(activity, weight, new WeightBar.Listener() {
+        WeightBar bar = new WeightBar(activity, weight, max, new WeightBar.Listener() {
             @Override
             public void onDrag(int next) {
                 value.setText(String.valueOf(next));
-                value.setTypeface(Ui.sans(activity, next));
+                value.setTypeface(Ui.title(activity, font, next));
             }
 
             @Override
@@ -143,7 +148,7 @@ final class Options {
         LinearLayout ends = Ui.row(activity);
         ends.setPadding(0, 0, 0, Ui.dp(activity, ROW_PAD_DP));
         ends.addView(Ui.mono(activity, "100", TextSize.SMALL, Palette.BRUME), Ui.weight(1));
-        ends.addView(Ui.mono(activity, "700", TextSize.SMALL, Palette.BRUME), Ui.wrap());
+        ends.addView(Ui.mono(activity, String.valueOf(max), TextSize.SMALL, Palette.BRUME), Ui.wrap());
         LinearLayout box = Ui.column(activity);
         box.addView(row, Ui.fill());
         box.addView(bar, Ui.fill());

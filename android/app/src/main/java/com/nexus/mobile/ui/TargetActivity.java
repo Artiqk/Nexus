@@ -78,7 +78,7 @@ public class TargetActivity extends NexusActivity {
     private boolean unreachable;
     /** Ce que disent le status tag et le hint au repos. */
     private String restStatus = "LOCKED";
-    private String restHint = "tap to hack";
+    private String restHint = "tap to unlock";
     private boolean denied;
 
     private final Runnable filling = new Runnable() {
@@ -134,8 +134,9 @@ public class TargetActivity extends NexusActivity {
         page.addView(room, roomParams);
 
         hack = new DiamondButton(this, Ui.pixel(this));
-        hack.set("HACK", Palette.CRAIE);
-        hack.setContentDescription("Hack " + agent.name);
+        hack.set("UNLOCK", Palette.CRAIE);
+        hack.showEdge();
+        hack.setContentDescription("Unlock " + agent.name);
         hack.setOnClickListener(v -> press());
         page.addView(hack, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
 
@@ -233,7 +234,7 @@ public class TargetActivity extends NexusActivity {
             say("\\\\LOCKED", "set a screen lock in Android settings", Palette.ALERTE_TEXTE);
             under.setOnClickListener(v -> openSecurity(this));
         } else {
-            say("\\\\" + (agent.lock || denied ? restStatus : "LOCK OFF"), restHint, denied ? Palette.ALERTE_TEXTE : Palette.CATEGORIE);
+            say("\\\\" + (agent.lock || denied ? restStatus : "SECURITY DISABLED"), restHint, denied ? Palette.ALERTE_TEXTE : Palette.CATEGORIE);
         }
     }
 
@@ -294,7 +295,7 @@ public class TargetActivity extends NexusActivity {
             unlock(null);
             return;
         }
-        confirmOwner("Hack " + agent.name, "Confirm it is you", () -> {
+        confirmOwner("Unlock " + agent.name, "Confirm it is you", () -> {
             fill();
             signChallenge(UnlockKey.UNLOCK, agent.id, new Signed() {
                 @Override

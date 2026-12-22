@@ -18,6 +18,10 @@ public class DiamondButton extends View {
 
     private static final float TEXT_DP = 40;
     private static final float LINE_DP = 2;
+    /** Le bord d'UNLOCK : la pointe du V, puis la demi-largeur de ses bras. */
+    private static final float EDGE_TIP = 0.915f;
+    private static final float EDGE_ARM = 0.165f;
+    private static final float EDGE_DP = 2.5f;
     private static final float SQRT3 = (float) Math.sqrt(3);
 
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -27,6 +31,7 @@ public class DiamondButton extends View {
     private String label = "";
     private int color = Palette.CRAIE;
     private boolean busy;
+    private boolean edge;
 
     public DiamondButton(Context context, Typeface pixel) {
         super(context);
@@ -43,6 +48,12 @@ public class DiamondButton extends View {
         label = value;
         color = tone;
         setContentDescription(value);
+        invalidate();
+    }
+
+    /** UNLOCK : un V sous le mot, parallèle aux deux côtés du bas. */
+    public void showEdge() {
+        edge = true;
         invalidate();
     }
 
@@ -101,5 +112,16 @@ public class DiamondButton extends View {
         // Tracé en rouge (ABORT, KILL en cours) : le mot aussi
         text.setColor(busy ? (color == Palette.ALERTE ? Palette.ALERTE_TEXTE : Palette.CRAIE) : light ? Palette.NOIR : color == Palette.ACIER ? Palette.BRUME : Palette.CRAIE);
         canvas.drawText(label, w / 2f, h / 2f - (text.descent() + text.ascent()) / 2f, text);
+        if (!edge) return;
+        float arm = w * EDGE_ARM;
+        float tip = h * EDGE_TIP;
+        shape.reset();
+        shape.moveTo(w / 2f - arm, tip - arm / SQRT3);
+        shape.lineTo(w / 2f, tip);
+        shape.lineTo(w / 2f + arm, tip - arm / SQRT3);
+        line.setColor(text.getColor());
+        line.setStrokeWidth(Pixels.dp(getContext(), EDGE_DP));
+        canvas.drawPath(shape, line);
+        line.setStrokeWidth(Pixels.dp(getContext(), LINE_DP));
     }
 }

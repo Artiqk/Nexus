@@ -105,7 +105,7 @@ public class NetworkMapView extends View {
         pressed = -1;
         StringBuilder said = new StringBuilder(serverReachable ? "Server, " : "Server unreachable, ");
         for (Agent a : list) said.append(a.name).append(a.isOnline() ? " online, " : " offline, ");
-        setContentDescription(said.append("tap a PC to hack it").toString());
+        setContentDescription(said.append("tap a PC to unlock it").toString());
         requestLayout();
         invalidate();
     }
