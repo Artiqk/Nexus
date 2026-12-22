@@ -11,8 +11,8 @@ android {
         applicationId 'com.nexus.mobile'
         minSdk 26
         targetSdk 35
-        versionCode 77
-        versionName '0.39.0'
+        versionCode 78
+        versionName '0.39.1'
     }
 
     buildTypes {

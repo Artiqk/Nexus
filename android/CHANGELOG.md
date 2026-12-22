@@ -1,5 +1,8 @@
 # Changelog — Nexus Android app
 
+## 0.39.1 — 2026-12-22
+- Fixed: going back to a command that still runs no longer replays the wave. It plays only when the command is sent.
+
 ## 0.39.0 — 2026-12-22
 Mockup in the Nexus project files: `tap-lock-v1.png` (`nexus/maquettes-lock/`). The lock setting needs server 0.24.0. No new pairing.
 - **HACK is a tap.** Android asks for your fingerprint or PIN at once, then the hex fills by itself in 0.5 s with the same sound while the server checks the phone. Cyan check, facts and menu as before. If the server is slower, the full hex waits for it.

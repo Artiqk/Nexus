@@ -609,7 +609,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         state = State.RUNNING;
         generation++;
         lastCommand = null;
-        stage.sending();
+        stage.sending(true);
         current = new Runs.Entry(agent.id, card(), def, params);
         Runs.put(current);
         current.run = file != null ? CommandRun.upload(this, agent, def, file, current) : CommandRun.send(this, agent, def, params, current);
@@ -659,7 +659,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
                 deliver(entry);
                 return;
             }
-            stage.sending();
+            stage.sending(false);
             watch(entry, Math.max(0, Timing.COMMAND_LOADER_AFTER_MS - entry.run.elapsed()));
         }, travel);
     }
