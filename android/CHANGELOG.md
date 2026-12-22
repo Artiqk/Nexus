@@ -1,5 +1,9 @@
 # Changelog — Nexus Android app
 
+## 0.36.0 — 2026-12-22
+Mockup in the Nexus project files: `wave-toggle-v1.png` (`nexus/maquettes-vague/`).
+- New option **Command wave** behind the gear on the Agent map: ON (default) or OFF. OFF removes the wave of squares around the main hex while a command, a routine or a transfer runs. The loader, the timer bar and the sounds stay.
+
 ## 0.35.1 — 2026-12-22
 - Removed SELECT sound in agent selection menu. Replaced it with small tap haptic vibration feedback.
 
