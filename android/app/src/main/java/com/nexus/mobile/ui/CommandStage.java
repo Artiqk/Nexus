@@ -989,7 +989,7 @@ final class CommandStage {
     void sending() {
         reset();
         say("> sending", Palette.BRUME);
-        if (!Pixels.calm(activity)) backdrop.startBeat();
+        if (!Pixels.calm(activity) && Prefs.commandWave(activity)) backdrop.startBeat();
         ghost(generation);
     }
 

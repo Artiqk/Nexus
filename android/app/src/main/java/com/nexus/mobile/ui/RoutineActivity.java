@@ -17,6 +17,7 @@ import android.widget.TextView;
 import com.nexus.mobile.data.Agent;
 import com.nexus.mobile.data.Catalogue;
 import com.nexus.mobile.data.Command;
+import com.nexus.mobile.data.Prefs;
 import com.nexus.mobile.data.Routine;
 import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.BigIconView;
@@ -412,7 +413,7 @@ public class RoutineActivity extends NexusActivity {
         startedAt = SystemClock.elapsedRealtime();
         edit.setVisibility(View.INVISIBLE);
         under.setVisibility(View.INVISIBLE);
-        if (!Pixels.calm(this)) backdrop.startBeat();
+        if (!Pixels.calm(this) && Prefs.commandWave(this)) backdrop.startBeat();
         backdrop.setGhost(HexLoader.sharedStep());
         handler.postDelayed(this::showLoader, Timing.COMMAND_LOADER_AFTER_MS);
         next();

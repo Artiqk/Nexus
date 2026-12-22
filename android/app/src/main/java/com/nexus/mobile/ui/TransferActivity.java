@@ -21,6 +21,7 @@ import com.nexus.mobile.data.Api;
 import com.nexus.mobile.data.ApiException;
 import com.nexus.mobile.data.Command;
 import com.nexus.mobile.data.CommandIds;
+import com.nexus.mobile.data.Prefs;
 import com.nexus.mobile.data.Runner;
 import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.BigIconView;
@@ -286,7 +287,7 @@ public class TransferActivity extends NexusActivity {
             startedAt = SystemClock.elapsedRealtime();
             Ui.gone(under, true);
             Ui.gone(timerBar, false);
-            if (!Pixels.calm(this)) backdrop.startBeat();
+            if (!Pixels.calm(this) && Prefs.commandWave(this)) backdrop.startBeat();
             backdrop.setGhost(HexLoader.sharedStep());
             handler.postDelayed(this::transferring, Timing.COMMAND_LOADER_AFTER_MS);
             next(0);
