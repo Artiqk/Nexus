@@ -1,5 +1,11 @@
 # Changelog — Nexus Android app
 
+## 0.33.0 — 2026-12-22
+Security fixes (mockup `security-v1.png` in the Nexus project files, `nexus/maquettes-security/`). Needs server 0.20.0.
+- "Forget this pairing" cancels the phone's access on the server, then deletes the token. If the server cannot be reached, the app says that the access is not cancelled and offers Retry or Forget anyway.
+- `http://` is refused outside the local network, and nothing is sent there (it was only a warning). Still allowed: `localhost`, private addresses, names ending in `.local`, `.lan` or `.home.arpa`, and names without a dot. **A phone paired over `http://` on the internet stops connecting:** give the server `https://`, then pair again.
+- Alerts: a notification when a new phone or PC is paired. Only when Alerts is on.
+
 ## 0.32.2 — 2026-12-22
 - Command page: if the PC stops offering the open command, the app cancels any hold and goes back to the menu. It used to switch to the first command, which a tap or a hold in progress could run.
 
