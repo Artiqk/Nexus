@@ -68,13 +68,15 @@ final class Upload {
 
     /** Envoie drop_file ; done reçoit la commande créée, comme un POST ordinaire. */
     static void send(final NexusActivity activity, final String agentId, final String cmdId, final Picked file, Api.Progress progress, Api.Callback done) {
-        send(activity, agentId, cmdId, file, null, progress, done);
+        send(activity, activity.getContentResolver(), agentId, cmdId, file, null, progress, done);
     }
 
-    /** folder : depuis FILES, le dossier du PC où le fichier doit aller ; null, Téléchargements\NEXUS. */
-    static void send(final NexusActivity activity, final String agentId, final String cmdId, final Picked file, final String folder, Api.Progress progress, Api.Callback done) {
-        final ContentResolver resolver = activity.getContentResolver();
-        Session.api().postLarge(activity, "/api/v1/commands", () -> {
+    /**
+     * folder : depuis FILES, le dossier du PC où le fichier doit aller ; null, Téléchargements\NEXUS.
+     * owner : l'écran qui attend, ou null pour répondre même s'il est fermé.
+     */
+    static void send(final NexusActivity owner, final ContentResolver resolver, final String agentId, final String cmdId, final Picked file, final String folder, Api.Progress progress, Api.Callback done) {
+        Session.api().postLarge(owner, "/api/v1/commands", () -> {
             byte[] content = read(resolver, file.uri);
             byte[] data = Base64.encode(content, Base64.NO_WRAP);
             String head = "{\"agent_id\":" + JSONObject.quote(agentId) + ",\"cmd_id\":" + JSONObject.quote(cmdId)

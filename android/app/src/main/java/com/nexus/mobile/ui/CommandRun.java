@@ -42,6 +42,10 @@ final class CommandRun {
     private final NexusActivity activity;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Listener listener;
+    /** Gardé pour toute la commande : l'appairage peut être oublié entre deux lectures. */
+    private final Api api = Session.api();
+    /** Personne ne regarde la commande : une session expirée n'ouvre pas l'écran HACK. */
+    private boolean away;
     private final long started = SystemClock.elapsedRealtime();
     private long deadline;
     private boolean over;
@@ -62,7 +66,7 @@ final class CommandRun {
         put(body, "agent_id", agent.id);
         put(body, "cmd_id", def.id);
         put(body, "parameters", params);
-        Session.api().post(activity, COMMANDS, body, run.posted(def));
+        run.api.post(null, COMMANDS, body, run.posted(def));
         return run;
     }
 
@@ -76,7 +80,7 @@ final class CommandRun {
         final CommandRun run = new CommandRun(activity, listener);
         run.uploading = uploadLine(0, file.size);
         run.uploaded = 0;
-        Upload.send(activity, agent.id, def.id, file, folder, (done, total) -> {
+        Upload.send(null, activity.getContentResolver(), agent.id, def.id, file, folder, (done, total) -> {
             if (run.over) return;
             // Le corps compte un tiers de plus que le fichier (base64)
             long ofFile = file.size > 0 ? Math.min(file.size, done * file.size / Math.max(1, total)) : done;
@@ -111,6 +115,11 @@ final class CommandRun {
         return uploading == null ? -1 : uploaded;
     }
 
+    /** La page de la commande est quittée (true) ou rouverte ; le suivi continue. */
+    void setAway(boolean value) {
+        away = value;
+    }
+
     /** La page passe à autre chose : plus rien ne sera signalé. */
     void cancel() {
         over = true;
@@ -137,7 +146,7 @@ final class CommandRun {
     }
 
     private void poll(final String requestId) {
-        Session.api().get(activity, COMMANDS + "/" + requestId, new Api.Callback() {
+        api.get(null, COMMANDS + "/" + requestId, new Api.Callback() {
             @Override
             public void done(JSONObject json) {
                 if (over) return;
@@ -169,7 +178,7 @@ final class CommandRun {
     private void end(String code, String message, Command command, ApiException error) {
         over = true;
         // Appareil révoqué : retour à l'appairage, rien d'autre à montrer
-        if (error != null && activity.handleRevoked(error)) return;
+        if (error != null && !away && activity.handleRevoked(error)) return;
         listener.failed(code, message, command);
     }
 

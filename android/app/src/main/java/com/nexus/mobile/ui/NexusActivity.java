@@ -48,6 +48,8 @@ public abstract class NexusActivity extends Activity {
     protected FrameLayout root;
     /** Vrai tant que cette page est devant : seule la page affichée peut être quittée. */
     private boolean front;
+    /** La page affichée, ou null quand l'application est derrière. */
+    private static NexusActivity shown;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TextView toast;
     private CommandSheet sheet;
@@ -113,6 +115,7 @@ public abstract class NexusActivity extends Activity {
         super.onResume();
         if (isFinishing()) return;
         front = true;
+        shown = this;
         if (leaving == null) return;
         ScanLine.play(root, leaving, opening);
         leaving = null;
@@ -121,6 +124,7 @@ public abstract class NexusActivity extends Activity {
     @Override
     protected void onPause() {
         front = false;
+        if (shown == this) shown = null;
         super.onPause();
     }
 
@@ -225,6 +229,11 @@ public abstract class NexusActivity extends Activity {
         handler.removeCallbacksAndMessages(null);
         handler.postDelayed(() -> toast.animate().translationY(Ui.dp(this, TOAST_RISE_DP)).alpha(0f).setDuration(calm ? 0 : Timing.TOAST_OUT_MS)
                 .withEndAction(() -> toast.setVisibility(View.GONE)).start(), Timing.TOAST_MS);
+    }
+
+    /** Un message court sur la page affichée, quelle qu'elle soit. */
+    static void notice(String message) {
+        if (shown != null) shown.toast(message);
     }
 
     /**
