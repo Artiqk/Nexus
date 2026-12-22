@@ -6,6 +6,7 @@ const { currentDevice } = require('../../middleware/authenticate')
  *
  *   POST /api/v1/unlock/challenge  { agent_id }
  *   POST /api/v1/unlock            { agent_id, signature }
+ *   PUT  /api/v1/unlock/lock       { agent_id, on, signature }   signature seulement pour couper
  *
  * @param {{ unlocks: import('../../../services/unlocks').Unlocks }} deps
  */
@@ -18,6 +19,10 @@ function unlockRoutes({ unlocks }) {
 
   router.post('/', (req, res) => {
     res.json(unlocks.unlock(currentDevice(res), req.body?.agent_id, req.body?.signature))
+  })
+
+  router.put('/lock', (req, res) => {
+    res.json(unlocks.setLock(currentDevice(res), req.body?.agent_id, req.body?.on, req.body?.signature))
   })
 
   return router

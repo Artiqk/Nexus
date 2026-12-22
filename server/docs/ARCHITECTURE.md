@@ -133,6 +133,7 @@ La CI (`../.github/workflows/ci.yml`, à la racine du dépôt) se déclenche à 
 |---|---|---|
 | Jeton par appareil au lieu de mTLS | Même service rendu pour la V1, beaucoup moins de pièces à maintenir | Un jeton volé suffit à se faire passer pour l'appareil, sauf pour commander un PC : il faut aussi HACK |
 | HACK vérifié par le serveur (`src/services/unlocks.js`) | Un verrou dans l'application seule ne protège pas d'un jeton volé | Un téléphone appairé avant la 0.22.0 doit l'être à nouveau |
+| Verrou HACK coupé par téléphone et par PC, gardé en base | Un PC peu sensible s'ouvre d'un toucher | Pour ce PC, le jeton du téléphone suffit à nouveau |
 | `POST` répond `202`, résultat lu ensuite | Commandes longues, réponses tardives et déconnexions suivent le même chemin | L'application doit interroger le serveur |
 | SQLite intégré à Node | Rien à installer ni à compiler | Node 22.13 minimum |
 | Tableau de bord sans framework ni compilation | Ce qui est dans `public/` est ce que le navigateur exécute | Un peu de code maison dans `public/js/core/dom.js` |

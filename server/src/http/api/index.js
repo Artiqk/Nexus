@@ -41,7 +41,7 @@ function createApi({ devices, pairing, commands, views, alerts, routines, unlock
   v1.use('/me', meRoutes({ devices }))
   v1.use(requireApplication)
   v1.use('/catalogue', catalogueRoutes())
-  v1.use('/agents', agentRoutes({ devices, views }))
+  v1.use('/agents', agentRoutes({ devices, views, unlocks }))
   v1.use('/commands', commandRoutes({ commands, unlocks }))
   v1.use('/alerts', alertRoutes({ alerts }))
   v1.use('/routines', routineRoutes({ routines, unlocks }))

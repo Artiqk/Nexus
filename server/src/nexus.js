@@ -78,7 +78,7 @@ function createNexus(overrides = {}) {
   const hub = createHub({ devices, journal, heartbeatInterval: options.heartbeatInterval, helloTimeout: options.helloTimeout })
   const commands = createCommands({ table: database.commands, devices, hub, journal, changes, volatileTtl: options.volatileTtl, volatileBytesMax: options.volatileBytesMax })
   const alerts = createAlerts({ table: database.alerts, devices, journal, changes, hub, offlineGrace: options.offlineGrace })
-  const unlocks = createUnlocks({ devices, journal, idle: options.unlockIdle })
+  const unlocks = createUnlocks({ table: database.locks, devices, journal, idle: options.unlockIdle })
   const discovery = createDiscovery({ journal, answer: () => ({ url: reachableUrl(), port: apiPort }) })
   const routines = createRoutines({ table: database.routines, devices, journal })
   const views = createViews({ devices, pairing, commands, journal, hub, publicUrl: () => publicUrl, addresses })

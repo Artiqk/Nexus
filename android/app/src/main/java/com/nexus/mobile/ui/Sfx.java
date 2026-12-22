@@ -36,7 +36,7 @@ public final class Sfx {
 
     private static final int RATE = 44_100;
 
-    /** Un son en cours, qu'on peut couper (le maintien du HACK). */
+    /** Un son en cours, qu'on peut couper (la montée du maintien). */
     public interface Playing {
         void stop();
     }
@@ -74,7 +74,7 @@ public final class Sfx {
         Haptics.failure(context);
     }
 
-    /** Le bouton HACK maintenu : une montée de 0,5 s, coupée si on relâche avant. */
+    /** Un appui maintenu, ou HACK qui se remplit : une montée de 0,5 s, coupée si on relâche ou si HACK est refusé. */
     public static Playing hold(Context context) {
         final Playing sound = play(context, HOLD);
         final Playing buzz = Haptics.rise(context);

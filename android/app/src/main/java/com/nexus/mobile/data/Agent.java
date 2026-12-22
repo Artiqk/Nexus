@@ -32,6 +32,8 @@ public final class Agent {
     /** 0 si inconnu */
     public final long connectedSince;
     public final long lastSeen;
+    /** HACK demande l'empreinte ou le code sur ce téléphone ; faux si son verrou est coupé (LockSettingsActivity). */
+    public boolean lock;
     public final String hostname;
     public final String os;
     public final String version;
@@ -47,6 +49,7 @@ public final class Agent {
         latencyMs = json.isNull("latency_ms") ? -1 : json.optLong("latency_ms", -1);
         connectedSince = json.isNull("connected_since") ? 0 : json.optLong("connected_since", 0);
         lastSeen = json.isNull("last_seen") ? 0 : json.optLong("last_seen", 0);
+        lock = json.optBoolean("lock", true);
         hostname = text(json, "hostname");
         os = text(json, "os");
         version = text(json, "agent_version");

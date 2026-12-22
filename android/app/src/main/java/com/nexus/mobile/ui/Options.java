@@ -42,6 +42,8 @@ final class Options {
         box.addView(titleFont(activity, restyle), Ui.fill());
         box.addView(link(activity, "Hold to run", "Commands you hold 0.5 s",
                 () -> activity.startActivity(new android.content.Intent(activity, HoldSettingsActivity.class))), Ui.fill());
+        box.addView(link(activity, "Fingerprint lock", "PCs that ask for it at HACK",
+                () -> activity.startActivity(new android.content.Intent(activity, LockSettingsActivity.class))), Ui.fill());
         return box;
     }
 
@@ -85,7 +87,7 @@ final class Options {
     }
 
     /** Une option : libellé, explication, et un rail OFF | ON. */
-    private static View toggle(NexusActivity activity, String name, String description, boolean initial, RailSwitch.Listener onChange) {
+    static View toggle(NexusActivity activity, String name, String description, boolean initial, RailSwitch.Listener onChange) {
         RailSwitch rail = rail(activity, name, SWITCH_RAIL_DP, "OFF", "ON");
         rail.setRight(initial);
         rail.setListener(onChange);

@@ -89,6 +89,17 @@ public final class Api {
         this.token = token;
     }
 
+    /** Un corps JSON : clé, valeur, clé, valeur... Une valeur null est laissée de côté. */
+    public static JSONObject body(Object... pairs) {
+        JSONObject body = new JSONObject();
+        try {
+            for (int i = 0; i < pairs.length; i += 2) body.put((String) pairs[i], pairs[i + 1]);
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+        return body;
+    }
+
     public void get(Activity owner, String path, Callback callback) {
         call(owner, "GET", path, null, callback);
     }

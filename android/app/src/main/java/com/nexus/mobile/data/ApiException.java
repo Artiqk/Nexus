@@ -13,6 +13,9 @@ public class ApiException extends Exception {
     /** Adresse http:// hors du réseau local : rien n'a été envoyé. */
     public static final String EXPOSED = "EXPOSED";
 
+    /** Le défi est arrivé trop longtemps après l'empreinte : la clé ne signe plus. */
+    public static final String TOO_SLOW = "TOO_SLOW";
+
     public final String code;
     /** Code HTTP, ou 0 si la requête n'a pas abouti. */
     public final int http;

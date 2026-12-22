@@ -113,7 +113,7 @@ public final class Timing {
 
     // --- HACK, appuis maintenus ---
 
-    /** Un appui maintenu (HACK, KILL) : le temps de remplir la barre. */
+    /** Un appui maintenu (KILL) : le temps de remplir l'hexagone. HACK le remplit seul, dans le même temps. */
     public static final long HOLD_MS = 500;
     /** Une image : l'appui maintenu se dessine à chaque image de l'écran. */
     public static final long FRAME_MS = 16;

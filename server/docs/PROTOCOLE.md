@@ -57,6 +57,7 @@ N'importe quelle machine du réseau peut répondre à sa place. L'application mo
 | `GET /api/v1/agents/:id` | Un agent |
 | `POST /api/v1/unlock/challenge` | Demande un défi pour déverrouiller un PC (voir « Déverrouillage ») |
 | `POST /api/v1/unlock` | Déverrouille un PC avec le défi signé |
+| `PUT /api/v1/unlock/lock` | Coupe ou remet le verrou d'un PC pour ce téléphone |
 | `POST /api/v1/commands` | Envoie une commande, répond `202` tout de suite |
 | `GET /api/v1/commands/:request_id` | Son état, et son résultat une fois finie |
 | `GET /api/v1/commands/:request_id/file` | Le fichier rendu par `file_get` ou `file_preview`, en octets (voir « Fichiers ») |
@@ -104,6 +105,9 @@ POST /api/v1/unlock
 - Un défi sert une seule fois, même raté. Après 10 refus en une minute, `429 TOO_MANY_ATTEMPTS` pour ce téléphone.
 - Le PC reste ouvert à ce téléphone tant qu'il s'en sert. Après `idle_ms` sans requête sur ce PC, ou après un redémarrage du serveur, il se reverrouille.
 - PC verrouillé : `423 LOCKED` pour envoyer une commande, lire un résultat ou un fichier, et pour les routines. La liste des agents, les alertes et `GET /api/v1/commands` sans filtre (sans résultats) restent ouvertes.
+- Verrou coupé : `PUT /api/v1/unlock/lock` avec `{ "agent_id": "AGENT-001", "on": false, "signature": "MEUCIQ..." }` → `{ "lock": false }`. La signature porte sur `nexus-lock-off:1:<device_id>:<agent_id>:<challenge>`, avec un défi demandé comme ci-dessus : une signature de déverrouillage est refusée. Le réglage vaut pour ce téléphone et ce PC, et survit à un redémarrage. Ce PC ne se reverrouille plus, et `POST /api/v1/unlock` l'ouvre sans signature.
+- Remettre le verrou (`"on": true`) ne demande pas de signature, et reverrouille le PC tout de suite.
+- `lock`, dans `GET /api/v1/agents`, dit si le verrou est actif pour ce téléphone (`true` par défaut).
 - Téléphone appairé sans clé (avant le serveur 0.22.0) : `403 PAIR_AGAIN`. Il faut l'appairer à nouveau.
 
 ### Alertes

@@ -1,20 +1,14 @@
 package com.nexus.mobile.ui;
 
-import android.app.KeyguardManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
-import android.hardware.biometrics.BiometricManager;
-import android.hardware.biometrics.BiometricPrompt;
-import android.os.Build;
 import android.os.Bundle;
-import android.os.CancellationSignal;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
-import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -34,7 +28,6 @@ import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.Timing;
 import com.nexus.mobile.widget.TypedLines;
 
-import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.List;
@@ -43,9 +36,9 @@ import java.util.List;
  * L'écran HACK, entre la carte et les commandes. Le PC est verrouillé : le serveur refuse toute
  * commande tant que le propriétaire du téléphone n'a pas donné son empreinte ou son code.
  *
- * On maintient HACK, l'hexagone se remplit de blanc, Android demande l'empreinte, et la clé du
- * Keystore signe le défi du serveur. Le profil du PC s'écrit alors au-dessus de l'hexagone, puis
- * le menu s'ouvre. Reverrouillé en cours de route (EXTRA_EXPIRED), l'écran rend la page d'où il
+ * On touche HACK, Android demande l'empreinte, et la clé du Keystore signe le défi du serveur
+ * pendant que l'hexagone se remplit de blanc. Le profil du PC s'écrit alors au-dessus de
+ * l'hexagone, puis le menu s'ouvre. Verrou coupé pour ce PC (LockSettingsActivity) : pas d'empreinte. Reverrouillé en cours de route (EXTRA_EXPIRED), l'écran rend la page d'où il
  * vient au lieu d'ouvrir le menu.
  */
 public class TargetActivity extends NexusActivity {
@@ -58,7 +51,6 @@ public class TargetActivity extends NexusActivity {
     private static final float ROOM_ABOVE_DP = 170;
     private static final float ROOM_BELOW_DP = 72;
     private static final int PERCENT = 100;
-    private static final int CONFIRM = 8;
 
     public static final String EXTRA_ID = NexusActivity.EXTRA_AGENT;
     static final String EXTRA_EXPIRED = "expired";
@@ -75,34 +67,31 @@ public class TargetActivity extends NexusActivity {
     private LinearLayout under;
     private TextView status;
     private TextView hint;
-    private long holdStart = -1;
-    private Sfx.Playing holdSound;
-    /** Maintien fini : l'empreinte, puis le serveur, puis le menu. L'écran ne se redessine plus seul. */
+    /** Début du remplissage de l'hexagone, ou -1. */
+    private long fillStart = -1;
+    private Sfx.Playing fillSound;
+    /** Le serveur a dit oui : la coche vient dès que l'hexagone est plein. */
+    private boolean opened;
+    /** HACK touché : l'empreinte, puis le serveur, puis le menu. L'écran ne se redessine plus seul. */
     private boolean busy;
     private boolean resumed;
     /** Le serveur ne répond plus : on ne sait rien du PC. */
     private boolean unreachable;
     /** Ce que disent le status tag et le hint au repos. */
     private String restStatus = "LOCKED";
-    private String restHint = "hold to hack";
+    private String restHint = "tap to hack";
     private boolean denied;
 
-    private final Runnable holding = new Runnable() {
+    private final Runnable filling = new Runnable() {
         @Override
         public void run() {
-            if (holdStart < 0) return;
-            float p = Math.min(1, (SystemClock.uptimeMillis() - holdStart) / (float) Timing.HOLD_MS);
+            if (fillStart < 0) return;
+            float p = Math.min(1, (SystemClock.uptimeMillis() - fillStart) / (float) Timing.HOLD_MS);
             backdrop.setFill(p);
-            say("> BREACHING · " + Math.round(p * PERCENT) + " %", "release to cancel", Palette.CRAIE);
-            if (p < 1) {
-                handler.postDelayed(this, Timing.FRAME_MS);
-                return;
-            }
-            holdStart = -1;
-            busy = true;
-            hack.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-            hint.setText("");
-            confirmOwner();
+            say("> BREACHING · " + Math.round(p * PERCENT) + " %", "", Palette.CRAIE);
+            if (p < 1) handler.postDelayed(this, Timing.FRAME_MS);
+            else if (opened) grant();
+            // Sinon l'hexagone reste plein jusqu'à la réponse du serveur
         }
     };
 
@@ -143,9 +132,7 @@ public class TargetActivity extends NexusActivity {
 
         hack = new DiamondButton(this, Ui.pixel(this));
         hack.set("HACK", Palette.CRAIE);
-        hack.setContentDescription("Hold to hack " + agent.name);
-        hack.setOnTouchListener(this::touch);
-        // Lecteur d'écran : le double toucher vaut le maintien, l'empreinte reste demandée
+        hack.setContentDescription("Hack " + agent.name);
         hack.setOnClickListener(v -> press());
         page.addView(hack, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
 
@@ -202,7 +189,6 @@ public class TargetActivity extends NexusActivity {
     protected void onPause() {
         resumed = false;
         handler.removeCallbacks(refresh);
-        cancelHold();
         super.onPause();
     }
 
@@ -223,12 +209,13 @@ public class TargetActivity extends NexusActivity {
 
     /** L'écran au repos : hors ligne, serveur perdu, téléphone sans verrouillage, ou prêt. */
     private void paint() {
-        if (busy || holdStart >= 0) return;
+        if (busy) return;
         boolean up = agent.isOnline() && !unreachable;
-        boolean secure = UnlockKey.phoneIsSecure(this);
+        // Verrou coupé : rien à demander au téléphone
+        boolean secure = !agent.lock || UnlockKey.phoneIsSecure(this);
         online.setText(unreachable ? "server unreachable" : Chrome.status(agent));
         online.setTextColor(up ? Palette.BRUME : Palette.ALERTE_TEXTE);
-        facts.set(version(), secure ? "locked · fingerprint or pin" : "no screen lock on this phone");
+        facts.set(version(), !agent.lock ? "lock off · no fingerprint" : secure ? "locked · fingerprint or pin" : "no screen lock on this phone");
         backdrop.setFill(0);
         backdrop.setDown(!up);
         hack.setBusy(false);
@@ -243,7 +230,7 @@ public class TargetActivity extends NexusActivity {
             say("\\\\LOCKED", "set a screen lock in Android settings", Palette.ALERTE_TEXTE);
             under.setOnClickListener(v -> openSecurity(this));
         } else {
-            say("\\\\" + restStatus, restHint, denied ? Palette.ALERTE_TEXTE : Palette.CATEGORIE);
+            say("\\\\" + (agent.lock || denied ? restStatus : "LOCK OFF"), restHint, denied ? Palette.ALERTE_TEXTE : Palette.CATEGORIE);
         }
     }
 
@@ -293,107 +280,55 @@ public class TargetActivity extends NexusActivity {
 
     // --- HACK ---------------------------------------------------------------------------------
 
-    private boolean touch(View v, MotionEvent event) {
-        switch (event.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN:
-                if (!hack.inside(event.getX(), event.getY())) return false;
-                press();
-                return true;
-            case MotionEvent.ACTION_MOVE:
-                // Sorti du losange : annulé, comme un doigt levé
-                if (!hack.inside(event.getX(), event.getY())) cancelHold();
-                return true;
-            case MotionEvent.ACTION_UP:
-            case MotionEvent.ACTION_CANCEL:
-                cancelHold();
-                return true;
-            default:
-                return true;
-        }
-    }
-
     private void press() {
-        if (busy || holdStart >= 0) return;
-        holdStart = SystemClock.uptimeMillis();
+        if (busy) return;
+        busy = true;
         hack.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
         hack.setBusy(true);
-        holdSound = Sfx.hold(this);
-        handler.post(holding);
-    }
-
-    private void cancelHold() {
-        if (holdStart < 0) return;
-        holdStart = -1;
-        handler.removeCallbacks(holding);
-        holdSound.stop();
-        paint();
-    }
-
-    /** Android demande l'empreinte ou le code du téléphone, à sa façon. */
-    private void confirmOwner() {
-        String title = "Hack " + agent.name;
-        String why = "Confirm it is you";
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            // L'écran de code d'Android, qui propose aussi l'empreinte
-            Intent confirm = getSystemService(KeyguardManager.class).createConfirmDeviceCredentialIntent(title, why);
-            if (confirm == null) deny("hold to try again");
-            else startActivityForResult(confirm, CONFIRM);
+        hint.setText("");
+        if (!agent.lock) {
+            fill();
+            unlock(null);
             return;
         }
-        new BiometricPrompt.Builder(this)
-                .setTitle(title)
-                .setSubtitle(why)
-                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.DEVICE_CREDENTIAL)
-                .build()
-                .authenticate(new CancellationSignal(), getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
-                    @Override
-                    public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
-                        askChallenge();
-                    }
+        confirmOwner("Hack " + agent.name, "Confirm it is you", () -> {
+            fill();
+            signChallenge(UnlockKey.UNLOCK, agent.id, new Signed() {
+                @Override
+                public void signed(String signature) {
+                    unlock(signature);
+                }
 
-                    @Override
-                    public void onAuthenticationError(int code, CharSequence message) {
-                        deny("hold to try again");
-                    }
-                });
+                @Override
+                public void failed(ApiException error) {
+                    refused(error);
+                }
+            });
+        }, () -> deny("tap to try again"));
     }
 
-    @Override
-    protected void onActivityResult(int request, int result, Intent data) {
-        super.onActivityResult(request, result, data);
-        if (request != CONFIRM) return;
-        if (result == RESULT_OK) askChallenge();
-        else deny("hold to try again");
+    /** L'hexagone se remplit tout seul, pendant que le serveur vérifie. */
+    private void fill() {
+        opened = false;
+        fillStart = SystemClock.uptimeMillis();
+        fillSound = Sfx.hold(this);
+        handler.post(filling);
     }
 
-    /** Le défi vient après l'empreinte : la clé n'est utilisable que quelques secondes. */
-    private void askChallenge() {
-        post("/api/v1/unlock/challenge", null, new Api.Callback() {
+    private void stopFill() {
+        if (fillStart < 0) return;
+        fillStart = -1;
+        handler.removeCallbacks(filling);
+        fillSound.stop();
+    }
+
+    /** signature : null si le verrou de ce PC est coupé. */
+    private void unlock(String signature) {
+        Session.api().post(this, "/api/v1/unlock", Api.body("agent_id", agent.id, "signature", signature), new Api.Callback() {
             @Override
             public void done(JSONObject body) {
-                String signature;
-                try {
-                    signature = UnlockKey.sign(Session.pairing().deviceId, agent.id, body.optString("challenge"));
-                } catch (android.security.keystore.UserNotAuthenticatedException e) {
-                    // Le serveur a mis trop longtemps à répondre
-                    deny("too slow · hold to try again");
-                    return;
-                } catch (Exception e) {
-                    // La clé est perdue : le verrouillage du téléphone a été retiré puis remis
-                    pairAgain();
-                    return;
-                }
-                post("/api/v1/unlock", signature, new Api.Callback() {
-                    @Override
-                    public void done(JSONObject opened) {
-                        grant();
-                    }
-
-                    @Override
-                    public void failed(ApiException error) {
-                        refused(error);
-                    }
-                });
+                opened = true;
+                if (backdrop.isFull()) grant();
             }
 
             @Override
@@ -401,17 +336,6 @@ public class TargetActivity extends NexusActivity {
                 refused(error);
             }
         });
-    }
-
-    private void post(String path, String signature, Api.Callback callback) {
-        JSONObject body = new JSONObject();
-        try {
-            body.put("agent_id", agent.id);
-            body.put("signature", signature);
-        } catch (JSONException e) {
-            throw new IllegalStateException(e);
-        }
-        Session.api().post(this, path, body, callback);
     }
 
     private void refused(ApiException error) {
@@ -423,10 +347,12 @@ public class TargetActivity extends NexusActivity {
         if (isUnreachable(error)) unreachable = true;
         if ("TOO_MANY_ATTEMPTS".equals(error.code)) deny("too many attempts · wait a minute");
         else if ("NOT_FOUND".equals(error.code)) deny("update the server first");
-        else deny("hold to try again");
+        else if (ApiException.TOO_SLOW.equals(error.code)) deny("too slow · tap to try again");
+        else deny("tap to try again");
     }
 
     private void deny(String next) {
+        stopFill();
         busy = false;
         denied = true;
         restStatus = "ACCESS DENIED";
@@ -437,6 +363,7 @@ public class TargetActivity extends NexusActivity {
 
     /** Le serveur a ouvert ce PC à ce téléphone : la coche, le profil qui s'écrit, puis le menu. */
     private void grant() {
+        fillStart = -1;
         backdrop.setFill(0);
         backdrop.setDone(true);
         Sfx.granted(this);
