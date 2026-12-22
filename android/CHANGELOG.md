@@ -1,5 +1,8 @@
 # Changelog — Nexus Android app
 
+## 0.35.1 — 2026-12-22
+- Removed SELECT sound in agent selection menu. Replaced it with small tap haptic vibration feedback.
+
 ## 0.35.0 — 2026-12-22
 Mockup in the Nexus project files: `fonts-v4.png` (`nexus/maquettes-fonts/`).
 - New option **Title font** behind the gear on the Agent map: PIXEL (default) or SANS. SANS draws titles, tags, tab names and diamond words in IBM Plex Sans SemiBold. Text, data and icons do not change.

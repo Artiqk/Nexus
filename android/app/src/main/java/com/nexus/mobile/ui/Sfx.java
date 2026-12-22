@@ -54,11 +54,6 @@ public final class Sfx {
     public static void select(Context context) {
     }
 
-    /** Un PC ou le serveur touché sur l'Agent map : le son du lancement. */
-    public static void target(Context context) {
-        play(context, SELECT);
-    }
-
     /** Commande envoyée : les deux rafales du lancement. */
     public static void send(Context context) {
         play(context, SELECT);
