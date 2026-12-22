@@ -16,7 +16,7 @@ import android.view.View;
  */
 public class DiamondButton extends View {
 
-    private static final float TEXT_DP = 40;
+    private static final float TEXT_DP = 50;
     private static final float LINE_DP = 2;
     /** Le bord d'UNLOCK : la pointe du V, puis la demi-largeur de ses bras. */
     private static final float EDGE_TIP = 0.915f;
