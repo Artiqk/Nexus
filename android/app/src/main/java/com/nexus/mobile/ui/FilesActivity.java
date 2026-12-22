@@ -643,7 +643,7 @@ public class FilesActivity extends NexusActivity {
     }
 
     private void tick(Row row) {
-        if (acting) return;
+        if (acting || holdStart >= 0) return;
         Sfx.select(this);
         row.check.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
         String name = row.entry.optString("name");
@@ -674,6 +674,8 @@ public class FilesActivity extends NexusActivity {
     }
 
     private void unselect() {
+        // Liste relue ou autre choix pendant le maintien de DELETE : la cible a changé, on annule
+        stopHold();
         deleteArmed = false;
         if (selectedRow != null) paint(selectedRow, false);
         selected = null;
@@ -1004,9 +1006,7 @@ public class FilesActivity extends NexusActivity {
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
                 if (holdStart >= 0) {
-                    holdStart = -1;
-                    handler.removeCallbacks(holding);
-                    if (holdSound != null) holdSound.stop();
+                    stopHold();
                     zone.setBusy(false);
                     zone.hideBar();
                     zone.say("> delete cancelled", false);
@@ -1018,15 +1018,25 @@ public class FilesActivity extends NexusActivity {
         }
     }
 
+    private void stopHold() {
+        if (holdStart < 0) return;
+        holdStart = -1;
+        handler.removeCallbacks(holding);
+        if (holdSound != null) holdSound.stop();
+    }
+
     /** Un fichier après l'autre ; un échec ne coupe pas la suite, le toast le nomme. */
     private void deleteAll(final List<JSONObject> targets) {
         acting = true;
         zone.view().performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         zone.hint("");
-        deleteNext(targets, 0, new ArrayList<>());
+        // Les chemins sont fixés ici : un dossier lu entre-temps changerait path en cours de route
+        List<String> paths = new ArrayList<>();
+        for (JSONObject entry : targets) paths.add(pathOf(entry));
+        deleteNext(targets, paths, 0, new ArrayList<>());
     }
 
-    private void deleteNext(final List<JSONObject> targets, final int at, final List<String> missed) {
+    private void deleteNext(final List<JSONObject> targets, final List<String> paths, final int at, final List<String> missed) {
         if (at >= targets.size()) {
             acting = false;
             int done = targets.size() - missed.size();
@@ -1040,10 +1050,10 @@ public class FilesActivity extends NexusActivity {
         }
         final JSONObject entry = targets.get(at);
         zone.progress("deleting · " + (at + 1) + "/" + targets.size() + " · " + entry.optString("name"), at / (float) targets.size());
-        Runner.run(this, agent.id, CommandIds.FILE_DELETE, pathParameter(CommandIds.FILE_DELETE, pathOf(entry)), (Command command, ApiException error) -> {
+        Runner.run(this, agent.id, CommandIds.FILE_DELETE, pathParameter(CommandIds.FILE_DELETE, paths.get(at)), (Command command, ApiException error) -> {
             if (error != null && handleRevoked(error)) return;
             if (command == null || command.isFailed()) missed.add(entry.optString("name"));
-            deleteNext(targets, at + 1, missed);
+            deleteNext(targets, paths, at + 1, missed);
         });
     }
 

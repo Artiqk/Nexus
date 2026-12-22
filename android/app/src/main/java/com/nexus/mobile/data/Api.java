@@ -213,11 +213,16 @@ public final class Api {
             final JSONObject finalResponse = response;
             final ApiException finalError = error;
             MAIN.post(() -> {
-                if (owner.isFinishing() || owner.isDestroyed()) return;
+                if (gone(owner)) return;
                 if (finalError != null) callback.failed(finalError);
                 else callback.done(finalResponse);
             });
         });
+    }
+
+    /** Vrai si l'écran qui attend la réponse est fermé ; owner null : personne à attendre, on répond toujours. */
+    static boolean gone(Activity owner) {
+        return owner != null && (owner.isFinishing() || owner.isDestroyed());
     }
 
     /** Appel synchrone. À ne jamais lancer sur le fil principal. */

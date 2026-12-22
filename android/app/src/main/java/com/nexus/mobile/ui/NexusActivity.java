@@ -53,6 +53,7 @@ public abstract class NexusActivity extends Activity {
     private Viewer viewer;
     /** À faire une fois la permission accordée (enregistrer une capture avant Android 10). */
     private Runnable pendingPermission;
+    private Runnable refusedPermission;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -180,7 +181,12 @@ public abstract class NexusActivity extends Activity {
     }
 
     void afterPermission(Runnable action) {
-        pendingPermission = action;
+        afterPermission(action, () -> toast("Saving needs access to your pictures."));
+    }
+
+    void afterPermission(Runnable granted, Runnable refused) {
+        pendingPermission = granted;
+        refusedPermission = refused;
     }
 
     @Override
@@ -189,7 +195,7 @@ public abstract class NexusActivity extends Activity {
         pendingPermission = null;
         if (action == null) return;
         if (results.length > 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) action.run();
-        else toast("Saving needs access to your pictures.");
+        else refusedPermission.run();
     }
 
     /** Un message court, inversé, en bas de l'écran. */
