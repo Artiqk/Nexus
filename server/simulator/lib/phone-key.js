@@ -10,8 +10,8 @@ function createKey() {
   }
 }
 
-const sign = (privateKey, deviceId, agentId, challenge) =>
-  crypto.sign('sha256', Buffer.from(`nexus-unlock:1:${deviceId}:${agentId}:${challenge}`), privateKey).toString('base64')
+const sign = (privateKey, deviceId, agentId, challenge, action = 'nexus-unlock') =>
+  crypto.sign('sha256', Buffer.from(`${action}:1:${deviceId}:${agentId}:${challenge}`), privateKey).toString('base64')
 
 /** Déverrouille un PC : post(route, corps) envoie une requête du téléphone et rend la réponse. */
 async function unlock(post, { device_id, private_key }, agentId) {

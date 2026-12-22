@@ -61,13 +61,17 @@ public final class UnlockKey {
         }
     }
 
-    /** Signe le défi du serveur pour ce PC. Échoue si l'empreinte ou le code datent de trop. */
-    public static String sign(String deviceId, String agentId, String challenge) throws Exception {
+    /** Ce que la signature autorise : ouvrir le PC, ou couper son verrou. */
+    public static final String UNLOCK = "nexus-unlock";
+    public static final String LOCK_OFF = "nexus-lock-off";
+
+    /** Signe le défi du serveur pour ce PC et cette action. Échoue si l'empreinte ou le code datent de trop. */
+    public static String sign(String action, String deviceId, String agentId, String challenge) throws Exception {
         PrivateKey key = (PrivateKey) store().getKey(ALIAS, null);
         if (key == null) throw new KeyStoreException("The unlock key is gone.");
         Signature signature = Signature.getInstance("SHA256withECDSA");
         signature.initSign(key);
-        signature.update(("nexus-unlock:1:" + deviceId + ":" + agentId + ":" + challenge).getBytes(StandardCharsets.UTF_8));
+        signature.update((action + ":1:" + deviceId + ":" + agentId + ":" + challenge).getBytes(StandardCharsets.UTF_8));
         return Base64.encodeToString(signature.sign(), Base64.NO_WRAP);
     }
 

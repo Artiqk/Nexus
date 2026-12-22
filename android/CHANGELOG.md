@@ -1,5 +1,11 @@
 # Changelog — Nexus Android app
 
+## 0.39.0 — 2026-12-22
+Mockup in the Nexus project files: `tap-lock-v1.png` (`nexus/maquettes-lock/`). The lock setting needs server 0.24.0. No new pairing.
+- **HACK is a tap.** Android asks for your fingerprint or PIN at once, then the hex fills by itself in 0.5 s with the same sound while the server checks the phone. Cyan check, facts and menu as before. If the server is slower, the full hex waits for it.
+- New option **Fingerprint lock** behind the gear on the Agent map: one OFF | ON rail per PC, ON by default. Turning it off needs your fingerprint or PIN; turning it back on does not. It applies to this phone only.
+- With the lock off, HACK says `\\LOCK OFF` and enters without asking, and the PC does not lock again after 5 minutes. Anyone who holds the unlocked phone can control that PC.
+
 ## 0.38.0 — 2026-12-22
 Mockup in the Nexus project files: `running-v1.png` (`nexus/maquettes-running/`).
 - Leaving a command that still runs: its menu hex gets the cyan edge and shows the elapsed time. Open it again to find its loader where it was. Several commands can run at once.

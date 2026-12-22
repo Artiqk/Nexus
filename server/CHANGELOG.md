@@ -1,5 +1,12 @@
 # Changelog — Nexus server
 
+## 0.24.0 — 2026-12-22
+0.23.0 is the agent update, in its own pull request.
+- **The HACK lock can be turned off for one PC, from one phone** (`PUT /api/v1/unlock/lock`). Turning it off needs a challenge signed with the phone's fingerprint or PIN; a HACK signature is refused. Turning it back on needs nothing and locks the PC at once. The setting survives a restart. Other phones and other PCs keep their lock; a phone paired again starts with every lock on.
+- With the lock off, that PC no longer locks after 5 minutes, and that phone's token alone is enough to control it.
+- `GET /api/v1/agents`: new field `lock`, for the phone that asks. Migration 006 adds the table `lock_off`.
+- Journal: a phone turns a lock off or on.
+
 ## 0.22.0 — 2026-12-22
 0.21.0 is the agent update, in its own pull request.
 - **HACK is now a real lock.** A phone's token is no longer enough to control a PC: the phone signs a one-time challenge with a key that its fingerprint or PIN unlocks (`POST /api/v1/unlock/challenge`, then `POST /api/v1/unlock`). Until then, sending a command, reading a result or a file, and routines answer `423 LOCKED`. Each PC is unlocked separately, and locks again after 5 minutes without use or when the server restarts.

@@ -21,7 +21,7 @@ Les animations se coupent si elles sont désactivées dans les réglages d'Andro
 ## Parcours
 
 1. **Carte** (`HomeActivity`) : le réseau (ce téléphone, le serveur, les PC) et l'onglet Logs. C'est l'écran parent.
-2. **HACK** (`TargetActivity`) : toucher un PC ouvre son verrou. Maintenir le losange HACK 0,5 s remplit l'hexagone ; relâcher ou glisser dehors annule. Android demande ensuite l'empreinte ou le code du téléphone, et le serveur ouvre ce PC à ce téléphone.
+2. **HACK** (`TargetActivity`) : toucher un PC ouvre son verrou. Toucher le losange HACK : Android demande l'empreinte ou le code du téléphone, puis l'hexagone se remplit pendant que le serveur ouvre ce PC à ce téléphone. Le réglage « Fingerprint lock » coupe cette demande pour un PC.
 3. **ACCESS GRANTED** : l'hexagone cyan coché, le profil du PC qui s'écrit (`widget/TypedLines.java`), puis le menu. Retour ramène à la carte.
 4. Après 5 minutes sans commande, le PC se reverrouille : la commande suivante ramène à HACK, qui rend ensuite la page d'où l'on vient.
 
@@ -79,6 +79,7 @@ Le catalogue du serveur utilise maintenant les mêmes icônes que l'app (œil po
 | `BootActivity` | Vérifie le jeton, charge le catalogue et les agents ; chaque ligne du terminal est une vraie réponse |
 | `PairingActivity` | Serveur, trouvé sur le réseau local (`data/Discovery.java`) ou tapé, et code **Application** du tableau de bord |
 | `TargetActivity` | HACK : le verrou d'un PC, ouvert par l'empreinte ou le code du téléphone |
+| `LockSettingsActivity` | Fingerprint lock : les PC qui demandent l'empreinte à HACK |
 | `SimpleActivity` | Affichage simple : une grande icône, menu en hexagones, toucher l'icône pour envoyer |
 | `HomeActivity` | Onglet Network (carte) et Logs (50 dernières commandes de ce téléphone) ; roue dentée = réglages, oubli de l'appairage |
 | `AgentActivity` | Affichage avancé : fiche du PC, menu en hexagones, commandes récentes |
@@ -110,7 +111,7 @@ Un code d'agent saisi par erreur crée un faux PC sur le serveur : l'app le sign
 ## Sécurité
 
 - Le jeton est chiffré en AES-GCM avec une clé du Keystore Android, qui ne quitte pas le téléphone (`data/TokenStore.java`). Il n'est jamais mis dans une URL, et les redirections ne sont pas suivies (elles feraient perdre l'en-tête).
-- HACK : à l'appairage, le Keystore crée une clé qui ne signe qu'après l'empreinte ou le code du téléphone (`data/UnlockKey.java`). Le serveur vérifie la signature et refuse toute commande sans elle : un jeton volé ne suffit pas à commander un PC. Le téléphone doit avoir un verrouillage d'écran.
+- HACK : à l'appairage, le Keystore crée une clé qui ne signe qu'après l'empreinte ou le code du téléphone (`data/UnlockKey.java`). Le serveur vérifie la signature et refuse toute commande sans elle : un jeton volé ne suffit pas à commander un PC, sauf ceux dont le verrou a été coupé (« Fingerprint lock »). Le téléphone doit avoir un verrouillage d'écran.
 - Pas de sauvegarde Android ni de transfert : `allowBackup="false"`.
 - `http://` est autorisé pour le réseau local de développement. Une adresse `http://` hors réseau local est refusée, rien n'y est envoyé : sur le VPS, utiliser `https://` (Caddy).
 - « Forget this pairing » efface le jeton du téléphone seulement. Pour l'invalider côté serveur : Revoke dans le tableau de bord. Si le serveur refuse le jeton (révoqué), l'app revient d'elle-même à l'appairage.

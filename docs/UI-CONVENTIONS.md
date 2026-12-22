@@ -19,7 +19,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 ### Screens
 | Word | What it is | Code |
 |---|---|---|
-| **HACK screen** | The lock of a PC: bullet info, the HACK diamond, then the phone's fingerprint or PIN | TargetActivity, TypedLines |
+| **HACK screen** | The lock of a PC: bullet info, the HACK diamond, then the phone's fingerprint or PIN (unless the lock is off for that PC) | TargetActivity, TypedLines |
 | **Pairing screen** | Server (found on the local network, or typed), code, the PAIR diamond | PairingActivity |
 | **Menu** | Category pages with the small hexagons | SimpleMenu, HexMenuView |
 | **Command page** | One command at a time, swipe left/right to the next | SimpleActivity, CommandStage |
@@ -55,7 +55,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 | **Down** | Red fill + black X along the cross lines: the agent dropped |
 | **Active** | **Cyan edge** that stays: something you started still runs on the PC |
 | **Drain** | The cyan edge empties as a countdown runs |
-| **Hold fill** | The main hex fills one triangle at a time while you hold: red for hold to run and ABORT, white for HACK |
+| **Hold fill** | The main hex fills one triangle at a time while you hold: red for hold to run and ABORT. HACK is a tap: it fills white by itself after the fingerprint |
 | **Busy** | A diamond shown as an outline while its action runs or while it is held |
 | **Inverted** | The whole screen flips to black on white while the icon is pressed |
 

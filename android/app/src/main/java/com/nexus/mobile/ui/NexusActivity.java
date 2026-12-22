@@ -1,8 +1,13 @@
 package com.nexus.mobile.ui;
 
 import android.app.Activity;
+import android.app.KeyguardManager;
 import android.content.Intent;
+import android.hardware.biometrics.BiometricManager;
+import android.hardware.biometrics.BiometricPrompt;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.CancellationSignal;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
@@ -15,6 +20,7 @@ import com.nexus.mobile.data.Api;
 import com.nexus.mobile.data.ApiException;
 import com.nexus.mobile.data.Limits;
 import com.nexus.mobile.data.Session;
+import com.nexus.mobile.data.UnlockKey;
 import com.nexus.mobile.widget.CoinDrawable;
 import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.Pixels;
@@ -173,6 +179,12 @@ public abstract class NexusActivity extends Activity {
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == CONFIRM_OWNER && ownerConfirmed != null) {
+            Runnable then = result == RESULT_OK ? ownerConfirmed : ownerRefused;
+            ownerConfirmed = null;
+            then.run();
+            return;
+        }
         if (request != PICK_FILE || filePicked == null) return;
         FilePicked then = filePicked;
         filePicked = null;
@@ -183,6 +195,78 @@ public abstract class NexusActivity extends Activity {
             return;
         }
         then.picked(file);
+    }
+
+    // --- L'empreinte ou le code du téléphone, puis le défi du serveur ---------------------------
+
+    private static final int CONFIRM_OWNER = 8;
+    private Runnable ownerConfirmed;
+    private Runnable ownerRefused;
+
+    /** Android demande l'empreinte ou le code du téléphone, à sa façon. */
+    void confirmOwner(String title, String why, Runnable confirmed, Runnable refused) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            // L'écran de code d'Android, qui propose aussi l'empreinte
+            Intent confirm = getSystemService(KeyguardManager.class).createConfirmDeviceCredentialIntent(title, why);
+            if (confirm == null) {
+                refused.run();
+                return;
+            }
+            ownerConfirmed = confirmed;
+            ownerRefused = refused;
+            startActivityForResult(confirm, CONFIRM_OWNER);
+            return;
+        }
+        new BiometricPrompt.Builder(this)
+                .setTitle(title)
+                .setSubtitle(why)
+                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+                .build()
+                .authenticate(new CancellationSignal(), getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
+                    @Override
+                    public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                        confirmed.run();
+                    }
+
+                    @Override
+                    public void onAuthenticationError(int code, CharSequence message) {
+                        refused.run();
+                    }
+                });
+    }
+
+    /** La réponse au défi du serveur, prête à lui être envoyée. */
+    interface Signed {
+        void signed(String signature);
+
+        void failed(ApiException error);
+    }
+
+    /** Demande un défi et le signe pour action (UnlockKey). À appeler juste après l'empreinte : la clé n'est utilisable que quelques secondes. */
+    void signChallenge(String action, String agentId, Signed then) {
+        Session.api().post(this, "/api/v1/unlock/challenge", Api.body("agent_id", agentId), new Api.Callback() {
+            @Override
+            public void done(org.json.JSONObject body) {
+                String signature;
+                try {
+                    signature = UnlockKey.sign(action, Session.pairing().deviceId, agentId, body.optString("challenge"));
+                } catch (android.security.keystore.UserNotAuthenticatedException e) {
+                    // Le serveur a mis trop longtemps à répondre
+                    then.failed(new ApiException(ApiException.TOO_SLOW, "Too slow. Try again.", 0));
+                    return;
+                } catch (Exception e) {
+                    // La clé est perdue : le verrouillage du téléphone a été retiré puis remis
+                    pairAgain();
+                    return;
+                }
+                then.signed(signature);
+            }
+
+            @Override
+            public void failed(ApiException error) {
+                then.failed(error);
+            }
+        });
     }
 
     void afterPermission(Runnable action) {

@@ -77,3 +77,35 @@ test('verrou : un téléphone sans clé doit être mis à jour, puis appairé à
   for (const key of [undefined, 'AAAA', 42]) assert.equal((await pair(key)).body.error.code, 'INVALID_PARAMETER')
   assert.equal((await pair(createKey().publicKey)).status, 201) // le code n'a pas été usé
 })
+
+test('verrou coupé : avec une signature faite pour ça, pour ce téléphone et ce PC seulement', async (t) => {
+  const { api, app, agentId, pair, hack } = await scene(t, { unlockIdle: 100 })
+  const other = await pair('application', 'Autre')
+  const challenge = async () => (await api('/unlock/challenge', { method: 'POST', token: app.token, body: { agent_id: agentId } })).body.challenge
+  const set = async (on, signature) => api('/unlock/lock', { method: 'PUT', token: app.token, body: { agent_id: agentId, on, signature } })
+  const lock = async ({ token }) => (await api(`/agents/${agentId}`, { token })).body.lock
+  const ping = async ({ token }) => (await api('/commands', { method: 'POST', token, body: { cmd_id: 'ping', agent_id: agentId } })).status
+  const idle = () => new Promise((resolve) => setTimeout(resolve, 150))
+
+  // Ni sans signature, ni avec celle d'un HACK, ni même PC ouvert
+  await hack(app, agentId)
+  assert.equal((await set(false)).body.error.code, 'UNLOCK_REFUSED')
+  assert.equal((await set(false, sign(app.private_key, app.device_id, agentId, await challenge()))).body.error.code, 'UNLOCK_REFUSED')
+  for (const on of [undefined, 'false', 0]) assert.equal((await set(on)).body.error.code, 'INVALID_PARAMETER')
+  assert.equal(await lock(app), true)
+
+  assert.deepEqual((await set(false, sign(app.private_key, app.device_id, agentId, await challenge(), 'nexus-lock-off'))).body, { lock: false })
+  assert.equal(await lock(app), false)
+  assert.equal((await api('/agents', { token: app.token })).body.agents[0].lock, false)
+  await idle()
+  assert.equal(await ping(app), 202) // jamais reverrouillé
+  assert.equal((await api('/unlock', { method: 'POST', token: app.token, body: { agent_id: agentId } })).status, 200)
+
+  assert.equal(await lock(other), true)
+  assert.equal(await ping(other), 423)
+  assert.equal((await api('/unlock', { method: 'POST', token: other.token, body: { agent_id: agentId } })).status, 403)
+
+  // Remis sans empreinte, et effectif tout de suite
+  assert.deepEqual((await set(true)).body, { lock: true })
+  assert.equal(await ping(app), 423)
+})
