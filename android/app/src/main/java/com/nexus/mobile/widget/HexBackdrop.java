@@ -196,10 +196,6 @@ public class HexBackdrop extends Drawable {
         invalidateSelf();
     }
 
-    public boolean isFull() {
-        return fill >= 1;
-    }
-
     /** Rouge pour lancer en maintenant (par défaut), blanc pour HACK. */
     public void setFillColor(int color) {
         fillPaint.setColor(color);

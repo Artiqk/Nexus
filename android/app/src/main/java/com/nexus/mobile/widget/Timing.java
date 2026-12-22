@@ -117,12 +117,10 @@ public final class Timing {
     public static final long HOLD_MS = 500;
     /** Une image : l'appui maintenu se dessine à chaque image de l'écran. */
     public static final long FRAME_MS = 16;
+    /** HACK : l'hexagone plein se montre avant la coche, sinon son dernier triangle ne se voit pas. */
+    public static final long FULL_HEX_MS = 150;
     /** La coche cyan reste affichée avant d'entrer. */
     public static final long GRANTED_CHECK_MS = 750;
-    /** Après HACK, le profil du PC se fait attendre jusque-là, puis le menu s'ouvre sans lui. */
-    public static final long PROFILE_WAIT_MS = 2000;
-    /** Le profil écrit, le temps de lire sa dernière ligne. */
-    public static final long FACTS_READ_MS = 500;
     /** La case cyan d'une commande qui laisse un état (BSOD, minuterie, écrans), avant cet état. */
     public static final long GRANTED_MS = 900;
 

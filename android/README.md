@@ -22,7 +22,7 @@ Les animations se coupent si elles sont désactivées dans les réglages d'Andro
 
 1. **Carte** (`HomeActivity`) : le réseau (ce téléphone, le serveur, les PC) et l'onglet Logs. C'est l'écran parent.
 2. **HACK** (`TargetActivity`) : toucher un PC ouvre son verrou. Toucher le losange HACK : Android demande l'empreinte ou le code du téléphone, puis l'hexagone se remplit pendant que le serveur ouvre ce PC à ce téléphone. Le réglage « Fingerprint lock » coupe cette demande pour un PC.
-3. **ACCESS GRANTED** : l'hexagone cyan coché, le profil du PC qui s'écrit (`widget/TypedLines.java`), puis le menu. Retour ramène à la carte.
+3. **ACCESS GRANTED** : l'hexagone cyan coché, puis le menu. Retour ramène à la carte.
 4. Après 5 minutes sans commande, le PC se reverrouille : la commande suivante ramène à HACK, qui rend ensuite la page d'où l'on vient.
 
 ## Les commandes

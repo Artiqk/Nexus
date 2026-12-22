@@ -19,7 +19,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 ### Screens
 | Word | What it is | Code |
 |---|---|---|
-| **HACK screen** | The lock of a PC: bullet info, the HACK diamond, then the phone's fingerprint or PIN (unless the lock is off for that PC) | TargetActivity, TypedLines |
+| **HACK screen** | The lock of a PC: bullet info, the HACK diamond, then the phone's fingerprint or PIN (unless the lock is off for that PC) | TargetActivity, BulletInfo |
 | **Pairing screen** | Server (found on the local network, or typed), code, the PAIR diamond | PairingActivity |
 | **Menu** | Category pages with the small hexagons | SimpleMenu, HexMenuView |
 | **Command page** | One command at a time, swipe left/right to the next | SimpleActivity, CommandStage |
@@ -148,7 +148,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 - Menu to command page: the menu hex grows into the main hex, and returns to its cell on back. The backdrop never moves.
 - What slides in also slides out (panel, opened picture, short message).
 - A list that changes shows where things go: folders slide left going in and right going up, process rows travel to their new place.
-- Bullet info types itself once HACK is granted: 2 letters every `Timing.TYPE_MS`, block cursor, no sound. Nowhere else.
+- On HACK, the full white hex stays `Timing.FULL_HEX_MS` before the cyan check, or its last triangle is never seen.
 - Live values glide to the next reading, then rest.
 - Durations and easings live in `Timing` only. Everything stops with Android's "remove animations" (`Pixels.calm`).
 
