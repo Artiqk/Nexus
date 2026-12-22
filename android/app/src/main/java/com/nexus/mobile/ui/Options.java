@@ -7,7 +7,6 @@ import android.widget.TextView;
 
 import com.nexus.mobile.alerts.AlertService;
 import com.nexus.mobile.data.Prefs;
-import com.nexus.mobile.widget.CoinDrawable;
 import com.nexus.mobile.widget.IntroOverlay;
 import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.RailSwitch;
@@ -20,16 +19,11 @@ import com.nexus.mobile.widget.Timing;
 final class Options {
 
     private static final float ROW_PAD_DP = 8;
-    private static final float STATE_PAD_X_DP = 12;
-    private static final float STATE_PAD_Y_DP = 8;
-    private static final float STEP_DP = 3;
-    private static final float STATE_GAP_DP = 12;
+    private static final float RAIL_GAP_DP = 12;
+    private static final float SWITCH_RAIL_DP = 88;
+    private static final float OPENING_RAIL_DP = 150;
     private static final float FONT_RAIL_DP = 132;
     private static final int NOTIFICATIONS_REQUEST = 1;
-
-    interface Switch {
-        void set(boolean on);
-    }
 
     private Options() {
     }
@@ -76,85 +70,51 @@ final class Options {
         return row;
     }
 
-    /** Une option : libellé, explication, et un interrupteur ON / OFF inversé quand actif. */
-    static View toggle(NexusActivity activity, String name, String description, boolean initial, final Switch onChange) {
-        return toggle(activity, name, description, initial, "ON ", "OFF", onChange);
-    }
-
-    /** Une option à deux états ; onText s'affiche en blanc, offText en gris. */
-    static View toggle(final NexusActivity activity, String name, String description, boolean initial,
-                       final String onText, final String offText, final Switch onChange) {
-        return toggle(activity, name, description, initial, onText, offText, false, onChange);
-    }
-
-    /** bothValid : deux choix et non un ON / OFF, la pastille reste blanche des deux côtés. */
-    private static LinearLayout toggle(final NexusActivity activity, String name, String description, boolean initial,
-                                       final String onText, final String offText, final boolean bothValid, final Switch onChange) {
+    /** Une ligne d'option avec son rail à droite. */
+    private static View withRail(NexusActivity activity, String name, String description, RailSwitch rail) {
         LinearLayout row = labelled(activity, name, description);
-        final TextView state = Ui.mono(activity, "", TextSize.NOTE, Palette.NOIR);
-        state.setGravity(Gravity.CENTER);
-        state.setPadding(Ui.dp(activity, STATE_PAD_X_DP), Ui.dp(activity, STATE_PAD_Y_DP), Ui.dp(activity, STATE_PAD_X_DP), Ui.dp(activity, STATE_PAD_Y_DP));
-        final boolean[] on = {initial};
-        final Runnable paint = () -> {
-            state.setText(on[0] ? onText : offText);
-            boolean white = on[0] || bothValid;
-            state.setTextColor(white ? Palette.NOIR : Palette.BRUME);
-            state.setBackground(new CoinDrawable(white ? Palette.CRAIE : Palette.ACIER, Ui.dp(activity, STEP_DP)));
-        };
-        paint.run();
-        row.setOnClickListener(v -> {
-            Sfx.select(activity);
-            on[0] = !on[0];
-            paint.run();
-            onChange.set(on[0]);
-        });
         LinearLayout.LayoutParams params = Ui.wrap();
-        params.leftMargin = Ui.dp(activity, STATE_GAP_DP);
-        row.addView(state, params);
+        params.leftMargin = Ui.dp(activity, RAIL_GAP_DP);
+        row.addView(rail, params);
         return row;
     }
 
-    /** Les styles de l'animation d'ouverture, dans l'ordre où un toucher les fait défiler. */
-    private static final int[] OPENING = {IntroOverlay.IRIS, IntroOverlay.WAVE, 0};
-    private static final String[] OPENING_LABELS = {"IRIS", "WAVE", "OFF "};
+    /** Un rail sans légende : le nom de l'option est déjà à gauche. */
+    private static RailSwitch rail(NexusActivity activity, String name, float widthDp, String... labels) {
+        return new RailSwitch(activity, Ui.pixel(activity), Ui.mono(activity), name, "", labels).width(widthDp);
+    }
 
-    /** L'animation d'ouverture : un toucher passe à la suivante (IRIS, WAVE, OFF). */
+    /** Une option : libellé, explication, et un rail OFF | ON. */
+    private static View toggle(NexusActivity activity, String name, String description, boolean initial, RailSwitch.Listener onChange) {
+        RailSwitch rail = rail(activity, name, SWITCH_RAIL_DP, "OFF", "ON");
+        rail.setRight(initial);
+        rail.setListener(onChange);
+        return withRail(activity, name, description, rail);
+    }
+
+    /** Les styles de l'animation d'ouverture, dans l'ordre du rail. */
+    private static final int[] OPENING = {IntroOverlay.IRIS, IntroOverlay.WAVE, 0};
+
+    /** L'animation d'ouverture : IRIS, WAVE ou OFF. */
     private static View opening(final NexusActivity activity) {
-        LinearLayout row = toggle(activity, "Opening animation", "Terminal lines, then the menu opens", true, "", "", true, on -> { });
-        final TextView state = (TextView) row.getChildAt(row.getChildCount() - 1);
-        final int[] at = {0};
-        int current = Prefs.openingStyle(activity);
-        while (OPENING[at[0]] != current) at[0]++;
-        final Runnable paint = () -> {
-            boolean off = OPENING[at[0]] == 0;
-            state.setText(OPENING_LABELS[at[0]]);
-            state.setTextColor(off ? Palette.BRUME : Palette.NOIR);
-            state.setBackground(new CoinDrawable(off ? Palette.ACIER : Palette.CRAIE, Ui.dp(activity, STEP_DP)));
-        };
-        paint.run();
-        row.setOnClickListener(v -> {
-            Sfx.select(activity);
-            at[0] = (at[0] + 1) % OPENING.length;
-            paint.run();
-            Prefs.setOpeningStyle(activity, OPENING[at[0]]);
-        });
-        return row;
+        RailSwitch rail = rail(activity, "Opening animation", OPENING_RAIL_DP, "IRIS", "WAVE", "OFF");
+        int at = 0;
+        while (OPENING[at] != Prefs.openingStyle(activity)) at++;
+        rail.setChoice(at);
+        rail.setChoiceListener(choice -> Prefs.setOpeningStyle(activity, OPENING[choice]));
+        return withRail(activity, "Opening animation", "From HACK to the menu", rail);
     }
 
     /** La police des titres : PIXEL ou SANS. L'écran est redessiné une fois le rail arrivé. */
     private static View titleFont(final NexusActivity activity, final Runnable restyle) {
-        LinearLayout row = labelled(activity, "Title font", "Titles, tags and buttons");
-        RailSwitch rail = new RailSwitch(activity, Ui.pixel(activity), Ui.mono(activity), "Title font", "", "PIXEL", "SANS").width(FONT_RAIL_DP);
+        RailSwitch rail = rail(activity, "Title font", FONT_RAIL_DP, "PIXEL", "SANS");
         rail.setRight(Prefs.sansTitles(activity));
         rail.setListener(sans -> {
             Ui.setSansTitles(activity, sans);
             rail.removeCallbacks(restyle);
             rail.postDelayed(restyle, Timing.RAIL_SWITCH_MS);
         });
-        LinearLayout.LayoutParams params = Ui.wrap();
-        params.leftMargin = Ui.dp(activity, STATE_GAP_DP);
-        row.addView(rail, params);
-        return row;
+        return withRail(activity, "Title font", "Titles, tags and buttons", rail);
     }
 
     /** La ligne Alerts, redessinée si Android refuse les notifications : elle ne reste pas sur ON. */

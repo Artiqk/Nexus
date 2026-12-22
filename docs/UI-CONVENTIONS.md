@@ -39,7 +39,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 | **Menu hex** | A small hexagon in the menu, one per command | HexMenuView |
 | **Check hex** | A small main hex used as an option box (thick edge + cross) | HexCheck |
 | **Diamond** | Two grid triangles under the bottom tip of the main hex: the one extra action of a screen | DiamondButton |
-| **Rail** | The switch between two options: a line, a white block under the chosen one | RailSwitch |
+| **Rail** | The switch between two options (or three): a line, a white block under the chosen one | RailSwitch |
 | **Timer bar** | Big thin word + caption + line + elapsed time, for any job over 1 s | TimerBar |
 | **Close hex** | Small red filled hexagon with a thin black cross (was the close square, 0.27) | HexGlyph.close |
 | **Tab bar** | Bottom nav bar; the active tab is cyan | TabBar |
@@ -127,7 +127,8 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 
 ## 5. Rail and the result switch (sheet 5)
 
-- Every two-option switch is a **rail**: two labels, a grey line, a white block under the chosen one; chosen label white, other grey. A grey caption above says what it is about.
+- Every two-option switch is a **rail**: two labels, a grey line, a white block under the chosen one; chosen label white, other grey. A grey caption above says what it is about; in the options, the name on the left replaces it. ON / OFF reads OFF | ON.
+- Three options (Opening animation): the same rail in three parts.
 - Switching: the block stretches to the new side, spans both, labels swap halfway, then the tail snaps in (about 160 ms), light tick, no sound.
 - PAGE | DETAILS becomes **`RESULT IN` SCREEN | PANEL**: where a command's result opens. When PANEL is chosen, an **AUTO** check hex shows at the right end of the bottom row, its text on the same line as SCREEN and PANEL (the panel slides up by itself). Commands without a result screen show AUTO PANEL there.
 - Settings live in one place, behind the gear on the Agent map. The menu's last tab is `\\LOGS`.
