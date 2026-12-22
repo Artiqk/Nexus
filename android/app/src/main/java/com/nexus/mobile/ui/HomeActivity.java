@@ -147,7 +147,7 @@ public class HomeActivity extends NexusActivity {
         map.setListener(new NetworkMapView.Listener() {
             @Override
             public void onAgent(Agent agent) {
-                Sfx.select(HomeActivity.this);
+                Sfx.target(HomeActivity.this);
                 // Le PC devient la cible : profil, puis HACK
                 Intent intent = new Intent(HomeActivity.this, TargetActivity.class);
                 intent.putExtra(TargetActivity.EXTRA_ID, agent.id);
@@ -156,7 +156,7 @@ public class HomeActivity extends NexusActivity {
 
             @Override
             public void onServer() {
-                Sfx.select(HomeActivity.this);
+                Sfx.target(HomeActivity.this);
                 settings();
             }
         });

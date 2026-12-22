@@ -135,7 +135,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 
 ## 6. Feedback
 
-- Five sounds only: launch (a command is sent, or released on its page), success confirmation, hold rise, failure, ACCESS GRANTED. Menu taps are silent.
+- Five sounds only: launch (a command is sent, or released on its page; a PC or the server is tapped on the Agent map), success confirmation, hold rise, failure, ACCESS GRANTED. Menu taps are silent.
 - Vibrations follow the Sounds setting: tick on swipe and rail switch, rise on hold, double on failure, strong on granted.
 - A new sound needs a mockup round first.
 
