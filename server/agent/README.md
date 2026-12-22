@@ -12,4 +12,8 @@ cd src/NexusAgent
 dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o publish
 ```
 
+## Mise à jour automatique des PC
+
+Déposer aussi `NexusAgent.exe.json`, écrit par `NexusAgent.exe sign` (voir « Mettre à jour » dans le README de l'agent). Copier l'exécutable d'abord, puis ce fichier. Sans lui, le téléchargement marche toujours mais les PC ne se mettent pas à jour. La clé de signature ne va jamais sur le serveur.
+
 Un autre emplacement se règle avec `AGENT_EXE` dans `.env`.

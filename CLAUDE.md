@@ -22,7 +22,7 @@ Antoine's personal project: control Windows PCs from an Android phone through a 
 | Folder | What | Version lives in | Check |
 |---|---|---|---|
 | `server/` | Node.js 22, Express, `ws`, built-in SQLite; REST API for the app, WebSocket for agents, local dashboard | `package.json` | `npm run check` (lint, types, tests); `npm run demo` for a simulated network on :3001 |
-| `agent/` | Windows agent, C# .NET 10, windowless, started by the HKCU `Run` key | `src/NexusAgent/NexusAgent.csproj` `<Version>` | `dotnet build -c Release` (also builds on Linux) |
+| `agent/` | Windows agent, C# .NET 10, windowless, started by the HKCU `Run` key | `src/NexusAgent/NexusAgent.csproj` `<Version>` | `dotnet build -c Release` (also builds on Linux), `dotnet run --project tests` (update checks) |
 | `android/` | Android app | `app/build.gradle` `versionName` / `versionCode` | see below |
 | `docs/` | UI conventions and their sheets | | |
 

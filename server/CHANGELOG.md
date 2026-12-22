@@ -1,5 +1,8 @@
 # Changelog — Nexus server
 
+## 0.20.0 — 2026-12-22
+- Agent updates: `GET /api/v1/agent-update` (version, size, SHA-256, signature) and `GET /api/v1/agent-update/file` (the executable), for paired agents only. Put `NexusAgent.exe` and `NexusAgent.exe.json` in `agent/`. The server holds no key and checks nothing: agents from 0.18.0 verify the signature themselves.
+
 ## 0.19.0 — 2026-12-22
 - `launch_app` and `open_url` move from Media to Intel, next to the other commands that act on the PC session. Media keeps sound and playback only.
 - Dashboard: durations use the app's format, `2 h 05 min` and `1 d 4 h` (were `2h 05m` and `1d`).

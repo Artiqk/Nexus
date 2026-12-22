@@ -22,7 +22,7 @@ Le serveur (0.9.4 et plus) propose l'agent au téléchargement : un seul `NexusA
 2. Double-cliquer sur le fichier. Une fenêtre appaire le PC, copie l'agent dans `%LOCALAPPDATA%\Nexus\bin`, l'ajoute au démarrage de Windows et le lance. Le fichier téléchargé peut ensuite être supprimé.
 3. SmartScreen (« Éditeur inconnu ») : **Informations complémentaires** > **Exécuter quand même**. L'exécutable n'est pas signé ; Defender peut aussi demander une exclusion.
 
-Mise à jour : télécharger la nouvelle version et double-cliquer dessus. L'appairage est gardé, l'ancienne version est arrêtée et remplacée. `NexusAgent.exe setup` fait la même chose en ligne de commande.
+Mise à jour : automatique depuis 0.18.0 (voir « Mettre à jour »). À la main : télécharger la nouvelle version et double-cliquer dessus. L'appairage est gardé, l'ancienne version est arrêtée et remplacée. `NexusAgent.exe setup` fait la même chose en ligne de commande.
 
 Construire l'exécutable autonome (à déposer dans `agent/` du serveur) :
 
@@ -78,10 +78,39 @@ L'agent étant une application sans fenêtre, PowerShell n'attend pas sa répons
 | `status` | Appairage, état, démarrage automatique et dernières lignes du journal. |
 | `console` | Lance l'agent dans sa propre fenêtre avec le journal en direct, comme avant 0.8.0 (arrêter d'abord l'agent en arrière-plan avec `stop`). Ctrl+C ou fermer la fenêtre l'arrête. |
 | `pair <serveur> <code>` | Appaire ce PC. |
+| `keygen <fichier>` | Crée la clé qui signe les mises à jour, une seule fois (voir « Mettre à jour »). |
+| `sign <fichier>` | Signe cet exécutable avec cette clé. |
 
 `autostart on` et `autostart off` marchent encore : ce sont `install` et `uninstall`.
 
 ## Mettre à jour
+
+Depuis 0.18.0, l'agent se met à jour tout seul, si l'exécutable a été compilé avec une clé publique dans `UpdateKey.cs`. Une version plus ancienne demande une dernière installation à la main.
+
+### Préparer la clé, une seule fois
+
+1. Sur son propre PC, jamais sur le serveur : `NexusAgent.exe keygen E:\nexus-update.pem`, de préférence sur une clé USB. Le dossier de l'utilisateur est refusé, car le téléphone et le serveur peuvent y lire des fichiers.
+2. Coller la clé publique affichée dans `src/NexusAgent/UpdateKey.cs`. Elle n'est pas secrète.
+3. Garder une copie hors ligne du fichier et du mot de passe. Sans eux, chaque PC redemande une installation à la main ; avec eux et le contrôle du serveur, quelqu'un peut installer ce qu'il veut sur tous les PC.
+
+### Publier une version
+
+1. Augmenter `<Version>` dans `NexusAgent.csproj`, puis `dotnet publish -c Release -r win-x64 -o publish`.
+2. Sur le PC qui a la clé : `NexusAgent.exe sign E:\nexus-update.pem`, avec l'exécutable qui vient d'être compilé. Il écrit `NexusAgent.exe.json` à côté.
+3. Copier les deux fichiers dans le dossier `agent/` du serveur, le `.exe` puis le `.json`.
+
+### Ce que fait chaque PC
+
+- Au démarrage puis une fois par jour, l'agent demande la dernière version. Sans réseau, il réessaie 15 min plus tard.
+- Il refuse une mauvaise signature, un fichier modifié ou une version qui n'est pas plus récente.
+- Il attend qu'aucune commande, minuterie ni faux écran bleu ne soit en cours. Un `message_box` encore ouvert se ferme.
+- La nouvelle version va dans son propre dossier, `%LOCALAPPDATA%\Nexus\bin\<version>`. L'ancienne n'est ni déplacée ni modifiée.
+- La surveillance met la nouvelle à l'essai. Une connexion tenue 30 s l'adopte, et la clé `Run` pointe alors vers elle. Si elle s'arrête avant, ou n'arrive pas à se connecter alors que le serveur répond (5 contrôles de suite, un par minute), l'ancienne revient et cette version n'est plus essayée sur ce PC (`update-failed.txt` ; le supprimer pour réessayer).
+- `config.json` n'est jamais modifié : une mise à jour ne peut pas changer le réglage de `shell`.
+
+Tout est écrit dans `agent.log`. Le mode `console` ne se met pas à jour.
+
+### À la main
 
 Copier les nouveaux fichiers par-dessus l'ancien dossier après `.\NexusAgent.exe stop` (Windows refuse de remplacer un exécutable en cours), puis `.\NexusAgent.exe install`.
 
@@ -93,6 +122,8 @@ Tout est dans `%LOCALAPPDATA%\Nexus` :
 |---|---|
 | `config.json` | Adresse du serveur, identité de l'appareil, applications, shell |
 | `token.bin` | Le jeton, chiffré avec DPAPI : illisible depuis un autre compte Windows ou un autre PC |
+| `bin\` | L'agent installé, et un dossier par version reçue |
+| `update.json`, `update-failed.txt` | La dernière mise à jour reçue ; la dernière version qui n'a pas marché ici |
 | `agent.log` | Le journal, remplacé par `agent.log.old` au-delà de 1 Mo |
 
 ## config.json
@@ -121,7 +152,7 @@ Tout est dans `%LOCALAPPDATA%\Nexus` :
 - Après une coupure, l'agent se reconnecte en doublant l'attente : 1 s, 2 s, 4 s, jusqu'à 30 s.
 - Un ping WebSocket toutes les 20 s détecte une connexion morte (Wi-Fi coupé, sortie de veille).
 - Il signale au serveur les ouvertures, verrouillages et déverrouillages de session (`SessionWatcher.cs`), pour l'alerte du téléphone. Son propre démarrage avec la session compte comme une ouverture. Un événement survenu hors connexion part au retour du serveur (20 au plus).
-- Il s'arrête sans insister si le serveur refuse le jeton (`401`), s'il est révoqué (`4001`, le jeton est alors effacé), remplacé par une autre connexion (`4000`), ou si le protocole ne correspond pas (`4002`, `4003`).
+- Il s'arrête sans insister si le serveur refuse le jeton (`401`), s'il est révoqué (`4001`, le jeton est alors effacé), remplacé par une autre connexion (`4000`), ou si le protocole ne correspond pas (`4002`, `4003`). Avec une clé de mise à jour, un `4003` ne l'arrête pas : il attend la version qu'il faut.
 
 ## Le code
 
@@ -137,6 +168,8 @@ Tout est dans `%LOCALAPPDATA%\Nexus` :
 | `SessionWatcher.cs` | Événements de session Windows envoyés au serveur |
 | `Autostart.cs` | Démarrage avec la session, par la clé `Run` de l'utilisateur |
 | `Watchdog.cs` | La surveillance : lance l'agent, le relance s'il plante, signal d'arrêt partagé |
+| `Updater.cs`, `UpdateFiles.cs` | Mise à jour : demande, télécharge, attend ; ses fichiers sur le disque. L'essai et le retour en arrière sont dans `Watchdog.cs` |
+| `UpdateManifest.cs`, `UpdateKey.cs`, `UpdateSigning.cs` | Contrôle de la signature, clé publique, `keygen` et `sign`. Vérifiés par `dotnet run --project tests` |
 | `Setup.cs`, `Embedded.cs` | Installation en un double-clic ; réglages ajoutés par le serveur à la fin de l'exécutable |
 | `Terminal.cs` | Rattache les sous-commandes à la console qui les lance (l'agent n'a pas de fenêtre) |
 

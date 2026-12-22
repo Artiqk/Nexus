@@ -35,6 +35,14 @@ internal sealed class AgentConnection(AgentConfig config, string token, CommandR
     private readonly Lock _eventsLock = new();
     private readonly Queue<object> _pendingEvents = new();
     private ClientWebSocket? _ready;
+
+    // Commandes en cours : une mise à jour attend qu'il n'y en ait plus.
+    private readonly Lock _commandsLock = new();
+    private int _running;
+    private bool _closing;
+
+    /// <summary>Une connexion qui tient ce temps-là a passé « hello » : la version à l'essai marche.</summary>
+    private static readonly TimeSpan HealthyAfter = TimeSpan.FromSeconds(30);
     private static readonly int SessionId = System.Diagnostics.Process.GetCurrentProcess().SessionId;
 
     /// <summary>
@@ -57,6 +65,12 @@ internal sealed class AgentConnection(AgentConfig config, string token, CommandR
         }
         Log.Info($"Session event: {name}.");
         _ = TrySendAsync(socket, message);
+    }
+
+    /// <summary>Refuse toute nouvelle commande, sauf si une est en cours : alors rien ne change et la réponse est non.</summary>
+    public bool TryClose()
+    {
+        lock (_commandsLock) return _closing = _running == 0;
     }
 
     /// <summary>Tourne jusqu'à un arrêt demandé par le serveur, ou jusqu'à <paramref name="stop"/>.</summary>
@@ -142,6 +156,7 @@ internal sealed class AgentConnection(AgentConfig config, string token, CommandR
                 _ready = socket;
             }
             foreach (var message in pending) await SendAsync(socket, message);
+            _ = ConfirmAsync(socket);
             await ReceiveLoopAsync(socket, stop);
         }
         catch (OperationCanceledException)
@@ -161,6 +176,13 @@ internal sealed class AgentConnection(AgentConfig config, string token, CommandR
         return HandleClose(socket.CloseStatus, socket.CloseStatusDescription);
     }
 
+    private async Task ConfirmAsync(ClientWebSocket socket)
+    {
+        await Task.Delay(HealthyAfter);
+        lock (_eventsLock) if (_ready != socket) return;
+        Watchdog.EndTrial();
+    }
+
     private static Outcome HandleClose(WebSocketCloseStatus? status, string? reason)
     {
         switch ((int?)status)
@@ -176,8 +198,9 @@ internal sealed class AgentConnection(AgentConfig config, string token, CommandR
                 Log.Error("The server did not receive hello in time. Stopping: the agent needs fixing.");
                 return Outcome.Stop;
             case CloseBadVersion:
-                Log.Error("The server does not support this protocol version. Stopping: update the agent.");
-                return Outcome.Stop;
+                // Rester en vie laisse Updater chercher la version qu'il faut ; sans clé, il n'y en aura pas.
+                Log.Error($"The server does not support this protocol version. {(UpdateKey.IsSet ? "Waiting for an update" : "Stopping: update the agent")}.");
+                return UpdateKey.IsSet ? Outcome.Failed : Outcome.Stop;
             default:
                 Log.Info($"Connection closed by the server ({(int?)status} {reason}).");
                 return Outcome.Connected;
@@ -234,7 +257,22 @@ internal sealed class AgentConnection(AgentConfig config, string token, CommandR
         }
         if (requestId is null || cmdId is null) return;
 
-        _ = Task.Run(() => ExecuteAsync(socket, requestId, cmdId, parameters, stop), stop);
+        lock (_commandsLock)
+        {
+            if (_closing) return; // L'agent redémarre : le serveur marquera la commande AGENT_DISCONNECTED.
+            _running++;
+        }
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await ExecuteAsync(socket, requestId, cmdId, parameters, stop);
+            }
+            finally
+            {
+                lock (_commandsLock) _running--;
+            }
+        });
     }
 
     private async Task ExecuteAsync(ClientWebSocket socket, string requestId, string cmdId, JsonElement? parameters, CancellationToken stop)

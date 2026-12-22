@@ -63,6 +63,8 @@ internal static class PowerTimer
         lock (Gate) CancelLocked();
     }
 
+    public static bool IsSet { get { lock (Gate) return Current() is not null; } }
+
     public static object Describe()
     {
         lock (Gate)

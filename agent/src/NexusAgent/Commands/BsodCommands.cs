@@ -87,6 +87,8 @@ internal static class Bsod
         return true;
     }
 
+    public static bool IsUp { get { lock (Gate) return _forms is not null; } }
+
     public static object Describe()
     {
         lock (Gate)

@@ -33,6 +33,8 @@ Jamais le jeton dans l'URL : les URL finissent dans les logs.
 | Route | Effet |
 |---|---|
 | `GET /api/v1/me` | L'appareil connecté (aussi ouverte aux agents) |
+| `GET /api/v1/agent-update` | Agents seulement : la dernière version signée (voir « Mise à jour de l'agent ») |
+| `GET /api/v1/agent-update/file` | Agents seulement : son exécutable |
 | `GET /api/v1/catalogue` | Catégories et commandes : libellés, `tag` (nom court en majuscules, ex. `SMAP`, `DISCOVER`), icônes, paramètres, `confirm`, `planned`, `hidden`, `routine` |
 | `GET /api/v1/agents` | Les agents, leur état, les commandes et applications de chacun |
 | `GET /api/v1/agents/:id` | Un agent |
@@ -181,6 +183,29 @@ Au-delà de 8 Mo par message, la connexion est coupée. Compresser les captures 
 ```
 
 `event` : `logon`, `logoff`, `lock`, `unlock`, `remote_connect`, `remote_disconnect`. `user` est facultatif (100 caractères au plus). Le serveur en garde 20 par minute et par agent au plus.
+
+### Mise à jour de l'agent
+
+À son démarrage puis une fois par jour, l'agent demande la dernière version, en HTTP, avec son jeton :
+
+```
+GET /api/v1/agent-update
+→ { "version": "0.19.0", "size": 38797312, "sha256": "9f86d081…", "signature": "MEUCIQ…" }
+
+GET /api/v1/agent-update/file
+→ l'exécutable, en octets
+```
+
+`404` : aucune mise à jour sur ce serveur. `signature` est une signature ECDSA P-256 / SHA-256 (DER, en base64) du texte suivant, en UTF-8, chaque ligne finie par `\n` :
+
+```
+nexus-agent-update-v1
+0.19.0
+38797312
+9f86d081…
+```
+
+Le serveur ne fait que transmettre : il n'a pas la clé. L'agent contrôle la signature avec la clé publique qu'il contient, puis la taille et le SHA-256 du fichier, et refuse une version qui n'est pas plus récente que la sienne.
 
 ### Codes de fermeture
 

@@ -1,5 +1,13 @@
 # Changelog — Nexus agent (Windows)
 
+## 0.18.0 — 2026-12-22
+- The agent updates itself. At start and once a day it asks the server (0.20.0 or later) for the latest signed version, downloads it to `bin\<version>`, waits until no command, power timer or fake blue screen is running, then switches.
+- An update is installed only if it is signed with the owner's key, is the exact signed file (size and SHA-256, checked again just before the switch) and is newer than the running version. The server holds no key.
+- The old version stays untouched. If the new one stops during its trial, or cannot stay connected while the server answers for 5 minutes, the old one comes back and that version is not tried again on this PC. `config.json` is never changed.
+- New commands `NexusAgent.exe keygen <key file>` (creates the password-protected signing key, once) and `NexusAgent.exe sign <key file>` (signs that executable). The public key goes in `UpdateKey.cs`; while it is empty, updates are off.
+- When the server refuses the protocol version, an agent with an update key stays alive to receive an update instead of stopping for good.
+- Update checks in `tests/`: `dotnet run --project tests`.
+
 ## 0.17.0 — 2026-12-21
 - `screamer`: second face. The optional parameter `face` picks `howler` (the first one, default) or `smiler`. Same scream, shake and flashes.
 
