@@ -17,16 +17,14 @@ import android.widget.TextView;
 import com.nexus.mobile.data.Agent;
 import com.nexus.mobile.data.Api;
 import com.nexus.mobile.data.ApiException;
-import com.nexus.mobile.data.CommandIds;
-import com.nexus.mobile.data.Runner;
 import com.nexus.mobile.data.Session;
 import com.nexus.mobile.data.UnlockKey;
+import com.nexus.mobile.widget.BulletInfo;
 import com.nexus.mobile.widget.DiamondButton;
 import com.nexus.mobile.widget.Hex;
 import com.nexus.mobile.widget.HexBackdrop;
 import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.Timing;
-import com.nexus.mobile.widget.TypedLines;
 
 import org.json.JSONObject;
 
@@ -37,8 +35,8 @@ import java.util.List;
  * commande tant que le propriétaire du téléphone n'a pas donné son empreinte ou son code.
  *
  * On touche HACK, Android demande l'empreinte, et la clé du Keystore signe le défi du serveur
- * pendant que l'hexagone se remplit de blanc. Le profil du PC s'écrit alors au-dessus de
- * l'hexagone, puis le menu s'ouvre. Verrou coupé pour ce PC (LockSettingsActivity) : pas d'empreinte. Reverrouillé en cours de route (EXTRA_EXPIRED), l'écran rend la page d'où il
+ * pendant que l'hexagone se remplit de blanc. Plein, il se montre un instant, puis vient la
+ * coche cyan et le menu s'ouvre. Verrou coupé pour ce PC (LockSettingsActivity) : pas d'empreinte. Reverrouillé en cours de route (EXTRA_EXPIRED), l'écran rend la page d'où il
  * vient au lieu d'ouvrir le menu.
  */
 public class TargetActivity extends NexusActivity {
@@ -57,11 +55,10 @@ public class TargetActivity extends NexusActivity {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable refresh = this::refreshAgent;
-    private final Runnable enter = this::enter;
     private Agent agent;
     private TextView online;
     private LinearLayout top;
-    private TypedLines facts;
+    private BulletInfo facts;
     private HexBackdrop backdrop;
     private DiamondButton hack;
     private LinearLayout under;
@@ -70,7 +67,9 @@ public class TargetActivity extends NexusActivity {
     /** Début du remplissage de l'hexagone, ou -1. */
     private long fillStart = -1;
     private Sfx.Playing fillSound;
-    /** Le serveur a dit oui : la coche vient dès que l'hexagone est plein. */
+    /** L'hexagone plein s'est montré assez longtemps. */
+    private boolean filled;
+    /** Le serveur a dit oui : la coche vient dès que filled. */
     private boolean opened;
     /** HACK touché : l'empreinte, puis le serveur, puis le menu. L'écran ne se redessine plus seul. */
     private boolean busy;
@@ -90,9 +89,13 @@ public class TargetActivity extends NexusActivity {
             backdrop.setFill(p);
             say("> BREACHING · " + Math.round(p * PERCENT) + " %", "", Palette.CRAIE);
             if (p < 1) handler.postDelayed(this, Timing.FRAME_MS);
-            else if (opened) grant();
-            // Sinon l'hexagone reste plein jusqu'à la réponse du serveur
+            else handler.postDelayed(full, Timing.FULL_HEX_MS);
         }
+    };
+    /** Sans réponse du serveur, l'hexagone reste plein jusque-là. */
+    private final Runnable full = () -> {
+        filled = true;
+        if (opened) grant();
     };
 
     @Override
@@ -115,7 +118,7 @@ public class TargetActivity extends NexusActivity {
         online = Chrome.subtitle(header);
         top.addView(header, Ui.fill());
         Chrome.addTag(this, top, Tags.of("Target"));
-        facts = new TypedLines(this, Ui.mono(this));
+        facts = new BulletInfo(this, Ui.mono(this));
         facts.setPadding(side, 0, side, 0);
         top.addView(facts, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
         page.addView(top, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
@@ -310,6 +313,7 @@ public class TargetActivity extends NexusActivity {
     /** L'hexagone se remplit tout seul, pendant que le serveur vérifie. */
     private void fill() {
         opened = false;
+        filled = false;
         fillStart = SystemClock.uptimeMillis();
         fillSound = Sfx.hold(this);
         handler.post(filling);
@@ -319,6 +323,7 @@ public class TargetActivity extends NexusActivity {
         if (fillStart < 0) return;
         fillStart = -1;
         handler.removeCallbacks(filling);
+        handler.removeCallbacks(full);
         fillSound.stop();
     }
 
@@ -328,7 +333,7 @@ public class TargetActivity extends NexusActivity {
             @Override
             public void done(JSONObject body) {
                 opened = true;
-                if (backdrop.isFull()) grant();
+                if (filled) grant();
             }
 
             @Override
@@ -361,7 +366,7 @@ public class TargetActivity extends NexusActivity {
         paint();
     }
 
-    /** Le serveur a ouvert ce PC à ce téléphone : la coche, le profil qui s'écrit, puis le menu. */
+    /** Le serveur a ouvert ce PC à ce téléphone : la coche, puis le menu. */
     private void grant() {
         fillStart = -1;
         backdrop.setFill(0);
@@ -369,54 +374,7 @@ public class TargetActivity extends NexusActivity {
         Sfx.granted(this);
         say("\\\\ACCESS GRANTED", "", Palette.CYAN);
         facts.set();
-        if (expired() || !agent.commands.contains(CommandIds.PROFILE)) {
-            handler.postDelayed(enter, Timing.GRANTED_CHECK_MS);
-            return;
-        }
-        // Un PC lent ne retient pas le menu
-        handler.postDelayed(enter, Timing.PROFILE_WAIT_MS);
-        Runner.run(this, agent.id, CommandIds.PROFILE, null, (command, error) -> {
-            if (error != null && handleRevoked(error)) return;
-            boolean ok = command != null && !command.isFailed() && command.result instanceof JSONObject;
-            handler.removeCallbacks(enter);
-            Runnable then = () -> handler.postDelayed(enter, Timing.FACTS_READ_MS);
-            if (ok) type((JSONObject) command.result, then);
-            else facts.type(then, version(), "profile unavailable");
-        });
-    }
-
-    /** Qui est là, où est le PC, et son agent. */
-    private void type(JSONObject profile, Runnable then) {
-        JSONObject session = part(profile, "session");
-        JSONObject network = part(profile, "network");
-        long idle = session.optLong("idle_seconds", -1);
-        long up = session.optLong("uptime_seconds", -1);
-        facts.type(then,
-                join(text(session, "user"),
-                        !session.has("locked") ? null : session.optBoolean("locked") ? "locked" : "unlocked",
-                        idle < Format.MINUTE_S ? null : "idle " + Format.span(idle * Format.SECOND_MS)),
-                join(text(network, "ipv4"), up < 0 ? null : "up " + Format.span(up * Format.SECOND_MS)),
-                version());
-    }
-
-    private static JSONObject part(JSONObject profile, String key) {
-        JSONObject value = profile.optJSONObject(key);
-        return value == null ? new JSONObject() : value;
-    }
-
-    private static String text(JSONObject json, String key) {
-        return json.isNull(key) ? null : json.optString(key);
-    }
-
-    /** Les morceaux non vides, séparés par « · ». */
-    private static String join(String... parts) {
-        StringBuilder out = new StringBuilder();
-        for (String part : parts) {
-            if (part == null || part.isEmpty()) continue;
-            if (out.length() > 0) out.append(" · ");
-            out.append(part);
-        }
-        return out.toString();
+        handler.postDelayed(this::enter, Timing.GRANTED_CHECK_MS);
     }
 
     private void enter() {
