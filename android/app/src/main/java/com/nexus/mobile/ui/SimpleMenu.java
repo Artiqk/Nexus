@@ -219,6 +219,16 @@ final class SimpleMenu {
      * chosen est la carte déjà choisie (remplie), ou -1.
      */
     void open(Catalogue catalogue, Agent agent, List<Card> cards, int chosen, String agentStatus, boolean trouble) {
+        fill(catalogue, cards, chosen);
+        info.show(agent);
+        setStatus(agentStatus, trouble);
+        menu.setVisibility(View.VISIBLE);
+        menu.bringToFront();
+        grid.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
+    }
+
+    /** Les cases du menu ; chosen à -1 garde la page affichée. */
+    void fill(Catalogue catalogue, List<Card> cards, int chosen) {
         categories.clear();
         categories.addAll(catalogue.categories);
         pages.clear();
@@ -246,11 +256,6 @@ final class SimpleMenu {
         grid.setBlankPage(pages.size() - 1);
         tabs.set(labels, icons);
         grid.set(pages, chosen);
-        info.show(agent);
-        setStatus(agentStatus, trouble);
-        menu.setVisibility(View.VISIBLE);
-        menu.bringToFront();
-        grid.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
     }
 
     /**

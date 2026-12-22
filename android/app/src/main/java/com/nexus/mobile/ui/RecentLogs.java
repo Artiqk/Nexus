@@ -37,6 +37,7 @@ final class RecentLogs {
     private final FrameLayout view;
     private final LinearLayout recent;
     private String agentId;
+    private boolean loaded;
 
     /** Glisser vers la droite revient à la page précédente (back), comme dans le menu en hexagones. */
     RecentLogs(NexusActivity activity, int sideDp, final Runnable back) {
@@ -95,12 +96,15 @@ final class RecentLogs {
                     if (command.agentId.equals(wanted)) mine.add(command);
                     if (mine.size() == SHOWN) break;
                 }
+                loaded = true;
                 LogLines.fill(activity, recent, mine, false, command -> activity.sheet().show(command));
             }
 
             @Override
             public void failed(ApiException error) {
-                activity.handleRevoked(error);
+                if (activity.handleRevoked(error) || loaded) return;
+                recent.removeAllViews();
+                recent.addView(Ui.mono(activity, "> cannot read the logs\n> " + error.getMessage(), TextSize.SMALL, Palette.ALERTE_TEXTE));
             }
         });
     }

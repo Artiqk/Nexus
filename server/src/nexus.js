@@ -60,8 +60,8 @@ function createNexus(overrides = {}) {
   const devices = createDevices({ table: database.devices, journal, changes })
   const pairing = createPairing({ devices, journal, changes, ttl: options.pairingTtl })
   const hub = createHub({ devices, journal, heartbeatInterval: options.heartbeatInterval, helloTimeout: options.helloTimeout })
-  const commands = createCommands({ table: database.commands, devices, hub, journal, changes, volatileTtl: options.volatileTtl })
-  const alerts = createAlerts({ table: database.alerts, devices, journal, hub, offlineGrace: options.offlineGrace })
+  const commands = createCommands({ table: database.commands, devices, hub, journal, changes, volatileTtl: options.volatileTtl, volatileBytesMax: options.volatileBytesMax })
+  const alerts = createAlerts({ table: database.alerts, devices, journal, changes, hub, offlineGrace: options.offlineGrace })
   const routines = createRoutines({ table: database.routines, devices, journal })
   const views = createViews({ devices, pairing, commands, journal, hub, publicUrl: () => publicUrl })
 
@@ -81,7 +81,7 @@ function createNexus(overrides = {}) {
   // Pas de sauvegarde pour une base en mémoire (tests) ni si BACKUP_KEEP vaut 0
   const backups = options.dbPath === ':memory:' || options.backupKeep <= 0 ? null
     : createBackups({ backup: database.backup, folder: options.backupDir ?? path.join(path.dirname(options.dbPath), 'backups'), keep: options.backupKeep, journal })
-  const stopMaintenance = startMaintenance({ pairing, commands, journal, alerts, backups, retention: options.retention })
+  const stopMaintenance = startMaintenance({ devices, pairing, commands, journal, alerts, backups, retention: options.retention })
 
   return {
     async start() {

@@ -1,7 +1,15 @@
 # Changelog — Nexus server
 
+## 0.21.0 — 2026-12-22
+- Agent updates: `GET /api/v1/agent-update` (version, size, SHA-256, signature) and `GET /api/v1/agent-update/file` (the executable), for paired agents only. Put `NexusAgent.exe` and `NexusAgent.exe.json` in `agent/`. The server holds no key and checks nothing: agents from 0.19.0 verify the signature themselves.
+
 ## 0.20.0 — 2026-12-22
-- Agent updates: `GET /api/v1/agent-update` (version, size, SHA-256, signature) and `GET /api/v1/agent-update/file` (the executable), for paired agents only. Put `NexusAgent.exe` and `NexusAgent.exe.json` in `agent/`. The server holds no key and checks nothing: agents from 0.18.0 verify the signature themselves.
+- `DELETE /api/v1/me`: a device revokes its own token. The app will use it for "Forget this pairing".
+- Commands are limited per app: 60 at once, then 3 per second. Beyond that, `429 TOO_MANY_COMMANDS`, before the request body is read. The dashboard is not limited.
+- Wrong tokens are limited per address: after 30 in a minute, every token from that address gets `429 TOO_MANY_ATTEMPTS` until the minute ends, on the API and on the agent WebSocket.
+- Results kept in memory (files, screenshots, shell) take 200 MB at most in total. The oldest go first.
+- New alert `paired` when a phone or a PC is paired. The app shows it from its next version; older ones ignore it. Migration 004 rebuilds the alerts table and keeps its content.
+- `shell`: the command line, its folder and its output are no longer written to the database, only their length. The output stays in memory for 5 minutes, like a screenshot. Lines already stored are not erased: they leave after 30 days as before, and daily backups follow.
 
 ## 0.19.0 — 2026-12-22
 - `launch_app` and `open_url` move from Media to Intel, next to the other commands that act on the PC session. Media keeps sound and playback only.

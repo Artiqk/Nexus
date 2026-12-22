@@ -22,7 +22,7 @@ Le serveur (0.9.4 et plus) propose l'agent au téléchargement : un seul `NexusA
 2. Double-cliquer sur le fichier. Une fenêtre appaire le PC, copie l'agent dans `%LOCALAPPDATA%\Nexus\bin`, l'ajoute au démarrage de Windows et le lance. Le fichier téléchargé peut ensuite être supprimé.
 3. SmartScreen (« Éditeur inconnu ») : **Informations complémentaires** > **Exécuter quand même**. L'exécutable n'est pas signé ; Defender peut aussi demander une exclusion.
 
-Mise à jour : automatique depuis 0.18.0 (voir « Mettre à jour »). À la main : télécharger la nouvelle version et double-cliquer dessus. L'appairage est gardé, l'ancienne version est arrêtée et remplacée. `NexusAgent.exe setup` fait la même chose en ligne de commande.
+Mise à jour : automatique depuis 0.19.0 (voir « Mettre à jour »). À la main : télécharger la nouvelle version et double-cliquer dessus. L'appairage est gardé, l'ancienne version est arrêtée et remplacée. `NexusAgent.exe setup` fait la même chose en ligne de commande.
 
 Construire l'exécutable autonome (à déposer dans `agent/` du serveur) :
 
@@ -85,7 +85,7 @@ L'agent étant une application sans fenêtre, PowerShell n'attend pas sa répons
 
 ## Mettre à jour
 
-Depuis 0.18.0, l'agent se met à jour tout seul, si l'exécutable a été compilé avec une clé publique dans `UpdateKey.cs`. Une version plus ancienne demande une dernière installation à la main.
+Depuis 0.19.0, l'agent se met à jour tout seul, si l'exécutable a été compilé avec une clé publique dans `UpdateKey.cs`. Une version plus ancienne demande une dernière installation à la main.
 
 ### Préparer la clé, une seule fois
 
@@ -149,6 +149,7 @@ Tout est dans `%LOCALAPPDATA%\Nexus` :
 ## Comportement réseau
 
 - Le jeton part dans l'en-tête `Authorization`, jamais dans l'URL.
+- `http://` est refusé hors du réseau local, à l'appairage comme au démarrage (`ServerAddress.cs`) : le jeton serait lisible en chemin.
 - Après une coupure, l'agent se reconnecte en doublant l'attente : 1 s, 2 s, 4 s, jusqu'à 30 s.
 - Un ping WebSocket toutes les 20 s détecte une connexion morte (Wi-Fi coupé, sortie de veille).
 - Il signale au serveur les ouvertures, verrouillages et déverrouillages de session (`SessionWatcher.cs`), pour l'alerte du téléphone. Son propre démarrage avec la session compte comme une ouverture. Un événement survenu hors connexion part au retour du serveur (20 au plus).
@@ -160,6 +161,7 @@ Tout est dans `%LOCALAPPDATA%\Nexus` :
 |---|---|
 | `Program.cs` | Point d'entrée et sous-commandes |
 | `Pairing.cs` | Échange du code d'appairage contre le jeton |
+| `ServerAddress.cs` | Quelles adresses `http://` sont locales |
 | `TokenStore.cs` | Jeton chiffré avec DPAPI |
 | `AgentConfig.cs`, `AgentPaths.cs` | Configuration et emplacements |
 | `AgentConnection.cs` | WebSocket : `hello`, réception des commandes, réponses, reconnexion |

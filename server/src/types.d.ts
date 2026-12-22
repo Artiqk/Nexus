@@ -77,7 +77,7 @@ export interface ParameterDefinition {
   hint?: string
   /** Vide : remplacé par l'adresse de l'appareil qui envoie la commande ('sender'). */
   fallback?: 'sender'
-  /** Contenu personnel (presse-papiers) : seule sa longueur est gardée dans l'historique. */
+  /** Contenu personnel (presse-papiers, shell) : seule sa longueur est gardée dans l'historique. */
   private?: boolean
 }
 
@@ -169,7 +169,7 @@ export interface JournalEvent {
 
 // --- Alertes pour le téléphone ----------------------------------------------
 
-export type AlertKind = 'online' | 'offline' | 'session'
+export type AlertKind = 'online' | 'offline' | 'session' | 'paired'
 
 /** Ce qui s'est passé dans une session Windows, tel que l'agent le signale. */
 export type SessionEventName = 'logon' | 'logoff' | 'lock' | 'unlock' | 'remote_connect' | 'remote_disconnect'
@@ -211,8 +211,8 @@ export interface Alert {
   at: number
   kind: AlertKind
   agent_id: string
-  /** Rempli pour « session ». */
-  detail: SessionDetail | null
+  /** Rempli pour « session » et « paired » (agent_id est alors l'appareil appairé, téléphone ou PC). */
+  detail: SessionDetail | { type: DeviceType } | null
 }
 
 /** Une alerte telle que l'application la reçoit. */
@@ -228,6 +228,8 @@ export interface ChangeMap {
   device: string
   /** device_id d'un appareil révoqué */
   revoked: string
+  /** device_id d'un appareil qui vient d'être appairé */
+  paired: string
   command: Command
   event: JournalEvent
   codes: PairingCode[]
@@ -273,6 +275,8 @@ export interface Config {
   helloTimeout: number
   retention: number
   volatileTtl: number
+  /** Octets de résultats gardés en mémoire, au total. */
+  volatileBytesMax: number
   /** Un PC revenu avant ce délai ne déclenche ni alerte hors ligne ni alerte en ligne. */
   offlineGrace: number
 }

@@ -201,6 +201,7 @@ static async Task<int> RunAgent(bool reportLogon, bool console)
         return Fail($"The configuration file is invalid ({AgentPaths.Config}): {error.Message}");
     }
     if (config is null) return Fail("This PC is not paired yet. Run: NexusAgent.exe pair <server> <code>");
+    if (Uri.TryCreate(config.Server, UriKind.Absolute, out var server) && ServerAddress.IsExposed(server)) return Fail(ServerAddress.Refusal);
     if (config.Shell) Log.Info("Warning: the shell command is enabled in config.json.");
 
     string? token;

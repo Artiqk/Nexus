@@ -28,11 +28,16 @@ Authorization: Bearer nxs_...
 
 Jamais le jeton dans l'URL : les URL finissent dans les logs.
 
+`http://` n'est accepté par l'agent que sur le réseau local (`localhost`, adresses privées, noms en `.local`, `.lan`, `.home.arpa` ou sans point). Partout ailleurs, `https://`.
+
+Après 30 jetons refusés en une minute depuis une même adresse IP, tous ceux de cette adresse reçoivent `429 TOO_MANY_ATTEMPTS` jusqu'à la fin de la minute, valables ou non. Ce n'est pas une révocation : garder le jeton et réessayer plus tard.
+
 ## 2. API REST (application)
 
 | Route | Effet |
 |---|---|
 | `GET /api/v1/me` | L'appareil connecté (aussi ouverte aux agents) |
+| `DELETE /api/v1/me` | L'appareil révoque son propre jeton, répond `204` (aussi ouverte aux agents) |
 | `GET /api/v1/agent-update` | Agents seulement : la dernière version signée (voir « Mise à jour de l'agent ») |
 | `GET /api/v1/agent-update/file` | Agents seulement : son exécutable |
 | `GET /api/v1/catalogue` | Catégories et commandes : libellés, `tag` (nom court en majuscules, ex. `SMAP`, `DISCOVER`), icônes, paramètres, `confirm`, `planned`, `hidden`, `routine` |
@@ -63,6 +68,8 @@ POST /api/v1/commands
 
 Puis interroger `GET /api/v1/commands/:request_id` (toutes les 300 à 500 ms) jusqu'à `done` ou `failed`.
 
+Une application peut envoyer 60 commandes d'un coup, puis 3 par seconde. Au-delà : `429 TOO_MANY_COMMANDS`, et la commande n'est pas enregistrée.
+
 `cmd_id` désigne le type de commande, `request_id` un envoi précis.
 
 ### Alertes
@@ -79,7 +86,7 @@ GET /api/v1/alerts?after=41&wait=25
 
 Sans `after`, la réponse est immédiate et donne le curseur actuel : on écoute à partir de maintenant. Avec `after`, le serveur répond dès qu'une alerte arrive, ou au bout de `wait` secondes (25 au plus) avec une liste vide. Relancer aussitôt avec le nouveau `cursor`.
 
-`kind` vaut `online`, `offline` ou `session`. Une coupure de moins de 20 secondes ne produit aucune alerte, ni au départ ni au retour. Après un redémarrage du serveur, un PC déjà signalé en ligne revient sans alerte.
+`kind` vaut `online`, `offline`, `session` ou `paired`. Pour `paired`, un appareil vient d'être appairé : `agent_id` et `agent_name` sont les siens, même si c'est un téléphone, et `detail` vaut `{ "type": "application" }` ou `{ "type": "agent" }`. Ignorer un `kind` inconnu. Une coupure de moins de 20 secondes ne produit aucune alerte, ni au départ ni au retour. Après un redémarrage du serveur, un PC déjà signalé en ligne revient sans alerte.
 
 ### Routines
 
@@ -125,7 +132,7 @@ Se fier à `code`, le texte peut changer.
 | 404 | `NOT_FOUND`, `AGENT_NOT_FOUND`, `COMMAND_NOT_FOUND`, `DEVICE_NOT_FOUND`, `FILE_NOT_AVAILABLE`, `ROUTINE_NOT_FOUND` |
 | 409 | `AGENT_OFFLINE`, `COMMAND_NOT_ALLOWED`, `TOO_MANY_ROUTINES` |
 | 413 | `BODY_TOO_LARGE` |
-| 429 | `TOO_MANY_ATTEMPTS` |
+| 429 | `TOO_MANY_ATTEMPTS`, `TOO_MANY_COMMANDS` |
 | 500 | `INTERNAL_ERROR` |
 | 501 | `NOT_IMPLEMENTED` |
 
@@ -190,7 +197,7 @@ Au-delà de 8 Mo par message, la connexion est coupée. Compresser les captures 
 
 ```
 GET /api/v1/agent-update
-→ { "version": "0.19.0", "size": 38797312, "sha256": "9f86d081…", "signature": "MEUCIQ…" }
+→ { "version": "0.20.0", "size": 38797312, "sha256": "9f86d081…", "signature": "MEUCIQ…" }
 
 GET /api/v1/agent-update/file
 → l'exécutable, en octets
@@ -200,7 +207,7 @@ GET /api/v1/agent-update/file
 
 ```
 nexus-agent-update-v1
-0.19.0
+0.20.0
 38797312
 9f86d081…
 ```
@@ -258,7 +265,7 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 | `process_list` | | 15 s |
 | `process_kill` | `name` : le nom d'un programme (`chrome.exe`), 260 caractères max | 15 s |
 | `message_box` | `text`, 500 caractères max | 10 s |
-| `shell` | `command`, 2000 caractères max ; `cwd` (facultatif, 260) : le dossier de départ, et le résultat porte alors `cwd`, le dossier après la commande (console de l'app) | 60 s |
+| `shell` | `command`, 2000 caractères max ; `cwd` (facultatif, 260) : le dossier de départ, et le résultat porte alors `cwd`, le dossier après la commande (console de l'app). Ni la ligne, ni le dossier, ni la sortie ne sont écrits sur le disque du serveur : la sortie reste 5 minutes en mémoire | 60 s |
 | `lock` | | 10 s |
 | `bsod`, `bsod_close` | | 10 s |
 | `bsod_status` | | 5 s |

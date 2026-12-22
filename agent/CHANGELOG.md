@@ -1,12 +1,16 @@
 # Changelog — Nexus agent (Windows)
 
-## 0.18.0 — 2026-12-22
-- The agent updates itself. At start and once a day it asks the server (0.20.0 or later) for the latest signed version, downloads it to `bin\<version>`, waits until no command, power timer or fake blue screen is running, then switches.
+## 0.19.0 — 2026-12-22
+- The agent updates itself. At start and once a day it asks the server (0.21.0 or later) for the latest signed version, downloads it to `bin\<version>`, waits until no command, power timer or fake blue screen is running, then switches.
 - An update is installed only if it is signed with the owner's key, is the exact signed file (size and SHA-256, checked again just before the switch) and is newer than the running version. The server holds no key.
 - The old version stays untouched. If the new one stops during its trial, or cannot stay connected while the server answers for 5 minutes, the old one comes back and that version is not tried again on this PC. `config.json` is never changed.
 - New commands `NexusAgent.exe keygen <key file>` (creates the password-protected signing key, once) and `NexusAgent.exe sign <key file>` (signs that executable). The public key goes in `UpdateKey.cs`; while it is empty, updates are off.
 - When the server refuses the protocol version, an agent with an update key stays alive to receive an update instead of stopping for good.
 - Update checks in `tests/`: `dotnet run --project tests`.
+
+## 0.18.0 — 2026-12-22
+- Plain `http://` is refused outside the local network, at pairing and at start (it was only a warning): the token would be readable on the way. The token is not sent. Still allowed: `localhost`, private addresses (`10.x`, `172.16` to `172.31`, `192.168.x`, local IPv6), names ending in `.local`, `.lan` or `.home.arpa`, and names without a dot.
+- **A PC paired with an `http://` address on the internet stops connecting after this update.** Give the server `https://`, then pair the PC again.
 
 ## 0.17.0 — 2026-12-21
 - `screamer`: second face. The optional parameter `face` picks `howler` (the first one, default) or `smiler`. Same scream, shake and flashes.

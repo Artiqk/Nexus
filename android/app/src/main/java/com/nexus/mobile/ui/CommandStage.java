@@ -935,6 +935,11 @@ final class CommandStage {
         input.setVisibility(View.VISIBLE);
     }
 
+    /** Vrai tant que le champ a le focus. */
+    boolean typing() {
+        return input.hasFocus();
+    }
+
     /** Dernière saisie arrivée du serveur : remplit le champ s'il est encore vide et pas en cours de frappe. */
     void prefill(String text) {
         if (input.getVisibility() == View.VISIBLE && input.getText().length() == 0 && !input.hasFocus()) input.setText(text);

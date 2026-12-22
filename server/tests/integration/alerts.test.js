@@ -33,7 +33,7 @@ test('alertes : événements illisibles ignorés, et pas de « réponse inconnue
 test('alertes : une coupure brève ne prévient pas, une longue oui', async (t) => {
   const { api, app, agent, agentDevice, connect, status } = await scene(t, { offlineGrace: 150 })
   const first = await api('/alerts?after=0', { token: app.token })
-  assert.deepEqual(first.body.alerts.map((a) => a.kind), ['online'])
+  assert.deepEqual(first.body.alerts.map((a) => a.kind), ['paired', 'paired', 'online'])
   const cursor = first.body.cursor
 
   agent.ws.terminate()
@@ -54,4 +54,17 @@ test('alertes : paramètres invalides refusés, agents interdits', async (t) => 
   assert.equal((await api('/alerts?after=-1', { token: app.token })).body.error.code, 'INVALID_PARAMETER')
   assert.equal((await api('/alerts?after=0&wait=abc', { token: app.token })).body.error.code, 'INVALID_PARAMETER')
   assert.equal((await api('/alerts', { token: agentDevice.token })).status, 403)
+})
+
+test('alertes : un nouvel appareil appairé prévient les téléphones déjà là', async (t) => {
+  const { api, app, pair } = await scene(t)
+  const { cursor } = (await api('/alerts', { token: app.token })).body
+  const waiting = api(`/alerts?after=${cursor}&wait=5`, { token: app.token })
+  await pause()
+  const phone = await pair('application', 'Pixel 9')
+  const [alert] = (await waiting).body.alerts
+  assert.equal(alert.kind, 'paired')
+  assert.equal(alert.agent_id, phone.device_id)
+  assert.equal(alert.agent_name, 'Pixel 9')
+  assert.deepEqual(alert.detail, { type: 'application' })
 })
