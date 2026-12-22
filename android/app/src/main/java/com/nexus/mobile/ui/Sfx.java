@@ -18,7 +18,8 @@ import java.nio.ByteOrder;
  * Sons d'interface « piratage » : tons très aigus et saturés, en deux rafales, avec un
  * grésillement numérique. Cinq sons, jamais empilés : le lancement d'une commande (deux
  * rafales qui descendent, puis un grésillement), la confirmation brève (résultat reçu), la
- * montée du maintien, l'échec et ACCESS GRANTED. Les taps dans le menu restent muets.
+ * montée du maintien, l'échec et ACCESS GRANTED. Les taps dans le menu restent muets ;
+ * sur l'Agent map, toucher un PC ou le serveur joue le lancement.
  * Fabriqués à l'avance (res/raw, PCM 16 bits mono 44,1 kHz) par
  * maquettes-sons/v20/gen_family_v20.js (dosage b) dans les fichiers du projet. Désactivables dans les
  * réglages, avec les vibrations (Haptics).
@@ -51,6 +52,11 @@ public final class Sfx {
 
     /** Une case du menu choisie : muet, l'écran réagit déjà. */
     public static void select(Context context) {
+    }
+
+    /** Un PC ou le serveur touché sur l'Agent map : le son du lancement. */
+    public static void target(Context context) {
+        play(context, SELECT);
     }
 
     /** Commande envoyée : les deux rafales du lancement. */

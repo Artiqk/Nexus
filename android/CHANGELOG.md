@@ -1,5 +1,8 @@
 # Changelog — Nexus Android app
 
+## 0.34.1 — 2026-12-22
+- Agent map: tapping a PC or the server plays the launch sound. It was silent. Menu taps stay silent.
+
 ## 0.34.0 — 2026-12-22
 Needs server 0.22.0. **Pair the phone again once after the update**: the app opens the pairing screen by itself. The phone needs a screen lock.
 Mockups in the Nexus project files: `hack-v1.png`, `hack-lock-v1.png` and `typing-v1.mp4` (`nexus/maquettes-hack/`), `pairing-v1.png` (`nexus/maquettes-pairing/`).
