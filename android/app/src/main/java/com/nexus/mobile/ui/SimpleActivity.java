@@ -477,6 +477,8 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
     @Override
     public void send() {
         stage.hideKeyboard();
+        // Le menu s'est ouvert sous le doigt (commande disparue) : rien ne part
+        if (menuOpen()) return;
         if (holdSent) {
             // Déjà partie à la fin du maintien : le doigt qui se lève n'envoie rien de plus
             holdSent = false;
@@ -1186,13 +1188,21 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
                 agent = fresh;
                 // On ne touche pas à la page pendant un envoi ou un résultat affiché
                 if (state == State.IDLE) {
+                    String open = card() == null ? null : card().key;
                     if (changed) {
                         buildCards();
                         if (menuOpen()) refillMenu();
                     }
+                    boolean gone = open != null && (card() == null || !card().key.equals(open));
+                    if (gone && holdStart >= 0) cancelHold(null);
                     // Pendant la frappe, redessiner la carte ferait perdre le focus au champ
                     if (changed || !stage.typing()) show(changed);
                     else stage.setAgent(agent);
+                    if (gone && !menuOpen()) {
+                        // La commande affichée n'existe plus : au menu, pas sur une autre commande
+                        chosen = false;
+                        openMenu();
+                    }
                 } else {
                     stage.setAgent(agent);
                 }
