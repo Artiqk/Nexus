@@ -1,5 +1,8 @@
 # Changelog — Nexus Android app
 
+## 0.39.3 — 2026-12-22
+- No more automatic capitals when you type in a command field, SHELL included. The pairing code keeps its capitals.
+
 ## 0.39.2 — 2026-12-22
 Mockup in the Nexus project files: `granted-v2.png` and `granted-v2.mp4` (`nexus/maquettes-granted/`).
 - HACK: the last triangle of the hex is visible. The full white hex stays 0.15 s before the cyan check; before, both came at the same instant.

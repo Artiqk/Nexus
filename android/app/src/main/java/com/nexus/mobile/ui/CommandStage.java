@@ -930,7 +930,7 @@ final class CommandStage {
         boolean host = param.is(Catalogue.Parameter.HOST) || param.is(Catalogue.Parameter.URL);
         paste.setVisibility(param.is(Catalogue.Parameter.URL) ? View.VISIBLE : View.GONE);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-                | (host ? InputType.TYPE_TEXT_VARIATION_URI : InputType.TYPE_TEXT_FLAG_CAP_SENTENCES));
+                | (host ? InputType.TYPE_TEXT_VARIATION_URI : 0));
         input.setTypeface(Ui.mono(activity));
         input.setVisibility(View.VISIBLE);
     }

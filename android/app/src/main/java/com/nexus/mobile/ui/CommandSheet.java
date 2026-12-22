@@ -496,7 +496,7 @@ final class CommandSheet {
                     field.setTypeface(Ui.mono(activity));
                     field.setMinLines(2);
                 } else {
-                    field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+                    field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
                     field.setTypeface(Ui.text(activity));
                     field.setMinLines(MESSAGE_LINES);
                     field.setGravity(Gravity.TOP);
