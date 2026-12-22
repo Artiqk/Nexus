@@ -64,6 +64,15 @@ public final class Prefs {
         prefs(context).edit().putBoolean("sans_titles", on).apply();
     }
 
+    /** Graisse des titres en SANS : 100 à 700 par pas de 100. */
+    public static int titleWeight(Context context) {
+        return prefs(context).getInt("title_weight", 600);
+    }
+
+    public static void setTitleWeight(Context context, int weight) {
+        prefs(context).edit().putInt("title_weight", weight).apply();
+    }
+
     /** Fiche profil animée à l'ouverture d'un PC. Active par défaut. */
     public static boolean profiler(Context context) {
         return prefs(context).getBoolean("profiler", true);

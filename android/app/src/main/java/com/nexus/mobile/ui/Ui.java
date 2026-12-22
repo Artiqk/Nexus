@@ -50,15 +50,29 @@ public final class Ui {
     private Ui() {
     }
 
-    /** La police des titres : Jersey 10, ou nexus_title (option Title font), mise à la même échelle. */
+    /** nexus_title (IBM Plex Sans), de 100 à 700 : une police par graisse. */
+    private static final int[] SANS = {R.font.nexus_title_100, R.font.nexus_title_200, R.font.nexus_title_300,
+            R.font.nexus_title_400, R.font.nexus_title_500, R.font.nexus_title_600, R.font.nexus_title_700};
+
+    /** La police SANS des titres dans une graisse donnée. */
+    static Typeface sans(Context c, int weight) {
+        return c.getResources().getFont(SANS[weight / 100 - 1]);
+    }
+
+    /** La police des titres : Jersey 10, ou nexus_title (options Title font et Title weight), mise à la même échelle. */
     public static Typeface pixel(Context c) {
-        if (pixel == null) pixel = c.getResources().getFont(Prefs.sansTitles(c) ? R.font.nexus_title : R.font.jersey10);
+        if (pixel == null) pixel = Prefs.sansTitles(c) ? sans(c, Prefs.titleWeight(c)) : c.getResources().getFont(R.font.jersey10);
         return pixel;
     }
 
     /** L'option a changé : la police est relue au prochain écran construit. */
     static void setSansTitles(Context c, boolean on) {
         Prefs.setSansTitles(c, on);
+        pixel = null;
+    }
+
+    static void setTitleWeight(Context c, int weight) {
+        Prefs.setTitleWeight(c, weight);
         pixel = null;
     }
 

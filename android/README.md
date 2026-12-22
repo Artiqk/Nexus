@@ -12,7 +12,7 @@ Le même langage visuel que le tableau de bord web :
 
 - Noir, blanc, gris. Le rouge est réservé à ce qui demande une action (Shut down, Forget, échec). Ce qui est sélectionné s'inverse : noir sur blanc (fiche du PC, tuile appuyée).
 - Tes icônes 16×16, agrandies par multiples entiers sans lissage (`widget/Pixels.java`). Les huit icônes provisoires sont incluses aussi (`px_provisoires_*`).
-- Jersey 10 pour les titres, Sofia Sans Semi Condensed pour le texte, JetBrains Mono pour ce qui vient des machines. L'option Title font remplace Jersey 10 par `nexus_title` (IBM Plex Sans SemiBold, réduite à la même taille et renommée comme sa licence l'exige). Les autres polices sont celles du site, converties en TTF (licences dans `licences/`).
+- Jersey 10 pour les titres, Sofia Sans Semi Condensed pour le texte, JetBrains Mono pour ce qui vient des machines. L'option Title font remplace Jersey 10 par `nexus_title_100` à `nexus_title_700` (IBM Plex Sans, une police par graisse de l'option Title weight, réduite à la même taille et renommée comme sa licence l'exige). Les autres polices sont celles du site, converties en TTF (licences dans `licences/`).
 - Angles en marche d'escalier (`CoinDrawable`), lignes de balayage discrètes, titres qui « glitchent » de temps en temps, terminal avec curseur clignotant.
 - La carte du réseau reprend celle du web en vertical : chaque paquet qui circule est une vraie requête (rafraîchissement toutes les 3 s, envoi d'une commande, réponse rouge en cas d'échec).
 

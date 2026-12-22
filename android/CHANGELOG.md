@@ -1,5 +1,10 @@
 # Changelog — Nexus Android app
 
+## 0.40.0 — 2026-12-22
+Mockup in the Nexus project files: `fonts-v6.png` (`nexus/maquettes-fonts/`).
+- New option **Title weight** under Title font, when it is on SANS: a slider from 100 to 700, step 100. It starts at 600, the weight used until now. The number shows the new weight while you drag; the screen redraws when you let go.
+- Changing the title font or weight keeps the scroll position of the settings.
+
 ## 0.39.2 — 2026-12-22
 Mockup in the Nexus project files: `granted-v2.png` and `granted-v2.mp4` (`nexus/maquettes-granted/`).
 - HACK: the last triangle of the hex is visible. The full white hex stays 0.15 s before the cyan check; before, both came at the same instant.

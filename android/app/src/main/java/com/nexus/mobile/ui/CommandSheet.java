@@ -225,6 +225,15 @@ final class CommandSheet {
         return body;
     }
 
+    int scrolled() {
+        return scroll.getScrollY();
+    }
+
+    /** Après open() : remet le défilement, une fois le contenu mesuré. */
+    void scrollTo(int y) {
+        scroll.post(() -> scroll.scrollTo(0, y));
+    }
+
     private void build() {
         overlay = new FrameLayout(activity);
         overlay.setBackgroundColor(Palette.VOILE_VOLET);
