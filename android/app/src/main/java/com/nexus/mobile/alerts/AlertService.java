@@ -55,10 +55,20 @@ public class AlertService extends Service {
     private Thread worker;
     private int nextId = FIRST_ALERT_ID;
 
+    /** Alertes activées, et notifications permises : sans elles, rien ne s'afficherait. */
+    public static boolean enabled(Context context) {
+        return Prefs.alerts(context) && canNotify(context);
+    }
+
+    public static boolean canNotify(Context context) {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+                || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+    }
+
     /** Démarre l'écoute si elle est activée dans les réglages et que le téléphone est appairé. */
     public static void sync(Context context) {
         Intent intent = new Intent(context, AlertService.class);
-        if (Prefs.alerts(context) && TokenStore.load(context) != null) {
+        if (enabled(context) && TokenStore.load(context) != null) {
             try {
                 context.startForegroundService(intent);
             } catch (RuntimeException e) {
@@ -183,7 +193,7 @@ public class AlertService extends Service {
                 .setAutoCancel(true)
                 .setWhen(alert.optLong("at", System.currentTimeMillis()))
                 .setShowWhen(true);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
+        if (!canNotify(this)) return;
         NotificationManager manager = getSystemService(NotificationManager.class);
         if (manager != null) manager.notify(nextId++, note.build());
     }

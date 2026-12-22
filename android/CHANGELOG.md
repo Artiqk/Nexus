@@ -1,5 +1,17 @@
 # Changelog — Nexus Android app
 
+## 0.32.1 — 2026-12-22
+Nine bugs from the 21 December audit.
+- Files: if the list reloads while you hold DELETE, the hold is cancelled. It could send the ticked files to the Recycle Bin instead of the selected one. Opening a folder while files are being deleted no longer changes which folder they are deleted from.
+- Command page: typing no longer loses focus every 4 seconds.
+- Command page: held commands work with Android's "remove animations" on.
+- Menu: it follows the PC's command and app list while it is open. A hexagon could open another command.
+- Processes: no more crash when the program closes by itself while you hold KILL; the hold is cancelled.
+- Processes: `■ STALE` in red replaces `● LIVE` when a refresh fails. The list keeps retrying, also after a failed first load.
+- Console: a command that ends after you left the page shows its answer when you come back, instead of `running…`.
+- Logs tab: an error replaces `loading…` when the server cannot be reached.
+- Alerts: the option goes back to OFF when notifications are refused, and shows OFF when they are blocked in Android settings.
+
 ## 0.32.0 — 2026-12-22
 Mockup `ui-fixes-v1.png` in the Nexus project files (`nexus/maquettes-coherence/`).
 - One header on every result screen: PC name, a grey line of facts, then the path tag (`\\NETWORK\DISCOVER`). Red on that line now only means offline or server unreachable, on the menu and the HACK screen too. The line above an opened file or picture is grey.

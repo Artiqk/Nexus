@@ -101,6 +101,8 @@ public class ProcessesActivity extends NexusActivity {
     private TextView freeze;
     /** FREEZE : plus de relecture toutes les 3 s. */
     private boolean frozen;
+    /** La dernière relecture a échoué : la liste affichée n'est plus à jour. */
+    private boolean stale;
     private JSONObject selected;
     private boolean listing;
     private boolean killing;
@@ -200,10 +202,14 @@ public class ProcessesActivity extends NexusActivity {
         frozen = value;
         freeze.setText(Tags.of(frozen ? "RESUME" : "FREEZE"));
         freeze.setContentDescription(frozen ? "Resume live refresh" : "Freeze the list");
-        live.setText(frozen ? "■ FROZEN" : "● LIVE");
-        live.setTextColor(frozen ? Palette.BRUME : Palette.CYAN);
+        paintLive();
         if (frozen) handler.removeCallbacks(refresh);
-        else if (agent != null && !programs.isEmpty()) load(false);
+        else if (agent != null) load(false);
+    }
+
+    private void paintLive() {
+        live.setText(frozen ? "■ FROZEN" : stale ? "■ STALE" : "● LIVE");
+        live.setTextColor(frozen ? Palette.BRUME : stale ? Palette.ALERTE_TEXTE : Palette.CYAN);
     }
 
     @Override
@@ -215,7 +221,7 @@ public class ProcessesActivity extends NexusActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (agent != null && !programs.isEmpty()) schedule();
+        if (agent != null) schedule();
     }
 
     /** shown : la barre-minuteur après 1 s ; faux pour une relecture en direct, sans bruit. */
@@ -230,11 +236,14 @@ public class ProcessesActivity extends NexusActivity {
             listing = false;
             loading.stop();
             if (error != null && handleRevoked(error)) return;
-            if (command != null && !command.isFailed() && command.result instanceof JSONObject) {
+            stale = command == null || command.isFailed() || !(command.result instanceof JSONObject);
+            paintLive();
+            if (!stale) {
                 show((JSONObject) command.result);
-            } else if (!shown) {
-                schedule();
-            } else {
+                return;
+            }
+            schedule();
+            if (shown) {
                 Sfx.failure(this);
                 say("> cannot list the programs\n> " + Runner.why(command, error), true);
             }
@@ -356,6 +365,11 @@ public class ProcessesActivity extends NexusActivity {
             boolean pick = program.optString("name").equals(chosen) && killable;
             table.addView(row(program, pick), Ui.fill());
             if (pick) select(program);
+        }
+        // Fermé tout seul pendant le maintien de KILL : plus rien à tuer
+        if (selected == null && holdStart >= 0) {
+            cancelHold();
+            zone.clear();
         }
         if (!before.isEmpty() && !Pixels.calm(this)) moveRows(before, chosen);
     }

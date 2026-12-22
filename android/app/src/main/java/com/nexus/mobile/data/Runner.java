@@ -18,7 +18,7 @@ import com.nexus.mobile.widget.Timing;
 public final class Runner {
 
     public interface Done {
-        /** Appelé une fois, sur le fil principal, si l'écran est encore ouvert. */
+        /** Appelé une fois, sur le fil principal, si l'écran est encore ouvert (toujours, si owner est null). */
         void finished(Command command, ApiException error);
     }
 
@@ -39,10 +39,12 @@ public final class Runner {
         Catalogue catalogue = Session.catalogue();
         Catalogue.Command def = catalogue == null ? null : catalogue.command(cmdId);
         final long deadline = SystemClock.elapsedRealtime() + (def == null ? Catalogue.DEFAULT_TIMEOUT_MS : def.timeout) + Timing.FOLLOW_GRACE_MS;
-        Session.api().post(owner, "/api/v1/commands", body, new Api.Callback() {
+        // Gardé pour toute la commande : l'appairage peut être oublié entre deux lectures
+        final Api api = Session.api();
+        api.post(owner, "/api/v1/commands", body, new Api.Callback() {
             @Override
             public void done(JSONObject json) {
-                poll(owner, new Command(json).requestId, deadline, done);
+                poll(api, owner, new Command(json).requestId, deadline, done);
             }
 
             @Override
@@ -58,8 +60,8 @@ public final class Runner {
         return error != null ? error.getMessage() : "no answer";
     }
 
-    private static void poll(final Activity owner, final String requestId, final long deadline, final Done done) {
-        Session.api().get(owner, "/api/v1/commands/" + requestId, new Api.Callback() {
+    private static void poll(final Api api, final Activity owner, final String requestId, final long deadline, final Done done) {
+        api.get(owner, "/api/v1/commands/" + requestId, new Api.Callback() {
             @Override
             public void done(JSONObject json) {
                 Command command = new Command(json);
@@ -69,7 +71,7 @@ public final class Runner {
                     done.finished(null, new ApiException("NO_ANSWER", "No final answer yet.", 0));
                 } else {
                     MAIN.postDelayed(() -> {
-                        if (!owner.isFinishing() && !owner.isDestroyed()) poll(owner, requestId, deadline, done);
+                        if (!Api.gone(owner)) poll(api, owner, requestId, deadline, done);
                     }, Timing.POLL_MS);
                 }
             }
@@ -81,7 +83,7 @@ public final class Runner {
                     return;
                 }
                 MAIN.postDelayed(() -> {
-                    if (!owner.isFinishing() && !owner.isDestroyed()) poll(owner, requestId, deadline, done);
+                    if (!Api.gone(owner)) poll(api, owner, requestId, deadline, done);
                 }, Timing.POLL_RETRY_MS);
             }
         });
