@@ -32,7 +32,7 @@ public class TimerBar extends View {
     private static final float CAPTION_SPACING = 0.2f;
     /** Le segment qui glisse quand la fin n'est pas connue : sa part de la largeur, et un aller-retour en ms. */
     private static final float SLIDER_PART = 0.2f;
-    private static final long SLIDE_MS = 1600;
+    private static final long SLIDE_MS = 1000;
     private static final long TENTHS_MS = 100;
     private static final int PERCENT = 100;
 
