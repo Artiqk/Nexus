@@ -102,7 +102,16 @@ public class BootActivity extends NexusActivity {
     private void connect() {
         final String server = Session.pairing().server;
         terminal.type("> uplink " + server, Palette.BRUME);
-        if (Api.isExposed(server)) terminal.type("! unencrypted connection over the internet: use https://", Palette.ALERTE_TEXTE);
+        if (Api.isExposed(server)) {
+            terminal.type("! refused: http:// outside your local network. The token was not sent. Give the server https://, then pair again.", Palette.ALERTE_TEXTE);
+            // Réessayer donnerait la même réponse : il ne reste que l'appairage
+            TextView again = Ui.button(this, "Pair again", Ui.Kind.PRIMARY);
+            again.setOnClickListener(v -> toPairing());
+            actions.removeAllViews();
+            actions.addView(again, Ui.wrap());
+            terminal.then(() -> actions.setVisibility(LinearLayout.VISIBLE));
+            return;
+        }
 
         Session.api().get(this, "/api/v1/me", new Api.Callback() {
             @Override

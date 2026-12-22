@@ -32,7 +32,7 @@ import java.util.concurrent.TimeUnit;
 /**
  * Écoute les alertes du serveur (GET /api/v1/alerts, requête longue) et les affiche en
  * notifications : un PC passe en ligne ou hors ligne, quelqu'un ouvre ou déverrouille une
- * session sur un PC appairé.
+ * session sur un PC appairé, un nouvel appareil est appairé.
  *
  * Pas de service de notification extérieur : un service au premier plan garde la requête
  * ouverte, avec une notification discrète permanente, comme Android l'exige. Quand le
@@ -137,7 +137,7 @@ public class AlertService extends Service {
                 Prefs.setAlertCursor(this, body.optLong("cursor", cursor));
                 retry = Timing.ALERTS_FIRST_RETRY_MS;
             } catch (ApiException e) {
-                if (e.isUnauthorized()) break; // révoqué : inutile d'insister
+                if (e.isUnauthorized() || ApiException.EXPOSED.equals(e.code)) break; // révoqué ou refusé : inutile d'insister
                 if ("INVALID_PARAMETER".equals(e.code)) Prefs.setAlertCursor(this, -1);
                 try {
                     Thread.sleep(retry);
@@ -185,6 +185,14 @@ public class AlertService extends Service {
                     .setContentTitle("Intrusion alert · " + pc)
                     .setContentText(user + " " + what + " at " + time)
                     .setCategory(Notification.CATEGORY_ALARM);
+        } else if ("paired".equals(kind)) {
+            JSONObject detail = alert.optJSONObject("detail");
+            boolean phone = detail != null && "application".equals(detail.optString("type"));
+            String text = (phone ? "It can control all your PCs. " : "") + "Paired at " + time + ". Not you? Revoke it in the dashboard.";
+            note = builder(CHANNEL_INTRUSION).setSmallIcon(phone ? R.drawable.px_phone : R.drawable.px_computer)
+                    .setContentTitle((phone ? "New phone paired · " : "New PC paired · ") + pc)
+                    .setContentText(text)
+                    .setStyle(new Notification.BigTextStyle().bigText(text));
         } else {
             return;
         }
@@ -209,7 +217,7 @@ public class AlertService extends Service {
         watch.setDescription("Shown while \\\\NEXUS listens for alerts");
         NotificationChannel presence = new NotificationChannel(CHANNEL_PRESENCE, "PC online / offline", NotificationManager.IMPORTANCE_DEFAULT);
         NotificationChannel intrusion = new NotificationChannel(CHANNEL_INTRUSION, "Intrusion alerts", NotificationManager.IMPORTANCE_HIGH);
-        intrusion.setDescription("Someone signs in or unlocks one of your PCs");
+        intrusion.setDescription("Someone signs in or unlocks one of your PCs, or pairs a new device");
         manager.createNotificationChannel(watch);
         manager.createNotificationChannel(presence);
         manager.createNotificationChannel(intrusion);

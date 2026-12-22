@@ -113,7 +113,7 @@ Un code d'agent saisi par erreur crée un faux PC sur le serveur : l'app le sign
 
 - Le jeton est chiffré en AES-GCM avec une clé du Keystore Android, qui ne quitte pas le téléphone (`data/TokenStore.java`). Il n'est jamais mis dans une URL, et les redirections ne sont pas suivies (elles feraient perdre l'en-tête).
 - Pas de sauvegarde Android ni de transfert : `allowBackup="false"`.
-- `http://` est autorisé pour le réseau local de développement. Une adresse `http://` hors réseau local est affichée en rouge : sur le VPS, utiliser `https://` (Caddy).
+- `http://` est autorisé pour le réseau local de développement. Une adresse `http://` hors réseau local est refusée, rien n'y est envoyé : sur le VPS, utiliser `https://` (Caddy).
 - « Forget this pairing » efface le jeton du téléphone seulement. Pour l'invalider côté serveur : Revoke dans le tableau de bord. Si le serveur refuse le jeton (révoqué), l'app revient d'elle-même à l'appairage.
 
 ## Fichiers
