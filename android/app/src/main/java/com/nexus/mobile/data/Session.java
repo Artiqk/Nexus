@@ -39,7 +39,7 @@ public final class Session {
         agents.clear();
     }
 
-    /** Oublie l'appairage sur ce téléphone. La révocation se fait dans le tableau de bord. */
+    /** Oublie l'appairage sur ce téléphone seulement. Le jeton se révoque avec DELETE /api/v1/me. */
     public static void forget(Context context) {
         TokenStore.clear(context.getApplicationContext());
         Prefs.setAlertCursor(context, -1);

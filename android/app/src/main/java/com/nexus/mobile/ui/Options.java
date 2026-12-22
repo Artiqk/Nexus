@@ -185,7 +185,7 @@ final class Options {
     /** La ligne Alerts, redessinée si Android refuse les notifications : elle ne reste pas sur ON. */
     private static void showAlerts(NexusActivity activity, LinearLayout slot) {
         slot.removeAllViews();
-        slot.addView(toggle(activity, "Alerts", "PC online, offline, sign-in, unlock",
+        slot.addView(toggle(activity, "Alerts", "PC on or off, sign-in, new device",
                 AlertService.enabled(activity), on -> setAlerts(activity, on, slot)), Ui.fill());
     }
 

@@ -12,10 +12,14 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.net.Inet6Address;
+import java.net.InetAddress;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.regex.Pattern;
 
 /**
  * Client de l'API REST du serveur (port 3000). Aucune bibliothèque : HttpURLConnection et
@@ -26,9 +30,12 @@ import java.util.concurrent.Executors;
  */
 public final class Api {
 
-    /** Plage privée 172.16.0.0 – 172.31.255.255 : second octet de 16 à 31. */
-    private static final int PRIVATE_172_FIRST = 16;
-    private static final int PRIVATE_172_LAST = 31;
+    /** 127.x, 10.x, 172.16 à 172.31, 192.168.x, en quatre nombres : « 10.exemple.com » n'en est pas une. */
+    private static final Pattern PRIVATE_IPV4 = Pattern.compile("(127\\.N|10\\.N|172\\.(1[6-9]|2\\d|3[01])|192\\.168)\\.N\\.N".replace("N", "(0|[1-9]\\d{0,2})"));
+    private static final Pattern NUMBER = Pattern.compile("\\d+|0x[0-9a-f]*");
+    /** IPv6 locales uniques, fc00::/7 : les sept premiers bits. */
+    private static final int UNIQUE_LOCAL = 0xFC;
+    private static final int UNIQUE_LOCAL_MASK = 0xFE;
 
     public interface Callback {
         void done(JSONObject body);
@@ -267,7 +274,8 @@ public final class Api {
         }
     }
 
-    private HttpURLConnection open(String method, String path, int readTimeout) throws IOException {
+    private HttpURLConnection open(String method, String path, int readTimeout) throws IOException, ApiException {
+        if (isExposed(server)) throw new ApiException(ApiException.EXPOSED, "Refused: http:// outside your local network. Use https://.", 0);
         HttpURLConnection connection = (HttpURLConnection) new URL(server + path).openConnection();
         connection.setRequestMethod(method);
         connection.setConnectTimeout(CONNECT_TIMEOUT);
@@ -313,27 +321,28 @@ public final class Api {
     }
 
     /**
-     * Vrai si l'adresse circule en clair hors du réseau local. Le jeton passerait alors
-     * en clair sur Internet : l'interface l'affiche en rouge.
+     * Vrai si l'adresse circulerait en clair hors du réseau local : le jeton serait lisible en
+     * chemin, donc open() la refuse. L'agent applique la même règle (ServerAddress.cs).
      */
     public static boolean isExposed(String server) {
-        if (!server.startsWith("http://")) return false;
-        String host;
         try {
-            host = new URL(server).getHost();
+            URL url = new URL(server);
+            return !"https".equals(url.getProtocol()) && !isLocal(url.getHost().toLowerCase(Locale.ROOT));
         } catch (IOException e) {
             return true;
         }
-        if (host.equals("localhost") || host.endsWith(".local") || host.startsWith("127.") || host.startsWith("10.") || host.startsWith("192.168.")) return false;
-        if (host.startsWith("172.")) {
-            String[] parts = host.split("\\.");
-            try {
-                int second = Integer.parseInt(parts[1]);
-                return second < PRIVATE_172_FIRST || second > PRIVATE_172_LAST;
-            } catch (RuntimeException e) {
-                return true;
-            }
+    }
+
+    private static boolean isLocal(String host) throws IOException {
+        if (host.startsWith("[")) {
+            // Une adresse IPv6 écrite en chiffres : getByName la lit sans interroger le DNS
+            InetAddress ip = InetAddress.getByName(host.substring(1, host.length() - 1));
+            return ip.isLoopbackAddress() || ip.isLinkLocalAddress() || ip.isSiteLocalAddress()
+                    || (ip instanceof Inet6Address && (ip.getAddress()[0] & UNIQUE_LOCAL_MASK) == UNIQUE_LOCAL);
         }
-        return true;
+        if (PRIVATE_IPV4.matcher(host).matches()) return true;
+        // Un nom sans point (« desktop ») ne se résout que sur le réseau local ; un nombre seul est une adresse IP
+        if (!host.contains(".")) return !host.isEmpty() && !NUMBER.matcher(host).matches();
+        return host.endsWith(".local") || host.endsWith(".lan") || host.endsWith(".home.arpa");
     }
 }

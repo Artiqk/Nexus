@@ -332,14 +332,8 @@ public class HomeActivity extends NexusActivity {
         facts.addView(fact("Name", pairing.name, Palette.CRAIE));
         facts.addView(fact("Device", pairing.deviceId, Palette.CRAIE));
         facts.addView(fact("Server", pairing.server, Palette.CRAIE));
-        String link;
-        int color = Palette.CRAIE;
-        if (pairing.server.startsWith("https://")) link = "Encrypted (https)";
-        else if (Api.isExposed(pairing.server)) {
-            link = "Unencrypted over the internet";
-            color = Palette.ALERTE_TEXTE;
-        } else link = "Unencrypted, local network";
-        facts.addView(fact("Link", link, color));
+        String link = pairing.server.startsWith("https://") ? "Encrypted (https)" : "Unencrypted, local network";
+        facts.addView(fact("Link", link, Palette.CRAIE));
         facts.addView(fact("Token", "Encrypted with an Android Keystore key", Palette.CRAIE));
         box.addView(facts, Ui.fill());
 
@@ -363,26 +357,64 @@ public class HomeActivity extends NexusActivity {
 
     private void confirmForget() {
         LinearLayout box = sheet().open("warning", "Forget pairing?");
-        box.addView(Ui.text(this, "This phone deletes its token and goes back to the pairing screen.", TextSize.LEAD, Palette.CRAIE));
-        box.addView(Ui.text(this, "The token stays valid on the server until you click Revoke on this phone in the dashboard.", TextSize.BODY, Palette.BRUME), Ui.margins(Ui.fill(), this, NOTE_TOP_DP, 0));
-        LinearLayout row = Ui.row(this);
+        box.addView(Ui.text(this, "The server cancels this phone's access, then the phone deletes its token.", TextSize.LEAD, Palette.CRAIE));
+        box.addView(Ui.text(this, "To use Nexus again on this phone, pair it with a new code.", TextSize.BODY, Palette.BRUME), Ui.margins(Ui.fill(), this, NOTE_TOP_DP, 0));
         TextView forget = Ui.button(this, "Forget", Ui.Kind.DANGER);
-        forget.setOnClickListener(v -> {
-            Prefs.setAlerts(this, false);
-            AlertService.sync(this);
-            Session.forget(this);
-            Intent intent = new Intent(this, PairingActivity.class);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-            startActivity(intent);
-            finish();
-        });
+        forget.setOnClickListener(v -> revoke(forget));
         TextView cancel = Ui.button(this, "Cancel", Ui.Kind.LINK);
         cancel.setOnClickListener(v -> sheet().close());
-        row.addView(forget, Ui.wrap());
+        box.addView(buttons(forget, cancel), Ui.margins(Ui.fill(), this, ACTIONS_TOP_DP, 0));
+    }
+
+    /** Le serveur révoque le jeton d'abord ; le téléphone ne l'oublie qu'ensuite. */
+    private void revoke(TextView button) {
+        button.setEnabled(false);
+        Session.api().delete(this, "/api/v1/me", new Api.Callback() {
+            @Override
+            public void done(JSONObject body) {
+                forgetHere();
+            }
+
+            @Override
+            public void failed(ApiException error) {
+                if (error.isUnauthorized()) forgetHere(); // déjà révoqué
+                else notRevoked(error);
+            }
+        });
+    }
+
+    /** Le jeton est encore valable sur le serveur : le dire, et laisser le choix. */
+    private void notRevoked(ApiException error) {
+        boolean unreachable = ApiException.NETWORK.equals(error.code);
+        LinearLayout box = sheet().open("warning", unreachable ? "Server unreachable" : "Access not cancelled");
+        box.addView(Ui.text(this, "This phone's access is not cancelled yet." + (unreachable ? "" : " " + error.getMessage()), TextSize.LEAD, Palette.CRAIE));
+        box.addView(Ui.text(this, "You can forget the pairing anyway. The token then stays valid until you click Revoke on this phone in the dashboard.", TextSize.BODY, Palette.BRUME), Ui.margins(Ui.fill(), this, NOTE_TOP_DP, 0));
+        TextView retry = Ui.button(this, "Retry", Ui.Kind.PRIMARY);
+        retry.setOnClickListener(v -> revoke(retry));
+        TextView anyway = Ui.button(this, "Forget anyway", Ui.Kind.LINK);
+        anyway.setOnClickListener(v -> forgetHere());
+        box.addView(buttons(retry, anyway), Ui.margins(Ui.fill(), this, ACTIONS_TOP_DP, 0));
+    }
+
+    private void forgetHere() {
+        // La barre-minuteur et la carte lisent l'appairage : rien ne doit tourner entre l'oubli et onPause
+        handler.removeCallbacksAndMessages(null);
+        Prefs.setAlerts(this, false);
+        AlertService.sync(this);
+        Session.forget(this);
+        Intent intent = new Intent(this, PairingActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        startActivity(intent);
+        finish();
+    }
+
+    private LinearLayout buttons(TextView main, TextView other) {
+        LinearLayout row = Ui.row(this);
+        row.addView(main, Ui.wrap());
         LinearLayout.LayoutParams params = Ui.wrap();
         params.leftMargin = Ui.dp(this, BUTTON_GAP_DP);
-        row.addView(cancel, params);
-        box.addView(row, Ui.margins(Ui.fill(), this, ACTIONS_TOP_DP, 0));
+        row.addView(other, params);
+        return row;
     }
 
     private TableRow fact(String key, String value, int color) {

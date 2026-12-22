@@ -16,7 +16,7 @@
     <!--
         allowBackup="false" : le jeton ne doit pas partir dans une sauvegarde.
         usesCleartextTraffic : le serveur de développement répond en http:// sur le réseau
-        local. L'application signale en rouge toute adresse http:// qui n'est pas locale.
+        local. L'application refuse toute adresse http:// qui n'est pas locale (Api.isExposed).
     -->
     <application
         android:allowBackup="false"

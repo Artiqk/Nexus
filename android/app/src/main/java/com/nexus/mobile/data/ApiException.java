@@ -10,6 +10,8 @@ public class ApiException extends Exception {
     public static final String NETWORK = "NETWORK";
     /** La réponse n'est pas du JSON Nexus : souvent un proxy ou une mauvaise adresse. */
     public static final String BAD_RESPONSE = "BAD_RESPONSE";
+    /** Adresse http:// hors du réseau local : rien n'a été envoyé. */
+    public static final String EXPOSED = "EXPOSED";
 
     public final String code;
     /** Code HTTP, ou 0 si la requête n'a pas abouti. */
