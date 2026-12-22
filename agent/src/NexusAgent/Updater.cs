@@ -71,7 +71,7 @@ internal sealed class Updater(AgentConfig config, string token, AgentConnection 
         var address = new Uri(new Uri(config.Server), "/api/v1/agent-update");
 
         using var answer = await http.GetAsync(address, stop.Token);
-        if (answer.StatusCode == HttpStatusCode.NotFound) return false; // Rien sur ce serveur, ou serveur d'avant 0.21.0.
+        if (answer.StatusCode == HttpStatusCode.NotFound) return false; // Rien sur ce serveur, ou serveur d'avant 0.23.0.
         answer.EnsureSuccessStatusCode();
 
         UpdateManifest manifest;

@@ -3,6 +3,8 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- HACK : l'empreinte ou le code du téléphone. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Alertes en arrière-plan (désactivées tant qu'on ne les active pas dans les réglages). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -16,7 +18,7 @@
     <!--
         allowBackup="false" : le jeton ne doit pas partir dans une sauvegarde.
         usesCleartextTraffic : le serveur de développement répond en http:// sur le réseau
-        local. L'application signale en rouge toute adresse http:// qui n'est pas locale.
+        local. L'application refuse toute adresse http:// qui n'est pas locale (Api.isExposed).
     -->
     <application
         android:allowBackup="false"

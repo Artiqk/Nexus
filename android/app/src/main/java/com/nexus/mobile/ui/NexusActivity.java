@@ -11,6 +11,7 @@ import android.view.WindowInsets;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
+import com.nexus.mobile.data.Api;
 import com.nexus.mobile.data.ApiException;
 import com.nexus.mobile.data.Limits;
 import com.nexus.mobile.data.Session;
@@ -228,17 +229,45 @@ public abstract class NexusActivity extends Activity {
 
     /**
      * Le serveur ne reconnaît plus le jeton (appareil révoqué) : on l'oublie et on revient à
-     * l'appairage. Retourne vrai si l'erreur a été traitée ainsi.
+     * l'appairage. Retourne vrai si l'erreur a été traitée ainsi. PC reverrouillé : l'écran HACK
+     * s'ouvre par-dessus, et la page dessous montre l'échec, prête à recommencer.
      */
     public boolean handleRevoked(ApiException error) {
+        if (error.isLocked()) {
+            String agentId = getIntent().getStringExtra(EXTRA_AGENT);
+            if (front && agentId != null) {
+                startActivity(new Intent(this, TargetActivity.class).putExtra(EXTRA_AGENT, agentId).putExtra(TargetActivity.EXTRA_EXPIRED, true));
+            }
+            return false;
+        }
         if (!error.isUnauthorized()) return false;
+        toPairing("The server no longer accepts this phone (revoked from the dashboard). Pair it again with a new code.");
+        return true;
+    }
+
+    /** La clé de déverrouillage manque ou ne vaut plus rien : le téléphone rend son accès, puis se réappaire. */
+    void pairAgain() {
+        Session.api().delete(null, "/api/v1/me", new Api.Callback() {
+            @Override
+            public void done(org.json.JSONObject body) {
+            }
+
+            @Override
+            public void failed(ApiException error) {
+                // Serveur injoignable : l'ancien accès reste dans le tableau de bord, à révoquer là-bas
+            }
+        });
+        toPairing("HACK now asks for your fingerprint or PIN, with a key made at pairing. Pair this phone again with a new code.");
+    }
+
+    private void toPairing(String notice) {
         Session.forget(this);
+        com.nexus.mobile.alerts.AlertService.sync(this);
         Intent intent = new Intent(this, PairingActivity.class);
-        intent.putExtra(PairingActivity.EXTRA_NOTICE, "The server no longer accepts this phone (revoked from the dashboard). Pair it again with a new code.");
+        intent.putExtra(PairingActivity.EXTRA_NOTICE, notice);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         startActivity(intent);
         finish();
-        return true;
     }
 
     /** Appelé quand une commande envoyée depuis le volet se termine. */

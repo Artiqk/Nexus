@@ -28,6 +28,8 @@ const config = {
   pairingTtl: 10 * MINUTE, // durée de vie d'un code d'appairage
   heartbeatInterval: 10 * SECOND, // fréquence des pings envoyés aux agents
   helloTimeout: 5 * SECOND, // délai laissé à l'agent pour se présenter
+  unlockIdle: 5 * MINUTE, // sans commande pendant ce temps, un PC se reverrouille pour le téléphone
+  discoveryPort: 3000, // UDP, connu d'avance par l'application : ne suit pas PORT
   retention: 30 * DAY, // conservation de l'historique
   volatileTtl: 5 * MINUTE, // durée de vie en mémoire des captures, des fichiers et du shell
   volatileBytesMax: VOLATILE_BYTES_MAX, // place totale de ces résultats en mémoire

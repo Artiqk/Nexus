@@ -10,6 +10,7 @@ const crypto = require('node:crypto')
 const { NexusError } = require('../shared/errors')
 const { createFailures } = require('../shared/limiter')
 const { checkName } = require('./devices')
+const { checkUnlockKey } = require('./unlocks')
 
 // 32 caractères, sans I, L, O ni U, faciles à confondre. 8 caractères = 40 bits.
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
@@ -63,9 +64,10 @@ function createPairing({ devices, journal, changes, ttl }) {
      *
      * @param {unknown} code
      * @param {string} ip sert à limiter les essais
+     * @param {unknown} [unlockKey] exigée d'un téléphone
      * @returns {{ device: Device, token: string }}
      */
-    claim(code, ip) {
+    claim(code, ip, unlockKey) {
       if (failures.blocked(ip)) {
         throw new NexusError('TOO_MANY_ATTEMPTS', 'Too many attempts. Try again in a minute.')
       }
@@ -79,8 +81,10 @@ function createPairing({ devices, journal, changes, ttl }) {
         throw new NexusError('INVALID_CODE', 'This code is unknown or expired.')
       }
 
+      // Vérifiée avant d'user le code : il resservira une fois l'application à jour.
+      const checkedKey = entry.type === 'application' ? checkUnlockKey(unlockKey) : null
       codes.delete(key) // usage unique
-      const created = devices.create(entry.type, entry.name)
+      const created = devices.create(entry.type, entry.name, checkedKey)
       changes.publish('paired', created.device.device_id)
       publish()
       return created

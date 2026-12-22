@@ -13,6 +13,7 @@ import com.nexus.mobile.data.ApiException;
 import com.nexus.mobile.data.Catalogue;
 import com.nexus.mobile.data.Prefs;
 import com.nexus.mobile.data.Session;
+import com.nexus.mobile.data.UnlockKey;
 import com.nexus.mobile.widget.GlitchTextView;
 import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.Timing;
@@ -81,6 +82,10 @@ public class BootActivity extends NexusActivity {
         brand.post(brand::glitch);
 
         terminal.type(Ui.BRAND + " MOBILE " + versionName(), Palette.CRAIE);
+        if (Session.open(this) && !UnlockKey.exists()) {
+            pairAgain();
+            return;
+        }
         if (Session.open(this)) com.nexus.mobile.alerts.AlertService.sync(this);
         if (!Session.open(this)) {
             terminal.type("> no pairing found on this phone", Palette.BRUME);
@@ -102,7 +107,16 @@ public class BootActivity extends NexusActivity {
     private void connect() {
         final String server = Session.pairing().server;
         terminal.type("> uplink " + server, Palette.BRUME);
-        if (Api.isExposed(server)) terminal.type("! unencrypted connection over the internet: use https://", Palette.ALERTE_TEXTE);
+        if (Api.isExposed(server)) {
+            terminal.type("! refused: http:// outside your local network. The token was not sent. Give the server https://, then pair again.", Palette.ALERTE_TEXTE);
+            // Réessayer donnerait la même réponse : il ne reste que l'appairage
+            TextView again = Ui.button(this, "Pair again", Ui.Kind.PRIMARY);
+            again.setOnClickListener(v -> toPairing());
+            actions.removeAllViews();
+            actions.addView(again, Ui.wrap());
+            terminal.then(() -> actions.setVisibility(LinearLayout.VISIBLE));
+            return;
+        }
 
         Session.api().get(this, "/api/v1/me", new Api.Callback() {
             @Override

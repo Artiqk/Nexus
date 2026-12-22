@@ -38,7 +38,7 @@ public class DiamondButton extends View {
         setClickable(true);
     }
 
-    /** GET ou OPEN en blanc, KILL en rouge. */
+    /** GET ou OPEN en blanc, KILL en rouge, ACIER quand le bouton attend encore quelque chose. */
     public void set(String value, int tone) {
         label = value;
         color = tone;
@@ -99,7 +99,7 @@ public class DiamondButton extends View {
         }
         boolean light = color == Palette.CRAIE;
         // Tracé en rouge (ABORT, KILL en cours) : le mot aussi
-        text.setColor(busy ? (color == Palette.ALERTE ? Palette.ALERTE_TEXTE : Palette.CRAIE) : !light ? Palette.CRAIE : Palette.NOIR);
+        text.setColor(busy ? (color == Palette.ALERTE ? Palette.ALERTE_TEXTE : Palette.CRAIE) : light ? Palette.NOIR : color == Palette.ACIER ? Palette.BRUME : Palette.CRAIE);
         canvas.drawText(label, w / 2f, h / 2f - (text.descent() + text.ascent()) / 2f, text);
     }
 }

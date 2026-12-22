@@ -1,7 +1,7 @@
 # Changelog — Nexus agent (Windows)
 
 ## 0.19.0 — 2026-12-22
-- The agent updates itself. At start and once a day it asks the server (0.21.0 or later) for the latest signed version, downloads it to `bin\<version>`, waits until no command, power timer or fake blue screen is running, then switches.
+- The agent updates itself. At start and once a day it asks the server (0.23.0 or later) for the latest signed version, downloads it to `bin\<version>`, waits until no command, power timer or fake blue screen is running, then switches.
 - An update is installed only if it is signed with the owner's key, is the exact signed file (size and SHA-256, checked again just before the switch) and is newer than the running version. The server holds no key.
 - The old version stays untouched. If the new one stops during its trial, or cannot stay connected while the server answers for 5 minutes, the old one comes back and that version is not tried again on this PC. `config.json` is never changed.
 - New commands `NexusAgent.exe keygen <key file>` (creates the password-protected signing key, once) and `NexusAgent.exe sign <key file>` (signs that executable). The public key goes in `UpdateKey.cs`; while it is empty, updates are off.

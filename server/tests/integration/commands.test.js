@@ -135,16 +135,17 @@ test('LAST RUN : le dernier lancement d’une commande sur ce PC, résultat et s
   // La dernière saisie revient avec : l'application la propose à nouveau
   assert.deepEqual(runs[0].parameters, { host: '8.8.8.8' })
   assert.deepEqual(await last(`agent_id=${agentId}&cmd_id=traceroute`), [])
-  assert.deepEqual(await last('agent_id=nope&cmd_id=ping'), [])
+  assert.equal((await api('/commands?agent_id=nope&cmd_id=ping', { token: app.token })).body.error.code, 'AGENT_NOT_FOUND')
 })
 
 test('débit : une rafale de commandes est freinée, par application', async (t) => {
-  const { command, pair, agent, agentId, api } = await scene(t)
+  const { command, pair, hack, agent, agentId, api } = await scene(t)
   const sent = await Promise.all(Array.from({ length: 100 }, () => command('ping')))
   const refused = sent.filter(({ status }) => status === 429)
   assert.ok(refused.length >= 20 && refused.length <= 40, `${refused.length} refus`)
   assert.equal(refused[0].body.error.code, 'TOO_MANY_COMMANDS')
   const other = await pair('application')
+  await hack(other, agentId)
   assert.equal((await api('/commands', { method: 'POST', token: other.token, body: { cmd_id: 'ping', agent_id: agentId } })).status, 202)
   await until(() => agent.inbox.length === 101 - refused.length)
 })

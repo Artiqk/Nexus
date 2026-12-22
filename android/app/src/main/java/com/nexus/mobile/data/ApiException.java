@@ -10,6 +10,8 @@ public class ApiException extends Exception {
     public static final String NETWORK = "NETWORK";
     /** La réponse n'est pas du JSON Nexus : souvent un proxy ou une mauvaise adresse. */
     public static final String BAD_RESPONSE = "BAD_RESPONSE";
+    /** Adresse http:// hors du réseau local : rien n'a été envoyé. */
+    public static final String EXPOSED = "EXPOSED";
 
     public final String code;
     /** Code HTTP, ou 0 si la requête n'a pas abouti. */
@@ -19,6 +21,11 @@ public class ApiException extends Exception {
         super(message);
         this.code = code;
         this.http = http;
+    }
+
+    /** Le PC s'est reverrouillé pour ce téléphone (5 min sans commande, ou serveur redémarré) : repasser par HACK. */
+    public boolean isLocked() {
+        return "LOCKED".equals(code);
     }
 
     /** Le jeton n'est plus valable : appareil révoqué depuis le tableau de bord. */

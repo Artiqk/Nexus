@@ -156,7 +156,7 @@ final class CommandRun {
             @Override
             public void failed(ApiException error) {
                 if (over) return;
-                if (error.isUnauthorized() || SystemClock.elapsedRealtime() > deadline) {
+                if (error.isUnauthorized() || error.isLocked() || SystemClock.elapsedRealtime() > deadline) {
                     end(error.code, error.getMessage(), null, error);
                     return;
                 }

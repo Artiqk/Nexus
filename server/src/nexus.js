@@ -7,6 +7,7 @@
 /** @import { Config } from './types' */
 
 const http = require('node:http')
+const os = require('node:os')
 const path = require('node:path')
 const config = require('./config')
 const { openDatabase } = require('./database')
@@ -18,10 +19,13 @@ const { createRoutines } = require('./services/routines')
 const { createChanges } = require('./services/changes')
 const { createCommands } = require('./services/commands')
 const { createDevices } = require('./services/devices')
+const { createDiscovery } = require('./services/discovery')
 const { createJournal } = require('./services/journal')
 const { startMaintenance } = require('./services/maintenance')
 const { createPairing } = require('./services/pairing')
+const { createUnlocks } = require('./services/unlocks')
 const { createViews } = require('./services/views')
+const { isLocalAddress, LOOPBACK } = require('./shared/address')
 const { createHub } = require('./websocket/hub')
 
 /**
@@ -52,6 +56,18 @@ function close(server) {
 function createNexus(overrides = {}) {
   const options = { ...config, ...overrides }
   let publicUrl = options.publicUrl ?? ''
+  let apiPort = options.port
+
+  /** PUBLIC_URL, sauf si elle ne marche que depuis cette machine. */
+  const reachableUrl = () => (LOOPBACK.has(new URL(publicUrl).hostname) ? null : publicUrl)
+  /** Les adresses qu'un téléphone peut montrer, à comparer avec la sienne à l'appairage. */
+  const addresses = () => {
+    const url = reachableUrl()
+    if (url || LOOPBACK.has(options.host)) return [url ?? publicUrl]
+    const found = Object.values(os.networkInterfaces()).flatMap((list) => list ?? [])
+      .filter((item) => item.family === 'IPv4' && !item.internal && isLocalAddress(item.address))
+    return found.length ? found.map((item) => `http://${item.address}:${apiPort}`) : [publicUrl]
+  }
 
   // Données, puis services, puis points d'entrée : chaque étage ne dépend que des précédents.
   const database = openDatabase(options.dbPath)
@@ -62,11 +78,13 @@ function createNexus(overrides = {}) {
   const hub = createHub({ devices, journal, heartbeatInterval: options.heartbeatInterval, helloTimeout: options.helloTimeout })
   const commands = createCommands({ table: database.commands, devices, hub, journal, changes, volatileTtl: options.volatileTtl, volatileBytesMax: options.volatileBytesMax })
   const alerts = createAlerts({ table: database.alerts, devices, journal, changes, hub, offlineGrace: options.offlineGrace })
+  const unlocks = createUnlocks({ devices, journal, idle: options.unlockIdle })
+  const discovery = createDiscovery({ journal, answer: () => ({ url: reachableUrl(), port: apiPort }) })
   const routines = createRoutines({ table: database.routines, devices, journal })
-  const views = createViews({ devices, pairing, commands, journal, hub, publicUrl: () => publicUrl })
+  const views = createViews({ devices, pairing, commands, journal, hub, publicUrl: () => publicUrl, addresses })
 
   const admin = createAdmin({ devices, pairing, commands, views, changes, agentExe: options.agentExe, publicUrl: () => publicUrl })
-  const apiServer = http.createServer(createApi({ devices, pairing, commands, views, alerts, routines, agentExe: options.agentExe }))
+  const apiServer = http.createServer(createApi({ devices, pairing, commands, views, alerts, routines, unlocks, agentExe: options.agentExe }))
   const adminServer = http.createServer(admin.app)
   hub.attach(apiServer)
 
@@ -81,13 +99,16 @@ function createNexus(overrides = {}) {
   // Pas de sauvegarde pour une base en mémoire (tests) ni si BACKUP_KEEP vaut 0
   const backups = options.dbPath === ':memory:' || options.backupKeep <= 0 ? null
     : createBackups({ backup: database.backup, folder: options.backupDir ?? path.join(path.dirname(options.dbPath), 'backups'), keep: options.backupKeep, journal })
-  const stopMaintenance = startMaintenance({ devices, pairing, commands, journal, alerts, backups, retention: options.retention })
+  const stopMaintenance = startMaintenance({ devices, pairing, commands, unlocks, journal, alerts, backups, retention: options.retention })
 
   return {
     async start() {
       const apiUrl = await listen(apiServer, options.port, options.host)
       const adminUrl = await listen(adminServer, options.adminPort, '127.0.0.1')
       publicUrl ||= apiUrl
+      apiPort = Number(new URL(apiUrl).port)
+      // Fermé au réseau (derrière Caddy, par exemple) : personne à qui répondre.
+      if (!LOOPBACK.has(options.host)) await discovery.start(options.discoveryPort, '0.0.0.0')
       journal.info('Server started')
       return { apiUrl, adminUrl, publicUrl }
     },
@@ -95,6 +116,7 @@ function createNexus(overrides = {}) {
     async stop() {
       stopMaintenance()
       alerts.close()
+      discovery.stop()
       hub.close()
       admin.closeStreams()
       await Promise.all([close(apiServer), close(adminServer)])
