@@ -985,11 +985,11 @@ final class CommandStage {
         icon.glitch();
     }
 
-    /** Parti : l'icône bat, la poignée disparaît. */
-    void sending() {
+    /** Parti : l'icône bat, la poignée disparaît. La vague part avec l'envoi, pas au retour sur la page (fresh faux). */
+    void sending(boolean fresh) {
         reset();
         say("> sending", Palette.BRUME);
-        if (!Pixels.calm(activity) && Prefs.commandWave(activity)) backdrop.startBeat();
+        if (fresh && !Pixels.calm(activity) && Prefs.commandWave(activity)) backdrop.startBeat();
         ghost(generation);
     }
 
