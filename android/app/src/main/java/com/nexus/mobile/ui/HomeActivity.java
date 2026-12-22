@@ -8,7 +8,6 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.Gravity;
-import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -152,7 +151,6 @@ public class HomeActivity extends NexusActivity {
         map.setListener(new NetworkMapView.Listener() {
             @Override
             public void onAgent(Agent agent) {
-                map.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                 // Le PC devient la cible : profil, puis HACK
                 Intent intent = new Intent(HomeActivity.this, TargetActivity.class);
                 intent.putExtra(TargetActivity.EXTRA_ID, agent.id);
@@ -161,7 +159,6 @@ public class HomeActivity extends NexusActivity {
 
             @Override
             public void onServer() {
-                map.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                 settings();
             }
         });
