@@ -12,13 +12,14 @@ import android.view.View;
 import com.nexus.mobile.ui.Haptics;
 
 import java.util.Locale;
+import java.util.function.IntConsumer;
 
 /**
- * Le rail (conventions 0.15, feuille 5) : tout interrupteur à deux choix. Une légende grise
- * au-dessus (« RESULT IN »), deux libellés, un trait gris dessous et un bloc blanc sous le
- * choix. Libellé choisi blanc, l'autre gris.
+ * Le rail (conventions 0.15, feuille 5) : tout interrupteur à deux choix, ou trois
+ * (Opening animation). Une légende grise au-dessus (« RESULT IN »), les libellés, un trait gris dessous et un bloc blanc sous le
+ * choix. Libellé choisi blanc, les autres gris.
  *
- * Bascule (environ 160 ms) : le bloc s'étire vers l'autre côté, couvre les deux, les libellés
+ * Bascule (environ 160 ms) : le bloc s'étire vers l'autre côté, couvre tout l'écart, les libellés
  * s'échangent à mi-course, puis la queue le rattrape. Un tick léger, pas de son.
  */
 public class RailSwitch extends View {
@@ -37,7 +38,7 @@ public class RailSwitch extends View {
     /** Le trait gris, et le bloc blanc plus épais, centrés sur la même ligne. */
     private static final float RULE_DP = 1.5f;
     private static final float BLOCK_DP = 4;
-    /** Le libellé commence un peu après le bord de sa moitié. */
+    /** Le libellé commence un peu après le bord de sa part. */
     private static final float LABEL_INSET_DP = 2;
     /** Une cible de toucher confortable, même sans légende. */
     private static final float TOUCH_DP = 44;
@@ -51,21 +52,23 @@ public class RailSwitch extends View {
     private float widthDp = WIDTH_DP;
     /** Toute la largeur donnée par le parent (\\LIVE | \\LOGS du Profiler). */
     private boolean wide;
-    private boolean right;
+    /** Le choix affiché, de gauche à droite, et celui d'où part la bascule. */
+    private int choice;
+    private int previous;
     private boolean inverted;
     /** Début de la bascule en cours (uptime), ou -1. */
     private long switchStart = -1;
-    private Listener listener;
+    private IntConsumer listener;
 
     /**
      * Un rail : what nomme le choix pour la lecture d'écran, captionText est la légende grise
-     * (vide : pas de légende), left et right les deux libellés.
+     * (vide : pas de légende), labels les deux ou trois libellés, de gauche à droite.
      */
-    public RailSwitch(Context context, Typeface pixel, Typeface mono, String what, String captionText, String left, String right) {
+    public RailSwitch(Context context, Typeface pixel, Typeface mono, String what, String captionText, String... labels) {
         super(context);
         this.what = what;
         this.captionText = captionText == null ? "" : captionText.toUpperCase(Locale.ROOT);
-        this.labels = new String[]{left, right};
+        this.labels = labels;
         caption.setTypeface(mono);
         caption.setTextSize(Pixels.dp(context, CAPTION_DP));
         caption.setLetterSpacing(CAPTION_SPACING);
@@ -90,17 +93,27 @@ public class RailSwitch extends View {
     }
 
     public void setListener(Listener value) {
+        listener = index -> value.onChange(index == 1);
+    }
+
+    /** Pour un rail à trois choix : reçoit la place du choix, de gauche à droite. */
+    public void setChoiceListener(IntConsumer value) {
         listener = value;
     }
 
     public boolean isRight() {
-        return right;
+        return choice == 1;
     }
 
     /** Pose le choix sans animation (affichage d'une carte, état relu). */
     public void setRight(boolean value) {
+        setChoice(value ? 1 : 0);
+    }
+
+    /** Pose le choix par sa place, sans animation. */
+    public void setChoice(int value) {
         switchStart = -1;
-        right = value;
+        choice = value;
         describe();
         invalidate();
     }
@@ -112,7 +125,7 @@ public class RailSwitch extends View {
     }
 
     private void describe() {
-        setContentDescription(what + ": " + labels[right ? 1 : 0]);
+        setContentDescription(what + ": " + labels[choice]);
     }
 
     private int dp(float value) {
@@ -144,26 +157,28 @@ public class RailSwitch extends View {
     public boolean onTouchEvent(MotionEvent event) {
         if (!isEnabled()) return false;
         if (event.getActionMasked() != MotionEvent.ACTION_UP) return true;
-        boolean side = event.getX() > getWidth() / 2f;
-        if (side != right) choose(side);
+        int touched = (int) (event.getX() * labels.length / getWidth());
+        touched = Math.max(0, Math.min(labels.length - 1, touched));
+        if (touched != choice) choose(touched);
         return true;
     }
 
     @Override
     public boolean performClick() {
-        // Lecture d'écran : un toucher double bascule
+        // Lecture d'écran : un toucher double passe au suivant
         super.performClick();
-        choose(!right);
+        choose((choice + 1) % labels.length);
         return true;
     }
 
-    private void choose(boolean side) {
-        right = side;
+    private void choose(int value) {
+        previous = choice;
+        choice = value;
         describe();
         switchStart = Pixels.calm(getContext()) ? -1 : SystemClock.uptimeMillis();
         Haptics.tick(this);
         invalidate();
-        if (listener != null) listener.onChange(right);
+        if (listener != null) listener.accept(choice);
     }
 
     /** Avancement de la bascule, de 0 à 1 (1 : au repos). */
@@ -183,11 +198,11 @@ public class RailSwitch extends View {
         int soft = inverted ? Palette.ENCRE_DOUCE : Palette.BRUME;
         int rule = inverted ? Palette.ACIER_SUR_BLANC : Palette.TRAIT;
         float width = getWidth();
-        float half = width / 2f;
+        float part = width / labels.length;
         float top = (getHeight() - drawingHeight()) / 2f;
         float p = phase();
         // Les libellés s'échangent à mi-course
-        boolean shown = p < 0.5f ? !right : right;
+        int shown = p < 0.5f ? previous : choice;
 
         float y = top;
         if (!captionText.isEmpty()) {
@@ -196,9 +211,9 @@ public class RailSwitch extends View {
             y += captionHeight();
         }
         float baseline = y - label.ascent();
-        for (int i = 0; i < 2; i++) {
-            label.setColor((i == 1) == shown ? main : soft);
-            canvas.drawText(labels[i], i * half + dp(LABEL_INSET_DP), baseline, label);
+        for (int i = 0; i < labels.length; i++) {
+            label.setColor(i == shown ? main : soft);
+            canvas.drawText(labels[i], i * part + dp(LABEL_INSET_DP), baseline, label);
         }
         y = baseline + label.descent() + dp(LABEL_GAP_DP);
 
@@ -209,12 +224,12 @@ public class RailSwitch extends View {
         canvas.drawRect(0, mid - thin / 2f, width, mid + thin / 2f, paint);
 
         // Le bloc : de l'ancien côté au nouveau, la tête d'abord puis la queue
-        float from = right ? 0 : half;
-        float to = right ? half : 0;
+        float from = previous * part;
+        float to = choice * part;
         float lead = p < 0.5f ? p * 2 : 1;
         float tail = p < 0.5f ? 0 : (p - 0.5f) * 2;
         float start = Math.min(from + (to - from) * tail, from + (to - from) * lead);
-        float end = Math.max(from + (to - from) * tail, from + (to - from) * lead) + half;
+        float end = Math.max(from + (to - from) * tail, from + (to - from) * lead) + part;
         paint.setColor(main);
         canvas.drawRect(start, y, end, y + block, paint);
 

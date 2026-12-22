@@ -1,5 +1,10 @@
 # Changelog — Nexus Android app
 
+## 0.37.0 — 2026-12-22
+Mockup in the Nexus project files: `option-buttons-v1.png` (`nexus/maquettes-vague/`), choice A.
+- Options behind the gear follow the UI conventions: Sounds, Alerts and Command wave are OFF | ON rails instead of buttons. Tap the side you want. Like every rail: a light tick, no sound.
+- Opening animation is a three-way rail: IRIS | WAVE | OFF.
+
 ## 0.36.0 — 2026-12-22
 Mockups in the Nexus project files: `shell-send-v2.png` to `shell-send-v4.png` (`nexus/maquettes-shell/`).
 - Console: a send hexagon at the right of the chips. A command can be sent without the keyboard. White when there is a command to send, grey outline when the line is empty or a command is running. Enter still works.
