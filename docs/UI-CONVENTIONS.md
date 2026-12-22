@@ -112,7 +112,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 ## 4. Text, small parts, colours (sheets 4, 4b)
 
 - **All UI text in English.** Code in English, comments in French.
-- Title font: pixel (Jersey 10) by default, or IBM Plex Sans SemiBold with the Title font option. Every "pixel font" in this document means the chosen one; always get it from `Ui.pixel()`.
+- Title font: pixel (Jersey 10) by default, or IBM Plex Sans with the Title font option (weight 100 to 700, 600 by default). Every "pixel font" in this document means the chosen one; always get it from `Ui.pixel()`.
 - Tags: black on white, pixel font, caps, `_` for spaces, short (server `tag` field for long names). Section headers use tags; the old `////` lines go when a screen is touched.
 - Header of every screen about a PC: its name, one grey line (status, or the facts of the result), then the path tag. That line is red only when the PC is offline or the server unreachable. An opened file or picture keeps its file name as title.
 - Durations: `42 s`, `3 min`, `2 h 05 min`, `1 d 4 h` (`Format.span`). "Ago" on a PC keeps one unit: `2 h ago`.

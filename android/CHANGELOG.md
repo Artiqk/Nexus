@@ -1,7 +1,12 @@
 # Changelog — Nexus Android app
 
-## 0.39.3 — 2026-12-22
+## 0.40.1 — 2026-12-22
 - No more automatic capitals when you type in a command field, SHELL included. The pairing code keeps its capitals.
+
+## 0.40.0 — 2026-12-22
+Mockup in the Nexus project files: `fonts-v6.png` (`nexus/maquettes-fonts/`).
+- New option **Title weight** under Title font, when it is on SANS: a slider from 100 to 700, step 100. It starts at 600, the weight used until now. The number shows the new weight while you drag; the screen redraws when you let go.
+- Changing the title font or weight keeps the scroll position of the settings.
 
 ## 0.39.2 — 2026-12-22
 Mockup in the Nexus project files: `granted-v2.png` and `granted-v2.mp4` (`nexus/maquettes-granted/`).
