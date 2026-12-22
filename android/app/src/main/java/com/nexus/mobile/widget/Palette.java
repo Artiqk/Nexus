@@ -22,7 +22,7 @@ public final class Palette {
     /** Gris lisible sur fond blanc (écran inversé). */
     public static final int ENCRE_DOUCE = 0xFF4D565C;
     /** Le trait de l'hexagone principal, un peu plus clair que l'acier pour ressortir. */
-    public static final int TRAIT = 0xFF545C62;
+    public static final int TRAIT = 0xFF4C5257;
     /** La catégorie dans l'étiquette « \\NETWORK\SMAP » : lisible sur blanc comme sur noir. */
     public static final int CATEGORIE = 0xFF8A9298;
     /** Texte secondaire. */

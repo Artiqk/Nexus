@@ -16,7 +16,7 @@ public final class Hex {
     /** Épaisseur des traits. */
     public static final float LINE_DP = 2;
     /** Épaisseur du trait de l'hexagone principal (icône de commande, chargeur, HACK). */
-    public static final float MAIN_DP = 4;
+    public static final float MAIN_DP = 5;
     /** Six sommets, six côtés, six parts. */
     public static final int SIDES = 6;
     /** La croix du chargeur : demi-longueur, en fraction du rayon. */
