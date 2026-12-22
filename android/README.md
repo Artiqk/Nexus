@@ -21,11 +21,9 @@ Les animations se coupent si elles sont désactivées dans les réglages d'Andro
 ## Parcours
 
 1. **Carte** (`HomeActivity`) : le réseau (ce téléphone, le serveur, les PC) et l'onglet Logs. C'est l'écran parent.
-2. **Cible** (`TargetActivity`) : toucher un PC ouvre le chargeur pendant que la commande `profile` lit le PC, puis sa fiche : nom, système, processeur, mémoire, temps allumé, IP, utilisateur, et un « threat level » pour rire (`ui/Profiler.java`).
-3. **HACK** : maintenir le bouton rouge 0,5 s (un son qui monte, coupé si on relâche). La barre en segments se remplit (« BREACHING… xx % ») ; relâcher avant annule. Grisé si le PC est hors ligne.
-4. **ACCESS GRANTED** : un flash glitché d'environ 0,9 s, puis la page des commandes, en affichage simple ou avancé (le dernier choisi). Retour ramène à la carte.
-
-5. **HACK en affichage simple** (`widget/BreachView.java`) : tout tient dans la case principale du fond. Au-dessus, trois lignes discrètes (hôte, IP, nom et version de l'agent) ; l'hexagone au trait épais, avec sa croix, tourne comme le chargeur pendant la lecture du profil ; collés sous son sommet du bas, les deux triangles du fond forment le bouton HACK. Le maintenir le passe en contour et remplit l'hexagone part par part (6 parts en 0,5 s) ; plein, ACCESS GRANTED. L'affichage avancé garde la fiche et le bouton rouge.
+2. **HACK** (`TargetActivity`) : toucher un PC ouvre son verrou. Maintenir le losange HACK 0,5 s remplit l'hexagone ; relâcher ou glisser dehors annule. Android demande ensuite l'empreinte ou le code du téléphone, et le serveur ouvre ce PC à ce téléphone.
+3. **ACCESS GRANTED** : l'hexagone cyan coché, le profil du PC qui s'écrit (`widget/TypedLines.java`), puis le menu. Retour ramène à la carte.
+4. Après 5 minutes sans commande, le PC se reverrouille : la commande suivante ramène à HACK, qui rend ensuite la page d'où l'on vient.
 
 ## Les commandes
 
@@ -79,8 +77,8 @@ Le catalogue du serveur utilise maintenant les mêmes icônes que l'app (œil po
 | Écran | Rôle |
 |---|---|
 | `BootActivity` | Vérifie le jeton, charge le catalogue et les agents ; chaque ligne du terminal est une vraie réponse |
-| `PairingActivity` | Adresse du serveur et code **Application** du tableau de bord |
-| `TargetActivity` | Cible : chargeur, fiche du PC, HACK maintenu, ACCESS GRANTED |
+| `PairingActivity` | Serveur, trouvé sur le réseau local (`data/Discovery.java`) ou tapé, et code **Application** du tableau de bord |
+| `TargetActivity` | HACK : le verrou d'un PC, ouvert par l'empreinte ou le code du téléphone |
 | `SimpleActivity` | Affichage simple : une grande icône, menu en hexagones, toucher l'icône pour envoyer |
 | `HomeActivity` | Onglet Network (carte) et Logs (50 dernières commandes de ce téléphone) ; roue dentée = réglages, oubli de l'appairage |
 | `AgentActivity` | Affichage avancé : fiche du PC, menu en hexagones, commandes récentes |
@@ -105,13 +103,14 @@ Sans Android Studio : `gradlew.bat assembleDebug`, l'APK est dans `app/build/out
 1. Sur le PC, dans le `.env` du serveur : `HOST=0.0.0.0`, puis `npm start` (ou `npm run demo`).
 2. Autoriser le port 3000 dans le pare-feu Windows pour le réseau privé.
 3. Dans le tableau de bord : Add a device → **Application**.
-4. Dans l'app : adresse `http://IP-DU-PC:3000` (par exemple `http://192.168.1.20:3000`) et le code.
+4. Dans l'app : le serveur est trouvé tout seul (autoriser aussi le port 3000 en UDP dans le pare-feu), sinon « Other address » : `http://IP-DU-PC:3000`. Puis le code.
 
 Un code d'agent saisi par erreur crée un faux PC sur le serveur : l'app le signale, il faut le révoquer dans le tableau de bord.
 
 ## Sécurité
 
 - Le jeton est chiffré en AES-GCM avec une clé du Keystore Android, qui ne quitte pas le téléphone (`data/TokenStore.java`). Il n'est jamais mis dans une URL, et les redirections ne sont pas suivies (elles feraient perdre l'en-tête).
+- HACK : à l'appairage, le Keystore crée une clé qui ne signe qu'après l'empreinte ou le code du téléphone (`data/UnlockKey.java`). Le serveur vérifie la signature et refuse toute commande sans elle : un jeton volé ne suffit pas à commander un PC. Le téléphone doit avoir un verrouillage d'écran.
 - Pas de sauvegarde Android ni de transfert : `allowBackup="false"`.
 - `http://` est autorisé pour le réseau local de développement. Une adresse `http://` hors réseau local est refusée, rien n'y est envoyé : sur le VPS, utiliser `https://` (Caddy).
 - « Forget this pairing » efface le jeton du téléphone seulement. Pour l'invalider côté serveur : Revoke dans le tableau de bord. Si le serveur refuse le jeton (révoqué), l'app revient d'elle-même à l'appairage.

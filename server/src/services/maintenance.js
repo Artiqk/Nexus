@@ -8,6 +8,7 @@ const HOUR = 60 * 60 * SECOND
  *   devices: import('./devices').Devices,
  *   pairing: import('./pairing').Pairing,
  *   commands: import('./commands').Commands,
+ *   unlocks: import('./unlocks').Unlocks,
  *   journal: import('./journal').Journal,
  *   alerts: import('./alerts').Alerts,
  *   backups: import('./backups').Backups | null,
@@ -15,11 +16,12 @@ const HOUR = 60 * 60 * SECOND
  * }} deps
  * @returns {() => void} à appeler pour tout arrêter
  */
-function startMaintenance({ devices, pairing, commands, journal, alerts, backups, retention }) {
+function startMaintenance({ devices, pairing, commands, unlocks, journal, alerts, backups, retention }) {
   const sweep = () => {
     commands.sweep()
     pairing.sweep()
     devices.sweep()
+    unlocks.sweep()
   }
   const purge = () => {
     const date = Date.now() - retention

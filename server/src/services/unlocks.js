@@ -1,0 +1,113 @@
+/**
+ * Déverrouillage d'un PC par un téléphone (HACK). Le jeton seul ne suffit pas à commander :
+ * le téléphone signe un défi avec une clé que seule l'empreinte ou le code du téléphone
+ * débloque. Le PC reste ouvert à ce téléphone tant qu'il s'en sert.
+ *
+ * Tout vit en mémoire : un redémarrage du serveur reverrouille tout.
+ */
+
+/** @import { Device } from '../types' */
+
+const crypto = require('node:crypto')
+const { NexusError } = require('../shared/errors')
+const { createFailures } = require('../shared/limiter')
+
+/** Le téléphone demande le défi une fois l'empreinte acceptée, et le signe aussitôt. */
+const CHALLENGE_TTL = 30_000
+const MAX_FAILURES = 10
+const FAILURE_WINDOW = 60_000
+
+/** Ce que le téléphone signe : le défi ne vaut que pour ce téléphone et ce PC. @param {string} deviceId @param {string} agentId @param {string} challenge */
+const messageOf = (deviceId, agentId, challenge) => Buffer.from(`nexus-unlock:1:${deviceId}:${agentId}:${challenge}`)
+
+/** @param {string} key SPKI en base64 */
+const toPublicKey = (key) => crypto.createPublicKey({ key: Buffer.from(key, 'base64'), format: 'der', type: 'spki' })
+
+/**
+ * La clé publique donnée à l'appairage, si c'en est bien une (EC P-256).
+ * @param {unknown} key
+ * @returns {string}
+ */
+function checkUnlockKey(key) {
+  try {
+    if (typeof key === 'string' && toPublicKey(key).asymmetricKeyDetails?.namedCurve === 'prime256v1') return key
+  } catch { /* illisible : même refus */ }
+  throw new NexusError('INVALID_PARAMETER', 'This app did not send its unlock key. Update the app, then pair again with the same code.')
+}
+
+/**
+ * @param {{
+ *   devices: import('./devices').Devices,
+ *   journal: import('./journal').Journal,
+ *   idle: number,
+ * }} deps
+ */
+function createUnlocks({ devices, journal, idle }) {
+  /** @type {Map<string, { value: string, expires_at: number }>} un défi au plus par téléphone et par PC */
+  const challenges = new Map()
+  /** @type {Map<string, number>} « APP-001|AGENT-001 » → fin de l'ouverture */
+  const open = new Map()
+  const failures = createFailures({ max: MAX_FAILURES, window: FAILURE_WINDOW })
+
+  /** @param {string} deviceId @param {string} agentId */
+  const pairOf = (deviceId, agentId) => `${deviceId}|${agentId}`
+
+  /** @param {unknown} agentId @returns {Device} */
+  function agentOf(agentId) {
+    const agent = devices.get(agentId)
+    if (agent?.type !== 'agent') throw new NexusError('AGENT_NOT_FOUND', 'This agent does not exist.')
+    return agent
+  }
+
+  return {
+    /** @param {Device} device @param {unknown} agentId */
+    challenge(device, agentId) {
+      const agent = agentOf(agentId)
+      const value = crypto.randomBytes(32).toString('base64url')
+      challenges.set(pairOf(device.device_id, agent.device_id), { value, expires_at: Date.now() + CHALLENGE_TTL })
+      return { challenge: value, expires_in: CHALLENGE_TTL }
+    },
+
+    /** Ouvre le PC à ce téléphone si la signature du défi est bonne. @param {Device} device @param {unknown} agentId @param {unknown} signature */
+    unlock(device, agentId, signature) {
+      const agent = agentOf(agentId)
+      const id = device.device_id
+      if (failures.blocked(id)) throw new NexusError('TOO_MANY_ATTEMPTS', 'Too many attempts. Try again in a minute.')
+      const key = devices.unlockKey(id)
+      if (!key) throw new NexusError('PAIR_AGAIN', 'This phone was paired before the HACK lock. Pair it again.')
+
+      const pair = pairOf(id, agent.device_id)
+      const challenge = challenges.get(pair)
+      challenges.delete(pair) // usage unique, même raté
+      const valid = challenge && challenge.expires_at >= Date.now() && typeof signature === 'string'
+        && crypto.verify('sha256', messageOf(id, agent.device_id, challenge.value), toPublicKey(key), Buffer.from(signature, 'base64'))
+      if (!valid) {
+        failures.add(id)
+        journal.warning(`${device.name} failed to unlock ${agent.name}`, agent.device_id)
+        throw new NexusError('UNLOCK_REFUSED', 'The unlock was refused. Try again.')
+      }
+      open.set(pair, Date.now() + idle)
+      journal.info(`${device.name} unlocked ${agent.name}`, agent.device_id)
+      return { idle_ms: idle }
+    },
+
+    /** Refuse si le PC est verrouillé pour ce téléphone ; sinon, repousse le verrouillage. @param {string} deviceId @param {unknown} agentId */
+    check(deviceId, agentId) {
+      const pair = pairOf(deviceId, agentOf(agentId).device_id)
+      if ((open.get(pair) ?? 0) < Date.now()) throw new NexusError('LOCKED', 'This PC is locked. Unlock it with HACK.')
+      open.set(pair, Date.now() + idle)
+    },
+
+    /** Oublie ce qui a expiré. */
+    sweep() {
+      const now = Date.now()
+      for (const [pair, until] of open) if (until < now) open.delete(pair)
+      for (const [pair, challenge] of challenges) if (challenge.expires_at < now) challenges.delete(pair)
+      failures.sweep()
+    },
+  }
+}
+
+/** @typedef {ReturnType<typeof createUnlocks>} Unlocks */
+
+module.exports = { createUnlocks, checkUnlockKey }

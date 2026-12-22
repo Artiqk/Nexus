@@ -23,6 +23,11 @@ public class ApiException extends Exception {
         this.http = http;
     }
 
+    /** Le PC s'est reverrouillé pour ce téléphone (5 min sans commande, ou serveur redémarré) : repasser par HACK. */
+    public boolean isLocked() {
+        return "LOCKED".equals(code);
+    }
+
     /** Le jeton n'est plus valable : appareil révoqué depuis le tableau de bord. */
     public boolean isUnauthorized() {
         return "UNAUTHORIZED".equals(code);

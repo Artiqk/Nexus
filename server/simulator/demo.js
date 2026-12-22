@@ -7,6 +7,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { createNexus } = require('../src/nexus')
 const { startFakeAgent } = require('./lib/fake-agent')
+const { createKey, unlock } = require('./lib/phone-key')
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const pick = (list) => list[Math.floor(Math.random() * list.length)]
@@ -23,7 +24,8 @@ async function main() {
   // Même parcours qu'un vrai appareil : un code, puis un jeton.
   const pair = async (type, name) => {
     const { code } = await request(`${adminUrl}/api/pairing-codes`, { type, name }, { 'x-nexus-admin': '1' })
-    return request(`${apiUrl}/api/v1/pairing`, { code })
+    const key = createKey()
+    return { ...await request(`${apiUrl}/api/v1/pairing`, { code, unlock_key: key.publicKey }), private_key: key.privateKey }
   }
 
   const agents = []
@@ -32,6 +34,11 @@ async function main() {
     agents.push({ ...device, link: startFakeAgent({ url: apiUrl, token: device.token, hostname: name.toUpperCase().replaceAll(' ', '-'), ip }) })
   }
   const apps = [await pair('application', 'Phone'), await pair('application', 'Tablet')]
+  // shortcut: déverrouillés une fois ; un PC laissé 5 min sans commande par une app le resterait. Les tirages ci-dessous l'évitent presque toujours.
+  for (const app of apps) {
+    const post = (route, body) => request(`${apiUrl}/api/v1${route}`, body, { authorization: `Bearer ${app.token}` })
+    for (const agent of agents) await unlock(post, app, agent.device_id)
+  }
 
   // Deux routines toutes faites sur le PC de bureau, une fois qu'il s'est présenté.
   await wait(500)

@@ -96,7 +96,6 @@ public final class Timing {
     /** Le terminal de démarrage s'arrête un instant sur sa dernière ligne avant l'écran suivant. */
     public static final long BOOT_DONE_PAUSE_MS = 380;
     public static final long BOOT_NO_PAIRING_PAUSE_MS = 450;
-    public static final long PAIRED_PAUSE_MS = 350;
 
     // --- Volet du bas, messages ---
 
@@ -118,16 +117,14 @@ public final class Timing {
     public static final long HOLD_MS = 500;
     /** Une image : l'appui maintenu se dessine à chaque image de l'écran. */
     public static final long FRAME_MS = 16;
-    /** Le losange reste plein un instant avant la coche. */
-    public static final long HOLD_FULL_MS = 180;
     /** La coche cyan reste affichée avant d'entrer. */
     public static final long GRANTED_CHECK_MS = 750;
-    /** ACCESS GRANTED (affichage avancé) reste affiché avant d'entrer. */
+    /** Après HACK, le profil du PC se fait attendre jusque-là, puis le menu s'ouvre sans lui. */
+    public static final long PROFILE_WAIT_MS = 2000;
+    /** Le profil écrit, le temps de lire sa dernière ligne. */
+    public static final long FACTS_READ_MS = 500;
+    /** La case cyan d'une commande qui laisse un état (BSOD, minuterie, écrans), avant cet état. */
     public static final long GRANTED_MS = 900;
-    /** ACCESS GRANTED se brouille une fois, au milieu. */
-    public static final long GRANTED_GLITCH_MS = 330;
-    /** Le profil indisponible : la note s'affiche après ce délai. */
-    public static final long PROFILE_NOTE_MS = 600;
 
     // --- Animations des composants ---
 

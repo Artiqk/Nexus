@@ -6,6 +6,7 @@ const test = require('node:test')
 const { WebSocket } = require('ws')
 const { createNexus } = require('../../src/nexus')
 const { until } = require('../helpers/scene')
+const { createKey, unlock } = require('../../simulator/lib/phone-key')
 
 test('redémarrage : les jetons restent valables, les commandes en cours échouent', async (t) => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-test-'))
@@ -17,10 +18,13 @@ test('redémarrage : les jetons restent valables, les commandes en cours échoue
   const first = await nexus.start()
   let apiUrl = first.apiUrl
   const post = async (url, body, headers) => (await fetch(url, { method: 'POST', headers: { ...json, ...headers }, body: JSON.stringify(body) })).json()
-  const pair = async (type) => post(`${apiUrl}/api/v1/pairing`, { code: (await post(`${first.adminUrl}/api/pairing-codes`, { type, name: type })).code })
+  const key = createKey()
+  const pair = async (type) => post(`${apiUrl}/api/v1/pairing`, { unlock_key: key.publicKey, code: (await post(`${first.adminUrl}/api/pairing-codes`, { type, name: type })).code })
   const agent = await pair('agent')
   const app = await pair('application')
   const auth = { authorization: `Bearer ${app.token}` }
+  const hack = () => unlock((route, body) => post(`${apiUrl}/api/v1${route}`, body, auth), { ...app, private_key: key.privateKey }, agent.device_id)
+  await hack()
 
   const ws = new WebSocket(`${apiUrl.replace('http', 'ws')}/ws/agent`, { headers: { authorization: `Bearer ${agent.token}` } })
   await new Promise((resolve) => ws.on('open', resolve))
@@ -34,7 +38,10 @@ test('redémarrage : les jetons restent valables, les commandes en cours échoue
   nexus = createNexus(options)
   ;({ apiUrl } = await nexus.start())
   t.after(() => nexus.stop())
-  const after = await (await fetch(`${apiUrl}/api/v1/commands/${sent.request_id}`, { headers: auth })).json()
+  const read = async () => (await fetch(`${apiUrl}/api/v1/commands/${sent.request_id}`, { headers: auth })).json()
+  assert.equal((await read()).error.code, 'LOCKED') // un redémarrage reverrouille
+  await hack()
+  const after = await read()
   assert.equal(after.status, 'failed')
   assert.equal(after.error.code, 'SERVER_RESTARTED')
   assert.equal((await fetch(`${apiUrl}/api/v1/me`, { headers: { authorization: `Bearer ${agent.token}` } })).status, 200)

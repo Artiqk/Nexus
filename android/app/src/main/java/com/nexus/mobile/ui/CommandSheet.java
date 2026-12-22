@@ -748,7 +748,7 @@ final class CommandSheet {
             public void failed(ApiException error) {
                 if (run.stale() || activity.handleRevoked(error)) return;
                 if (error.http == 0 && run.uplink != null) run.uplink.setServerDown(true);
-                if (SystemClock.elapsedRealtime() > run.deadline || "COMMAND_NOT_FOUND".equals(error.code)) {
+                if (SystemClock.elapsedRealtime() > run.deadline || error.isLocked() || "COMMAND_NOT_FOUND".equals(error.code)) {
                     run.status.setText("  lost · " + error.code);
                     run.status.setTextColor(Palette.ALERTE_TEXTE);
                     problem(run, error.getMessage());

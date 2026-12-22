@@ -56,13 +56,14 @@ function createDevices({ table, journal, changes }) {
      *
      * @param {DeviceType} type
      * @param {string} name
+     * @param {string | null} [unlockKey] clé publique du téléphone (services/unlocks.js)
      * @returns {{ device: Device, token: string }}
      */
-    create(type, name) {
+    create(type, name, unlockKey = null) {
       const number = table.count(type) + 1
       const id = `${PREFIX[type]}-${String(number).padStart(3, '0')}`
       const token = `nxs_${crypto.randomBytes(32).toString('base64url')}`
-      table.insert({ device_id: id, type, name: checkName(name), token_hash: hash(token), created_at: Date.now() })
+      table.insert({ device_id: id, type, name: checkName(name), token_hash: hash(token), unlock_key: unlockKey, created_at: Date.now() })
       const device = mustExist(id)
       journal.info(`${device.name} joined Nexus`, id)
       changes.publish('device', id)
@@ -89,6 +90,8 @@ function createDevices({ table, journal, changes }) {
     /** @param {unknown} id */
     get: (id) => (typeof id === 'string' ? table.find(id) : null),
     list: () => table.list(),
+    /** @param {string} id */
+    unlockKey: (id) => table.unlockKey(id),
 
     /** Note que l'appareil vient de donner signe de vie. @param {string} id */
     touch(id) {

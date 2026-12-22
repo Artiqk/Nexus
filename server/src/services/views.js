@@ -19,9 +19,10 @@ const NO_INFO = { hostname: null, os: null, agent_version: null, commands: [], a
  *   journal: import('./journal').Journal,
  *   hub: import('../websocket/hub').Hub,
  *   publicUrl: () => string,
+ *   addresses: () => string[],
  * }} deps
  */
-function createViews({ devices, pairing, commands, journal, hub, publicUrl }) {
+function createViews({ devices, pairing, commands, journal, hub, publicUrl, addresses }) {
   const startedAt = Date.now()
 
   /** @param {Device} device @returns {AgentView} */
@@ -54,7 +55,7 @@ function createViews({ devices, pairing, commands, journal, hub, publicUrl }) {
     device,
     /** Tout ce qu'il faut au tableau de bord pour s'afficher. */
     dashboard: () => ({
-      server: { version, node: process.version, started_at: startedAt, now: Date.now(), public_url: publicUrl() },
+      server: { version, node: process.version, started_at: startedAt, now: Date.now(), public_url: publicUrl(), addresses: addresses() },
       catalogue: { categories: catalogue.categories, commands: catalogue.commands },
       devices: devices.list().map((item) => device(item.device_id)),
       codes: pairing.list(),

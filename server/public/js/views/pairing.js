@@ -62,6 +62,8 @@ export function renderPairing(force = false) {
       h('p', {}, `Enter this code on the device. It expires in ${Math.floor(left / 60)} min ${String(left % 60).padStart(2, '0')} s.`),
       // L'agent téléchargé d'ici connaît déjà le serveur et ce code : un double-clic l'installe.
       pending.type === 'agent' && h('a', { class: 'button wide', href: `/api/agent/download?code=${pending.code}`, download: 'NexusAgent.exe' }, 'Download the agent with this code'),
+      // Un faux serveur sur le Wi-Fi pourrait répondre à la détection et voler le code.
+      pending.type === 'application' && h('p', {}, 'The phone must show this server address: ', h('strong', {}, state.server.addresses.join(' or ')), '. If it shows another one, do not pair.'),
       h('p', { class: 'hint' }, 'To try it with the simulator, in another terminal:', h('code', {}, `npm run ${script} ${pending.code}`)),
     ] : [
       h('p', {}, 'This code is no longer valid.'),

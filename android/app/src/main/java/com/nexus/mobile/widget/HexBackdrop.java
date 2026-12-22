@@ -39,10 +39,9 @@ public class HexBackdrop extends Drawable {
     /** alignAbove : le pavage s'aligne sur le haut de la cible, pas sur son centre. */
     private boolean above;
     private boolean inverted;
-    /** HOLD TO RUN : part de la case principale remplie en rouge, de 0 à 1. */
+    /** Appui maintenu : part de la case principale remplie, de 0 à 1. */
     private float fill;
     private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private View followed;
     /** Texture : une part sur deux un peu plus claire (facettes), et des lignes de balayage. */
     private final Paint facetPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint facetLight = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -197,6 +196,12 @@ public class HexBackdrop extends Drawable {
         invalidateSelf();
     }
 
+    /** Rouge pour lancer en maintenant (par défaut), blanc pour HACK. */
+    public void setFillColor(int color) {
+        fillPaint.setColor(color);
+        invalidateSelf();
+    }
+
     /** Aligne le pavage sur une case vide centrée en (x, y), coordonnées du dessin. */
     public void setMain(float x, float y) {
         if (x == mainX && y == mainY && hasMain) return;
@@ -260,7 +265,7 @@ public class HexBackdrop extends Drawable {
         host.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
             @Override
             public boolean onPreDraw() {
-                View t = followed == null ? target : followed;
+                View t = target;
                 if (placed(t) && t.getWidth() > 0) {
                     host.getLocationInWindow(a);
                     t.getLocationInWindow(b);
@@ -305,7 +310,7 @@ public class HexBackdrop extends Drawable {
         host.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
             @Override
             public boolean onPreDraw() {
-                View t = followed == null ? target : followed;
+                View t = target;
                 if (placed(t) && t.getWidth() > 0) {
                     host.getLocationInWindow(a);
                     t.getLocationInWindow(b);
@@ -332,11 +337,6 @@ public class HexBackdrop extends Drawable {
             parent = parent.getParent();
         }
         return true;
-    }
-
-    /** Change la vue suivie par follow() (par exemple le chargeur, puis l'icône). */
-    public void retarget(View target) {
-        followed = target;
     }
 
     /** Le rayon d'une case du pavage. */

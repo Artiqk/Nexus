@@ -9,10 +9,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * La fiche profil d'un PC (écran cible) : nom d'hôte, système, processeur, mémoire, temps
- * allumé, adresse IP, utilisateur, et un niveau de menace pour rire. Tout vient d'une
- * seule commande, « profile » : { system, session, network }. Sert aussi à l'écran
- * PROFILER, en trois blocs.
+ * La fiche profil d'un PC (écran PROFILER), en trois blocs : système, session, réseau, avec un
+ * niveau de menace pour rire. Tout vient d'une seule commande, « profile » :
+ * { system, session, network }.
  */
 final class Profiler {
 
@@ -57,36 +56,6 @@ final class Profiler {
     private static JSONObject part(JSONObject profile, String key) {
         JSONObject value = profile == null ? null : profile.optJSONObject(key);
         return value == null ? new JSONObject() : value;
-    }
-
-    /** La fiche courte de l'écran cible. profile = résultat de « profile », ou null. */
-    static List<Fact> facts(Agent agent, JSONObject profile) {
-        JSONObject system = part(profile, "system");
-        JSONObject session = part(profile, "session");
-        JSONObject network = part(profile, "network");
-        List<Fact> facts = new ArrayList<>();
-        facts.add(new Fact("HOST", text(system, "hostname", agent.hostname), false));
-        facts.add(new Fact("OS", text(system, "os", agent.os), false));
-        String cpu = text(system, "cpu", null);
-        if (!"unknown".equals(cpu) && system.has("cores")) cpu += " · " + system.optInt("cores") + " cores";
-        facts.add(new Fact("CPU", cpu, false));
-        int used = system.optInt("memory_used_percent", -1);
-        String ram = system.has("memory_gb") ? trim(system.optDouble("memory_gb")) + " GB" : "unknown";
-        if (used >= 0) ram += " · " + used + " % used";
-        facts.add(new Fact("RAM", ram, used >= RAM_ALERT_PERCENT));
-        long uptime = session.optLong("uptime_seconds", -1);
-        facts.add(new Fact("UPTIME", uptime < 0 ? "unknown" : Format.span(uptime * Format.SECOND_MS), false));
-        facts.add(new Fact("IP", text(network, "ipv4", "unknown"), false));
-        String user = text(session, "user", "unknown");
-        if (session.optBoolean("locked", false)) user += " · locked";
-        facts.add(new Fact("USER", user, false));
-        if (!agent.isOnline()) {
-            facts.add(new Fact("THREAT LEVEL", "DORMANT · offline", false));
-        } else {
-            String threat = threat(system, session, uptime, used);
-            facts.add(new Fact("THREAT LEVEL", threat, threat.startsWith("HIGH") || threat.startsWith("CRITICAL")));
-        }
-        return facts;
     }
 
     /** Le profil complet, en trois blocs : système, session, réseau. */
