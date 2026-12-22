@@ -1,5 +1,8 @@
 # Changelog — Nexus Android app
 
+## 0.32.2 — 2026-12-22
+- Command page: if the PC stops offering the open command, the app cancels any hold and goes back to the menu. It used to switch to the first command, which a tap or a hold in progress could run.
+
 ## 0.32.1 — 2026-12-22
 Nine bugs from the 21 December audit.
 - Files: if the list reloads while you hold DELETE, the hold is cancelled. It could send the ticked files to the Recycle Bin instead of the selected one. Opening a folder while files are being deleted no longer changes which folder they are deleted from.
