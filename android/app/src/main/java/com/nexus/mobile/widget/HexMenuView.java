@@ -41,6 +41,12 @@ public class HexMenuView extends View {
     private static final float SMALL_DP = 13;
     private static final float BADGE_DP = 10;
     private static final float BADGE_PAD_DP = 2;
+    /** DONE et FAILED, plus grands que HOLD : c'est une nouvelle. */
+    private static final float MARK_DP = 13;
+    private static final String DONE = "DONE";
+    private static final String FAILED = "FAILED";
+    /** Les accents des commandes quittées : « run » + le rang de leur carte. */
+    private static final String RUN_SLOT = "run";
     /** La place des traits de liaison entre deux cases d'une ligne. */
     private static final float LINKS_DP = 22;
     private static final float MAX_RADIUS_DP = 54;
@@ -93,6 +99,13 @@ public class HexMenuView extends View {
             this.enabled = enabled;
         }
 
+        /** Fin pas encore vue : faux DONE (cyan), vrai FAILED (rouge) ; null, rien. */
+        Boolean failed;
+
+        public int index() {
+            return index;
+        }
+
         public void setBadge(String value) {
             badge = value;
         }
@@ -118,6 +131,20 @@ public class HexMenuView extends View {
     public void setAccent(String slot, int index, String label) {
         if (index < 0 || label == null) accents.remove(slot);
         else accents.put(slot, new Object[] {index, label});
+        applyAccents();
+    }
+
+    /** Les commandes quittées : running (rang, temps écoulé) en cyan, over (rang, échec ou non) marquées. */
+    public void setRuns(java.util.Map<Integer, String> running, java.util.Map<Integer, Boolean> over) {
+        accents.keySet().removeIf(slot -> slot.startsWith(RUN_SLOT));
+        for (java.util.Map.Entry<Integer, String> run : running.entrySet()) {
+            accents.put(RUN_SLOT + run.getKey(), new Object[] {run.getKey(), run.getValue()});
+        }
+        for (List<Entry> page : pages) for (Entry e : page) e.failed = over.get(e.index);
+        applyAccents();
+    }
+
+    private void applyAccents() {
         for (List<Entry> page : pages) {
             for (Entry e : page) {
                 e.accent = false;
@@ -194,8 +221,6 @@ public class HexMenuView extends View {
         small.setTextAlign(Paint.Align.CENTER);
         small.setTextSize(Pixels.dp(context, SMALL_DP));
         badge.setTypeface(pixel);
-        badge.setColor(Palette.NOIR);
-        badge.setTextSize(Pixels.dp(context, BADGE_DP));
         slop = ViewConfiguration.get(context).getScaledTouchSlop();
         setClickable(true);
     }
@@ -488,16 +513,20 @@ public class HexMenuView extends View {
             Paint.FontMetrics metrics = label.getFontMetrics();
             float baseline = (tagTop + tagBottom) / 2 - (metrics.ascent + metrics.descent) / 2;
             canvas.drawText(fitted, 0, fitted.length(), cx - half + padX, baseline, label);
-            if (e.badge != null) drawBadge(canvas, e.badge, cx + half, cy - r);
+            if (gone) continue;
+            if (e.failed != null) drawBadge(canvas, e.failed ? FAILED : DONE, cx + half, cy - r, MARK_DP, e.failed ? Palette.ALERTE : Palette.CYAN, e.failed ? Palette.CRAIE : Palette.NOIR);
+            else if (e.badge != null) drawBadge(canvas, e.badge, cx + half, cy - r, BADGE_DP, Palette.CRAIE, Palette.NOIR);
         }
     }
 
-    /** Une étiquette blanche (« HOLD ») posée sur le sommet de l'hexagone, à droite. */
-    private void drawBadge(Canvas canvas, String text, float right, float top) {
+    /** Une étiquette (« HOLD », « DONE ») posée sur le sommet de l'hexagone, à droite. */
+    private void drawBadge(Canvas canvas, String text, float right, float top, float size, int color, int ink) {
+        badge.setTextSize(Pixels.dp(getContext(), size));
+        badge.setColor(ink);
         float pad = Pixels.dp(getContext(), BADGE_PAD_DP);
         float w = badge.measureText(text) + 2 * pad;
         float h = badge.getTextSize() + 2 * pad;
-        block.setColor(Palette.CRAIE);
+        block.setColor(color);
         canvas.drawRect(right - w, top - h / 2, right, top + h / 2, block);
         Paint.FontMetrics metrics = badge.getFontMetrics();
         canvas.drawText(text, right - w + pad, top - (metrics.ascent + metrics.descent) / 2, badge);

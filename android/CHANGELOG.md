@@ -1,5 +1,13 @@
 # Changelog — Nexus Android app
 
+## 0.38.0 — 2026-12-22
+Mockup in the Nexus project files: `running-v1.png` (`nexus/maquettes-running/`).
+- Leaving a command that still runs: its menu hex gets the cyan edge and shows the elapsed time. Open it again to find its loader where it was. Several commands can run at once.
+- When it ends, nothing opens by itself any more. A cyan `DONE` or red `FAILED` mark stays on its menu hex until you open it, and a short message shows if that hex is not on screen. The tab keeps a small square, red if a command failed.
+- Tapping the marked hex shows the saved result, without running the command again.
+- Fixed: opening another command dropped the result of the one still running.
+- The marks last as long as the app runs, also when you go to another PC. Blackout, BSOD and the power timer get no mark: their cyan hex already shows the state.
+
 ## 0.37.0 — 2026-12-22
 Mockup in the Nexus project files: `option-buttons-v1.png` (`nexus/maquettes-vague/`), choice A.
 - Options behind the gear follow the UI conventions: Sounds, Alerts and Command wave are OFF | ON rails instead of buttons. Tap the side you want. Like every rail: a light tick, no sound.

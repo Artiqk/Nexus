@@ -24,8 +24,10 @@ import com.nexus.mobile.widget.TabBar;
 import com.nexus.mobile.widget.Timing;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Le menu en hexagones, par-dessus la page d'une commande : une page par catégorie, qu'on
@@ -421,6 +423,27 @@ final class SimpleMenu {
     /** BSOD affiché : la carte index montre le temps écoulé, en cyan ; -1 l'efface. */
     void bsod(int index, String elapsed) {
         grid.setAccent("bsod", index, elapsed);
+    }
+
+    /**
+     * Les commandes quittées : running (rang de la carte, temps écoulé) au bord cyan, over (rang,
+     * échec ou non) avec DONE ou FAILED ; un carré sur l'onglet d'un résultat pas encore ouvert.
+     */
+    void runs(Map<Integer, String> running, Map<Integer, Boolean> over) {
+        grid.setRuns(running, over);
+        Map<Integer, Boolean> marks = new HashMap<>();
+        for (int p = 0; p < pages.size(); p++) {
+            for (HexMenuView.Entry entry : pages.get(p)) {
+                Boolean failed = over.get(entry.index());
+                if (failed != null) marks.put(p, failed || Boolean.TRUE.equals(marks.get(p)));
+            }
+        }
+        tabs.setMarks(marks);
+    }
+
+    /** Vrai si la case de la carte index est sur la page affichée du menu. */
+    boolean shows(int index) {
+        return isOpen() && grid.cell(index) != null;
     }
 
     /** Vrai quand le menu montre l'onglet MEDIA : le bandeau a besoin d'être relu. */

@@ -85,7 +85,8 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 - Always on the **centre tile**; the backdrop is built around it, so it never jumps between pages. The menu has no main hex but keeps the same grid.
 - Inside: plain triangle lines and the cross, always. No fill, no texture.
 - **Hold to run**: the main hex fills red, one triangle at a time. Release early = nothing happens.
-- **Active**: cyan edge as long as the state lasts (Blackout screens off, BSOD up, Eavesdrop listening, timer). Tap the hex again to stop. A command that is active keeps its **menu hex** cyan too.
+- **Active**: cyan edge as long as the state lasts (Blackout screens off, BSOD up, Eavesdrop listening, timer). Tap the hex again to stop. A command that is active keeps its **menu hex** cyan too, and so does a command left while it runs, with its elapsed time.
+- **Left, then finished**: nothing opens by itself. The menu hex keeps a `DONE` mark (cyan) or `FAILED` (red) until it is opened, and its tab a small square of the same colour.
 - **Drain**: countdowns (power timer) empty the cyan edge; the hex shows the time left.
 - Under the hex: status tag, then hint line.
 

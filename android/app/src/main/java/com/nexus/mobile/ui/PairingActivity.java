@@ -108,6 +108,7 @@ public class PairingActivity extends NexusActivity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        Runs.clear();
         FrameLayout page = new FrameLayout(this);
         int side = Ui.dp(this, SIDE_DP);
 

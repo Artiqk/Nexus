@@ -69,7 +69,11 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
     private Agent agent;
     private int index;
     private State state = State.IDLE;
-    private CommandRun run;
+    /** Le lancement que cette page montre, ou null ; les autres continuent dans Runs. */
+    private Runs.Entry current;
+    /** La case touchée rejoint encore la page : current se montre à l'arrivée. */
+    private boolean arriving;
+    private final Runnable runsTick = this::tickRuns;
     /** Change à chaque nouvel état : un minuteur d'un ancien état s'arrête. */
     private int generation;
     /** HOLD TO RUN : début du maintien (-1 : rien), et vrai une fois la commande partie. */
@@ -184,6 +188,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
             return;
         }
         agent = Session.agent(agentId);
+        Runs.screen = this;
         stage = new CommandStage(this, this);
         stage.abort().setOnTouchListener(this::touchAbort);
         stage.view().setOnTouchListener(new StageTouch(this, this));
@@ -229,12 +234,13 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         index = (index + step + cards.size()) % cards.size();
         show(true);
         stage.slideIn(step);
+        arrive(false);
     }
 
     /** Affiche le PC et la carte courante, au repos. */
     private void show(boolean glitch) {
         generation++;
-        cancelRun();
+        leaveRun();
         state = State.IDLE;
         lastCommand = null;
         stage.setAgent(agent);
@@ -369,7 +375,10 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
     public void onDetails() {
         Card card = card();
         Command shown = lastCommand != null ? lastCommand : card == null ? null : lastRuns.get(card.key);
-        if (shown != null) sheet().show(shown);
+        if (shown == null) return;
+        Runs.Entry entry = card == null ? null : Runs.get(agent.id, card.key);
+        if (entry != null && entry.command == shown) Runs.remove(entry);
+        sheet().show(shown);
     }
 
     /**
@@ -596,40 +605,123 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
     private void send(final Catalogue.Command def, JSONObject params, Upload.Picked file) {
         // La confirmation au lever du doigt ; le résultat réussi est muet (la case cyan suffit)
         Sfx.released(this);
-        cancelRun();
+        leaveRun();
         state = State.RUNNING;
-        final int mine = ++generation;
+        generation++;
         lastCommand = null;
         stage.sending();
-        CommandRun.Listener listener = new CommandRun.Listener() {
-            @Override
-            public void finished(Command command) {
-                if (mine != generation) return;
-                if (command.isFailed()) failed(command.errorCode, command.errorMessage, command);
-                else succeeded(command);
-            }
+        current = new Runs.Entry(agent.id, card(), def, params);
+        Runs.put(current);
+        current.run = file != null ? CommandRun.upload(this, agent, def, file, current) : CommandRun.send(this, agent, def, params, current);
+        watch(current, Timing.COMMAND_LOADER_AFTER_MS);
+    }
 
-            @Override
-            public void failed(String code, String message, Command command) {
-                if (mine == generation) SimpleActivity.this.failed(code, message, command);
-            }
-        };
-        run = file != null ? CommandRun.upload(this, agent, def, file, listener) : CommandRun.send(this, agent, def, params, listener);
-        // Pas de réponse après 1 s : le chargeur prend la place de l'icône, avec le temps écoulé
+    /** Pas de réponse après 1 s : le chargeur prend la place de l'icône, avec le temps écoulé. */
+    private void watch(final Runs.Entry entry, long delay) {
+        final int mine = generation;
         handler.postDelayed(new Runnable() {
             @Override
             public void run() {
-                if (mine != generation || state != State.RUNNING || run == null) return;
+                if (mine != generation || state != State.RUNNING || entry != current || entry.run == null) return;
                 stage.showLoader();
-                stage.waiting(def, params, run.elapsed(), run.phase(), run.uploaded());
+                stage.waiting(entry.def, entry.params, entry.run.elapsed(), entry.run.phase(), entry.run.uploaded());
                 handler.postDelayed(this, Timing.CLOCK_TICK_MS);
             }
-        }, Timing.COMMAND_LOADER_AFTER_MS);
+        }, delay);
+    }
+
+    /** La page montre autre chose : la commande continue, son résultat attendra dans le menu. */
+    private void leaveRun() {
+        if (current != null && current.run != null) current.run.setAway(true);
+        current = null;
+        arriving = false;
+    }
+
+    /**
+     * La page d'une carte vient de s'ouvrir. Une commande qui tourne encore y reprend son chargeur ;
+     * une commande finie s'y montre comme si on était resté, si on a touché sa case (tapped). En
+     * glissant d'une page à l'autre, LAST RUN suffit : rien ne s'ouvre tout seul.
+     */
+    private void arrive(boolean tapped) {
+        final Runs.Entry entry = card() == null || !agent.isOnline() ? null : Runs.get(agent.id, card().key);
+        if (entry == null || (entry.over && !tapped)) return;
+        current = entry;
+        arriving = true;
+        state = State.RUNNING;
+        if (entry.run != null) entry.run.setAway(false);
+        // Le temps que la case du menu rejoigne la page (SimpleMenu.travel)
+        long travel = tapped && !Pixels.calm(this) ? Timing.MENU_FLASH_MS + Timing.MENU_GROW_MS + 2 * Timing.FRAME_MS : 0;
+        final int mine = generation;
+        handler.postDelayed(() -> {
+            if (mine != generation || entry != current) return;
+            arriving = false;
+            if (entry.over) {
+                deliver(entry);
+                return;
+            }
+            stage.sending();
+            watch(entry, Math.max(0, Timing.COMMAND_LOADER_AFTER_MS - entry.run.elapsed()));
+        }, travel);
+    }
+
+    /** Montre la fin de la commande de cette page. */
+    private void deliver(Runs.Entry entry) {
+        Runs.remove(entry);
+        current = null;
+        if (entry.isFailed()) failed(entry.code, entry.message, entry.command);
+        else succeeded(entry.command);
+    }
+
+    String agentId() {
+        return agentId;
+    }
+
+    /** Une commande de ce PC a fini (Runs). Vrai si l'écran le montre déjà : pas de message en plus. */
+    boolean ended(Runs.Entry entry) {
+        if (entry == current) {
+            if (!arriving) deliver(entry);
+            return true;
+        }
+        Command command = entry.command;
+        if (command != null) lastRuns.put(entry.key, command);
+        if (command != null && !command.isFailed()) {
+            JSONObject result = command.result instanceof JSONObject ? (JSONObject) command.result : new JSONObject();
+            if (CommandIds.BSOD.equals(command.cmdId)) setBsod(result, false);
+            if (CommandIds.BLACKOUT.equals(command.cmdId)) {
+                setBlackout(result);
+                tickBlackout();
+            }
+            if (isPower(command.cmdId)) setTimer(result.optJSONObject("timer"));
+        }
+        tickRuns();
+        return resumed && menu.shows(cardAt(entry.key));
+    }
+
+    private int cardAt(String key) {
+        for (int i = 0; i < cards.size(); i++) if (cards.get(i).key.equals(key)) return i;
+        return -1;
+    }
+
+    /** Le menu : bord cyan et temps écoulé des commandes qui tournent, DONE ou FAILED des finies. */
+    private void tickRuns() {
+        handler.removeCallbacks(runsTick);
+        Map<Integer, String> running = new HashMap<>();
+        Map<Integer, Boolean> over = new HashMap<>();
+        for (Runs.Entry entry : Runs.of(agentId)) {
+            int at = cardAt(entry.key);
+            if (at < 0 || entry == current) continue;
+            if (entry.over) {
+                if (!Runs.isState(entry.command)) over.put(at, entry.isFailed());
+            } else if (entry.run != null) {
+                running.put(at, Tags.of(elapsedShort(entry.run.elapsed())));
+            }
+        }
+        menu.runs(running, over);
+        if (resumed && !running.isEmpty()) handler.postDelayed(runsTick, SECOND_MS);
     }
 
     private void succeeded(Command command) {
         state = State.RESULT;
-        run = null;
         lastCommand = command;
         remember(command);
         JSONObject result = command.result instanceof JSONObject ? (JSONObject) command.result : null;
@@ -695,7 +787,6 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
     private void failed(String code, String message, Command command) {
         Sfx.failure(this);
         state = State.RESULT;
-        run = null;
         lastCommand = command;
         remember(command);
         stage.failed(code, message, command != null);
@@ -1066,11 +1157,6 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         });
     }
 
-    private void cancelRun() {
-        if (run != null) run.cancel();
-        run = null;
-    }
-
     /** SCREENSHOT : on a voulu retirer le dernier écran. */
     private void needOneScreen() {
         if (state != State.RUNNING) stage.notice("at least one screen");
@@ -1109,6 +1195,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         readBlackout();
         tickNowPlaying();
         loadRoutines();
+        tickRuns();
     }
 
     // --- Routines -------------------------------------------------------------------------------
@@ -1163,7 +1250,8 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
     @Override
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
-        cancelRun();
+        leaveRun();
+        if (Runs.screen == this) Runs.screen = null;
         if (stage != null) stage.stop();
         super.onDestroy();
     }
@@ -1230,10 +1318,13 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
             return;
         }
         stage.hideKeyboard();
+        // Une commande tourne encore : sa page revient au repos, elle continue dans le menu
+        if (current != null) show(false);
         menu.open(Session.catalogue(), agent, cards, chosen ? index : -1, stage.agentStatus(), stage.agentTrouble());
         // La minuterie : le menu reconstruit ses cases, le temps restant y revient
         tickTimer();
         tickBlackout();
+        tickRuns();
     }
 
     /** Les cartes ont changé, menu ouvert : ses cases portent leur rang, elles doivent suivre. */
@@ -1242,6 +1333,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         tickTimer();
         tickBlackout();
         tickBsod();
+        tickRuns();
     }
 
     @Override
@@ -1250,6 +1342,7 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
         index = picked;
         // Sans brouillage : la case du menu arrive et l'étiquette se complète (SimpleMenu.travel)
         show(false);
+        arrive(true);
     }
 
     private void closeMenu() {
