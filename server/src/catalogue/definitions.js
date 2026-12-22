@@ -174,13 +174,14 @@ const commands = [
     parameters: [{ name: 'name', type: 'string', label: 'Program', required: true, max: PROCESS_NAME_CHARS_MAX }],
   },
 
+  // Ni la ligne tapée ni sa sortie ne sont écrites en base (volatile, private).
   // Désactivée par défaut côté agent : voir « Règles pour l'agent » dans docs/PROTOCOLE.md.
   {
-    cmd_id: 'shell', category: 'intel', label: 'Shell command', tag: 'SHELL', icon: 'cmd', timeout: 60 * SECOND, confirm: true,
+    cmd_id: 'shell', category: 'intel', label: 'Shell command', tag: 'SHELL', icon: 'cmd', timeout: 60 * SECOND, confirm: true, volatile: true,
     parameters: [
-      { name: 'command', type: 'string', label: 'Command', required: true, max: 2000 },
+      { name: 'command', type: 'string', label: 'Command', required: true, max: 2000, private: true },
       // Console (app 0.16) : le dossier gardé entre deux commandes ; l'agent renvoie le nouveau dans « cwd »
-      { name: 'cwd', type: 'string', label: 'Folder', required: false, max: 260 },
+      { name: 'cwd', type: 'string', label: 'Folder', required: false, max: 260, private: true },
     ],
   },
 

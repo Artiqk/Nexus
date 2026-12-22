@@ -2,6 +2,7 @@
 
 /** @import { Device } from '../../types' */
 
+const { clientAddress } = require('../../shared/address')
 const { NexusError } = require('../../shared/errors')
 
 /**
@@ -11,7 +12,7 @@ const { NexusError } = require('../../shared/errors')
  */
 function authenticate(devices) {
   return (req, res, next) => {
-    const device = devices.authenticate(req.headers.authorization)
+    const device = devices.authenticate(req.headers.authorization, clientAddress(req.ip) ?? 'unknown')
     if (!device) throw new NexusError('UNAUTHORIZED', 'Token missing, invalid or revoked.')
     devices.touch(device.device_id)
     res.locals.device = device

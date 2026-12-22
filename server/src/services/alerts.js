@@ -1,6 +1,6 @@
 /**
  * Alertes pour le téléphone : un PC passe en ligne ou hors ligne, quelqu'un ouvre ou
- * déverrouille une session. L'application les attend avec GET /api/v1/alerts (requête
+ * déverrouille une session, un nouvel appareil est appairé. L'application les attend avec GET /api/v1/alerts (requête
  * longue), sans service de notification extérieur.
  *
  * Une coupure brève (redémarrage du Wi-Fi, mise à jour de l'agent) ne prévient
@@ -43,11 +43,12 @@ function readSessionEvent(message) {
  *   table: import('../database').Database['alerts'],
  *   devices: import('./devices').Devices,
  *   journal: import('./journal').Journal,
+ *   changes: import('./changes').Changes,
  *   hub: import('../websocket/hub').Hub,
  *   offlineGrace: number,
  * }} deps
  */
-function createAlerts({ table, devices, journal, hub, offlineGrace }) {
+function createAlerts({ table, devices, journal, changes, hub, offlineGrace }) {
   /** @type {Map<string, NodeJS.Timeout>} */
   const pendingOffline = new Map()
   /** @type {Set<{ after: number, deliver: (alerts: Alert[]) => void }>} */
@@ -55,7 +56,7 @@ function createAlerts({ table, devices, journal, hub, offlineGrace }) {
   /** @type {Map<string, { minute: number, count: number }>} */
   const rates = new Map()
 
-  /** @param {Alert['kind']} kind @param {string} agentId @param {SessionDetail | null} [detail] */
+  /** @param {Alert['kind']} kind @param {string} agentId @param {Alert['detail']} [detail] */
   function add(kind, agentId, detail = null) {
     table.insert({ at: Date.now(), kind, agent_id: agentId, detail })
     for (const waiter of [...waiters]) {
@@ -63,6 +64,12 @@ function createAlerts({ table, devices, journal, hub, offlineGrace }) {
       if (alerts.length) waiter.deliver(alerts)
     }
   }
+
+  changes.subscribe((type, data) => {
+    if (type !== 'paired') return
+    const device = devices.get(data)
+    if (device) add('paired', device.device_id, { type: device.type })
+  })
 
   hub.on('online', (agentId) => {
     const pending = pendingOffline.get(agentId)

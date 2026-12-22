@@ -13,6 +13,7 @@
 
 const { EventEmitter } = require('node:events')
 const { WebSocketServer, WebSocket } = require('ws')
+const { upgradeAddress } = require('../shared/address')
 const { PROTOCOL_VERSION } = require('../shared/constants')
 const { readHello } = require('./hello')
 const { AGENT_MESSAGE_BYTES_MAX } = require('../shared/limits')
@@ -64,7 +65,12 @@ function createHub({ devices, journal, heartbeatInterval, helloTimeout }) {
       const refuse = (status) => socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`)
 
       if (req.url?.split('?')[0] !== PATH) return refuse('404 Not Found')
-      const device = devices.authenticate(req.headers.authorization)
+      let device
+      try {
+        device = devices.authenticate(req.headers.authorization, upgradeAddress(req))
+      } catch {
+        return refuse('429 Too Many Requests') // trop de jetons refusés depuis cette adresse
+      }
       if (!device) return refuse('401 Unauthorized')
       if (device.type !== 'agent') return refuse('403 Forbidden')
       wss.handleUpgrade(req, socket, head, (ws) => accept(device, ws))

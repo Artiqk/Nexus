@@ -16,7 +16,7 @@ const cancel = () => h('button', { type: 'button', onclick: closeSheet }, 'Cance
 function outcome(command, detail) {
   if (command.status === 'failed') return h('p', { class: 'problem' }, command.error.message)
   if (command.status !== 'done' || !detail) return null
-  if (detail.result_expired) return h('p', {}, 'The screenshot is no longer available: it is deleted after 5 minutes and never saved.')
+  if (detail.result_expired) return h('p', {}, 'The result is no longer available: it is deleted after 5 minutes and never saved.')
   return resultView(detail.result)
 }
 

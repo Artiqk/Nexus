@@ -1,6 +1,6 @@
 /** Table « alerts » : ce que le téléphone doit apprendre sans le demander. */
 
-/** @import { Alert, AlertKind, SessionDetail } from '../types' */
+/** @import { Alert, AlertKind } from '../types' */
 
 /** @param {any} row @returns {Alert} */
 const toAlert = (row) => ({ id: row.id, at: row.at, kind: row.kind, agent_id: row.agent_id, detail: row.detail ? JSON.parse(row.detail) : null })
@@ -17,7 +17,7 @@ function createAlertTable(db) {
 
   return {
     /**
-     * @param {{ at: number, kind: AlertKind, agent_id: string, detail: SessionDetail | null }} alert
+     * @param {{ at: number, kind: AlertKind, agent_id: string, detail: Alert['detail'] }} alert
      * @returns {Alert}
      */
     insert(alert) {

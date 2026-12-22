@@ -4,9 +4,14 @@
 
 const crypto = require('node:crypto')
 const { NexusError } = require('../shared/errors')
+const { createFailures } = require('../shared/limiter')
 
 const PREFIX = { agent: 'AGENT', application: 'APP' }
 const NAME_MAX = 40
+
+/** Jetons refusés par adresse IP ; au-delà, plus aucun jeton n'est lu depuis cette adresse jusqu'à la fin de la minute. */
+const MAX_BAD_TOKENS = 30
+const BAD_TOKEN_WINDOW = 60_000
 
 /**
  * Le jeton contient déjà 256 bits d'aléa : un simple SHA-256 suffit pour le stocker.
@@ -42,6 +47,8 @@ function createDevices({ table, journal, changes }) {
     return device
   }
 
+  const badTokens = createFailures({ max: MAX_BAD_TOKENS, window: BAD_TOKEN_WINDOW })
+
   return {
     /**
      * Crée un appareil et son jeton. C'est la seule fois où le jeton existe en clair
@@ -64,13 +71,20 @@ function createDevices({ table, journal, changes }) {
 
     /**
      * @param {string | undefined} authorization en-tête « Bearer <jeton> »
+     * @param {string} ip sert à limiter les essais
      * @returns {Device | null} null si le jeton est absent, faux ou révoqué
      */
-    authenticate(authorization) {
+    authenticate(authorization, ip) {
+      if (badTokens.blocked(ip)) throw new NexusError('TOO_MANY_ATTEMPTS', 'Too many invalid tokens from this address. Try again in a minute.')
       const [scheme, token] = (authorization ?? '').split(' ')
       if (scheme.toLowerCase() !== 'bearer' || !token) return null
-      return table.findByTokenHash(hash(token))
+      const device = table.findByTokenHash(hash(token))
+      if (!device && badTokens.add(ip)) journal.warning(`Too many invalid tokens from ${ip}: address blocked for a minute`)
+      return device
     },
+
+    /** Oublie les adresses qui ne sont plus bloquées. */
+    sweep: () => badTokens.sweep(),
 
     /** @param {unknown} id */
     get: (id) => (typeof id === 'string' ? table.find(id) : null),

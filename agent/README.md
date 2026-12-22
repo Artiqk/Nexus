@@ -118,6 +118,7 @@ Tout est dans `%LOCALAPPDATA%\Nexus` :
 ## Comportement réseau
 
 - Le jeton part dans l'en-tête `Authorization`, jamais dans l'URL.
+- `http://` est refusé hors du réseau local, à l'appairage comme au démarrage (`ServerAddress.cs`) : le jeton serait lisible en chemin.
 - Après une coupure, l'agent se reconnecte en doublant l'attente : 1 s, 2 s, 4 s, jusqu'à 30 s.
 - Un ping WebSocket toutes les 20 s détecte une connexion morte (Wi-Fi coupé, sortie de veille).
 - Il signale au serveur les ouvertures, verrouillages et déverrouillages de session (`SessionWatcher.cs`), pour l'alerte du téléphone. Son propre démarrage avec la session compte comme une ouverture. Un événement survenu hors connexion part au retour du serveur (20 au plus).
@@ -129,6 +130,7 @@ Tout est dans `%LOCALAPPDATA%\Nexus` :
 |---|---|
 | `Program.cs` | Point d'entrée et sous-commandes |
 | `Pairing.cs` | Échange du code d'appairage contre le jeton |
+| `ServerAddress.cs` | Quelles adresses `http://` sont locales |
 | `TokenStore.cs` | Jeton chiffré avec DPAPI |
 | `AgentConfig.cs`, `AgentPaths.cs` | Configuration et emplacements |
 | `AgentConnection.cs` | WebSocket : `hello`, réception des commandes, réponses, reconnexion |
