@@ -1,5 +1,16 @@
 # Changelog — Nexus Android app
 
+## 0.34.0 — 2026-12-22
+Needs server 0.22.0. **Pair the phone again once after the update**: the app opens the pairing screen by itself. The phone needs a screen lock.
+Mockups in the Nexus project files: `hack-v1.png`, `hack-lock-v1.png` and `typing-v1.mp4` (`nexus/maquettes-hack/`), `pairing-v1.png` (`nexus/maquettes-pairing/`).
+- **HACK is a real lock.** After the hold, Android asks for your fingerprint or the phone's PIN, and the server opens that PC to this phone. Until then the server refuses every command, whatever the app does. Opening the app and the Agent map ask for nothing.
+- After 5 minutes without a command, or a server restart, the PC locks again: the next command opens the HACK screen (`\\SESSION EXPIRED`), then gives back the page you were on. Send the command again. Back goes to the Agent map.
+- HACK screen: standard header and `\\TARGET` tag, status tag and hint under the diamond. Offline or server unreachable: red hex with the X, and no diamond. Sliding off or letting go returns to `\\LOCKED`.
+- The PC's user, session, IP address and uptime only show once unlocked. They type themselves above the hex, then the menu opens (after 2 s at most if the PC is slow).
+- New pairing screen, following the UI conventions. It finds the server on the local network by itself (2 s at most); "Other address" opens the typed field. The dash of the code types itself, and PAIR is a diamond, grey until there is a server and a full code. Nothing is sent before PAIR. The dashboard shows the address to compare.
+- `http://` outside the local network is refused on the pairing screen too.
+- Removed: the last code of the old ADV HACK screen.
+
 ## 0.33.0 — 2026-12-22
 Security fixes (mockup `security-v1.png` in the Nexus project files, `nexus/maquettes-security/`). Needs server 0.20.0.
 - "Forget this pairing" cancels the phone's access on the server, then deletes the token. If the server cannot be reached, the app says that the access is not cancelled and offers Retry or Forget anyway.

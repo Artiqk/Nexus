@@ -104,7 +104,7 @@ POST /api/v1/unlock
 - Un défi sert une seule fois, même raté. Après 10 refus en une minute, `429 TOO_MANY_ATTEMPTS` pour ce téléphone.
 - Le PC reste ouvert à ce téléphone tant qu'il s'en sert. Après `idle_ms` sans requête sur ce PC, ou après un redémarrage du serveur, il se reverrouille.
 - PC verrouillé : `423 LOCKED` pour envoyer une commande, lire un résultat ou un fichier, et pour les routines. La liste des agents, les alertes et `GET /api/v1/commands` sans filtre (sans résultats) restent ouvertes.
-- Téléphone appairé sans clé (avant le serveur 0.21.0) : `403 PAIR_AGAIN`. Il faut l'appairer à nouveau.
+- Téléphone appairé sans clé (avant le serveur 0.22.0) : `403 PAIR_AGAIN`. Il faut l'appairer à nouveau.
 
 ### Alertes
 

@@ -78,7 +78,7 @@ public final class Runner {
 
             @Override
             public void failed(ApiException error) {
-                if (error.isUnauthorized() || SystemClock.elapsedRealtime() > deadline) {
+                if (error.isUnauthorized() || error.isLocked() || SystemClock.elapsedRealtime() > deadline) {
                     done.finished(null, error);
                     return;
                 }

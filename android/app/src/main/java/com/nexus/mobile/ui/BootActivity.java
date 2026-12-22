@@ -13,6 +13,7 @@ import com.nexus.mobile.data.ApiException;
 import com.nexus.mobile.data.Catalogue;
 import com.nexus.mobile.data.Prefs;
 import com.nexus.mobile.data.Session;
+import com.nexus.mobile.data.UnlockKey;
 import com.nexus.mobile.widget.GlitchTextView;
 import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.Timing;
@@ -81,6 +82,10 @@ public class BootActivity extends NexusActivity {
         brand.post(brand::glitch);
 
         terminal.type(Ui.BRAND + " MOBILE " + versionName(), Palette.CRAIE);
+        if (Session.open(this) && !UnlockKey.exists()) {
+            pairAgain();
+            return;
+        }
         if (Session.open(this)) com.nexus.mobile.alerts.AlertService.sync(this);
         if (!Session.open(this)) {
             terminal.type("> no pairing found on this phone", Palette.BRUME);

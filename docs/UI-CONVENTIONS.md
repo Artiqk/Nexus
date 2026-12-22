@@ -19,7 +19,8 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 ### Screens
 | Word | What it is | Code |
 |---|---|---|
-| **HACK screen** | First screen: target PC, bullet info, the HACK diamond | TargetActivity, BreachView |
+| **HACK screen** | The lock of a PC: bullet info, the HACK diamond, then the phone's fingerprint or PIN | TargetActivity, TypedLines |
+| **Pairing screen** | Server (found on the local network, or typed), code, the PAIR diamond | PairingActivity |
 | **Menu** | Category pages with the small hexagons | SimpleMenu, HexMenuView |
 | **Command page** | One command at a time, swipe left/right to the next | SimpleActivity, CommandStage |
 | **Result screen** | Full screen opened by a command (Port scan, Profiler, Screens…) | one Activity per tool |
@@ -65,7 +66,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 | **Path tag** | Page title, category grey | `\\NETWORK\SMAP` |
 | **Status tag** | Line under the main hex: cyan when active, grey when idle, red if the PC changed it | `\\SCREENS OFF · 2:14` |
 | **Hint line** | Lowercase, says what the next tap does | `hold to run` |
-| **Bullet info** | HACK page facts: square bullet, spaced caps, 3 lines max | `▪ 2 SCREENS · UNLOCKED` |
+| **Bullet info** | HACK page facts: square bullet, spaced caps, 3 lines max | `▪ ANTOINE · UNLOCKED · IDLE 12 MIN` |
 | **Caption** | Small grey spaced caps above a rail or under a timer bar word | `RESULT IN` |
 
 ### Gestures and feedback
@@ -92,7 +93,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 
 - Two grid triangles under the main hex bottom tip. **One diamond per screen, max.**
 - The main hex is the command; the diamond is the one extra action (HACK, ABORT, GET, KILL, DELETE, REC).
-- **Rest**: filled. White = normal, red = dangerous (ABORT, KILL, DELETE).
+- **Rest**: filled. White = normal, red = dangerous (ABORT, KILL, DELETE), steel grey = something is still missing, the hint line says what (PAIR).
 - **Held or busy**: outline only. Holding fills the **main hex**, never the diamond.
 - Dangerous diamonds are always held. Sliding off cancels, like letting go; coming back does not resume.
 - Label: one short verb in caps. A diamond can change label while busy (REC → STOP, text only, no dot).
@@ -144,6 +145,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 - Menu to command page: the menu hex grows into the main hex, and returns to its cell on back. The backdrop never moves.
 - What slides in also slides out (panel, opened picture, short message).
 - A list that changes shows where things go: folders slide left going in and right going up, process rows travel to their new place.
+- Bullet info types itself once HACK is granted: 2 letters every `Timing.TYPE_MS`, block cursor, no sound. Nowhere else.
 - Live values glide to the next reading, then rest.
 - Durations and easings live in `Timing` only. Everything stops with Android's "remove animations" (`Pixels.calm`).
 

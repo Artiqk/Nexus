@@ -1,6 +1,7 @@
 # Changelog — Nexus server
 
-## 0.21.0 — 2026-12-22
+## 0.22.0 — 2026-12-22
+0.21.0 is the agent update, in its own pull request.
 - **HACK is now a real lock.** A phone's token is no longer enough to control a PC: the phone signs a one-time challenge with a key that its fingerprint or PIN unlocks (`POST /api/v1/unlock/challenge`, then `POST /api/v1/unlock`). Until then, sending a command, reading a result or a file, and routines answer `423 LOCKED`. Each PC is unlocked separately, and locks again after 5 minutes without use or when the server restarts.
 - **Every phone must be paired again once**, with app 0.34.0 or later: pairing now sends the phone's public key (`unlock_key`). An older app can no longer pair or send commands. PCs are not affected. Migration 005 adds the key to the devices table.
 - Local detection: when `HOST` opens the server to the network, it answers phones that look for it (UDP 3000). It is off on a VPS behind Caddy.
