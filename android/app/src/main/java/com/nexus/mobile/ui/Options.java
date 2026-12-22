@@ -10,6 +10,8 @@ import com.nexus.mobile.data.Prefs;
 import com.nexus.mobile.widget.CoinDrawable;
 import com.nexus.mobile.widget.IntroOverlay;
 import com.nexus.mobile.widget.Palette;
+import com.nexus.mobile.widget.RailSwitch;
+import com.nexus.mobile.widget.Timing;
 
 /**
  * Les options du téléphone : sons et alertes. Sur la feuille « This phone »
@@ -22,6 +24,7 @@ final class Options {
     private static final float STATE_PAD_Y_DP = 8;
     private static final float STEP_DP = 3;
     private static final float STATE_GAP_DP = 12;
+    private static final float FONT_RAIL_DP = 132;
     private static final int NOTIFICATIONS_REQUEST = 1;
 
     interface Switch {
@@ -31,8 +34,8 @@ final class Options {
     private Options() {
     }
 
-    /** Les options, l'une sous l'autre. */
-    static LinearLayout panel(final NexusActivity activity) {
+    /** Les options, l'une sous l'autre ; restyle redessine l'écran quand la police des titres change. */
+    static LinearLayout panel(final NexusActivity activity, Runnable restyle) {
         LinearLayout box = Ui.column(activity);
         box.addView(toggle(activity, "Sounds", "Cues on success, failure and hold", Prefs.sounds(activity),
                 on -> Prefs.setSounds(activity, on)), Ui.fill());
@@ -40,6 +43,7 @@ final class Options {
         showAlerts(activity, alerts);
         box.addView(alerts, Ui.fill());
         box.addView(opening(activity), Ui.fill());
+        box.addView(titleFont(activity, restyle), Ui.fill());
         box.addView(link(activity, "Hold to run", "Commands you hold 0.5 s",
                 () -> activity.startActivity(new android.content.Intent(activity, HoldSettingsActivity.class))), Ui.fill());
         return box;
@@ -132,6 +136,22 @@ final class Options {
             paint.run();
             Prefs.setOpeningStyle(activity, OPENING[at[0]]);
         });
+        return row;
+    }
+
+    /** La police des titres : PIXEL ou SANS. L'écran est redessiné une fois le rail arrivé. */
+    private static View titleFont(final NexusActivity activity, final Runnable restyle) {
+        LinearLayout row = labelled(activity, "Title font", "Titles, tags and buttons");
+        RailSwitch rail = new RailSwitch(activity, Ui.pixel(activity), Ui.mono(activity), "Title font", "", "PIXEL", "SANS").width(FONT_RAIL_DP);
+        rail.setRight(Prefs.sansTitles(activity));
+        rail.setListener(sans -> {
+            Ui.setSansTitles(activity, sans);
+            rail.removeCallbacks(restyle);
+            rail.postDelayed(restyle, Timing.RAIL_SWITCH_MS);
+        });
+        LinearLayout.LayoutParams params = Ui.wrap();
+        params.leftMargin = Ui.dp(activity, STATE_GAP_DP);
+        row.addView(rail, params);
         return row;
     }
 

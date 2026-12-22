@@ -46,6 +46,15 @@ public final class Prefs {
         prefs(context).edit().putBoolean("sounds", on).apply();
     }
 
+    /** Police des titres : IBM Plex Sans (SANS) au lieu de Jersey 10 (PIXEL, par défaut). */
+    public static boolean sansTitles(Context context) {
+        return prefs(context).getBoolean("sans_titles", false);
+    }
+
+    public static void setSansTitles(Context context, boolean on) {
+        prefs(context).edit().putBoolean("sans_titles", on).apply();
+    }
+
     /** Fiche profil animée à l'ouverture d'un PC. Active par défaut. */
     public static boolean profiler(Context context) {
         return prefs(context).getBoolean("profiler", true);
