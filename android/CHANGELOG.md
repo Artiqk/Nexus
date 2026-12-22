@@ -1,5 +1,9 @@
 # Changelog — Nexus Android app
 
+## 0.41.1 — 2026-12-22
+Mockup in the Nexus project files: `tick-area-v1.png` (`nexus/maquettes-files/`).
+- FILES: the box is easier to tick. The tap area takes the full row height, from the left edge of the row to the end of the type tag. The name and the rest of the row still choose the file. Same look.
+
 ## 0.41.0 — 2026-12-22
 Mockup in the Nexus project files: `fonts-v8.png` (`nexus/maquettes-fonts/`).
 - **Title font** has four choices on its own line: PIXEL (default), PLEX, INTER and ALBERT. PLEX is the old SANS; your choice is kept. INTER is Inter Display, ALBERT is Albert Sans.
