@@ -11,6 +11,7 @@ import com.nexus.mobile.widget.IntroOverlay;
 import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.RailSwitch;
 import com.nexus.mobile.widget.Timing;
+import com.nexus.mobile.widget.WeightBar;
 
 /**
  * Les options du téléphone : sons et alertes. Sur la feuille « This phone »
@@ -40,6 +41,7 @@ final class Options {
         box.addView(toggle(activity, "Command wave", "Squares spread while a command runs", Prefs.commandWave(activity),
                 on -> Prefs.setCommandWave(activity, on)), Ui.fill());
         box.addView(titleFont(activity, restyle), Ui.fill());
+        if (Prefs.sansTitles(activity)) box.addView(titleWeight(activity, restyle), Ui.fill());
         box.addView(link(activity, "Hold to run", "Commands you hold 0.5 s",
                 () -> activity.startActivity(new android.content.Intent(activity, HoldSettingsActivity.class))), Ui.fill());
         box.addView(link(activity, "Fingerprint lock", "PCs that ask for it at HACK",
@@ -117,6 +119,36 @@ final class Options {
             rail.postDelayed(restyle, Timing.RAIL_SWITCH_MS);
         });
         return withRail(activity, "Title font", "Titles, tags and buttons", rail);
+    }
+
+    /** La graisse des titres : le nombre suit le doigt, l'écran est redessiné quand il se lève. */
+    private static View titleWeight(final NexusActivity activity, final Runnable restyle) {
+        int weight = Prefs.titleWeight(activity);
+        LinearLayout row = labelled(activity, "Title weight", "How bold the titles are");
+        final TextView value = Ui.title(activity, String.valueOf(weight), TextSize.HEADING, Palette.CRAIE);
+        row.addView(value, Ui.wrap());
+        WeightBar bar = new WeightBar(activity, weight, new WeightBar.Listener() {
+            @Override
+            public void onDrag(int next) {
+                value.setText(String.valueOf(next));
+                value.setTypeface(Ui.sans(activity, next));
+            }
+
+            @Override
+            public void onPick(int next) {
+                Ui.setTitleWeight(activity, next);
+                restyle.run();
+            }
+        });
+        LinearLayout ends = Ui.row(activity);
+        ends.setPadding(0, 0, 0, Ui.dp(activity, ROW_PAD_DP));
+        ends.addView(Ui.mono(activity, "100", TextSize.SMALL, Palette.BRUME), Ui.weight(1));
+        ends.addView(Ui.mono(activity, "700", TextSize.SMALL, Palette.BRUME), Ui.wrap());
+        LinearLayout box = Ui.column(activity);
+        box.addView(row, Ui.fill());
+        box.addView(bar, Ui.fill());
+        box.addView(ends, Ui.fill());
+        return box;
     }
 
     /** La ligne Alerts, redessinée si Android refuse les notifications : elle ne reste pas sur ON. */

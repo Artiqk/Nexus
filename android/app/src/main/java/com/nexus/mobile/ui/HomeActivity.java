@@ -73,7 +73,7 @@ public class HomeActivity extends NexusActivity {
     /** Sous le serveur : son étiquette et sa ligne d'état, avant la barre-minuteur. */
     private static final float SERVER_LABEL_DP = 56;
 
-    /** Recréé par le changement de police : les réglages se rouvrent. */
+    /** Recréé par le changement de police : les réglages se rouvrent, au même défilement. */
     private static final String STATE_SETTINGS = "settings";
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -205,10 +205,13 @@ public class HomeActivity extends NexusActivity {
         agents = Session.agents();
         showMap(true);
         select(false);
-        if (state != null && state.getBoolean(STATE_SETTINGS)) settings();
+        if (state != null && state.containsKey(STATE_SETTINGS)) {
+            settings();
+            sheet().scrollTo(state.getInt(STATE_SETTINGS));
+        }
     }
 
-    /** La police des titres a changé : tout l'écran est reconstruit, réglages ouverts. */
+    /** La police des titres ou sa graisse a changé : tout l'écran est reconstruit, réglages ouverts. */
     private void restyle() {
         if (isFinishing() || isDestroyed()) return;
         restyling = true;
@@ -218,7 +221,7 @@ public class HomeActivity extends NexusActivity {
     @Override
     protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
-        state.putBoolean(STATE_SETTINGS, restyling);
+        if (restyling) state.putInt(STATE_SETTINGS, sheet().scrolled());
     }
 
     /** La barre-minuteur au milieu du vide entre l'étiquette du serveur (centre de l'écran) et le rail. */
