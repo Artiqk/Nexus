@@ -1,9 +1,12 @@
 # Changelog — Nexus Android app
 
-## 0.39.1 — 2026-12-22
+## 0.39.2 — 2026-12-22
 Mockup in the Nexus project files: `granted-v2.png` and `granted-v2.mp4` (`nexus/maquettes-granted/`).
 - HACK: the last triangle of the hex is visible. The full white hex stays 0.15 s before the cyan check; before, both came at the same instant.
 - HACK: the text that typed itself after ACCESS GRANTED is gone. The menu opens 0.75 s after the check, without waiting for the PC. The user, IP address and uptime are in the Profiler.
+
+## 0.39.1 — 2026-12-22
+- Fixed: going back to a command that still runs no longer replays the wave. It plays only when the command is sent.
 
 ## 0.39.0 — 2026-12-22
 Mockup in the Nexus project files: `tap-lock-v1.png` (`nexus/maquettes-lock/`). The lock setting needs server 0.24.0. No new pairing.
