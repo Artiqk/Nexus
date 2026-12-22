@@ -58,8 +58,8 @@ import java.util.Map;
 /**
  * FILES : le dossier de l'utilisateur du PC, dossier par dossier. Le path tag en haut est le
  * chemin, et ses dossiers parents s'ouvrent d'un toucher. Toucher le nom d'un fichier le
- * choisit (sa fiche, RENAME / DELETE, le losange OPEN) ; toucher sa case le coche. Les
- * fichiers cochés partent sur la page TRANSFER (TransferActivity), ou à la Corbeille avec le
+ * choisit (sa fiche, RENAME / DELETE, le losange OPEN) ; toucher sa case ou son étiquette
+ * de type le coche. Les fichiers cochés partent sur la page TRANSFER (TransferActivity), ou à la Corbeille avec le
  * losange DELETE tenu. Retour remonte d'un dossier.
  *
  * 0.27 : refonte. Plus de sous-page TRANSFER ↓ PHONE / ↑ PC ni de mode GET : les deux
@@ -171,14 +171,17 @@ public class FilesActivity extends NexusActivity {
         final TextView meta;
         final TextView type;
         final ImageView check;
+        /** Ce qui coche au toucher : la case et l'étiquette de type, sur toute la hauteur de la ligne. */
+        final View tickZone;
 
-        Row(JSONObject entry, LinearLayout view, TextView name, TextView meta, TextView type, ImageView check) {
+        Row(JSONObject entry, LinearLayout view, TextView name, TextView meta, TextView type, ImageView check, View tickZone) {
             this.entry = entry;
             this.view = view;
             this.name = name;
             this.meta = meta;
             this.type = type;
             this.check = check;
+            this.tickZone = tickZone;
         }
     }
 
@@ -549,7 +552,7 @@ public class FilesActivity extends NexusActivity {
             return;
         }
         row.check.setImageDrawable(HexGlyph.box(this, ticked.containsKey(name)));
-        row.check.setOnClickListener(v -> tick(row));
+        row.tickZone.setOnClickListener(v -> tick(row));
     }
 
     /** « .. » : remonte d'un dossier. */
@@ -569,15 +572,20 @@ public class FilesActivity extends NexusActivity {
         line.setGravity(Gravity.CENTER_VERTICAL);
         int padX = Ui.dp(this, ROW_PAD_X_DP);
         int padY = Ui.dp(this, ROW_PAD_Y_DP);
-        line.setPadding(padX, padY, padX, padY);
+        line.setPadding(0, 0, padX, 0);
         line.setClickable(true);
 
-        // La case : touchée seule, elle coche sans choisir le fichier
+        // La case et l'étiquette de type : touchées, elles cochent sans choisir le fichier
+        LinearLayout tickZone = Ui.row(this);
+        tickZone.setGravity(Gravity.CENTER_VERTICAL);
+        tickZone.setPadding(padX, 0, 0, 0);
+        line.addView(tickZone, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT));
+
         ImageView check = new ImageView(this);
         int box = Ui.dp(this, HexGlyph.BOX_DP);
         LinearLayout.LayoutParams checkParams = new LinearLayout.LayoutParams(box + Ui.dp(this, CHECK_GAP_DP), box);
         check.setPadding(0, 0, Ui.dp(this, CHECK_GAP_DP), 0);
-        line.addView(check, checkParams);
+        tickZone.addView(check, checkParams);
 
         LinearLayout slot = Ui.row(this);
         slot.setGravity(Gravity.CENTER_VERTICAL);
@@ -590,17 +598,20 @@ public class FilesActivity extends NexusActivity {
             type = typeTag(name);
             slot.addView(type, Ui.wrap());
         }
-        line.addView(slot, new LinearLayout.LayoutParams(Ui.dp(this, TYPE_SLOT_DP), LinearLayout.LayoutParams.WRAP_CONTENT));
+        tickZone.addView(slot, new LinearLayout.LayoutParams(Ui.dp(this, TYPE_SLOT_DP), LinearLayout.LayoutParams.WRAP_CONTENT));
 
         TextView label = Ui.mono(this, name, TextSize.SMALL, Palette.CRAIE);
         label.setSingleLine(true);
         label.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+        // La marge verticale est sur les textes, pas sur la ligne : la zone de la case va d'un bord à l'autre
+        label.setPadding(0, padY, 0, padY);
         line.addView(label, Ui.weight(1));
         TextView detail = Ui.mono(this, meta, TextSize.LEGEND, Palette.BRUME);
         LinearLayout.LayoutParams metaParams = Ui.wrap();
         metaParams.leftMargin = Ui.dp(this, META_GAP_DP);
         line.addView(detail, metaParams);
         TextView chevron = Ui.mono(this, ">", TextSize.LEAD, Palette.CRAIE);
+        chevron.setPadding(0, padY, 0, padY);
         LinearLayout.LayoutParams chevronParams = Ui.wrap();
         chevronParams.leftMargin = Ui.dp(this, META_GAP_DP);
         line.addView(chevron, chevronParams);
@@ -610,7 +621,7 @@ public class FilesActivity extends NexusActivity {
         wrap.addView(line, Ui.fill());
         wrap.addView(Blocks.rule(this), Blocks.ruleParams(this));
         list.addView(wrap, Ui.fill());
-        return new Row(entry, line, label, detail, type, check);
+        return new Row(entry, line, label, detail, type, check, tickZone);
     }
 
     /** « PDF », « JPG », « MD » dans un fin cadre gris ; « ? » sans extension. */
