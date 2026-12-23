@@ -75,9 +75,9 @@ public final class Timing {
     public static final Interpolator OUT = new DecelerateInterpolator(1.5f);
     /** Départ de plus en plus vite : ce qui quitte l'écran. */
     public static final Interpolator IN = new AccelerateInterpolator();
-    /** La ligne cyan qui découvre une page, et celle du retour. */
-    public static final long SCAN_OPEN_MS = 300;
-    public static final long SCAN_BACK_MS = 200;
+    /** L'hexagone qui ouvre une page, et celui du retour (HexZoom). */
+    public static final long PAGE_OPEN_MS = 300;
+    public static final long PAGE_BACK_MS = 200;
 
     // --- Listes, images, jauges ---
 

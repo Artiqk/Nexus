@@ -22,9 +22,9 @@ import com.nexus.mobile.data.Limits;
 import com.nexus.mobile.data.Session;
 import com.nexus.mobile.data.UnlockKey;
 import com.nexus.mobile.widget.CoinDrawable;
+import com.nexus.mobile.widget.HexZoom;
 import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.Pixels;
-import com.nexus.mobile.widget.ScanLine;
 import com.nexus.mobile.widget.Scanlines;
 import com.nexus.mobile.widget.Timing;
 
@@ -84,9 +84,9 @@ public abstract class NexusActivity extends Activity {
         root.addView(page, 0, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
     }
 
-    // --- D'une page à l'autre : le même balayage partout ---------------------------------------
+    // --- D'une page à l'autre : le même passage partout ---------------------------------------
 
-    /** Garde l'image de cette page : la suivante la découvre derrière la ligne cyan (ScanLine). */
+    /** Garde l'image de cette page : la suivante paraît dans l'hexagone qui grandit (HexZoom). */
     private void leave(boolean toNewPage) {
         if (!front || leaving != null || root.getWidth() == 0 || Pixels.calm(this)) return;
         // Sans les lignes de balayage : la page suivante a déjà les siennes, par-dessus
@@ -101,7 +101,7 @@ public abstract class NexusActivity extends Activity {
     @Override
     public void startActivityForResult(Intent intent, int request, Bundle options) {
         boolean ours = intent.getComponent() != null;
-        // De HACK au menu : l'animation d'ouverture remplace le balayage
+        // De HACK au menu : l'animation d'ouverture remplace ce passage
         if (ours && !intent.getBooleanExtra(SimpleActivity.EXTRA_INTRO, false)) leave(true);
         super.startActivityForResult(intent, request, options);
         if (!ours) return;
@@ -123,7 +123,7 @@ public abstract class NexusActivity extends Activity {
         front = true;
         shown = this;
         if (leaving == null) return;
-        ScanLine.play(root, leaving, opening);
+        HexZoom.play(root, leaving, opening);
         leaving = null;
     }
 
