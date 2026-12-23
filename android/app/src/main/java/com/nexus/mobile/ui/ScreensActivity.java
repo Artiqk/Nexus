@@ -50,7 +50,7 @@ public class ScreensActivity extends ResultPage {
         screens.clear();
         JSONArray list = result.optJSONArray("screens");
         for (int i = 0; list != null && i < list.length(); i++) if (list.optJSONObject(i) != null) screens.add(list.optJSONObject(i));
-        Chrome.facts(subtitle, Format.plural(screens.size(), "screen"));
+        header.setInfo(Format.plural(screens.size(), "screen"), false);
         content.removeAllViews();
         map = new ScreenMap(this);
         content.addView(map, Ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, MAP_HEIGHT_DP)), this, MAP_TOP_DP, 0));

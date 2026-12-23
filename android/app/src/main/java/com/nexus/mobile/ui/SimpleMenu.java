@@ -54,14 +54,9 @@ final class SimpleMenu {
     private static final String NEW_ICON = "plus_circled";
     private static final String HOLD_BADGE = "HOLD";
 
-    private static final float AGENT_SP = 34;
     private static final float TITLE_SP = 34;
     private static final int PAGE_GAP_DP = 10;
     private static final int SIDE_DP = 20;
-    private static final int HEADER_TOP_DP = 12;
-    private static final int HEADER_END_DP = 16;
-    private static final int HEADER_BOTTOM_DP = 4;
-    private static final int HEADING_TOP_DP = 14;
     private static final int GRID_SIDE_DP = 8;
     /** La première ligne peut monter d'un peu (part du rayon d'une case du fond)… */
     private static final float ROW_UP_FRACTION = 0.12f;
@@ -88,10 +83,9 @@ final class SimpleMenu {
     private final HexMenuView grid;
     private final TextView page;
     private final GlitchTextView title;
-    private final TextView status;
     /** Les dernières commandes, dans l'onglet LOGS. */
     private final RecentLogs info;
-    private final LinearLayout header;
+    private final AgentLine header;
     private final TabBar tabs;
     /** MEDIA : ce qui joue sur le PC, sous le titre de l'onglet. */
     private final NowPlayingView playing;
@@ -117,15 +111,8 @@ final class SimpleMenu {
         int side = Ui.dp(activity, SIDE_DP);
 
         // En-tête : le PC et son état
-        LinearLayout top = Ui.row(activity);
-        header = top;
-        top.setPadding(side, Ui.dp(activity, HEADER_TOP_DP), Ui.dp(activity, HEADER_END_DP), Ui.dp(activity, HEADER_BOTTOM_DP));
-        LinearLayout names = Ui.column(activity);
-        names.addView(Ui.title(activity, agentName, AGENT_SP, Palette.CRAIE), Ui.fill());
-        status = Ui.mono(activity, "", TextSize.CAPTION, Palette.ALERTE_TEXTE);
-        names.addView(status, Ui.fill());
-        top.addView(names, Ui.weight(1));
-        column.addView(top, Ui.fill());
+        header = new AgentLine(activity, agentName);
+        column.addView(header, Ui.fill());
 
         // Le nom de la catégorie en étiquette « \\INTEL », et la page sur le total
         LinearLayout heading = Ui.row(activity);
@@ -141,7 +128,7 @@ final class SimpleMenu {
         heading.addView(page, pageParams);
         // 0.14 : plus de « 1/6 », la barre d'onglets du bas dit déjà où l'on est
         page.setVisibility(View.GONE);
-        column.addView(heading, Ui.margins(Ui.fill(), activity, HEADING_TOP_DP, 0));
+        column.addView(heading, Ui.fill());
         playing = new NowPlayingView(activity, Ui.mono(activity), Ui.bold(activity));
         playing.setVisibility(View.GONE);
         LinearLayout.LayoutParams playingParams = Ui.margins(Ui.fill(), activity, PLAYING_TOP_DP, 0);
@@ -314,8 +301,7 @@ final class SimpleMenu {
 
     /** trouble : hors ligne ou serveur injoignable, en rouge ; sinon en gris. */
     void setStatus(String agentStatus, boolean trouble) {
-        status.setText(agentStatus);
-        status.setTextColor(trouble ? Palette.ALERTE_TEXTE : Palette.BRUME);
+        header.setInfo(agentStatus, trouble);
     }
 
     void close() {

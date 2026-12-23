@@ -110,12 +110,7 @@ public class RoutineEditActivity extends NexusActivity {
         }
         kept = routine.toJson().toString();
         LinearLayout page = Ui.column(this);
-        LinearLayout top = Chrome.header(this, agent);
-        top.addView(Chrome.close(this, () -> {
-            Sfx.select(this);
-            leave();
-        }), Chrome.closeParams(this));
-        page.addView(top, Ui.fill());
+        page.addView(Chrome.header(this, agent), Ui.fill());
         int pad = Ui.dp(this, PAD_X_DP);
 
         LinearLayout bar = Ui.column(this);
@@ -124,6 +119,10 @@ public class RoutineEditActivity extends NexusActivity {
         Tags.style(tag, TAG_SP);
         tag.setText(Tags.path(SimpleMenu.ROUTINES_LABEL, routine.name.isEmpty() ? UNNAMED : Catalogue.tagOf(routine.name)));
         bar.addView(tag, Ui.fill());
+        Chrome.addClose(this, tag, () -> {
+            Sfx.select(this);
+            leave();
+        });
         add = Tags.tool(this, "ADD STEP", "plus_circled", v -> addStep());
         View delete = new Space(this);
         if (routine.id > 0) {

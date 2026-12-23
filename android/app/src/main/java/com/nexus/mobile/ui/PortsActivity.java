@@ -64,7 +64,7 @@ public class PortsActivity extends ResultPage {
         ports.clear();
         JSONArray open = result.optJSONArray("open");
         for (int i = 0; open != null && i < open.length(); i++) if (open.optJSONObject(i) != null) ports.add(open.optJSONObject(i));
-        Chrome.facts(subtitle, ports.size() + " open" + took);
+        header.setInfo(ports.size() + " open" + took, false);
         if (ports.isEmpty()) say("> no open port", false);
         draw();
     }

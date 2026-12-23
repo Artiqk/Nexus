@@ -82,7 +82,7 @@ public class ProcessesActivity extends NexusActivity {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Agent agent;
-    private TextView subtitle;
+    private AgentLine header;
     private ScrollView scroll;
     private TextView cpuHead;
     private TextView ramHead;
@@ -135,11 +135,9 @@ public class ProcessesActivity extends NexusActivity {
             return;
         }
         LinearLayout page = Ui.column(this);
-        LinearLayout top = Chrome.header(this, agent);
-        subtitle = Chrome.subtitle(top);
-        Chrome.addExit(this, top);
-        page.addView(top, Ui.fill());
-        Chrome.addPath(this, page, CommandIds.PROCESS_LIST);
+        header = Chrome.header(this, agent);
+        page.addView(header, Ui.fill());
+        Chrome.addExit(this, Chrome.addPath(this, page, CommandIds.PROCESS_LIST));
 
         // Le haut du tableau reste en place ; seules les lignes défilent
         int pad = Ui.dp(this, PAD_X_DP);
@@ -260,7 +258,7 @@ public class ProcessesActivity extends NexusActivity {
             programs.add(program);
             running += Math.max(1, program.optInt("count", 1));
         }
-        Chrome.facts(subtitle, running + " running");
+        header.setInfo(running + " running", false);
         say(programs.isEmpty() ? "> nothing is running" : "", false);
         draw();
         schedule();

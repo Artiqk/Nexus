@@ -71,8 +71,7 @@ public class RoutineActivity extends NexusActivity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Routine routine;
     private Agent agent;
-    private TextView title;
-    private TextView online;
+    private AgentLine header;
     private GlitchTextView tag;
     private LinearLayout top;
     private ScrollView scroll;
@@ -146,9 +145,7 @@ public class RoutineActivity extends NexusActivity {
 
         // En haut, jusqu'à la pointe du hex : le PC, le path tag et les étapes, qui défilent
         top = Ui.column(this);
-        LinearLayout header = Chrome.header(this, agent);
-        title = Chrome.title(header);
-        online = Chrome.subtitle(header);
+        header = Chrome.header(this, agent);
         top.addView(header, Ui.fill());
         LinearLayout body = Ui.column(this);
         body.setPadding(pad, 0, pad, Ui.dp(this, LIST_BOTTOM_DP));
@@ -303,8 +300,7 @@ public class RoutineActivity extends NexusActivity {
     private void invert(boolean inverted) {
         if (backdrop.inverted() == inverted) return;
         backdrop.setInverted(inverted);
-        title.setTextColor(inverted ? Palette.NOIR : Palette.CRAIE);
-        online.setTextColor(inverted ? Palette.ENCRE_DOUCE : agent.isOnline() ? Palette.BRUME : Palette.ALERTE_TEXTE);
+        header.setInverted(inverted);
         Tags.paint(tag, inverted);
         edit.set("EDIT", inverted ? Palette.NOIR : Palette.CRAIE);
         paintRest();

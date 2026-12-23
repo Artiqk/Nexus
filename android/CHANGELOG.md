@@ -1,5 +1,12 @@
 # Changelog — Nexus Android app
 
+## 1.1.0 — 2026-12-23
+Mockup in the Nexus project files: `agent-name-v1.png` (`nexus/maquettes-agent-name/`), choice A.
+- The PC name at the top of every screen is now a small line in spaced capitals with a square bullet, right above the page tag. The status is on the same line, at the right. Offline or server unreachable: the bullet and the status are red.
+- The command counter (`08/24`) follows the status. The red close hexagon sits at the right of the page tag.
+- The Agent map and the pairing screen use the same line with `NEXUS`. The Agent map shows the PCs online first.
+- DISCOVER no longer shows the subnet in its header. TRACEROUTE shows the target last.
+
 ## 1.0.0 — 2026-12-22
 First stable version. Needs server 0.24.0 or later. No new pairing if the phone was paired with app 0.34.0 or later.
 - Logs tab of the Agent map: an error replaces `loading…` when the server cannot be reached.

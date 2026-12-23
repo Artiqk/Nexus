@@ -40,7 +40,7 @@ public class LanActivity extends NexusActivity {
     public static final String EXTRA_ID = NexusActivity.EXTRA_AGENT;
 
     private Agent agent;
-    private TextView subtitle;
+    private AgentLine header;
     private View waiting;
     private LoadBar loading;
     private ScrollView results;
@@ -61,9 +61,8 @@ public class LanActivity extends NexusActivity {
             return;
         }
         LinearLayout page = Ui.column(this);
-        LinearLayout top = Chrome.header(this, agent);
-        subtitle = Chrome.subtitle(top);
-        page.addView(top, Ui.fill());
+        header = Chrome.header(this, agent);
+        page.addView(header, Ui.fill());
         Chrome.addPath(this, page, CommandIds.NETWORK_DEVICES);
 
         FrameLayout body = new FrameLayout(this);
@@ -146,7 +145,7 @@ public class LanActivity extends NexusActivity {
             String vendor = d.isNull("vendor") ? null : d.optString("vendor", null);
             list.addView(row(name == null || name.isEmpty() ? "unknown" : name, d.optString("ip"), vendor, d.optBoolean("self", false)), Ui.fill());
         }
-        Chrome.facts(subtitle, Format.plural(count, "device") + " · " + result.optString("subnet", "?") + " · " + Format.duration(took));
+        header.setInfo(Format.plural(count, "device") + " · " + Format.duration(took), false);
         status.setTextColor(Palette.BRUME);
         status.setText(count == 0 ? "> nobody answered" : result.optBoolean("partial", false) ? "> time is up: some devices may be missing" : "");
         Ui.gone(status, status.getText().length() == 0);
