@@ -3,6 +3,7 @@ package com.nexus.mobile.ui;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.GradientDrawable;
@@ -52,6 +53,7 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -94,12 +96,12 @@ public class FilesActivity extends NexusActivity {
     private static final float PAD_X_DP = 20;
     private static final float PAD_TOP_DP = 4;
     private static final float PAD_BOTTOM_DP = 16;
-    private static final float ROW_PAD_X_DP = 6;
-    private static final float ROW_PAD_Y_DP = 10;
+    static final float ROW_PAD_X_DP = 6;
+    static final float ROW_PAD_Y_DP = 10;
     private static final float ICON_DP = 16;
     private static final float CHECK_GAP_DP = 10;
-    private static final float TYPE_SLOT_DP = 34;
-    private static final float META_GAP_DP = 10;
+    static final float TYPE_SLOT_DP = 34;
+    static final float META_GAP_DP = 10;
     private static final float STATUS_TOP_DP = 12;
     private static final float TAG_SP = 22;
     private static final float TOOL_GAP_DP = 6;
@@ -113,7 +115,7 @@ public class FilesActivity extends NexusActivity {
     private static final String HELP = "tap a file to select it";
     private static final String DELETE_HINT = "hold bin to delete";
     private static final String CANCEL_HINT = "let go to cancel";
-    private static final String ONE_ONLY = "one file at a time";
+    private static final String ONE_ONLY = "tap one file first";
     private static final String OLD_AGENT = "update agent first";
     private static final float CAPTION_SPACING = 0.25f;
 
@@ -139,12 +141,16 @@ public class FilesActivity extends NexusActivity {
     private String queued;
     /** Où l'on en était dans chaque dossier : on y revient en remontant. */
     private final Map<String, Integer> scrolls = new HashMap<>();
-    /** Les fichiers choisis, par nom, dans l'ordre des touchers. */
+    /** Le fichier touché, sur fond blanc : OPEN et RENAME ne servent qu'à lui. */
+    private String current;
+    /** Les fichiers cochés, par nom, dans l'ordre des touchers : TRANSFER et DELETE ; sans coche, le fichier touché. */
     private final Map<String, JSONObject> ticked = new LinkedHashMap<>();
     /** Les lignes du dossier affiché, par nom : pour retrouver un fichier après un renommage. */
     private final Map<String, Row> rows = new HashMap<>();
     /** Après une recherche ou un renommage : le fichier à choisir une fois le dossier lu. */
     private String pendingSelect;
+    /** Pendant le maintien de DELETE, puis l'effacement : les fichiers qui partent, en rouge. */
+    private final Set<String> doomed = new HashSet<>();
     /** Un dossier ou une recherche qui tarde. */
     private LoadBar loading;
     private long holdStart = -1;
@@ -152,12 +158,12 @@ public class FilesActivity extends NexusActivity {
     private final Runnable holding = new Runnable() {
         @Override
         public void run() {
-            if (holdStart < 0 || ticked.isEmpty()) return;
+            if (holdStart < 0) return;
             float p = Math.min(1, (SystemClock.uptimeMillis() - holdStart) / (float) Timing.HOLD_MS);
             zone.hex().setHold(p);
             if (p >= 1) {
                 holdStart = -1;
-                deleteAll(new ArrayList<>(ticked.values()));
+                deleteAll(group());
             } else {
                 handler.postDelayed(this, Timing.FRAME_MS);
             }
@@ -172,14 +178,17 @@ public class FilesActivity extends NexusActivity {
         final TextView meta;
         final TextView type;
         final ImageView check;
+        /** Ce qui coche au toucher : la case et l'étiquette de type, sur toute la hauteur de la ligne. */
+        final View box;
 
-        Row(JSONObject entry, LinearLayout view, TextView name, TextView meta, TextView type, ImageView check) {
+        Row(JSONObject entry, LinearLayout view, TextView name, TextView meta, TextView type, ImageView check, View box) {
             this.entry = entry;
             this.view = view;
             this.name = name;
             this.meta = meta;
             this.type = type;
             this.check = check;
+            this.box = box;
         }
     }
 
@@ -395,7 +404,10 @@ public class FilesActivity extends NexusActivity {
         list.removeAllViews();
         rows.clear();
         // Le choix ne survit pas à un changement de dossier
-        if (moved) ticked.clear();
+        if (moved) {
+            ticked.clear();
+            current = null;
+        }
         searching = false;
         Ui.gone(searchField, true);
         showPath(folder);
@@ -414,6 +426,7 @@ public class FilesActivity extends NexusActivity {
         }
         // Un fichier choisi qui n'est plus là (supprimé, renommé ailleurs) ne compte plus
         ticked.keySet().retainAll(rows.keySet());
+        if (!rows.containsKey(current)) current = null;
         ticked.replaceAll((name, entry) -> rows.get(name).entry);
         String note = all.isEmpty() ? "> empty folder"
                 : result.optBoolean("truncated", false) ? "> only the first " + all.size() + " items are listed" : "";
@@ -423,7 +436,7 @@ public class FilesActivity extends NexusActivity {
         Row found = pendingSelect == null ? null : rows.get(pendingSelect);
         pendingSelect = null;
         if (found != null) {
-            ticked.put(found.entry.optString("name"), found.entry);
+            current = found.entry.optString("name");
             View line = (View) found.view.getParent();
             scroll.post(() -> scroll.scrollTo(0, line.getTop()));
         }
@@ -551,7 +564,9 @@ public class FilesActivity extends NexusActivity {
         long size = entry.optLong("size", -1);
         final Row row = row(entry, name, Format.bytes(size) + (tooBig(entry) ? " · too big" : ""), false);
         rows.put(name, row);
-        row.view.setOnClickListener(v -> tick(row));
+        row.view.setOnClickListener(v -> choose(row));
+        row.box.setContentDescription("Tick " + name);
+        row.box.setOnClickListener(v -> tick(row));
     }
 
     /** Trop gros pour TRANSFER ; il reste ouvrable, renommable, supprimable. */
@@ -576,14 +591,18 @@ public class FilesActivity extends NexusActivity {
         line.setGravity(Gravity.CENTER_VERTICAL);
         int padX = Ui.dp(this, ROW_PAD_X_DP);
         int padY = Ui.dp(this, ROW_PAD_Y_DP);
-        line.setPadding(padX, 0, padX, 0);
+        line.setPadding(0, 0, padX, 0);
         line.setClickable(true);
+        LinearLayout tickBox = Ui.row(this);
+        tickBox.setGravity(Gravity.CENTER_VERTICAL);
+        tickBox.setPadding(padX, 0, 0, 0);
+        line.addView(tickBox, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT));
 
         ImageView check = new ImageView(this);
         int box = Ui.dp(this, HexGlyph.BOX_DP);
         LinearLayout.LayoutParams checkParams = new LinearLayout.LayoutParams(box + Ui.dp(this, CHECK_GAP_DP), box);
         check.setPadding(0, 0, Ui.dp(this, CHECK_GAP_DP), 0);
-        line.addView(check, checkParams);
+        tickBox.addView(check, checkParams);
 
         LinearLayout slot = Ui.row(this);
         slot.setGravity(Gravity.CENTER_VERTICAL);
@@ -593,10 +612,10 @@ public class FilesActivity extends NexusActivity {
         } else if (UP.equals(name)) {
             slot.addView(Pixels.icon(this, FOLDER_ICON, ICON_DP));
         } else {
-            type = typeTag(name);
+            type = typeTag(this, name);
             slot.addView(type, Ui.wrap());
         }
-        line.addView(slot, new LinearLayout.LayoutParams(Ui.dp(this, TYPE_SLOT_DP), LinearLayout.LayoutParams.WRAP_CONTENT));
+        tickBox.addView(slot, new LinearLayout.LayoutParams(Ui.dp(this, TYPE_SLOT_DP), LinearLayout.LayoutParams.WRAP_CONTENT));
 
         TextView label = Ui.mono(this, name, TextSize.SMALL, Palette.CRAIE);
         label.setSingleLine(true);
@@ -618,39 +637,43 @@ public class FilesActivity extends NexusActivity {
         wrap.addView(line, Ui.fill());
         wrap.addView(Blocks.rule(this), Blocks.ruleParams(this));
         list.addView(wrap, Ui.fill());
-        return new Row(entry, line, label, detail, type, check);
+        return new Row(entry, line, label, detail, type, check, tickBox);
     }
 
     /** « PDF », « JPG », « MD » dans un fin cadre gris ; « ? » sans extension. */
-    private TextView typeTag(String name) {
+    static TextView typeTag(Context c, String name) {
         int dot = name.lastIndexOf('.');
         String ext = dot > 0 && dot < name.length() - 1 ? name.substring(dot + 1).toUpperCase(Locale.ROOT) : "?";
         if (ext.length() > TYPE_CHARS) ext = ext.substring(0, TYPE_CHARS);
-        TextView view = Ui.mono(this, ext, TYPE_SP, Palette.BRUME);
-        int pad = Ui.dp(this, 2);
+        TextView view = Ui.mono(c, ext, TYPE_SP, Palette.BRUME);
+        int pad = Ui.dp(c, 2);
         view.setPadding(pad * 2, 0, pad * 2, 0);
-        view.setBackground(typeFrame(Palette.TRAIT));
+        view.setBackground(typeFrame(c, Palette.TRAIT));
         return view;
     }
 
-    private GradientDrawable typeFrame(int color) {
+    static GradientDrawable typeFrame(Context c, int color) {
         GradientDrawable frame = new GradientDrawable();
-        frame.setStroke(Ui.dp(this, TYPE_LINE_DP), color);
+        frame.setStroke(Ui.dp(c, TYPE_LINE_DP), color);
         return frame;
     }
 
-    /** La ligne choisie s'inverse : fond blanc, texte noir. */
-    /** Choisi : la ligne s'inverse et sa case se remplit. */
+    /** Touché : la ligne s'inverse. Coché : fond gris, case pleine. Sur le point de partir à la Corbeille : rouge. */
     private void paint(Row row) {
-        boolean chosen = ticked.containsKey(row.entry.optString("name"));
-        boolean dim = tooBig(row.entry);
-        row.view.setBackgroundColor(chosen ? Palette.CRAIE : Palette.TRANSPARENT);
-        row.name.setTextColor(chosen ? Palette.NOIR : dim ? Palette.TRAIT : Palette.CRAIE);
-        row.meta.setTextColor(chosen ? Palette.NOIR : dim ? Palette.TRAIT : Palette.BRUME);
-        row.type.setTextColor(chosen ? Palette.NOIR : Palette.BRUME);
-        row.type.setBackground(typeFrame(chosen ? Palette.NOIR : Palette.TRAIT));
-        row.check.setImageDrawable(chosen ? HexGlyph.boxOnLight(this) : HexGlyph.box(this, false));
-        row.view.setSelected(chosen);
+        String name = row.entry.optString("name");
+        boolean on = ticked.containsKey(name);
+        boolean red = doomed.contains(name);
+        boolean white = !red && name.equals(current);
+        int plain = red ? Palette.CRAIE : white ? Palette.NOIR : 0;
+        int quiet = tooBig(row.entry) && !on ? Palette.TRAIT : 0;
+        row.view.setBackgroundColor(red ? Palette.ALERTE : white ? Palette.CRAIE : on ? Palette.GRAPHITE : Palette.TRANSPARENT);
+        row.name.setTextColor(plain != 0 ? plain : quiet != 0 ? quiet : Palette.CRAIE);
+        row.meta.setTextColor(plain != 0 ? plain : quiet != 0 ? quiet : Palette.BRUME);
+        row.type.setTextColor(plain != 0 ? plain : Palette.BRUME);
+        row.type.setBackground(typeFrame(this, plain != 0 ? plain : Palette.TRAIT));
+        row.check.setImageDrawable(on && white ? HexGlyph.boxOnLight(this) : HexGlyph.box(this, on));
+        row.view.setSelected(white);
+        row.box.setSelected(on);
     }
 
     private void paintRows() {
@@ -659,11 +682,20 @@ public class FilesActivity extends NexusActivity {
 
     // --- Fichiers choisis -----------------------------------------------------------------
 
-    /** Un toucher n'importe où sur la ligne choisit le fichier, ou le laisse. */
+    /** Un toucher sur la ligne : le fichier passe en blanc, un seul à la fois ; un second toucher le laisse. */
+    private void choose(Row row) {
+        if (busy()) return;
+        feel(row);
+        String name = row.entry.optString("name");
+        current = name.equals(current) ? null : name;
+        paintRows();
+        offer(current == null ? null : row);
+    }
+
+    /** Un toucher sur la case : le fichier entre dans le groupe, ou en sort. */
     private void tick(Row row) {
-        if (acting || holdStart >= 0 || details.getVisibility() == View.VISIBLE) return;
-        Sfx.select(this);
-        row.view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        if (busy()) return;
+        feel(row);
         String name = row.entry.optString("name");
         boolean on = ticked.remove(name) == null;
         if (on) ticked.put(name, row.entry);
@@ -671,28 +703,62 @@ public class FilesActivity extends NexusActivity {
         offer(on ? row : null);
     }
 
+    private boolean busy() {
+        return acting || holdStart >= 0 || details.getVisibility() == View.VISIBLE;
+    }
+
+    private void feel(Row row) {
+        Sfx.select(this);
+        row.view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+    }
+
+    /** Le fichier d'OPEN et de RENAME : celui touché, sinon le seul coché, sinon null. */
+    private JSONObject single() {
+        if (current != null) return rows.get(current).entry;
+        return ticked.size() == 1 ? ticked.values().iterator().next() : null;
+    }
+
+    /** Les fichiers de TRANSFER et DELETE : les cochés, sinon celui touché. */
+    private List<JSONObject> group() {
+        List<JSONObject> files = new ArrayList<>(ticked.values());
+        if (files.isEmpty() && current != null) files.add(rows.get(current).entry);
+        return files;
+    }
+
+    private static String size(List<JSONObject> files) {
+        long total = 0;
+        for (JSONObject entry : files) total += Math.max(0, entry.optLong("size", 0));
+        return Format.bytes(total);
+    }
+
+    private static String names(List<JSONObject> files) {
+        List<String> names = new ArrayList<>();
+        for (JSONObject entry : files) names.add(entry.optString("name"));
+        return TextUtils.join(", ", names);
+    }
+
     /** L'hexagone et les faits pour les fichiers choisis ; row, s'il y en a une, reste en vue. */
     private void offer(Row row) {
-        if (ticked.isEmpty() || searching) {
+        // Pendant une recherche, rows ne tient plus les fichiers du dossier
+        if (searching || group().isEmpty()) {
             zone.help(rows.isEmpty() || searching ? "" : HELP);
             zone.close();
             return;
         }
+        List<JSONObject> group = group();
+        JSONObject single = single();
         Set<ActionHex.Part> usable = EnumSet.noneOf(ActionHex.Part.class);
         for (ActionHex.Part part : ActionHex.Part.values()) if (refusal(part) == null) usable.add(part);
         zone.hex().set(usable, ticked.size());
-        List<JSONObject> files = new ArrayList<>(ticked.values());
         String hint = refusal(ActionHex.Part.TRANSFER);
-        if (hint == null && files.size() == 1) hint = refusal(ActionHex.Part.OPEN);
+        if (hint == null && single != null) hint = refusal(ActionHex.Part.OPEN);
         if (hint == null) hint = refusal(ActionHex.Part.DELETE) == null ? DELETE_HINT : "";
-        long total = 0;
-        for (JSONObject entry : files) total += Math.max(0, entry.optLong("size", 0));
-        JSONObject first = files.get(0);
-        if (files.size() == 1) {
-            zone.facts(FileTypes.describe(first.optString("name"), first.optString("kind")), Format.date(first.optLong("modified", 0)),
-                    Format.bytes(first.optLong("size", -1)), hint);
+        String kind = single == null ? "" : FileTypes.describe(single.optString("name"), single.optString("kind"));
+        if (ticked.isEmpty()) {
+            zone.facts(kind, Format.date(single.optLong("modified", 0)), Format.bytes(single.optLong("size", -1)), hint);
         } else {
-            zone.facts(Format.plural(files.size(), "file"), TextUtils.join(", ", ticked.keySet()), Format.bytes(total), hint);
+            zone.facts(single == null ? "no file to open" : "open: " + single.optString("name"), single == null ? "tap one" : kind,
+                    ticked.size() + " ticked · " + size(group), hint);
         }
         zone.open(row == null ? null : row.view);
     }
@@ -704,27 +770,26 @@ public class FilesActivity extends NexusActivity {
         if (!agent.commands.contains(needs)) return OLD_AGENT;
         if (part == ActionHex.Part.DELETE) return null;
         if (part == ActionHex.Part.TRANSFER) {
-            for (JSONObject entry : ticked.values()) if (tooBig(entry)) return "too big to transfer";
+            for (JSONObject entry : group()) if (tooBig(entry)) return "too big to transfer";
             return null;
         }
-        if (ticked.size() != 1) return ONE_ONLY;
-        JSONObject entry = ticked.values().iterator().next();
+        JSONObject entry = single();
+        if (entry == null) return ONE_ONLY;
         // Sans type connu, l'agent regarde le contenu (texte ou image)
         boolean heavy = FileTypes.IMAGE.equals(entry.optString("kind")) && entry.optLong("size", 0) > Limits.IMAGE_PREVIEW_BYTES;
         return part == ActionHex.Part.OPEN && heavy ? "too big to open" : null;
     }
 
     private void act(ActionHex.Part part) {
-        if (acting || ticked.isEmpty()) return;
+        if (acting || searching || group().isEmpty()) return;
         String refusal = refusal(part);
         if (refusal != null) {
             Sfx.failure(this);
             zone.hint(refusal);
             return;
         }
-        JSONObject entry = ticked.values().iterator().next();
-        if (part == ActionHex.Part.OPEN) preview(entry);
-        else if (part == ActionHex.Part.RENAME) showRename(entry);
+        if (part == ActionHex.Part.OPEN) preview(single());
+        else if (part == ActionHex.Part.RENAME) showRename(single());
         else if (part == ActionHex.Part.TRANSFER) openTransfer();
     }
 
@@ -777,7 +842,7 @@ public class FilesActivity extends NexusActivity {
     private void openTransfer() {
         Sfx.select(this);
         JSONArray files = new JSONArray();
-        for (JSONObject entry : ticked.values()) files.put(entry);
+        for (JSONObject entry : group()) files.put(entry);
         startActivityForResult(new Intent(this, TransferActivity.class)
                 .putExtra(TransferActivity.EXTRA_ID, agent.id)
                 .putExtra(TransferActivity.EXTRA_FOLDER, path)
@@ -793,6 +858,7 @@ public class FilesActivity extends NexusActivity {
         // Les fichiers sont arrivés : plus rien n'est choisi
         if (result == RESULT_OK) {
             ticked.clear();
+            current = null;
             paintRows();
             offer(null);
             list(path);
@@ -931,7 +997,7 @@ public class FilesActivity extends NexusActivity {
     private void endRename() {
         hideKeyboard();
         Ui.gone(details, true);
-        offer(rows.get(ticked.keySet().iterator().next()));
+        offer(rows.get(single().optString("name")));
     }
 
     private void rename(final JSONObject entry, final String name) {
@@ -952,8 +1018,9 @@ public class FilesActivity extends NexusActivity {
                 return;
             }
             succeeded();
-            ticked.remove(entry.optString("name"));
             pendingSelect = ((JSONObject) command.result).optString("name", name);
+            // Renommé, un fichier coché le reste
+            if (ticked.remove(entry.optString("name")) != null) ticked.put(pendingSelect, entry);
             list(path);
         });
     }
@@ -961,10 +1028,13 @@ public class FilesActivity extends NexusActivity {
     // --- DELETE : tenu 0,5 s, vers la Corbeille -----------------------------------------
 
     private void holdDelete() {
-        if (acting || ticked.isEmpty()) return;
+        List<JSONObject> group = group();
+        if (acting || searching || group.isEmpty()) return;
         holdStart = SystemClock.uptimeMillis();
         holdSound = Sfx.hold(this);
-        zone.hint(CANCEL_HINT);
+        for (JSONObject entry : group) doomed.add(entry.optString("name"));
+        paintRows();
+        zone.facts("delete " + Format.plural(group.size(), "file"), names(group), size(group), CANCEL_HINT);
         handler.post(holding);
     }
 
@@ -979,6 +1049,8 @@ public class FilesActivity extends NexusActivity {
         holdStart = -1;
         handler.removeCallbacks(holding);
         if (holdSound != null) holdSound.stop();
+        doomed.clear();
+        paintRows();
     }
 
     /** Un fichier après l'autre ; un échec ne coupe pas la suite, le toast le nomme. */
@@ -999,7 +1071,11 @@ public class FilesActivity extends NexusActivity {
             else Sfx.failure(this);
             String moved = (done == 1 && targets.size() == 1 ? targets.get(0).optString("name") : Format.plural(done, "file")) + " moved to the Recycle Bin";
             toast(missed.isEmpty() ? moved : moved + " · failed: " + TextUtils.join(", ", missed));
-            for (JSONObject entry : targets) ticked.remove(entry.optString("name"));
+            doomed.clear();
+            for (JSONObject entry : targets) {
+                ticked.remove(entry.optString("name"));
+                if (entry.optString("name").equals(current)) current = null;
+            }
             paintRows();
             offer(null);
             list(path);

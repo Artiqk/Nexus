@@ -82,7 +82,7 @@ public class ActionHex extends View {
     private final float r;
     private final Listener listener;
     private final Set<Part> ready = EnumSet.noneOf(Part.class);
-    private int count = 1;
+    private int count;
     private Part busy;
     /** Le maintien de DELETE, de 0 à 1, ou -1. */
     private float hold = -1;
@@ -110,7 +110,7 @@ public class ActionHex extends View {
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
     }
 
-    /** Les parties qui peuvent servir (les autres sont grises) et le nombre de fichiers. */
+    /** Les parties qui peuvent servir (les autres sont grises) et le nombre de fichiers cochés, écrit sur TRANSFER et DELETE (0 : rien). */
     public void set(Set<Part> usable, int files) {
         ready.clear();
         ready.addAll(usable);
@@ -277,7 +277,7 @@ public class ActionHex extends View {
         icon.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
         icon.setAlpha(alpha);
         canvas.drawBitmap(glyph, null, target, icon);
-        if (count < 2) return;
+        if (count < 1) return;
         text.setColor(color);
         text.setAlpha(alpha);
         if (part == Part.TRANSFER) {
