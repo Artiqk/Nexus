@@ -1,5 +1,9 @@
 # Changelog — Nexus Android app
 
+## 1.2.0 — 2026-12-23
+Mockup in the Nexus project files: `page-hex-v1.mp4` (`nexus/maquettes-page-hex/`), choice B.
+- New page transition, the **hex zoom**, in place of the cyan scan line. The main hex grows from the centre tile past the screen, with the new page inside it (0.3 s). On back it shrinks into the centre tile, with the previous page around it (0.2 s). Same on every page. Nothing plays with Android's "remove animations".
+
 ## 1.1.2 — 2026-12-23
 Mockup in the Nexus project files: `center-v1.png` (`nexus/maquettes-screenshot/`).
 - Screenshot page: the picture sits halfway between the page tag and SAVE, with its facts right under it. Before, it stayed at the top with a hole above SAVE. A picture too tall for the space moves down only as far as it fits.

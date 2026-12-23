@@ -43,7 +43,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 | **Timer bar** | Big thin word + caption + line + elapsed time, for any job over 1 s | TimerBar |
 | **Close hex** | Small red filled hexagon with a thin black cross (was the close square, 0.27) | HexGlyph.close |
 | **Tab bar** | Bottom nav bar; the active tab is cyan | TabBar |
-| **Scan** | The cyan line that uncovers a page when you open it or go back | ScanLine |
+| **Hex zoom** | The main hex, edge in cyan, that grows past the screen with the new page inside when you open a page, and shrinks back to the centre tile when you go back | HexZoom |
 
 ### States
 | Word | Look |
@@ -147,7 +147,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 
 ## 7. Motion
 
-- **Every page opens with the scan**: the line goes down, new page above it (300 ms). Back: the line goes up (200 ms). It lives in `NexusActivity`, so a new screen gets it for free: never add another page transition. Only HACK to the menu has its own opening.
+- **Every page opens with the hex zoom**: the main hex grows past the screen, new page inside it (300 ms). Back: it shrinks to the centre tile, previous page around it (200 ms). It lives in `NexusActivity`, so a new screen gets it for free: never add another page transition. Only HACK to the menu has its own opening.
 - Menu to command page: the menu hex grows into the main hex, and returns to its cell on back. The backdrop never moves.
 - What slides in also slides out (panel, opened picture, short message).
 - A list that changes shows where things go: folders slide left going in and right going up, process rows travel to their new place.
