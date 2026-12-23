@@ -85,6 +85,9 @@ public final class Timing {
     public static final long FOLDER_MS = 160;
     /** PROCESSES : une ligne rejoint son nouveau rang. */
     public static final long ROW_MOVE_MS = 220;
+    /** FILES : l'hexagone d'actions grandit et la liste raccourcit, puis l'inverse. */
+    public static final long ACTIONS_OPEN_MS = 220;
+    public static final long ACTIONS_CLOSE_MS = 160;
     /** Une image grandit depuis sa place jusqu'au plein écran, puis y retourne. */
     public static final long PICTURE_OPEN_MS = 180;
     public static final long PICTURE_BACK_MS = 160;

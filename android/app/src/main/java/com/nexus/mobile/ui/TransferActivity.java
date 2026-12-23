@@ -41,11 +41,11 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * TRANSFER : les fichiers cochés dans FILES arrivent sur le téléphone (Téléchargements/NEXUS).
- * Une page de commande : le main hex et l'icône transfer. Comme une commande : l'écran
- * s'inverse sous le doigt, puis la vague part ; après 1 s le chargeur prend le hex et l'icône
- * monte en haut, à côté de TRANSFERRING, sa flèche du bas faisant un pas d'un pixel à droite
- * et revenant. Un fichier après l'autre, sous la barre-minuteur. À la fin, la coche cyan seule.
+ * TRANSFER : les fichiers choisis dans FILES arrivent sur le téléphone (Téléchargements/NEXUS).
+ * Une page de commande, déjà lancée quand elle s'ouvre : la vague, le chargeur dans le main hex,
+ * et en haut l'icône transfer à côté de TRANSFERRING, sa flèche du bas faisant un pas d'un pixel
+ * à droite et revenant. Un fichier après l'autre, sous la barre-minuteur. À la fin, la coche cyan
+ * seule. Un toucher sur le main hex ne sert qu'à retenter les fichiers manqués.
  * L'envoi vers le PC (↑ PC) viendra plus tard.
  */
 public class TransferActivity extends NexusActivity {
@@ -211,6 +211,8 @@ public class TransferActivity extends NexusActivity {
 
         if (files.isEmpty()) idle("\\\\NOTHING", "tick files in Files first");
         else idle("\\\\READY · " + Format.plural(files.size(), "FILE").toUpperCase(Locale.ROOT), "tap to download them");
+        // FILES a déjà montré les fichiers : le transfert part tout de suite (pas à une page recréée par Android)
+        if (state == null) start();
     }
 
     private TextView bullet(String text, boolean strong) {
@@ -285,17 +287,17 @@ public class TransferActivity extends NexusActivity {
             startedAt = SystemClock.elapsedRealtime();
             Ui.gone(under, true);
             Ui.gone(timerBar, false);
-            if (!Pixels.calm(this) && Prefs.commandWave(this)) backdrop.startBeat();
-            backdrop.setGhost(HexLoader.sharedStep());
-            handler.postDelayed(this::transferring, Timing.COMMAND_LOADER_AFTER_MS);
+            transferring();
+            // La vague part de la case centrale, qui n'a sa place qu'après la mise en page
+            under.post(() -> {
+                if (running && !Pixels.calm(this) && Prefs.commandWave(this)) backdrop.startBeat();
+            });
             next(0);
         });
     }
 
-    /** Après 1 s : le chargeur prend le hex, l'icône monte en haut et s'anime. */
+    /** Le chargeur prend le hex, l'icône monte en haut et s'anime. */
     private void transferring() {
-        if (!running) return;
-        backdrop.setGhost(-1);
         icon.setVisibility(View.INVISIBLE);
         Ui.gone(loader, false);
         for (TextView bullet : bullets) Ui.gone(bullet, true);
@@ -309,7 +311,6 @@ public class TransferActivity extends NexusActivity {
         running = false;
         handler.removeCallbacks(animate);
         backdrop.stopBeat();
-        backdrop.setGhost(-1);
         Ui.gone(loader, true);
         Ui.gone(top, true);
         for (TextView bullet : bullets) Ui.gone(bullet, false);

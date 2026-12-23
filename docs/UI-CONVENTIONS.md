@@ -43,6 +43,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 | **Menu hex** | A small hexagon in the menu, one per command | HexMenuView |
 | **Check hex** | A small main hex used as an option box (thick edge + cross) | HexCheck |
 | **Diamond** | Two grid triangles under the bottom tip of the main hex: the one extra action of a screen | DiamondButton |
+| **Action hex** | A hexagon as big as the main hex, cut in up to four actions, icons only: open on top, rename on the left, delete in red on the right, transfer at the bottom. Files only, shown while a file is selected | ActionHex, FileZone |
 | **Rail** | The switch between two options (or three): a line, a white block under the chosen one | RailSwitch |
 | **Timer bar** | Big thin word + caption + line + elapsed time, for any job over 1 s | TimerBar |
 | **Close hex** | Small red filled hexagon with a thin black cross (was the close square, 0.27) | HexGlyph.close |
@@ -98,13 +99,21 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 
 ## 2. Diamond (sheet 2)
 
-- Two grid triangles under the main hex bottom tip. **One diamond per screen, max.**
+- Two grid triangles under the main hex bottom tip. **One diamond per screen, max.** Files is the one exception: its **action hex** groups four actions.
 - The main hex is the command; the diamond is the one extra action (UNLOCK, ABORT, GET, KILL, DELETE, REC).
 - **Rest**: filled. White = normal, red = dangerous (ABORT, KILL, DELETE), steel grey = something is still missing, the hint line says what (PAIR).
 - Only UNLOCK has the **edge**: a V inside, along the two bottom sides, in the color of the word (`DiamondButton.showEdge()`).
 - **Held or busy**: outline only. Holding fills the **main hex**, never the diamond.
 - Dangerous diamonds are always held. Sliding off cancels, like letting go; coming back does not resume.
 - Label: one short verb in caps. A diamond can change label while busy (REC → STOP, text only, no dot).
+
+### Action hex (Files)
+
+- It sits on the backdrop grid, two steps under the screen centre (one step on a short screen). The grid never moves for it.
+- Tapping a row and ticking its box are the same thing: one selection. A selected row is inverted, with a black check hex.
+- An action that cannot be used is steel grey; tapping it plays the failure sound and the hint says why. Open and rename need exactly one file.
+- Delete is held: the hex fills red from the bin. The facts of the file sit on both sides of the top tip; the timer bar takes their place while an action runs.
+- Nothing selected: no hex, the list takes the full height, the hint says `tap a file to select it`.
 
 ## 3. Timer bar (sheet 3)
 
@@ -120,7 +129,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 
 - **All UI text in English.** Code in English, comments in French.
 - Title font: pixel (Jersey 10) by default, or IBM Plex Sans, Inter Display or Albert Sans with the Title font option (weight 100 to 700 for Plex, 900 for the others, 600 by default). Every "pixel font" in this document means the chosen one; always get it from `Ui.pixel()`.
-- Tags: black on white, pixel font, caps, `_` for spaces, short (server `tag` field for long names). Section headers use tags; the old `////` lines go when a screen is touched.
+- Tags: black on white, pixel font, caps, `_` for spaces, short (server `tag` field for long names). Section headers use tags; the old `////` lines go when a screen is touched. In a list right under tag buttons (Files), the section header is a grey **caption** with a thin line instead, so it does not look like a button.
 - Header of every screen about a PC: the **agent line** (`AgentLine`), then the path tag right under it. The agent line is a square bullet and the PC name in small spaced caps on the left, the status or the facts of the result in grey on the right. The bullet and the status are red only when the PC is offline or the server unreachable. A long name is cut, the status keeps its place. The Agent map and pairing use the same line with `NEXUS`. An opened file or picture keeps its file name as title.
 - Durations: `42 s`, `3 min`, `2 h 05 min`, `1 d 4 h` (`Format.span`). "Ago" on a PC keeps one unit: `2 h ago`.
 - Diamonds and tags in capitals; ordinary buttons (panel, forms) as `Save`, `Cancel`, `Rename`.
@@ -156,13 +165,14 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 - What slides in also slides out (panel, opened picture, short message).
 - A list that changes shows where things go: folders slide left going in and right going up, process rows travel to their new place.
 - On HACK, the full white hex stays `Timing.FULL_HEX_MS` before the cyan check, or its last triangle is never seen.
+- Files: the action hex grows from its centre while the list shrinks and keeps the chosen file in view (`Timing.ACTIONS_OPEN_MS`), and the reverse. A transfer has no ready step: its page opens with the loader already running.
 - Live values glide to the next reading, then rest.
 - Durations and easings live in `Timing` only. Everything stops with Android's "remove animations" (`Pixels.calm`).
 
 ## 8. Checklist for a new command
 
 1. Catalogue entry: category, short `tag`, icon, `confirm` if dangerous, `routine: true` if no result page.
-2. Icon: 16 px pixel art, same style as the others.
+2. Icon: 16 px pixel art, same style as the others. The **transfer arrows** are Antoine's: they stay as they are, do not redraw or replace them.
 3. One-shot or toggle? Toggle → active cyan edge + status tag, tap the hex again to stop.
 4. Over 1 s? → timer bar.
 5. An extra action? → one diamond (red + held if destructive).

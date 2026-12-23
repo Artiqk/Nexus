@@ -162,16 +162,7 @@ final class ActionZone {
         line.setTextColor(alert ? Palette.ALERTE_TEXTE : Palette.CRAIE);
     }
 
-    /** La barre n'apparaît qu'avec une action en cours (ou finie) : remplissage cyan, même légende. */
-    void progress(float value) {
-        progress(legend, value);
-    }
-
-    void progress(String text, float value) {
-        show(text, value, Palette.CYAN);
-    }
-
-    /** Appui maintenu (DELETE, KILL) : le remplissage en rouge. */
+    /** Appui maintenu (DELETE, KILL) : la barre se remplit en rouge. */
     void holding(String text, float value) {
         show(text, value, Palette.ALERTE);
     }

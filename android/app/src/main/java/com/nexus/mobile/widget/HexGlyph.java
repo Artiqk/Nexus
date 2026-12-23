@@ -56,6 +56,11 @@ public class HexGlyph extends Drawable {
                 : new HexGlyph(context, BOX_DP, BOX_LINE_DP, BOX_CROSS, Palette.TRANSPARENT, Palette.TRAIT, Palette.TRAIT);
     }
 
+    /** La case cochée d'une ligne inversée (noir sur blanc). */
+    public static HexGlyph boxOnLight(Context context) {
+        return new HexGlyph(context, BOX_DP, BOX_LINE_DP, BOX_CROSS, Palette.NOIR, Palette.NOIR, Palette.CRAIE);
+    }
+
     /** Le bouton d'envoi de SHELL, sans croix : blanc quand il y a une commande à envoyer, sinon un contour gris. */
     public static HexGlyph send(Context context, boolean ready) {
         return new HexGlyph(context, SEND_DP, BOX_LINE_DP, 0, ready ? Palette.CRAIE : Palette.TRANSPARENT,
