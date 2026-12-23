@@ -11,8 +11,8 @@ android {
         applicationId 'com.nexus.mobile'
         minSdk 26
         targetSdk 35
-        versionCode 92
-        versionName '1.5.1'
+        versionCode 93
+        versionName '1.5.2'
     }
 
     // Clé permanente, décrite dans ~/.gradle/gradle.properties : jamais dans le dépôt (voir README).
