@@ -19,6 +19,8 @@ public final class Palette {
     public static final int ACIER = 0xFF343A3F;
     /** Les barres obliques décoratives « //// ». */
     public static final int OBLIQUES = 0xFF3A4046;
+    /** Les barres obliques derrière un titre (Transfer), aussi discrètes que le pavage. */
+    public static final int OBLIQUES_FOND = 0xFF1C1F22;
     /** Gris lisible sur fond blanc (écran inversé). */
     public static final int ENCRE_DOUCE = 0xFF4D565C;
     /** Le trait de l'hexagone principal, un peu plus clair que l'acier pour ressortir. */

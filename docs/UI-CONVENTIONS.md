@@ -46,6 +46,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 | **Action hex** | A hexagon as big as the main hex, cut in up to four actions, icons only: open on top, rename on the left, delete in red on the right, transfer at the bottom. Files only, shown while a file is selected | ActionHex, FileZone |
 | **Rail** | The switch between two options (or three): a line, a white block under the chosen one | RailSwitch |
 | **Timer bar** | Big thin word + caption + line + elapsed time, for any job over 1 s | TimerBar |
+| **Slash block** | A still block of dark grey pixel slashes behind the arrows and DOWNLOADING... Transfer only, while files arrive | TransferActivity.slashes |
 | **Close hex** | Small red filled hexagon with a thin black cross (was the close square, 0.27) | HexGlyph.close |
 | **Tab bar** | Bottom nav bar; the active tab is cyan | TabBar |
 | **Hex zoom** | The main hex, edge in cyan, that grows past the screen with the new page inside when you open a page, and shrinks back to the centre tile when you go back | HexZoom |

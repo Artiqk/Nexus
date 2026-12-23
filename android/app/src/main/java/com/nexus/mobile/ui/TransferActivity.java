@@ -4,11 +4,14 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Rect;
+import android.graphics.Shader;
+import android.graphics.drawable.BitmapDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.text.TextUtils;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -43,9 +46,9 @@ import java.util.Locale;
 /**
  * TRANSFER : les fichiers choisis dans FILES arrivent sur le téléphone (Téléchargements/NEXUS).
  * Une page de commande, déjà lancée quand elle s'ouvre : la vague, le chargeur dans le main hex,
- * et en haut l'icône transfer à côté de TRANSFERRING, sa flèche du bas faisant un pas d'un pixel
- * à droite et revenant. Un fichier après l'autre, sous la barre-minuteur. À la fin, la coche cyan
- * seule. Un toucher sur le main hex ne sert qu'à retenter les fichiers manqués.
+ * et en haut l'icône transfer à côté de DOWNLOADING..., sur un bloc de barres obliques, sa flèche
+ * du bas faisant un pas d'un pixel à droite et revenant. Un fichier après l'autre, sous la
+ * barre-minuteur. À la fin, la coche cyan seule. Un toucher sur le main hex ne sert qu'à retenter les fichiers manqués.
  * L'envoi vers le PC (↑ PC) viendra plus tard.
  */
 public class TransferActivity extends NexusActivity {
@@ -65,10 +68,21 @@ public class TransferActivity extends NexusActivity {
     /** La flèche du bas de l'icône transfer : lignes 9 à 11 de la grille de 16. */
     private static final int ARROW_FIRST_ROW = 9;
     private static final long STEP_MS = 150;
-    /** L'icône en haut pendant le transfert, et le mot TRANSFERRING à côté. */
+    /** En haut pendant le transfert : un bloc de barres obliques, l'icône et DOWNLOADING... dessus. */
+    private static final float TOP_MARGIN_DP = 16;
+    private static final int TOP_DP = 42;
     private static final int TOP_ICON_DP = 64;
-    private static final float TOP_WORD_SP = 44;
-    private static final float TOP_GAP_DP = 14;
+    /** BigIconView garde 8 % de marge en hauteur : 70 dp pour dessiner l'icône à 64. */
+    private static final int TOP_ICON_HEIGHT_DP = 70;
+    private static final float TOP_ICON_LEFT_DP = 1;
+    private static final float TOP_GAP_DP = 10;
+    /** Le mot rétrécit s'il ne tient pas dans la largeur. */
+    private static final int WORD_MAX_DP = 48;
+    private static final int WORD_MIN_DP = 20;
+    /** Les barres, à 45° : pixels de 2 dp, 2 pixels d'épaisseur, une barre tous les 6 pixels. */
+    private static final float SLASH_PIXEL_DP = 2;
+    private static final int SLASH_WIDTH = 2;
+    private static final int SLASH_PERIOD = 6;
     /** La coche cyan reste un instant avant le retour à FILES. */
     private static final long DONE_MS = 600;
     private static final String ICON = "transfer";
@@ -83,8 +97,6 @@ public class TransferActivity extends NexusActivity {
     private HexLoader loader;
     private AgentLine header;
     private TextView tag;
-    private TextView word;
-    private TextView topLegend;
     private LinearLayout top;
     private final List<TextView> bullets = new ArrayList<>();
     private Bitmap rest;
@@ -140,26 +152,28 @@ public class TransferActivity extends NexusActivity {
         head.addView(bullet(Format.plural(files.size(), "file") + " · " + Format.bytes(total()), true), Ui.margins(Ui.fill(), this, BULLETS_TOP_DP, 0));
         head.addView(bullet(names(), false), Ui.fill());
         head.addView(bullet("to phone · " + Downloads.WHERE, false), Ui.fill());
-        // Pendant le transfert, à la place des puces : l'icône animée et TRANSFERRING
+        // Pendant le transfert, à la place des puces : l'icône animée et DOWNLOADING...
         top = Ui.row(this);
-        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setBackground(slashes());
         topIcon = new BigIconView(this);
         topIcon.setFill(1f);
-        top.addView(topIcon, new LinearLayout.LayoutParams(Ui.dp(this, TOP_ICON_DP), Ui.dp(this, TOP_ICON_DP)));
-        LinearLayout words = Ui.column(this);
-        word = Ui.title(this, "TRANSFERRING", TOP_WORD_SP, Palette.CRAIE);
+        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(Ui.dp(this, TOP_ICON_DP), Ui.dp(this, TOP_ICON_HEIGHT_DP));
+        iconParams.leftMargin = Ui.dp(this, TOP_ICON_LEFT_DP);
+        top.addView(topIcon, iconParams);
+        TextView word = new TextView(this);
+        word.setText("DOWNLOADING...");
         word.setTypeface(Ui.pixel(this));
-        word.setSingleLine(true);
-        words.addView(word, Ui.fill());
-        topLegend = Ui.mono(this, "", TextSize.CAPTION, Palette.BRUME);
-        topLegend.setSingleLine(true);
-        topLegend.setEllipsize(TextUtils.TruncateAt.END);
-        words.addView(topLegend, Ui.fill());
-        LinearLayout.LayoutParams wordsParams = Ui.weight(1);
-        wordsParams.leftMargin = Ui.dp(this, TOP_GAP_DP);
-        top.addView(words, wordsParams);
+        word.setTextColor(Palette.CRAIE);
+        word.setGravity(Gravity.CENTER_VERTICAL);
+        word.setMaxLines(1);
+        word.setIncludeFontPadding(false);
+        word.setAutoSizeTextTypeUniformWithConfiguration(WORD_MIN_DP, WORD_MAX_DP, 1, TypedValue.COMPLEX_UNIT_DIP);
+        // Aussi haut que l'icône : la hauteur du bloc ne doit pas faire rétrécir le mot
+        LinearLayout.LayoutParams wordParams = new LinearLayout.LayoutParams(0, Ui.dp(this, TOP_ICON_DP), 1);
+        wordParams.leftMargin = Ui.dp(this, TOP_GAP_DP);
+        top.addView(word, wordParams);
         Ui.gone(top, true);
-        head.addView(top, Ui.margins(Ui.fill(), this, BULLETS_TOP_DP, 0));
+        head.addView(top, Ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, TOP_DP)), this, TOP_MARGIN_DP, 0));
         page.addView(head, Ui.fill());
 
         // La case centrale : l'icône transfer ; un toucher lance le téléchargement
@@ -248,6 +262,19 @@ public class TransferActivity extends NexusActivity {
         return out;
     }
 
+    /** Les barres obliques derrière l'icône et le mot : un motif carré répété, en gros pixels. */
+    private BitmapDrawable slashes() {
+        Bitmap tile = Bitmap.createBitmap(SLASH_PERIOD, SLASH_PERIOD, Bitmap.Config.ARGB_8888);
+        for (int y = 0; y < SLASH_PERIOD; y++) {
+            for (int x = 0; x < SLASH_WIDTH; x++) tile.setPixel((SLASH_PERIOD - 1 - y + x) % SLASH_PERIOD, y, Palette.OBLIQUES_FOND);
+        }
+        int size = SLASH_PERIOD * Ui.dp(this, SLASH_PIXEL_DP);
+        BitmapDrawable drawable = new BitmapDrawable(getResources(), Bitmap.createScaledBitmap(tile, size, size, false));
+        drawable.setTargetDensity(getResources().getDisplayMetrics());
+        drawable.setTileModeXY(Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
+        return drawable;
+    }
+
     /** Écran normal ou inversé (doigt sur le hex), le pavage restant en place. */
     private void paint(boolean inverted) {
         if (backdrop.inverted() == inverted) return;
@@ -325,8 +352,7 @@ public class TransferActivity extends NexusActivity {
         final JSONObject file = files.get(at);
         final String name = file.optString("name");
         final long size = file.optLong("size", -1);
-        // TRANSFERRING est déjà en haut : la barre porte le nom du fichier, pas un second mot
-        topLegend.setText((at + 1) + "/" + files.size() + " · " + Format.bytes(total()));
+        // DOWNLOADING... est déjà en haut : la barre porte le nom du fichier, pas un second mot
         final String legend = (at + 1) + "/" + files.size() + (size >= 0 ? " · " + Format.bytes(size) : "");
         timerBar.set(name, legend, elapsed(), 0);
         String where = folder.isEmpty() ? name : folder + FilesActivity.SEPARATOR + name;

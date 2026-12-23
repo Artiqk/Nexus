@@ -1,5 +1,10 @@
 # Changelog — Nexus Android app
 
+## 1.6.0 — 2026-12-23
+Mockup in the Nexus project files: `transfer-stripes-v6.png` (`nexus/maquettes-files/`).
+- TRANSFER: while the files arrive, the top says DOWNLOADING... in place of TRANSFERRING. The word and the arrows sit on a still block of dark grey pixel slashes. The word shrinks to stay on one line on a narrow phone.
+- The line with the count and total size under it is gone. The count and the size of the current file are still under the hex.
+
 ## 1.5.2 — 2026-12-23
 - Fixed: holding a command (or ABORT, or a routine) now fills the hexagon to its last triangle before the command leaves. The hold is still 0.5 s.
 
