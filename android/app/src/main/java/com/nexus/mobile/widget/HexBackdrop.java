@@ -438,7 +438,8 @@ public class HexBackdrop extends Drawable {
                     canvas.drawLine(Hex.x(ox, r, k), Hex.y(oy, r, k), Hex.x(ox, r, k + 3), Hex.y(oy, r, k + 3), line);
                 }
             }
-            int parts = (int) Math.floor(fill * Hex.SIDES);
+            // Chaque triangle paraît au début de son tour : le dernier se voit avant la fin du maintien
+            int parts = (int) Math.ceil(fill * Hex.SIDES);
             for (int k = 0; k < parts; k++) canvas.drawPath(Hex.slice(ox, oy, r, k), fillPaint);
             if (ghost >= 0 && !down) canvas.drawPath(Hex.slice(ox, oy, r, ghost), ghostPaint);
             canvas.drawPath(Hex.outline(ox, oy, r), down ? downPaint : done ? donePaint : main);

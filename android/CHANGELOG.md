@@ -1,5 +1,8 @@
 # Changelog — Nexus Android app
 
+## 1.5.2 — 2026-12-23
+- Fixed: holding a command (or ABORT, or a routine) now fills the hexagon to its last triangle before the command leaves. The hold is still 0.5 s.
+
 ## 1.5.1 — 2026-12-23
 - Build: the app can be signed with a permanent key, described in the Gradle settings of the PC and never in the repository (`android/README.md`). Without it, nothing changes. The app itself is the same as 1.5.0.
 - Going from the debug key to the permanent one means uninstalling the app once, then pairing the phone and approving it on each PC again.
