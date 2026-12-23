@@ -35,6 +35,14 @@ public class LevelSlider extends View {
     private static final float NOW_BASELINE_DP = 15;
     private static final float SCALE_BELOW_DP = 16;
 
+    // Sous l'hexagone (beside) : le nombre et « now » de part et d'autre de sa pointe
+    private static final float BESIDE_BIG_DP = 48;
+    private static final float BESIDE_BASELINE_DP = 38;
+    private static final float BESIDE_BAR_TOP_DP = 48;
+    private static final float BESIDE_HEIGHT_DP = 96;
+    /** Ce que le curseur prend à la place de l'hexagone, de chaque côté de sa pointe. */
+    public static final int BESIDE_OVERLAP_DP = 34;
+
     public interface Listener {
         void onLevel(int level);
     }
@@ -55,6 +63,7 @@ public class LevelSlider extends View {
     /** Niveau actuel du PC, ou -1 s'il n'est pas (encore) connu. */
     private int current = -1;
     private boolean inverted;
+    private boolean beside;
     private Listener listener;
 
     public LevelSlider(Context context, Typeface pixel, Typeface mono) {
@@ -70,6 +79,14 @@ public class LevelSlider extends View {
 
     public void setListener(Listener value) {
         listener = value;
+    }
+
+    /** Page d'une commande : remonte de chaque côté de la pointe de l'hexagone, qui reste au centre de l'écran. */
+    public LevelSlider beside() {
+        beside = true;
+        big.setTextAlign(Paint.Align.LEFT);
+        big.setTextSize(Pixels.dp(getContext(), BESIDE_BIG_DP));
+        return this;
     }
 
     /** Change l'échelle (la minuterie) ; unit s'affiche après le nombre, name sert à la lecture d'écran. */
@@ -113,12 +130,12 @@ public class LevelSlider extends View {
     }
 
     private float barTop() {
-        return Pixels.dp(getContext(), BAR_TOP_DP);
+        return Pixels.dp(getContext(), beside ? BESIDE_BAR_TOP_DP : BAR_TOP_DP);
     }
 
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
-        setMeasuredDimension(MeasureSpec.getSize(widthSpec), Pixels.dp(getContext(), HEIGHT_DP));
+        setMeasuredDimension(MeasureSpec.getSize(widthSpec), Pixels.dp(getContext(), beside ? BESIDE_HEIGHT_DP : HEIGHT_DP));
     }
 
     @Override
@@ -126,9 +143,9 @@ public class LevelSlider extends View {
         int main = inverted ? Palette.NOIR : Palette.CRAIE;
         int off = inverted ? Palette.ACIER_SUR_BLANC : Palette.ACIER;
         big.setColor(main);
-        canvas.drawText(level + unit, getWidth() / 2f, Pixels.dp(getContext(), BIG_BASELINE_DP), big);
-
         float x0 = left();
+        canvas.drawText(level + unit, beside ? x0 : getWidth() / 2f, Pixels.dp(getContext(), beside ? BESIDE_BASELINE_DP : BIG_BASELINE_DP), big);
+
         float w = getWidth() - 2 * x0;
         float gap = Pixels.dp(getContext(), GAP_DP);
         float sw = (w - gap * (SEGMENTS - 1)) / SEGMENTS;
@@ -155,7 +172,7 @@ public class LevelSlider extends View {
             String now = "now " + current + "%";
             small.setColor(Palette.ALERTE_TEXTE);
             float tw = small.measureText(now);
-            float tx = Math.max(0, Math.min(getWidth() - tw, mx - tw / 2));
+            float tx = beside ? getWidth() - x0 - tw : Math.max(0, Math.min(getWidth() - tw, mx - tw / 2));
             canvas.drawText(now, tx, top - Pixels.dp(getContext(), NOW_BASELINE_DP), small);
         }
 
@@ -174,6 +191,8 @@ public class LevelSlider extends View {
     public boolean onTouchEvent(MotionEvent event) {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                // Au-dessus de la barre, c'est l'hexagone qu'on touche
+                if (beside && event.getY() < barTop() - Pixels.dp(getContext(), MARKER_TOP_DP)) return false;
                 if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
                 // fall through
             case MotionEvent.ACTION_MOVE: {

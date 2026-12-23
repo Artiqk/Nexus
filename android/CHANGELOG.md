@@ -1,5 +1,9 @@
 # Changelog — Nexus Android app
 
+## 1.1.1 — 2026-12-23
+Mockup in the Nexus project files: `volume-fixed-grid-v1.png` (`nexus/maquettes-volume/`).
+- Fixed: the background moved when opening Volume, and when ticking the timer on Sleep, Restart and Shut down. The hexagon stays on the centre tile. The slider sits higher: the number on the left of the hexagon's tip, `now 35%` or the `\\\\TIMER` box on the right.
+
 ## 1.0.0 — 2026-12-22
 First stable version. Needs server 0.24.0 or later. No new pairing if the phone was paired with app 0.34.0 or later.
 - Logs tab of the Agent map: an error replaces `loading…` when the server cannot be reached.
