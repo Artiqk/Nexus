@@ -9,6 +9,7 @@ Antoine's personal project: control Windows PCs from an Android phone through a 
 3. Say plainly when an idea has a flaw.
 4. Be thrifty with tokens (no needless checks), but keep the full tests.
 5. Each version: bump the version, add a CHANGELOG entry in each component touched, open a PR. No APK to deliver.
+6. **Branches:** start from `testing` and open PRs into `testing`, never into `main`. `main` only receives merges from `testing`, once Antoine says all is good.
 
 ## Code rules
 
