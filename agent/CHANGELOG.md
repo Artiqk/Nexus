@@ -1,5 +1,10 @@
 # Changelog — Nexus agent (Windows)
 
+## 1.2.1 — 2026-12-23
+- An agent downloaded **with a code** now pairs the PC with that server, even if the PC was already paired. It used to keep the old pairing and ignore the code. Apps, shell and approved phones are kept. If the code is refused, the old pairing stays and the update goes on.
+- Downloaded without a code, it is still a plain update: the pairing is kept.
+- The PC gets a new entry on the server. Revoke the old one in the dashboard.
+
 ## 1.2.0 — 2026-12-23
 Mockup in the Nexus project files: `signed-v1.png` (`nexus/maquettes-signed/`). Needs server 1.1.0 and app 1.4.0: update the three together. The pairing is kept.
 - **The agent only obeys a phone approved on this PC.** Each command carries the phone's signature. The agent refuses a command that is unsigned, changed, meant for another PC, older than 5 minutes or already received. A hacked server can no longer send one.

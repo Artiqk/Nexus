@@ -1,5 +1,9 @@
 # Changelog — Nexus Android app
 
+## 1.5.1 — 2026-12-23
+- Build: the app can be signed with a permanent key, described in the Gradle settings of the PC and never in the repository (`android/README.md`). Without it, nothing changes. The app itself is the same as 1.5.0.
+- Going from the debug key to the permanent one means uninstalling the app once, then pairing the phone and approving it on each PC again.
+
 ## 1.5.0 — 2026-12-23
 Mockups in the Nexus project files: `selection-v8.png`, `selection-v8.mp4` and `transfer-ab-v1.mp4`, choice A (`nexus/maquettes-files/`).
 - FILES: tapping a file and ticking its box are now the same thing. A selected file is shown in black on white. Tap it again to unselect it.

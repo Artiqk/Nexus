@@ -97,6 +97,18 @@ Une commande grisée reste touchable et dit pourquoi : PC hors ligne, `shell` no
 
 Sans Android Studio : `gradlew.bat assembleDebug`, l'APK est dans `app/build/outputs/apk/debug/`.
 
+### Clé de signature permanente
+
+Android n'accepte une mise à jour que signée avec la même clé. Créer la clé une seule fois (Android Studio : Build > Generate Signed App Bundle or APK > APK > Create new), hors du dépôt, puis la décrire dans `C:\Users\<nom>\.gradle\gradle.properties`, avec des `/` dans le chemin :
+
+```
+NEXUS_KEYSTORE=C:/Users/<nom>/keys/nexus.jks
+NEXUS_KEYSTORE_PASSWORD=...
+NEXUS_KEY_ALIAS=nexus
+```
+
+Le même mot de passe sert au fichier et à la clé. Run ▶, `assembleDebug` et `assembleRelease` signent alors avec elle. Ne jamais mettre ce fichier ni la clé dans git, et garder une copie des deux ailleurs : sans la clé, il faut désinstaller l'app, appairer et approuver le téléphone à nouveau.
+
 
 ## Tester avec le serveur sur le PC
 
