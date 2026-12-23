@@ -1,5 +1,9 @@
 # Changelog — Nexus Android app
 
+## 1.1.1 — 2026-12-23
+Mockup in the Nexus project files: `volume-fixed-grid-v1.png` (`nexus/maquettes-volume/`).
+- Fixed: the background moved when opening Volume, and when ticking the timer on Sleep, Restart and Shut down. The hexagon stays on the centre tile. The slider sits higher: the number on the left of the hexagon's tip, `now 35%` or the `\\TIMER` box on the right.
+
 ## 1.1.0 — 2026-12-23
 Mockup in the Nexus project files: `agent-name-v1.png` (`nexus/maquettes-agent-name/`), choice A.
 - The PC name at the top of every screen is now a small line in spaced capitals with a square bullet, right above the page tag. The status is on the same line, at the right. Offline or server unreachable: the bullet and the status are red.

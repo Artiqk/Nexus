@@ -90,6 +90,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 - **Left, then finished**: nothing opens by itself. The menu hex keeps a `DONE` mark (cyan) or `FAILED` (red) until it is opened, and its tab a small square of the same colour.
 - **Drain**: countdowns (power timer) empty the cyan edge; the hex shows the time left.
 - Under the hex: status tag, then hint line.
+- A slider under the hex (Volume, power timer) puts its number on the left of the hex's tip and its note or box on the right, so the hex stays on the centre tile.
 
 ## 2. Diamond (sheet 2)
 

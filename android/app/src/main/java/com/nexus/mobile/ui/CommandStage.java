@@ -127,7 +127,6 @@ final class CommandStage {
     private static final int INPUT_TOP_DP = 12;
     private static final int PASTE_TOP_DP = 8;
     private static final float PASTE_SP = 13;
-    private static final int LEVEL_TOP_DP = 6;
     private static final int STATUS_TOP_DP = 8;
     private static final int BAR_TOP_DP = 8;
     private static final int FILE_PAD_DP = 14;
@@ -187,6 +186,8 @@ final class CommandStage {
     private final TextView paste;
     private final LevelSlider level;
     private final HexCheck timerBox;
+    /** Le curseur des minutes et la case : même place cochée ou non, rien ne bouge. */
+    private final FrameLayout timerRow;
     private final LevelSlider minutes;
     private final View clock;
     private final TextView clockTime;
@@ -294,15 +295,14 @@ final class CommandStage {
         // SHUT DOWN, RESTART, SLEEP : la case \\TIMER, puis le curseur des minutes
         timerBox = HexCheck.small(activity, Tags.of("TIMER"), Ui.pixel(activity));
         timerBox.setListener(listener::onTimer);
-        timerBox.setVisibility(View.GONE);
-        LinearLayout.LayoutParams boxParams = Ui.margins(Ui.wrap(), activity, INPUT_TOP_DP, 0);
-        boxParams.gravity = Gravity.CENTER_HORIZONTAL;
-        column.addView(timerBox, boxParams);
-        minutes = new LevelSlider(activity, Ui.pixel(activity), Ui.mono(activity));
+        minutes = new LevelSlider(activity, Ui.pixel(activity), Ui.mono(activity)).beside();
         minutes.setRange(MINUTES_MIN, MINUTES_MAX, MINUTES_STEP, " MIN", "Timer", MINUTES_BIG_DP);
-        minutes.setVisibility(View.GONE);
         minutes.setListener(listener::onMinutes);
-        column.addView(minutes, sided(Ui.margins(Ui.fill(), activity, LEVEL_TOP_DP, 0)));
+        timerRow = new FrameLayout(activity);
+        timerRow.setVisibility(View.GONE);
+        timerRow.addView(minutes);
+        timerRow.addView(timerBox, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.END));
+        column.addView(timerRow, sided(Ui.margins(Ui.fill(), activity, -LevelSlider.BESIDE_OVERLAP_DP, 0)));
 
         outputs = Ui.column(activity);
         outputs.setVisibility(View.GONE);
@@ -360,10 +360,10 @@ final class CommandStage {
         column.addView(paste, pasteParams);
 
         // VOLUME : le curseur remplace le champ
-        level = new LevelSlider(activity, Ui.pixel(activity), Ui.mono(activity));
+        level = new LevelSlider(activity, Ui.pixel(activity), Ui.mono(activity)).beside();
         level.setVisibility(View.GONE);
         level.setListener(listener::onLevel);
-        column.addView(level, sided(Ui.margins(Ui.fill(), activity, LEVEL_TOP_DP, 0)));
+        column.addView(level, sided(Ui.margins(Ui.fill(), activity, -LevelSlider.BESIDE_OVERLAP_DP, 0)));
 
         // SCREENSHOT : un hexagone numéroté par écran (caché s'il n'y en a qu'un)
         screens = new ScreenPicker(activity, Ui.pixel(activity));
@@ -685,10 +685,10 @@ final class CommandStage {
             level.setVisibility(View.VISIBLE);
             what = "drag to choose, then tap the icon";
         } else if (param.is(Catalogue.Parameter.MINUTES)) {
-            timerBox.setVisibility(View.VISIBLE);
+            timerRow.setVisibility(View.VISIBLE);
             timerBox.setChecked(state.timerOn, false);
             minutes.setLevel(state.minutes);
-            minutes.setVisibility(state.timerOn ? View.VISIBLE : View.GONE);
+            minutes.setVisibility(state.timerOn ? View.VISIBLE : View.INVISIBLE);
             what = timerHint(card, state.timerOn, state.minutes);
         } else if (param.is(Catalogue.Parameter.AUDIO_DEVICE)) {
             // Les lignes (déjà vues, ou des lignes vides de la même hauteur) sont posées tout de
@@ -730,7 +730,7 @@ final class CommandStage {
 
     /** La case \\TIMER a changé : le curseur paraît ou disparaît, l'invite suit. */
     void timerChanged(Card card, boolean on, int value, boolean hold) {
-        minutes.setVisibility(on ? View.VISIBLE : View.GONE);
+        minutes.setVisibility(on ? View.VISIBLE : View.INVISIBLE);
         String what = timerHint(card, on, value);
         if (hold) what = what.replace("tap the icon", "hold the icon");
         // Une autre minuterie tourne : celle-ci la remplacera
@@ -943,8 +943,7 @@ final class CommandStage {
         input.setVisibility(View.GONE);
         paste.setVisibility(View.GONE);
         level.setVisibility(View.GONE);
-        timerBox.setVisibility(View.GONE);
-        minutes.setVisibility(View.GONE);
+        timerRow.setVisibility(View.GONE);
         outputs.setVisibility(View.GONE);
         screens.setVisibility(View.GONE);
         fileRow.setVisibility(View.GONE);
