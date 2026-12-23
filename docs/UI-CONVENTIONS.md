@@ -111,10 +111,19 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 ### Action hex (Files)
 
 - It sits on the backdrop grid, two steps under the screen centre (one step on a short screen). The grid never moves for it.
-- Tapping a row and ticking its box are the same thing: one selection. A selected row is inverted, with a black check hex.
-- An action that cannot be used is steel grey; tapping it plays the failure sound and the hint says why. Open and rename need exactly one file.
+- Tapping a row chooses one file, the **white file**: its row is inverted, and tapping another row moves it. Open and rename always use the white file.
+- Tapping a box (or the type tag) ticks a file: grey row, filled check hex. Ticks build the group for transfer and delete, and tapping rows does not clear them. With no tick, transfer and delete use the white file.
+- The number of ticked files shows beside the arrows and the bin.
+- While delete is held, and until it ends, the rows that will go are red.
+- An action that cannot be used is steel grey; tapping it plays the failure sound and the hint says why. Open and rename are grey when several files are ticked and none is white.
 - Delete is held: the hex fills red from the bin. The facts of the file sit on both sides of the top tip; the timer bar takes their place while an action runs.
 - Nothing selected: no hex, the list takes the full height, the hint says `tap a file to select it`.
+
+### Transfer page
+
+- The main hex stays on the centre tile. Under its tip: the timer bar for the whole transfer, then the list of every file.
+- One row per file: cyan `✓` when saved, inverted with a cyan bar while it arrives, grey while it waits, red `✗` with the reason if it failed. The list follows the current file until you scroll it.
+- The page stays open at the end. After a failure, a tap on the hex retries only the failed files.
 
 ## 3. Timer bar (sheet 3)
 

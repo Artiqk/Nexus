@@ -1,5 +1,13 @@
 # Changelog — Nexus Android app
 
+## 1.7.0 — 2026-12-23
+Mockups in the Nexus project files: `selection-v9.png` and `transfer-list-v1.png`, choice A (`nexus/maquettes-files/`).
+- FILES: tapping a file and ticking its box are two different things again. The file you tap turns white, one at a time: open and rename use it, even when other files are ticked. The ticked files are the ones to transfer and delete. With nothing ticked, all four actions use the white file.
+- While you hold the bin, the files that will be deleted turn red.
+- The number beside the arrows and the bin is the number of ticked files. It shows from one tick.
+- TRANSFER: every file is in a list under the hexagon, with a check when it is saved. The current file has its own bar, and the bar above the list is for the whole transfer. The list follows the current file until you scroll it.
+- TRANSFER: the page stays open at the end. A file that failed is red with the reason, and a tap on the hexagon retries only the failed ones.
+
 ## 1.6.0 — 2026-12-23
 Mockup in the Nexus project files: `transfer-stripes-v6.png` (`nexus/maquettes-files/`).
 - TRANSFER: while the files arrive, the top says DOWNLOADING... in place of TRANSFERRING. The word and the arrows sit on a still block of dark grey pixel slashes. The word shrinks to stay on one line on a narrow phone.
