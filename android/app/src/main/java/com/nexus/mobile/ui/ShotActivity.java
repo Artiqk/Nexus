@@ -23,7 +23,7 @@ import org.json.JSONObject;
 import java.util.Locale;
 
 /**
- * SCREENSHOT : la capture en grand dans un cadre de viseur (la toucher l'ouvre en plein
+ * SCREENSHOT : la capture en grand, centrée, dans un cadre de viseur (la toucher l'ouvre en plein
  * écran), deux lignes à puces, et le losange SAVE pour la garder dans Pictures/NEXUS.
  */
 public class ShotActivity extends ResultPage {
@@ -104,6 +104,10 @@ public class ShotActivity extends ResultPage {
         TextView hint = Ui.mono(this, "tap the picture to open it", TextSize.CAPTION, Palette.BRUME);
         hint.setGravity(android.view.Gravity.CENTER);
         content.addView(hint, Ui.margins(Ui.fill(), this, HINT_TOP_DP, 0));
+        content.getViewTreeObserver().addOnPreDrawListener(() -> {
+            center(frame);
+            return true;
+        });
 
         zone.offer("SAVE", "Save", false, "tap to save in Pictures/NEXUS");
         zone.onTap(() -> {
@@ -113,6 +117,24 @@ public class ShotActivity extends ResultPage {
                 zone.hint("saved · Pictures/NEXUS");
             });
         });
+    }
+
+    /**
+     * L'image à mi-chemin entre l'étiquette et le losange, avec ses lignes dessous. Trop haute
+     * pour la place, elle ne descend que de la place qui reste, et la page défile comme avant.
+     */
+    private void center(View frame) {
+        View box = (View) content.getParent();
+        View scroll = (View) box.getParent();
+        int[] at = new int[2];
+        scroll.getLocationInWindow(at);
+        int top = at[1];
+        zone.diamond().getLocationInWindow(at);
+        float middle = (at[1] - top - Ui.dp(this, Chrome.PAD_BOTTOM_DP)) / 2f;
+        float shift = middle - frame.getHeight() / 2f - content.getTop() - frame.getTop();
+        int room = scroll.getHeight() - content.getBottom();
+        // La boîte entière, pas content : elle le couperait à son bord
+        box.setTranslationY(Math.max(0, Math.min(shift, room)));
     }
 
     /** Un pincement finit aussi par un toucher : on n'ouvre qu'une fois. */
