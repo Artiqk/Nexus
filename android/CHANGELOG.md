@@ -7,6 +7,15 @@ Mockup in the Nexus project files: `signed-v1.png` (`nexus/maquettes-signed/`). 
 - Routines: the phone remembers the ones it saved or ran. If the server returns a different one, the page says `\\CHANGED OUTSIDE THIS PHONE`, shows the real values of the steps and must be held to run. Running it accepts the new version. Routines saved before this version show it once.
 - Fixed: sending a file from the TRANSFER page crashed the app.
 
+## 1.3.0 — 2026-12-23
+Mockups in the Nexus project files: `results-v3.png` (SMAP) and `results-v6.png` (DISCOVER, choice 1), in `nexus/maquettes-results/`. DISCOVER works with an older agent; the real network mask needs agent 1.1.0.
+- **SMAP** has its own page: the number of open ports in the main hex, with the share of often attacked ports in red on its edge. Below, a framed list like SHELL. Often attacked ports come first, on red labels. Tap a port to open its facts under it.
+- **DISCOVER** is a map: the router in the middle, the devices around it with an icon, this PC in cyan. The list below shows the name and the full IP address. Tap a device on the map or in the list: it lights up in both, and its maker and MAC address open in the list.
+- DISCOVER: tap the `\\LIST` bar or swipe it down to fold the list. The map spreads out with names and addresses. Past 10 devices around the router, the last place counts the others and opens the list.
+- DISCOVER: the icon is guessed from the device name (phone, TV, printer, camera, server, router). A name it does not know gets the computer screen. New icons: printer and TV.
+- DISCOVER says when a network is too big to be scanned whole, and which part was scanned.
+- The backdrop does not move on either page.
+
 ## 1.2.0 — 2026-12-23
 Mockup in the Nexus project files: `page-hex-v1.mp4` (`nexus/maquettes-page-hex/`), choice B.
 - New page transition, the **hex zoom**, in place of the cyan scan line. The main hex grows from the centre tile past the screen, with the new page inside it (0.3 s). On back it shrinks into the centre tile, with the previous page around it (0.2 s). Same on every page. Nothing plays with Android's "remove animations".

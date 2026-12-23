@@ -6,6 +6,11 @@ Mockup in the Nexus project files: `signed-v1.png` (`nexus/maquettes-signed/`). 
 - New command `trust_phone`: a window shows the code of an unknown phone, with **Refuse** and **Approve**. Approve only if the phone shows the same code. Closing the window or 2 minutes without an answer refuses. After 3 refusals in 10 minutes, no more windows.
 - Approved phones are in `config.json`, under `phones`. To remove one, delete its line and restart the agent. A new pairing keeps them.
 
+## 1.1.0 — 2026-12-23
+- `network_devices` follows the real network mask. It always scanned the 254 addresses around the PC, so it missed devices on a network wider than /24 without saying so. Now up to a /22 (1022 addresses); on a wider network, the /22 around the PC.
+- The result gives the real `subnet`, the part `scanned`, and the `gateway` address. The PC's own /24 is scanned first, in case time runs out.
+- A /22 sends about four times more ARP requests than before, from up to 256 threads instead of 64. A /24 behaves as before.
+
 ## 1.0.0 — 2026-12-22
 First stable version. Same behaviour as 0.18.0. The pairing is kept.
 

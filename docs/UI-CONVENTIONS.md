@@ -25,6 +25,10 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 | **Command page** | One command at a time, swipe left/right to the next | SimpleActivity, CommandStage |
 | **Result screen** | Full screen opened by a command (Port scan, Profiler, Screens…) | one Activity per tool |
 | **Tool screen** | A result screen you work in (Files, Transfer, Processes, Console, the routine editor): the only kind with a close hex | FilesActivity, RoutineEditActivity… |
+| **Result block** | The framed, scrolling list of a result screen (SMAP, DISCOVER), in the SHELL frame: thin grey edge, scan lines, backdrop showing through | ResultBlock, ResultBody |
+| **Strip** | One line of a result block: a filled label (number or icon), the text, a note on the right. Tap: its facts open under it | ResultBlock.strip |
+| **Verdict hex** | A main hex that holds the answer as a number (SMAP) | VerdictHex |
+| **Device map** | The router and the devices around it (DISCOVER). Small above the open list, spread out when the list is folded | DeviceMap |
 | **Panel** | The sheet that slides up from the bottom (was "details sheet") | CommandSheet |
 | **Agent map** | The PC selection page | HomeActivity, NetworkMapView |
 
