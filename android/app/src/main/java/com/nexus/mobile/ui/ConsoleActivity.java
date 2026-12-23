@@ -41,7 +41,6 @@ import com.nexus.mobile.widget.HexBackdrop;
 import com.nexus.mobile.widget.HexGlyph;
 import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.Pixels;
-import com.nexus.mobile.widget.Scanlines;
 
 /**
  * SHELL en mode CONSOLE : l'historique de la session, puis l'invite à la suite, comme dans cmd.exe
@@ -72,7 +71,6 @@ public class ConsoleActivity extends NexusActivity {
     private static final float FOOT_DP = 48;
     private static final float SEND_PAD_DP = 7;
     private static final float SEND_ICON_DP = 16;
-    private static final float VEIL_LINE_DP = 4;
 
     /** Une commande passée et sa réponse. */
     private static final class Entry {
@@ -141,11 +139,7 @@ public class ConsoleActivity extends NexusActivity {
         page.addView(about, Ui.fill());
 
         scroll = new ScrollView(this);
-        GradientDrawable veil = new GradientDrawable();
-        veil.setColor(Palette.VOILE_TERMINAL);
-        veil.setStroke(Ui.dp(this, 1), Palette.TRAIT);
-        scroll.setBackground(new LayerDrawable(new Drawable[]{
-                new Scanlines(Ui.dp(this, VEIL_LINE_DP), Ui.dp(this, 1), Palette.LIGNES_TERMINAL), veil}));
+        scroll.setBackground(Blocks.veil(this));
         scroll.setFillViewport(true);
         // La ligne de saisie garde sa marge avec le cadre quand le champ se ramène dans la vue
         scroll.setVerticalFadingEdgeEnabled(true);
