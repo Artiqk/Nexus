@@ -5,7 +5,8 @@ namespace Nexus.Agent;
 
 /// <summary>
 /// Configuration locale, dans %LOCALAPPDATA%\Nexus\config.json. « pair » remplit les trois
-/// premiers champs ; les applications et le shell se règlent à la main, sur le PC seulement.
+/// premiers champs ; les applications et le shell se règlent à la main, sur le PC seulement ;
+/// les téléphones s'ajoutent en les approuvant sur le PC.
 /// Le jeton n'y est pas : il est rangé à part, chiffré (voir <see cref="TokenStore"/>).
 /// </summary>
 internal sealed record AgentConfig(
@@ -13,7 +14,11 @@ internal sealed record AgentConfig(
     [property: JsonPropertyName("device_id")] string DeviceId,
     [property: JsonPropertyName("name")] string Name)
 {
-    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        WriteIndented = true,
+        AllowTrailingCommas = true, // Retirer la dernière ligne de « phones » laisse une virgule.
+    };
 
     /// <summary>Applications que launch_app peut lancer. Le serveur n'en connaît que l'id et le nom.</summary>
     [JsonPropertyName("apps")]
@@ -25,6 +30,13 @@ internal sealed record AgentConfig(
     /// </summary>
     [JsonPropertyName("shell")]
     public bool Shell { get; init; }
+
+    /// <summary>
+    /// Les téléphones approuvés sur ce PC : clé publique → nom. Eux seuls peuvent envoyer des
+    /// commandes. Effacer la ligne d'un téléphone, puis relancer l'agent, lui retire ce droit.
+    /// </summary>
+    [JsonPropertyName("phones")]
+    public IReadOnlyDictionary<string, string> Phones { get; init; } = new Dictionary<string, string>();
 
     public static AgentConfig? Load()
     {

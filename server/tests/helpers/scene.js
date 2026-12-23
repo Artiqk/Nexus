@@ -5,7 +5,7 @@
 const assert = require('node:assert/strict')
 const { WebSocket } = require('ws')
 const { createNexus } = require('../../src/nexus')
-const { createKey, unlock } = require('../../simulator/lib/phone-key')
+const { createKey, unlock, signCommand } = require('../../simulator/lib/phone-key')
 
 /** Un serveur vide, et de quoi l'appeler, appairer un appareil ou connecter un agent. */
 async function setup(t, overrides = {}) {
@@ -48,7 +48,7 @@ async function setup(t, overrides = {}) {
     })
     const agent = { ws, inbox, send: (message) => ws.send(JSON.stringify(message)) }
     if (!skipHello) {
-      agent.send({ type: 'hello', protocol_version: 1, hostname: 'PC', os: 'Windows', commands: ['ping', 'traceroute', 'screenshot', 'launch_app', 'shutdown', 'drop_file', 'volume_set', 'file_get', 'clipboard_set'], apps: [{ id: 'firefox', name: 'Firefox' }], ...hello })
+      agent.send({ type: 'hello', protocol_version: 1, hostname: 'PC', os: 'Windows', commands: ['trust_phone', 'ping', 'traceroute', 'screenshot', 'launch_app', 'shutdown', 'drop_file', 'volume_set', 'file_get', 'clipboard_set'], apps: [{ id: 'firefox', name: 'Firefox' }], ...hello })
     }
     return agent
   }
@@ -75,7 +75,7 @@ async function scene(t, overrides) {
   await s.hack(app, agentId)
   const status = async () => (await s.api(`/agents/${agentId}`, { token: app.token })).body.status
   await until(async () => (await status()) === 'online')
-  const command = (cmd_id, parameters, token = app.token) => s.api('/commands', { method: 'POST', token, body: { cmd_id, agent_id: agentId, parameters } })
+  const command = (cmd_id, parameters, phone = app) => s.api('/commands', { method: 'POST', token: phone.token, body: signCommand(phone.private_key, { cmd_id, agent_id: agentId, parameters }) })
   const read = async (id, token = app.token) => (await s.api(`/commands/${id}`, { token })).body
   return { ...s, agentDevice, agentId, app, agent, status, command, read }
 }
@@ -83,4 +83,7 @@ async function scene(t, overrides) {
 /** Laisse passer un court instant, pour vérifier que rien ne se produit. */
 const pause = (ms = 50) => new Promise((resolve) => setTimeout(resolve, ms))
 
-module.exports = { setup, scene, until, pause }
+/** Ce que le téléphone a signé, dans un message reçu par l'agent. */
+const signedIn = (message) => JSON.parse(message.payload)
+
+module.exports = { setup, scene, until, pause, signedIn }

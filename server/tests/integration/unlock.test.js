@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict')
 const test = require('node:test')
 const { scene, setup } = require('../helpers/scene')
-const { createKey, sign } = require('../../simulator/lib/phone-key')
+const { createKey, sign, signCommand } = require('../../simulator/lib/phone-key')
 
 test('verrou : le jeton seul ne commande rien et ne lit aucun résultat', async (t) => {
   const { api, agent, agentId, app, command, read, pair, hack } = await scene(t)
@@ -11,7 +11,7 @@ test('verrou : le jeton seul ne commande rien et ne lit aucun résultat', async 
     assert.equal(body.error.code, 'LOCKED')
   }
   const { token, ...phone } = await pair('application', 'Autre')
-  const body = { cmd_id: 'ping', agent_id: agentId }
+  const body = signCommand(phone.private_key, { cmd_id: 'ping', agent_id: agentId })
   await locked('/commands', { method: 'POST', token, body })
   await locked(`/commands?agent_id=${agentId}&cmd_id=ping`, { token })
   await locked(`/routines?agent_id=${agentId}`, { token })
@@ -33,7 +33,7 @@ test('verrou : ouvert PC par PC, et refermé sans activité', async (t) => {
   const { api, app, agentId, pair, connect, command } = await scene(t, { unlockIdle: 300 })
   const other = await pair('agent', 'Portable')
   await connect(other.token)
-  assert.equal((await api('/commands', { method: 'POST', token: app.token, body: { cmd_id: 'ping', agent_id: other.device_id } })).status, 423)
+  assert.equal((await api('/commands', { method: 'POST', token: app.token, body: signCommand(app.private_key, { cmd_id: 'ping', agent_id: other.device_id }) })).status, 423)
   // S'en servir repousse la fermeture au-delà du premier délai
   let id
   for (let i = 0; i < 4; i++) {
@@ -84,7 +84,7 @@ test('verrou coupé : avec une signature faite pour ça, pour ce téléphone et 
   const challenge = async () => (await api('/unlock/challenge', { method: 'POST', token: app.token, body: { agent_id: agentId } })).body.challenge
   const set = async (on, signature) => api('/unlock/lock', { method: 'PUT', token: app.token, body: { agent_id: agentId, on, signature } })
   const lock = async ({ token }) => (await api(`/agents/${agentId}`, { token })).body.lock
-  const ping = async ({ token }) => (await api('/commands', { method: 'POST', token, body: { cmd_id: 'ping', agent_id: agentId } })).status
+  const ping = async ({ token, private_key }) => (await api('/commands', { method: 'POST', token, body: signCommand(private_key, { cmd_id: 'ping', agent_id: agentId }) })).status
   const idle = () => new Promise((resolve) => setTimeout(resolve, 150))
 
   // Ni sans signature, ni avec celle d'un HACK, ni même PC ouvert

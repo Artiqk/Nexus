@@ -11,13 +11,31 @@ android {
         applicationId 'com.nexus.mobile'
         minSdk 26
         targetSdk 35
-        versionCode 87
-        versionName '1.1.2'
+        versionCode 95
+        versionName '1.7.0'
+    }
+
+    // Clé permanente, décrite dans ~/.gradle/gradle.properties : jamais dans le dépôt (voir README).
+    // Sans elle, Android Studio signe avec la clé de débogage de la machine, comme avant.
+    if (project.hasProperty('NEXUS_KEYSTORE')) {
+        signingConfigs {
+            nexus {
+                storeFile file(NEXUS_KEYSTORE)
+                storePassword NEXUS_KEYSTORE_PASSWORD
+                keyAlias NEXUS_KEY_ALIAS
+                keyPassword NEXUS_KEYSTORE_PASSWORD
+            }
+        }
     }
 
     buildTypes {
+        // La même clé pour les deux : passer de l'un à l'autre ne demande pas de désinstaller.
+        debug {
+            if (project.hasProperty('NEXUS_KEYSTORE')) signingConfig signingConfigs.nexus
+        }
         release {
             minifyEnabled false
+            if (project.hasProperty('NEXUS_KEYSTORE')) signingConfig signingConfigs.nexus
         }
     }
 

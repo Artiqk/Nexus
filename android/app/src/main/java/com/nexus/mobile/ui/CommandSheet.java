@@ -659,11 +659,7 @@ final class CommandSheet {
         run.uplink.post(run.uplink::sent);
         Sfx.send(activity);
 
-        JSONObject request = new JSONObject();
-        put(request, "agent_id", agent.id);
-        put(request, "cmd_id", def.id);
-        put(request, "parameters", params);
-        Session.api().post(activity, "/api/v1/commands", request, posted(run, def));
+        Session.api().command(activity, agent.id, def.id, params, posted(run, def));
     }
 
     /** DROP depuis le volet : le fichier part avec sa progression, puis on suit la commande. */

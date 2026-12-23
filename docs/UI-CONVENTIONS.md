@@ -19,12 +19,16 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 ### Screens
 | Word | What it is | Code |
 |---|---|---|
-| **HACK screen** | The lock of a PC: bullet info, the UNLOCK diamond, then the phone's fingerprint or PIN (unless the lock is off for that PC) | TargetActivity, BulletInfo |
+| **HACK screen** | The lock of a PC: bullet info, the UNLOCK diamond, then the phone's fingerprint or PIN (unless the lock is off for that PC). First unlock of a PC: the code of the phone replaces the bullet info until the PC approves it | TargetActivity, BulletInfo |
 | **Pairing screen** | Server (found on the local network, or typed), code, the PAIR diamond | PairingActivity |
 | **Menu** | Category pages with the small hexagons | SimpleMenu, HexMenuView |
 | **Command page** | One command at a time, swipe left/right to the next | SimpleActivity, CommandStage |
 | **Result screen** | Full screen opened by a command (Port scan, Profiler, Screens…) | one Activity per tool |
 | **Tool screen** | A result screen you work in (Files, Transfer, Processes, Console, the routine editor): the only kind with a close hex | FilesActivity, RoutineEditActivity… |
+| **Result block** | The framed, scrolling list of a result screen (SMAP, DISCOVER), in the SHELL frame: thin grey edge, scan lines, backdrop showing through | ResultBlock, ResultBody |
+| **Strip** | One line of a result block: a filled label (number or icon), the text, a note on the right. Tap: its facts open under it | ResultBlock.strip |
+| **Verdict hex** | A main hex that holds the answer as a number (SMAP) | VerdictHex |
+| **Device map** | The router and the devices around it (DISCOVER). Small above the open list, spread out when the list is folded | DeviceMap |
 | **Panel** | The sheet that slides up from the bottom (was "details sheet") | CommandSheet |
 | **Agent map** | The PC selection page | HomeActivity, NetworkMapView |
 
@@ -39,11 +43,13 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 | **Menu hex** | A small hexagon in the menu, one per command | HexMenuView |
 | **Check hex** | A small main hex used as an option box (thick edge + cross) | HexCheck |
 | **Diamond** | Two grid triangles under the bottom tip of the main hex: the one extra action of a screen | DiamondButton |
+| **Action hex** | A hexagon as big as the main hex, cut in up to four actions, icons only: open on top, rename on the left, delete in red on the right, transfer at the bottom. Files only, shown while a file is selected | ActionHex, FileZone |
 | **Rail** | The switch between two options (or three): a line, a white block under the chosen one | RailSwitch |
 | **Timer bar** | Big thin word + caption + line + elapsed time, for any job over 1 s | TimerBar |
+| **Slash block** | A still block of dark grey pixel slashes behind the arrows and DOWNLOADING... Transfer only, while files arrive | TransferActivity.slashes |
 | **Close hex** | Small red filled hexagon with a thin black cross (was the close square, 0.27) | HexGlyph.close |
 | **Tab bar** | Bottom nav bar; the active tab is cyan | TabBar |
-| **Scan** | The cyan line that uncovers a page when you open it or go back | ScanLine |
+| **Hex zoom** | The main hex, edge in cyan, that grows past the screen with the new page inside when you open a page, and shrinks back to the centre tile when you go back | HexZoom |
 
 ### States
 | Word | Look |
@@ -94,13 +100,30 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 
 ## 2. Diamond (sheet 2)
 
-- Two grid triangles under the main hex bottom tip. **One diamond per screen, max.**
+- Two grid triangles under the main hex bottom tip. **One diamond per screen, max.** Files is the one exception: its **action hex** groups four actions.
 - The main hex is the command; the diamond is the one extra action (UNLOCK, ABORT, GET, KILL, DELETE, REC).
 - **Rest**: filled. White = normal, red = dangerous (ABORT, KILL, DELETE), steel grey = something is still missing, the hint line says what (PAIR).
 - Only UNLOCK has the **edge**: a V inside, along the two bottom sides, in the color of the word (`DiamondButton.showEdge()`).
 - **Held or busy**: outline only. Holding fills the **main hex**, never the diamond.
 - Dangerous diamonds are always held. Sliding off cancels, like letting go; coming back does not resume.
 - Label: one short verb in caps. A diamond can change label while busy (REC → STOP, text only, no dot).
+
+### Action hex (Files)
+
+- It sits on the backdrop grid, two steps under the screen centre (one step on a short screen). The grid never moves for it.
+- Tapping a row chooses one file, the **white file**: its row is inverted, and tapping another row moves it. Open and rename always use the white file.
+- Tapping a box (or the type tag) ticks a file: grey row, filled check hex. Ticks build the group for transfer and delete, and tapping rows does not clear them. With no tick, transfer and delete use the white file.
+- The number of ticked files shows beside the arrows and the bin.
+- While delete is held, and until it ends, the rows that will go are red.
+- An action that cannot be used is steel grey; tapping it plays the failure sound and the hint says why. Open and rename are grey when several files are ticked and none is white.
+- Delete is held: the hex fills red from the bin. The facts of the file sit on both sides of the top tip; the timer bar takes their place while an action runs.
+- Nothing selected: no hex, the list takes the full height, the hint says `tap a file to select it`.
+
+### Transfer page
+
+- The main hex stays on the centre tile. Under its tip: the timer bar for the whole transfer, then the list of every file.
+- One row per file: cyan `✓` when saved, inverted with a cyan bar while it arrives, grey while it waits, red `✗` with the reason if it failed. The list follows the current file until you scroll it.
+- The page stays open at the end. After a failure, a tap on the hex retries only the failed files.
 
 ## 3. Timer bar (sheet 3)
 
@@ -116,7 +139,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 
 - **All UI text in English.** Code in English, comments in French.
 - Title font: pixel (Jersey 10) by default, or IBM Plex Sans, Inter Display or Albert Sans with the Title font option (weight 100 to 700 for Plex, 900 for the others, 600 by default). Every "pixel font" in this document means the chosen one; always get it from `Ui.pixel()`.
-- Tags: black on white, pixel font, caps, `_` for spaces, short (server `tag` field for long names). Section headers use tags; the old `////` lines go when a screen is touched.
+- Tags: black on white, pixel font, caps, `_` for spaces, short (server `tag` field for long names). Section headers use tags; the old `////` lines go when a screen is touched. In a list right under tag buttons (Files), the section header is a grey **caption** with a thin line instead, so it does not look like a button.
 - Header of every screen about a PC: the **agent line** (`AgentLine`), then the path tag right under it. The agent line is a square bullet and the PC name in small spaced caps on the left, the status or the facts of the result in grey on the right. The bullet and the status are red only when the PC is offline or the server unreachable. A long name is cut, the status keeps its place. The Agent map and pairing use the same line with `NEXUS`. An opened file or picture keeps its file name as title.
 - Durations: `42 s`, `3 min`, `2 h 05 min`, `1 d 4 h` (`Format.span`). "Ago" on a PC keeps one unit: `2 h ago`.
 - Diamonds and tags in capitals; ordinary buttons (panel, forms) as `Save`, `Cancel`, `Rename`.
@@ -147,18 +170,19 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 
 ## 7. Motion
 
-- **Every page opens with the scan**: the line goes down, new page above it (300 ms). Back: the line goes up (200 ms). It lives in `NexusActivity`, so a new screen gets it for free: never add another page transition. Only HACK to the menu has its own opening.
+- **Every page opens with the hex zoom**: the main hex grows past the screen, new page inside it (300 ms). Back: it shrinks to the centre tile, previous page around it (200 ms). It lives in `NexusActivity`, so a new screen gets it for free: never add another page transition. Only HACK to the menu has its own opening.
 - Menu to command page: the menu hex grows into the main hex, and returns to its cell on back. The backdrop never moves.
 - What slides in also slides out (panel, opened picture, short message).
 - A list that changes shows where things go: folders slide left going in and right going up, process rows travel to their new place.
 - On HACK, the full white hex stays `Timing.FULL_HEX_MS` before the cyan check, or its last triangle is never seen.
+- Files: the action hex grows from its centre while the list shrinks and keeps the chosen file in view (`Timing.ACTIONS_OPEN_MS`), and the reverse. A transfer has no ready step: its page opens with the loader already running.
 - Live values glide to the next reading, then rest.
 - Durations and easings live in `Timing` only. Everything stops with Android's "remove animations" (`Pixels.calm`).
 
 ## 8. Checklist for a new command
 
 1. Catalogue entry: category, short `tag`, icon, `confirm` if dangerous, `routine: true` if no result page.
-2. Icon: 16 px pixel art, same style as the others.
+2. Icon: 16 px pixel art, same style as the others. The **transfer arrows** are Antoine's: they stay as they are, do not redraw or replace them.
 3. One-shot or toggle? Toggle → active cyan edge + status tag, tap the hex again to stop.
 4. Over 1 s? → timer bar.
 5. An extra action? → one diamond (red + held if destructive).

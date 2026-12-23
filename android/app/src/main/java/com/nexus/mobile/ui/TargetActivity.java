@@ -7,9 +7,11 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
+import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -17,18 +19,24 @@ import android.widget.TextView;
 import com.nexus.mobile.data.Agent;
 import com.nexus.mobile.data.Api;
 import com.nexus.mobile.data.ApiException;
+import com.nexus.mobile.data.Command;
+import com.nexus.mobile.data.CommandIds;
+import com.nexus.mobile.data.CommandKey;
+import com.nexus.mobile.data.Runner;
 import com.nexus.mobile.data.Session;
 import com.nexus.mobile.data.UnlockKey;
 import com.nexus.mobile.widget.BulletInfo;
 import com.nexus.mobile.widget.DiamondButton;
 import com.nexus.mobile.widget.Hex;
 import com.nexus.mobile.widget.HexBackdrop;
+import com.nexus.mobile.widget.HexLoader;
 import com.nexus.mobile.widget.Palette;
 import com.nexus.mobile.widget.Timing;
 
 import org.json.JSONObject;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
  * L'écran HACK, entre la carte et les commandes. Le PC est verrouillé : le serveur refuse toute
@@ -49,6 +57,13 @@ public class TargetActivity extends NexusActivity {
     private static final float ROOM_ABOVE_DP = 170;
     private static final float ROOM_BELOW_DP = 72;
     private static final int PERCENT = 100;
+    private static final float CODE_DP = 44;
+    private static final int CODE_MIN_DP = 18;
+    private static final int CODE_MAX_DP = 36;
+    private static final float CODE_SPACING = 0.2f;
+    private static final float CODE_TOP_DP = 8;
+    /** La fenêtre d'approbation reste ouverte 2 minutes sur le PC. */
+    private static final long APPROVAL_MS = 120_000;
 
     public static final String EXTRA_ID = NexusActivity.EXTRA_AGENT;
     static final String EXTRA_EXPIRED = "expired";
@@ -62,6 +77,10 @@ public class TargetActivity extends NexusActivity {
     private HexBackdrop backdrop;
     private DiamondButton hack;
     private LinearLayout under;
+    /** Le code de ce téléphone, à la place des lignes à puces tant que le PC ne le connaît pas. */
+    private LinearLayout phoneCode;
+    private TextView code;
+    private HexLoader loader;
     private TextView status;
     private TextView hint;
     /** Début du remplissage de l'hexagone, ou -1. */
@@ -69,7 +88,7 @@ public class TargetActivity extends NexusActivity {
     private Sfx.Playing fillSound;
     /** L'hexagone plein s'est montré assez longtemps. */
     private boolean filled;
-    /** Le serveur a dit oui : la coche vient dès que filled. */
+    /** Le serveur et le PC ont dit oui : la coche vient dès que filled. */
     private boolean opened;
     /** HACK touché : l'empreinte, puis le serveur, puis le menu. L'écran ne se redessine plus seul. */
     private boolean busy;
@@ -80,6 +99,9 @@ public class TargetActivity extends NexusActivity {
     private String restStatus = "LOCKED";
     private String restHint = "tap to unlock";
     private boolean denied;
+    /** Quand la fenêtre du PC se ferme, ou -1. */
+    private long approvalEnds = -1;
+    private final Runnable countdown = this::paintCountdown;
 
     private final Runnable filling = new Runnable() {
         @Override
@@ -95,7 +117,7 @@ public class TargetActivity extends NexusActivity {
     /** Sans réponse du serveur, l'hexagone reste plein jusque-là. */
     private final Runnable full = () -> {
         filled = true;
-        if (opened) grant();
+        if (opened) grant("ACCESS GRANTED");
     };
 
     @Override
@@ -120,6 +142,24 @@ public class TargetActivity extends NexusActivity {
         facts = new BulletInfo(this, Ui.mono(this));
         facts.setPadding(side, 0, side, 0);
         top.addView(facts, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        phoneCode = Ui.column(this);
+        phoneCode.setGravity(Gravity.CENTER);
+        phoneCode.setPadding(side, 0, side, 0);
+        TextView caption = Ui.mono(this, "CODE OF THIS PHONE", TextSize.LEGEND, Palette.BRUME);
+        caption.setLetterSpacing(CODE_SPACING);
+        caption.setGravity(Gravity.CENTER);
+        phoneCode.addView(caption, Ui.fill());
+        // La police pixel, comme sur le PC, à la taille qui tient sur une ligne
+        code = new TextView(this);
+        code.setTypeface(Ui.pixel(this));
+        code.setTextColor(Palette.CRAIE);
+        code.setGravity(Gravity.CENTER);
+        code.setMaxLines(1);
+        code.setIncludeFontPadding(false);
+        code.setAutoSizeTextTypeUniformWithConfiguration(CODE_MIN_DP, CODE_MAX_DP, 1, TypedValue.COMPLEX_UNIT_DIP);
+        phoneCode.addView(code, Ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, CODE_DP)), this, CODE_TOP_DP, 0));
+        phoneCode.setVisibility(View.GONE);
+        top.addView(phoneCode, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
         page.addView(top, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
 
         // Un repère vide au centre : le fond y pose le main hex
@@ -131,6 +171,11 @@ public class TargetActivity extends NexusActivity {
         roomParams.topMargin = Ui.dp(this, ROOM_ABOVE_DP);
         roomParams.bottomMargin = Math.round(Hex.tile(this)) + Ui.dp(this, ROOM_BELOW_DP);
         page.addView(room, roomParams);
+
+        loader = new HexLoader(this);
+        // INVISIBLE : il lui faut sa taille pour se placer
+        loader.setVisibility(View.INVISIBLE);
+        page.addView(loader, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
 
         hack = new DiamondButton(this, Ui.pixel(this));
         hack.set("UNLOCK", Palette.CRAIE);
@@ -175,6 +220,7 @@ public class TargetActivity extends NexusActivity {
         }
         float below = y + backdrop.radius();
         hack.setTranslationY(below);
+        loader.setTranslationY(y - loader.getHeight() / 2f);
         under.setTranslationY(below + (hack.getVisibility() == View.VISIBLE ? hack.getHeight() : 0) + Ui.dp(this, UNDER_TOP_DP));
     }
 
@@ -331,8 +377,7 @@ public class TargetActivity extends NexusActivity {
         Session.api().post(this, "/api/v1/unlock", Api.body("agent_id", agent.id, "signature", signature), new Api.Callback() {
             @Override
             public void done(JSONObject body) {
-                opened = true;
-                if (filled) grant();
+                trust();
             }
 
             @Override
@@ -340,6 +385,75 @@ public class TargetActivity extends NexusActivity {
                 refused(error);
             }
         });
+    }
+
+    // --- Le PC connaît-il ce téléphone ? --------------------------------------------------------
+
+    /** Le serveur a ouvert le PC, mais le PC n'obéit qu'aux téléphones approuvés sur place. */
+    private void trust() {
+        if (Session.catalogue() == null || Session.catalogue().command(CommandIds.TRUST_PHONE) == null) {
+            deny("update the server first");
+            return;
+        }
+        Runner.run(this, agent.id, CommandIds.TRUST_PHONE, null, (command, error) -> {
+            if (error != null) {
+                refused(error);
+            } else if (command.isFailed()) {
+                deny("the PC did not answer · tap to try again");
+            } else if (approved(command)) {
+                opened = true;
+                if (filled) grant("ACCESS GRANTED");
+            } else {
+                askPc();
+            }
+        });
+    }
+
+    private static boolean approved(Command command) {
+        return command.result instanceof JSONObject && ((JSONObject) command.result).optBoolean("approved");
+    }
+
+    /** Premier déverrouillage de ce PC : le code s'affiche ici et dans la fenêtre du PC, où on l'approuve. */
+    private void askPc() {
+        try {
+            code.setText(CommandKey.code());
+        } catch (Exception e) {
+            deny("this phone's key does not answer · tap to try again");
+            return;
+        }
+        stopFill();
+        backdrop.setFill(0);
+        facts.setVisibility(View.GONE);
+        phoneCode.setVisibility(View.VISIBLE);
+        loader.setVisibility(View.VISIBLE);
+        approvalEnds = SystemClock.elapsedRealtime() + APPROVAL_MS;
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        paintCountdown();
+        JSONObject name = Api.body("name", Session.pairing().name);
+        Runner.run(this, agent.id, CommandIds.TRUST_PHONE, name, (command, error) -> {
+            stopAsking();
+            if (error != null) refused(error);
+            else if (!command.isFailed() && approved(command)) grant("PHONE APPROVED");
+            else if ("PHONE_REFUSED".equals(command.errorCode)) deny("REFUSED ON THE PC", "tap to ask again");
+            else if ("APPROVAL_TIMEOUT".equals(command.errorCode)) deny("NO ANSWER ON THE PC", "tap to ask again");
+            else if ("APPROVAL_BUSY".equals(command.errorCode)) deny("answer the window on the PC, then tap");
+            else if ("APPROVAL_BLOCKED".equals(command.errorCode)) deny("too many requests · wait 10 minutes");
+            else deny("tap to try again");
+        });
+    }
+
+    private void paintCountdown() {
+        long left = Math.max(0, approvalEnds - SystemClock.elapsedRealtime()) / 1000;
+        say("\\\\WAITING FOR THE PC", String.format(Locale.ROOT, "same code on the PC? approve it there · %d:%02d", left / 60, left % 60), Palette.CRAIE);
+        handler.postDelayed(countdown, Timing.CLOCK_TICK_MS);
+    }
+
+    private void stopAsking() {
+        handler.removeCallbacks(countdown);
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        loader.setVisibility(View.INVISIBLE);
+        phoneCode.setVisibility(View.GONE);
+        facts.setVisibility(View.VISIBLE);
     }
 
     private void refused(ApiException error) {
@@ -350,28 +464,33 @@ public class TargetActivity extends NexusActivity {
         }
         if (isUnreachable(error)) unreachable = true;
         if ("TOO_MANY_ATTEMPTS".equals(error.code)) deny("too many attempts · wait a minute");
+        else if ("AGENT_OUTDATED".equals(error.code)) deny("update the agent on the PC first");
         else if ("NOT_FOUND".equals(error.code)) deny("update the server first");
         else if (ApiException.TOO_SLOW.equals(error.code)) deny("too slow · tap to try again");
         else deny("tap to try again");
     }
 
     private void deny(String next) {
+        deny("ACCESS DENIED", next);
+    }
+
+    private void deny(String line, String next) {
         stopFill();
         busy = false;
         denied = true;
-        restStatus = "ACCESS DENIED";
+        restStatus = line;
         restHint = next;
         Sfx.failure(this);
         paint();
     }
 
-    /** Le serveur a ouvert ce PC à ce téléphone : la coche, puis le menu. */
-    private void grant() {
+    /** Le serveur et le PC ont dit oui : la coche, puis le menu. */
+    private void grant(String line) {
         fillStart = -1;
         backdrop.setFill(0);
         backdrop.setDone(true);
         Sfx.granted(this);
-        say("\\\\ACCESS GRANTED", "", Palette.CYAN);
+        say("\\\\" + line, "", Palette.CYAN);
         facts.set();
         handler.postDelayed(this::enter, Timing.GRANTED_CHECK_MS);
     }

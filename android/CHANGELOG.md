@@ -1,5 +1,55 @@
 # Changelog — Nexus Android app
 
+## 1.7.0 — 2026-12-23
+Mockups in the Nexus project files: `selection-v9.png` and `transfer-list-v1.png`, choice A (`nexus/maquettes-files/`).
+- FILES: tapping a file and ticking its box are two different things again. The file you tap turns white, one at a time: open and rename use it, even when other files are ticked. The ticked files are the ones to transfer and delete. With nothing ticked, all four actions use the white file.
+- While you hold the bin, the files that will be deleted turn red.
+- The number beside the arrows and the bin is the number of ticked files. It shows from one tick.
+- TRANSFER: every file is in a list under the hexagon, with a check when it is saved. The current file has its own bar, and the bar above the list is for the whole transfer. The list follows the current file until you scroll it.
+- TRANSFER: the page stays open at the end. A file that failed is red with the reason, and a tap on the hexagon retries only the failed ones.
+
+## 1.6.0 — 2026-12-23
+Mockup in the Nexus project files: `transfer-stripes-v6.png` (`nexus/maquettes-files/`).
+- TRANSFER: while the files arrive, the top says DOWNLOADING... in place of TRANSFERRING. The word and the arrows sit on a still block of dark grey pixel slashes. The word shrinks to stay on one line on a narrow phone.
+- The line with the count and total size under it is gone. The count and the size of the current file are still under the hex.
+
+## 1.5.2 — 2026-12-23
+- Fixed: holding a command (or ABORT, or a routine) now fills the hexagon to its last triangle before the command leaves. The hold is still 0.5 s.
+
+## 1.5.1 — 2026-12-23
+- Build: the app can be signed with a permanent key, described in the Gradle settings of the PC and never in the repository (`android/README.md`). Without it, nothing changes. The app itself is the same as 1.5.0.
+- Going from the debug key to the permanent one means uninstalling the app once, then pairing the phone and approving it on each PC again.
+
+## 1.5.0 — 2026-12-23
+Mockups in the Nexus project files: `selection-v8.png`, `selection-v8.mp4` and `transfer-ab-v1.mp4`, choice A (`nexus/maquettes-files/`).
+- FILES: tapping a file and ticking its box are now the same thing. A selected file is shown in black on white. Tap it again to unselect it.
+- The actions are in one hexagon at the bottom: open, rename, transfer and delete, icons only. It grows when a file is selected and the list scrolls to keep that file visible. With nothing selected, the list takes the full height.
+- With several files, transfer and delete show how many. Open and rename are grey: they work on one file. A file too big to transfer can now be selected, to open, rename or delete it.
+- Delete is still held 0.5 s: the hexagon fills red.
+- TRANSFER left the toolbar. Its page starts the download at once, without a second tap.
+- SHORTCUTS and USER FOLDER are small grey labels with a line. They no longer look like buttons.
+- The background no longer moves when FILES opens.
+
+## 1.4.0 — 2026-12-23
+Mockup in the Nexus project files: `signed-v1.png` (`nexus/maquettes-signed/`). Needs server 1.1.0 and agents 1.2.0: update the three together. No new pairing.
+- **The phone signs every command**, with a key of its own that never leaves it. The PC only obeys phones approved on that PC, so the server can no longer send a command by itself.
+- First unlock of each PC: the HACK screen shows the code of this phone, and the PC opens a window with the same code. Approve it there, within 2 minutes. The next unlocks look the same as before.
+- Routines: the phone remembers the ones it saved or ran. If the server returns a different one, the page says `\\CHANGED OUTSIDE THIS PHONE`, shows the real values of the steps and must be held to run. Running it accepts the new version. Routines saved before this version show it once.
+- Fixed: sending a file from the TRANSFER page crashed the app.
+
+## 1.3.0 — 2026-12-23
+Mockups in the Nexus project files: `results-v3.png` (SMAP) and `results-v6.png` (DISCOVER, choice 1), in `nexus/maquettes-results/`. DISCOVER works with an older agent; the real network mask needs agent 1.1.0.
+- **SMAP** has its own page: the number of open ports in the main hex, with the share of often attacked ports in red on its edge. Below, a framed list like SHELL. Often attacked ports come first, on red labels. Tap a port to open its facts under it.
+- **DISCOVER** is a map: the router in the middle, the devices around it with an icon, this PC in cyan. The list below shows the name and the full IP address. Tap a device on the map or in the list: it lights up in both, and its maker and MAC address open in the list.
+- DISCOVER: tap the `\\LIST` bar or swipe it down to fold the list. The map spreads out with names and addresses. Past 10 devices around the router, the last place counts the others and opens the list.
+- DISCOVER: the icon is guessed from the device name (phone, TV, printer, camera, server, router). A name it does not know gets the computer screen. New icons: printer and TV.
+- DISCOVER says when a network is too big to be scanned whole, and which part was scanned.
+- The backdrop does not move on either page.
+
+## 1.2.0 — 2026-12-23
+Mockup in the Nexus project files: `page-hex-v1.mp4` (`nexus/maquettes-page-hex/`), choice B.
+- New page transition, the **hex zoom**, in place of the cyan scan line. The main hex grows from the centre tile past the screen, with the new page inside it (0.3 s). On back it shrinks into the centre tile, with the previous page around it (0.2 s). Same on every page. Nothing plays with Android's "remove animations".
+
 ## 1.1.2 — 2026-12-23
 Mockup in the Nexus project files: `center-v1.png` (`nexus/maquettes-screenshot/`).
 - Screenshot page: the picture sits halfway between the page tag and SAVE, with its facts right under it. Before, it stayed at the top with a hole above SAVE. A picture too tall for the space moves down only as far as it fits.

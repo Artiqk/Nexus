@@ -3,7 +3,8 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const test = require('node:test')
-const { scene, until, pause } = require('../helpers/scene')
+const { scene, until, pause, signedIn } = require('../helpers/scene')
+const { signCommand, isSigned } = require('../../simulator/lib/phone-key')
 
 test('commande : waiting → running → done', async (t) => {
   const { command, read, agent, status } = await scene(t)
@@ -13,7 +14,10 @@ test('commande : waiting → running → done', async (t) => {
   const id = created.body.request_id
 
   const received = await until(() => agent.inbox[0])
-  assert.deepEqual(received, { protocol_version: 1, type: 'command', request_id: id, cmd_id: 'ping', parameters: { host: '1.1.1.1' } })
+  assert.equal(received.type, 'command')
+  assert.equal(received.request_id, id)
+  const { cmd_id, parameters } = signedIn(received)
+  assert.deepEqual({ cmd_id, parameters }, { cmd_id: 'ping', parameters: { host: '1.1.1.1' } })
   assert.equal(await status(), 'busy')
 
   agent.send({ type: 'running', request_id: id })
@@ -43,6 +47,29 @@ test('commande refusée : inconnue, non acceptée par l’agent, prévue, param�
   assert.equal(await code('ping', { autre: 'x' }), 'INVALID_PARAMETER')
   assert.equal(await code('launch_app', { app_id: 'inconnue' }), 'INVALID_PARAMETER')
   assert.equal((await command('launch_app', { app_id: 'firefox' })).status, 202)
+})
+
+test('signature : transmise telle quelle, et obligatoire', async (t) => {
+  const { api, app, agent, agentId } = await scene(t)
+  const post = (body) => api('/commands', { method: 'POST', token: app.token, body })
+  const signed = signCommand(app.private_key, { cmd_id: 'ping', agent_id: agentId, parameters: { host: ' 1.1.1.1 ' } })
+  assert.equal((await post(signed)).status, 202)
+  const { payload, signature, key } = await until(() => agent.inbox[0])
+  assert.deepEqual({ payload, signature, key }, signed)
+  assert.ok(isSigned({ payload, signature, key }))
+
+  const old = { cmd_id: 'ping', agent_id: agentId, parameters: {} }
+  for (const body of [old, { ...old, ...signed, signature: undefined }, { ...signed, key: 42 }, { ...signed, payload: 'x' }, { ...signed, payload: 'null' }]) {
+    assert.equal((await post(body)).body.error.code, 'INVALID_PARAMETER')
+  }
+  assert.equal(agent.inbox.length, 1)
+})
+
+test('agent d’avant les signatures : rien ne lui est envoyé', async (t) => {
+  const { command, agentDevice, connect } = await scene(t)
+  const old = await connect(agentDevice.token, { hello: { commands: ['ping'] } })
+  await until(async () => (await command('ping')).body.error?.code === 'AGENT_OUTDATED')
+  assert.equal(old.inbox.length, 0)
 })
 
 test('délai dépassé : failed, et la réponse tardive est ignorée', async (t) => {
@@ -96,15 +123,15 @@ test('presse-papiers : l’agent reçoit le texte, le serveur ne garde que sa lo
   const response = await command('clipboard_set', { text: 'secret' })
   assert.equal(response.status, 202)
   assert.deepEqual(response.body.parameters, { text: '6 characters' })
-  assert.equal((await until(() => agent.inbox[0])).parameters.text, 'secret')
+  assert.equal(signedIn(await until(() => agent.inbox[0])).parameters.text, 'secret')
 })
 
 test('traceroute sans hôte : la route vers l’appareil qui envoie la commande', async (t) => {
   const { command, agent } = await scene(t)
   assert.equal((await command('traceroute', {})).status, 202)
   const received = await until(() => agent.inbox[0])
-  assert.equal(received.cmd_id, 'traceroute')
-  assert.match(received.parameters.host, /^(127\.0\.0\.1|::1)$/)
+  assert.deepEqual(signedIn(received).parameters, {})
+  assert.match(received.sender, /^(127\.0\.0\.1|::1)$/)
 })
 
 test('drop_file : l’agent reçoit le fichier, le serveur ne garde que sa taille', async (t) => {
@@ -115,7 +142,7 @@ test('drop_file : l’agent reçoit le fichier, le serveur ne garde que sa taill
   const created = response.body
   assert.deepEqual(created.parameters, { name: 'photo.jpg', data: '3.0 MB' })
   const received = await until(() => agent.inbox[0])
-  assert.equal(received.parameters.data, data)
+  assert.equal(signedIn(received).parameters.data, data)
 })
 
 test('LAST RUN : le dernier lancement d’une commande sur ce PC, résultat et saisie compris', async (t) => {
@@ -139,14 +166,14 @@ test('LAST RUN : le dernier lancement d’une commande sur ce PC, résultat et s
 })
 
 test('débit : une rafale de commandes est freinée, par application', async (t) => {
-  const { command, pair, hack, agent, agentId, api } = await scene(t)
+  const { command, pair, hack, agent, agentId } = await scene(t)
   const sent = await Promise.all(Array.from({ length: 100 }, () => command('ping')))
   const refused = sent.filter(({ status }) => status === 429)
   assert.ok(refused.length >= 20 && refused.length <= 40, `${refused.length} refus`)
   assert.equal(refused[0].body.error.code, 'TOO_MANY_COMMANDS')
   const other = await pair('application')
   await hack(other, agentId)
-  assert.equal((await api('/commands', { method: 'POST', token: other.token, body: { cmd_id: 'ping', agent_id: agentId } })).status, 202)
+  assert.equal((await command('ping', {}, other)).status, 202)
   await until(() => agent.inbox.length === 101 - refused.length)
 })
 
@@ -167,12 +194,12 @@ test('shell : ni la ligne ni la sortie ne sont écrites en base', async (t) => {
   const { command, agentDevice, connect, read } = await scene(t, { dbPath: path.join(folder, 'nexus.db'), backupKeep: 0 })
   // Après scene() : le serveur s'arrête d'abord, Windows refuse d'effacer une base ouverte
   t.after(() => fs.rmSync(folder, { recursive: true, force: true }))
-  const agent = await connect(agentDevice.token, { hello: { commands: ['shell'] } })
+  const agent = await connect(agentDevice.token, { hello: { commands: ['trust_phone', 'shell'] } })
   const sent = await until(async () => {
     const { status, body } = await command('shell', { command: 'echo MOT-DE-PASSE', cwd: 'C:\\DOSSIER-PRIVE' })
     return status === 202 && body
   })
-  assert.equal((await until(() => agent.inbox.at(-1))).parameters.command, 'echo MOT-DE-PASSE')
+  assert.equal(signedIn(await until(() => agent.inbox.at(-1))).parameters.command, 'echo MOT-DE-PASSE')
   agent.send({ type: 'result', request_id: sent.request_id, status: 'done', result: { exit_code: 0, stdout: 'SORTIE-PRIVEE', stderr: '' } })
   const done = await until(async () => { const c = await read(sent.request_id); return c.status === 'done' && c })
   assert.equal(done.result.stdout, 'SORTIE-PRIVEE')

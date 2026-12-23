@@ -9,6 +9,7 @@ Antoine's personal project: control Windows PCs from an Android phone through a 
 3. Say plainly when an idea has a flaw.
 4. Be thrifty with tokens (no needless checks), but keep the full tests.
 5. Each version: bump the version, add a CHANGELOG entry in each component touched, open a PR. No APK to deliver.
+6. **Branches:** start from `testing` and open PRs into `testing`, never into `main`. `main` only receives merges from `testing`, once Antoine says all is good.
 
 ## Code rules
 
@@ -35,7 +36,7 @@ Antoine's personal project: control Windows PCs from an Android phone through a 
 
 `./gradlew assembleDebug` in `android/` (Gradle 9.6, JDK 21, SDK platform 35 and build-tools 36.0.0, `ANDROID_HOME` set). The APK is in `app/build/outputs/apk/debug/`, signed with the debug key of the machine that built it. In a cloud session, the SDK packages come from `dl.google.com/android/repository`.
 
-The release key belongs to Antoine: never create it, ask for it, or commit it. `assembleRelease` gives an unsigned APK; he signs it in Android Studio.
+The release key belongs to Antoine: never create it, ask for it, or commit it. His PC describes it in `~/.gradle/gradle.properties` (`NEXUS_KEYSTORE`..., see `android/README.md`). Without it, `assembleDebug` uses the machine's debug key and `assembleRelease` gives an unsigned APK.
 
 ## Outside the repo
 

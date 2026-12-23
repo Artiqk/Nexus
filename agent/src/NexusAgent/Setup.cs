@@ -6,7 +6,8 @@ namespace Nexus.Agent;
 /// Installation en un double-clic, pour l'exécutable téléchargé depuis le tableau de bord :
 /// appairage (adresse et code déjà fournis par le serveur, sinon demandés), copie de l'exécutable
 /// dans %LOCALAPPDATA%\Nexus\bin, démarrage avec Windows et lancement.
-/// Relancé sur un exécutable plus récent, il sert de mise à jour : l'appairage est gardé.
+/// Relancé sur un exécutable plus récent, il sert de mise à jour : l'appairage est gardé, sauf si
+/// l'exécutable contient un code, demandé exprès pour appairer ce PC à ce serveur.
 /// </summary>
 internal static class Setup
 {
@@ -26,7 +27,17 @@ internal static class Setup
 
         if (IsPaired())
         {
-            Console.WriteLine("This PC is already paired: keeping its pairing.");
+            if (embedded is not { Server: { Length: > 0 } server, Code: { Length: > 0 } code })
+            {
+                Console.WriteLine("This PC is already paired: keeping its pairing.");
+            }
+            else
+            {
+                Console.WriteLine($"Pairing this PC with {server}, code {code}.");
+                // Fichier relancé après coup : le code a déjà servi, l'appairage en place reste bon.
+                if (!await Pairing.RunAsync(server, code))
+                    Console.WriteLine("The current pairing is kept. To change it, download the agent again with a new code.");
+            }
         }
         else if (!await PairAsync(embedded))
         {

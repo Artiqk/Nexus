@@ -75,9 +75,9 @@ public final class Timing {
     public static final Interpolator OUT = new DecelerateInterpolator(1.5f);
     /** Départ de plus en plus vite : ce qui quitte l'écran. */
     public static final Interpolator IN = new AccelerateInterpolator();
-    /** La ligne cyan qui découvre une page, et celle du retour. */
-    public static final long SCAN_OPEN_MS = 300;
-    public static final long SCAN_BACK_MS = 200;
+    /** L'hexagone qui ouvre une page, et celui du retour (HexZoom). */
+    public static final long PAGE_OPEN_MS = 300;
+    public static final long PAGE_BACK_MS = 200;
 
     // --- Listes, images, jauges ---
 
@@ -85,9 +85,16 @@ public final class Timing {
     public static final long FOLDER_MS = 160;
     /** PROCESSES : une ligne rejoint son nouveau rang. */
     public static final long ROW_MOVE_MS = 220;
+    /** FILES : l'hexagone d'actions grandit et la liste raccourcit, puis l'inverse. */
+    public static final long ACTIONS_OPEN_MS = 220;
+    public static final long ACTIONS_CLOSE_MS = 160;
     /** Une image grandit depuis sa place jusqu'au plein écran, puis y retourne. */
     public static final long PICTURE_OPEN_MS = 180;
     public static final long PICTURE_BACK_MS = 160;
+    /** DISCOVER : la liste se replie et la carte s'étale, ou l'inverse. */
+    public static final long LIST_FOLD_MS = 220;
+    /** DISCOVER : le paquet va du routeur à ce PC. */
+    public static final long MAP_PACKET_MS = 1800;
     /** Une jauge en direct glisse jusqu'à la nouvelle mesure. */
     public static final long METER_MS = 300;
 
