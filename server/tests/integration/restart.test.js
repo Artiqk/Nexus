@@ -6,7 +6,7 @@ const test = require('node:test')
 const { WebSocket } = require('ws')
 const { createNexus } = require('../../src/nexus')
 const { until } = require('../helpers/scene')
-const { createKey, unlock } = require('../../simulator/lib/phone-key')
+const { createKey, unlock, signCommand } = require('../../simulator/lib/phone-key')
 
 test('redémarrage : les jetons restent valables, les commandes en cours échouent', async (t) => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-test-'))
@@ -32,9 +32,9 @@ test('redémarrage : les jetons restent valables, les commandes en cours échoue
 
   const ws = new WebSocket(`${apiUrl.replace('http', 'ws')}/ws/agent`, { headers: { authorization: `Bearer ${agent.token}` } })
   await new Promise((resolve) => ws.on('open', resolve))
-  ws.send(JSON.stringify({ type: 'hello', protocol_version: 1, commands: ['ping'] }))
+  ws.send(JSON.stringify({ type: 'hello', protocol_version: 1, commands: ['trust_phone', 'ping'] }))
   const sent = await until(async () => {
-    const command = await post(`${apiUrl}/api/v1/commands`, { cmd_id: 'ping', agent_id: agent.device_id }, auth)
+    const command = await post(`${apiUrl}/api/v1/commands`, signCommand(key.privateKey, { cmd_id: 'ping', agent_id: agent.device_id }), auth)
     return command.request_id && command
   })
   await nexus.stop()

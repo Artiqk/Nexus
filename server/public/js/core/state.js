@@ -17,8 +17,7 @@ export const state = {
   selected: null, // device_id, ou 'SERVER'
   /**
    * Volet en bas du panneau, ou null s'il est fermé :
-   *   { kind: 'form', cmdId }            paramètres ou confirmation d'une commande
-   *   { kind: 'command', id, detail }    suivi d'une commande envoyée
+   *   { kind: 'command', id, detail }    suivi d'une commande
    *   { kind: 'rename' } | { kind: 'revoke' }
    */
   sheet: null,

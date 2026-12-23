@@ -1,5 +1,11 @@
 # Changelog — Nexus agent (Windows)
 
+## 1.2.0 — 2026-12-23
+Mockup in the Nexus project files: `signed-v1.png` (`nexus/maquettes-signed/`). Needs server 1.1.0 and app 1.4.0: update the three together. The pairing is kept.
+- **The agent only obeys a phone approved on this PC.** Each command carries the phone's signature. The agent refuses a command that is unsigned, changed, meant for another PC, older than 5 minutes or already received. A hacked server can no longer send one.
+- New command `trust_phone`: a window shows the code of an unknown phone, with **Refuse** and **Approve**. Approve only if the phone shows the same code. Closing the window or 2 minutes without an answer refuses. After 3 refusals in 10 minutes, no more windows.
+- Approved phones are in `config.json`, under `phones`. To remove one, delete its line and restart the agent. A new pairing keeps them.
+
 ## 1.0.0 — 2026-12-22
 First stable version. Same behaviour as 0.18.0. The pairing is kept.
 

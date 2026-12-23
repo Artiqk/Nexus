@@ -8,6 +8,7 @@ import android.util.Base64;
 
 import com.nexus.mobile.data.Api;
 import com.nexus.mobile.data.ApiException;
+import com.nexus.mobile.data.CommandKey;
 import com.nexus.mobile.data.Limits;
 import com.nexus.mobile.data.Session;
 
@@ -16,7 +17,6 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 
 /**
  * TRANSFER, du téléphone vers le PC (drop_file). Le corps JSON est écrit à la main, le contenu
@@ -76,19 +76,12 @@ final class Upload {
      * owner : l'écran qui attend, ou null pour répondre même s'il est fermé.
      */
     static void send(final NexusActivity owner, final ContentResolver resolver, final String agentId, final String cmdId, final Picked file, final String folder, Api.Progress progress, Api.Callback done) {
-        Session.api().postLarge(owner, "/api/v1/commands", () -> {
+        Session.api().postLarge(owner, Api.COMMANDS, () -> {
             byte[] content = read(resolver, file.uri);
             byte[] data = Base64.encode(content, Base64.NO_WRAP);
-            String head = "{\"agent_id\":" + JSONObject.quote(agentId) + ",\"cmd_id\":" + JSONObject.quote(cmdId)
-                    + ",\"parameters\":{" + (folder == null || folder.isEmpty() ? "" : "\"path\":" + JSONObject.quote(folder) + ",")
+            String before = "{" + (folder == null || folder.isEmpty() ? "" : "\"path\":" + JSONObject.quote(folder) + ",")
                     + "\"name\":" + JSONObject.quote(file.name) + ",\"data\":\"";
-            byte[] start = head.getBytes(StandardCharsets.UTF_8);
-            byte[] end = "\"}}".getBytes(StandardCharsets.UTF_8);
-            byte[] body = new byte[start.length + data.length + end.length];
-            System.arraycopy(start, 0, body, 0, start.length);
-            System.arraycopy(data, 0, body, start.length, data.length);
-            System.arraycopy(end, 0, body, start.length + data.length, end.length);
-            return body;
+            return CommandKey.body(agentId, cmdId, before, data, "\"}");
         }, progress, done);
     }
 

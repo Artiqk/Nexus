@@ -20,7 +20,7 @@ Arrête la démo (Ctrl+C), puis :
 1. `npm start`, et ouvre http://127.0.0.1:3001.
 2. Clique sur **Ajouter un appareil**, choisis « Agent », donne-lui un nom. Un code s'affiche.
 3. Dans un autre terminal : `npm run agent TON-CODE`. L'agent simulé apparaît sur la carte.
-4. Clique sur une commande dans le panneau de droite.
+4. Choisis le PC sur la carte. Les commandes viennent d'un téléphone : `npm run app` en simule un.
 
 Même chose côté application, dans un troisième terminal :
 
@@ -54,7 +54,8 @@ Le simulateur ne touche jamais à ta machine : « Éteindre » ou « Verrouiller
 
 - **Jetons.** 256 bits d'aléa par appareil. Le serveur ne garde que leur empreinte SHA-256.
 - **HACK.** Un jeton d'application ne commande rien seul : le téléphone signe un défi avec une clé que débloque l'empreinte ou le code. Cinq minutes sans s'en servir, et le PC se reverrouille.
-- **Double liste.** Le serveur refuse toute commande absente du catalogue, et chaque agent annonce celles qu'il accepte. Un serveur compromis ne peut pas forcer un agent à en accepter une de plus.
+- **Commandes signées.** Le téléphone signe chaque commande et l'agent la vérifie, avec les seuls téléphones approuvés sur le PC. Un serveur compromis ne peut ni créer, ni changer, ni rejouer une commande. Il voit encore passer les paramètres et les résultats.
+- **Double liste.** Le serveur refuse toute commande absente du catalogue, et chaque agent annonce celles qu'il accepte.
 - **`shell` est désactivé par défaut.** Il figure au catalogue, mais le simulateur ne l'annonce pas. Dans l'agent C#, il devra s'activer dans un fichier local au PC, jamais à distance.
 - **Captures d'écran.** Gardées 5 minutes en mémoire, jamais écrites sur le disque.
 - **Tableau de bord.** Sans mot de passe, donc jamais exposé : il n'écoute que sur `127.0.0.1`.

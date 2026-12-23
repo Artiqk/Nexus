@@ -1,5 +1,12 @@
 # Changelog — Nexus Android app
 
+## 1.4.0 — 2026-12-23
+Mockup in the Nexus project files: `signed-v1.png` (`nexus/maquettes-signed/`). Needs server 1.1.0 and agents 1.2.0: update the three together. No new pairing.
+- **The phone signs every command**, with a key of its own that never leaves it. The PC only obeys phones approved on that PC, so the server can no longer send a command by itself.
+- First unlock of each PC: the HACK screen shows the code of this phone, and the PC opens a window with the same code. Approve it there, within 2 minutes. The next unlocks look the same as before.
+- Routines: the phone remembers the ones it saved or ran. If the server returns a different one, the page says `\\CHANGED OUTSIDE THIS PHONE`, shows the real values of the steps and must be held to run. Running it accepts the new version. Routines saved before this version show it once.
+- Fixed: sending a file from the TRANSFER page crashed the app.
+
 ## 1.2.0 — 2026-12-23
 Mockup in the Nexus project files: `page-hex-v1.mp4` (`nexus/maquettes-page-hex/`), choice B.
 - New page transition, the **hex zoom**, in place of the cyan scan line. The main hex grows from the centre tile past the screen, with the new page inside it (0.3 s). On back it shrinks into the centre tile, with the previous page around it (0.2 s). Same on every page. Nothing plays with Android's "remove animations".

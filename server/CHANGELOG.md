@@ -1,5 +1,13 @@
 # Changelog — Nexus server
 
+## 1.1.0 — 2026-12-23
+Mockup in the Nexus project files: `signed-v1.png` (`nexus/maquettes-signed/`). Update the server, the agents (1.2.0) and the app (1.4.0) together.
+- **The server can no longer send a command by itself.** Each command is signed by the phone and checked by the agent; the server only passes it on. A hacked server cannot create, change or replay one. It still sees parameters and results.
+- `POST /api/v1/commands` takes `payload`, `signature` and `key` instead of `cmd_id`, `agent_id` and `parameters`. An older app gets `400 INVALID_PARAMETER` and must be updated. An older agent receives nothing: `409 AGENT_OUTDATED`.
+- New hidden command `trust_phone`: asks a PC if it knows this phone, and opens the approval window on that PC.
+- Dashboard: the command buttons are gone, with `POST /api/commands`. State, logs, results, pairing, rename and revoke stay.
+- No migration, no new pairing.
+
 ## 1.0.0 — 2026-12-22
 First stable version. Same behaviour as 0.24.0. No migration.
 - Docs: `PROTOCOLE.md` gives the real size limit of an agent message (it still said 8 MB).

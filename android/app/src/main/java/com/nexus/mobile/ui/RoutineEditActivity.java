@@ -19,6 +19,7 @@ import com.nexus.mobile.data.Agent;
 import com.nexus.mobile.data.Api;
 import com.nexus.mobile.data.ApiException;
 import com.nexus.mobile.data.Catalogue;
+import com.nexus.mobile.data.Prefs;
 import com.nexus.mobile.data.Routine;
 import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.HexBackdrop;
@@ -313,6 +314,8 @@ public class RoutineEditActivity extends NexusActivity {
             public void done(JSONObject body) {
                 busy = false;
                 Sfx.success(RoutineEditActivity.this);
+                // Ce qui a été envoyé, pas ce que le serveur dit avoir gardé
+                Prefs.keepRoutine(RoutineEditActivity.this, body.optLong("id"), routine);
                 setResult(RESULT_OK, new Intent().putExtra(RoutineActivity.EXTRA_ROUTINE, body.toString()));
                 finish();
             }

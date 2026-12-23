@@ -7,7 +7,7 @@
  *   npm run app AGENT-001 ping host=1.1.1.1     avec un paramètre
  */
 const { call, identity } = require('./lib/client')
-const { unlock } = require('./lib/phone-key')
+const { unlock, signCommand } = require('./lib/phone-key')
 
 async function main([first, cmdId, ...rest]) {
   const pairing = first && !first.startsWith('AGENT-')
@@ -26,7 +26,10 @@ async function main([first, cmdId, ...rest]) {
     return [pair.slice(0, split), pair.slice(split + 1)]
   }))
   await unlock((route, body) => call(route, { token, method: 'POST', body }), { device_id, private_key }, first)
-  let command = await call('/commands', { token, method: 'POST', body: { cmd_id: cmdId, agent_id: first, parameters } })
+  const send = (cmd_id, parameters) => call('/commands', { token, method: 'POST', body: signCommand(private_key, { agent_id: first, cmd_id, parameters }) })
+  // L'agent simulé approuve tout de suite ; un vrai PC ouvre sa fenêtre.
+  await send('trust_phone', { name })
+  let command = await send(cmdId, parameters)
   console.log(`  ${command.request_id}  ${command.status}`)
 
   while (command.status === 'waiting' || command.status === 'running') {

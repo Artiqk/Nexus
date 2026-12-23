@@ -38,6 +38,8 @@ public final class CommandIds {
     public static final String BLACKOUT = "blackout";
     public static final String BLACKOUT_STATUS = "blackout_status";
 
+    /** Demande au PC s'il connaît ce téléphone ; avec « name », ouvre sa fenêtre d'approbation. */
+    public static final String TRUST_PHONE = "trust_phone";
     /** CLIPBOARD : du téléphone vers le PC (la tuile), et l'inverse. */
     public static final String CLIPBOARD_SET = "clipboard_set";
     public static final String CLIPBOARD_GET = "clipboard_get";

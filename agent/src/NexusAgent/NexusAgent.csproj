@@ -10,12 +10,12 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <!-- Fenêtres du faux écran bleu (bsod) et du screamer. -->
+    <!-- Fenêtres du faux écran bleu (bsod), du screamer et de l'approbation d'un téléphone. -->
     <UseWindowsForms>true</UseWindowsForms>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AssemblyName>NexusAgent</AssemblyName>
     <RootNamespace>Nexus.Agent</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>1.2.0</Version>
     <Product>Nexus Agent</Product>
   </PropertyGroup>
 
@@ -27,7 +27,7 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
 
-  <!-- Pas d'espaces de noms WinForms implicites : seuls BsodCommands.cs et ScreamerCommand.cs s'en servent. -->
+  <!-- Pas d'espaces de noms WinForms implicites : seuls BsodCommands.cs, ScreamerCommand.cs et TrustPhoneCommand.cs s'en servent. -->
   <ItemGroup>
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />
@@ -46,6 +46,9 @@
     <EmbeddedResource Include="Resources/screamer-howler.jpg" LogicalName="Nexus.Agent.screamer-howler.jpg" />
     <EmbeddedResource Include="Resources/screamer-smiler.jpg" LogicalName="Nexus.Agent.screamer-smiler.jpg" />
     <EmbeddedResource Include="Resources/screamer.wav" LogicalName="Nexus.Agent.screamer.wav" />
+    <!-- La police des titres (fenêtre d'approbation) et sa licence. -->
+    <EmbeddedResource Include="Resources/jersey10.ttf" LogicalName="Nexus.Agent.jersey10.ttf" />
+    <EmbeddedResource Include="Resources/JERSEY10-OFL.txt" LogicalName="Nexus.Agent.JERSEY10-OFL.txt" />
   </ItemGroup>
 
 </Project>

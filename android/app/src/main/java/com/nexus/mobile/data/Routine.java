@@ -108,6 +108,25 @@ public final class Routine {
         return json;
     }
 
+    /**
+     * Ce que la routine fait, pour voir si elle a changé ailleurs. Les paramètres y sont rangés et
+     * nettoyés comme le serveur les garde ; les notes n'y sont pas, elles ne font rien.
+     */
+    public String fingerprint() {
+        JSONArray all = new JSONArray().put(agentId).put(name.trim()).put(stopOnFailure).put(waitBetween);
+        for (Step step : steps) {
+            java.util.TreeMap<String, String> values = new java.util.TreeMap<>();
+            java.util.Iterator<String> keys = step.parameters.keys();
+            while (keys.hasNext()) {
+                String key = keys.next();
+                String value = step.parameters.optString(key).trim();
+                if (!value.isEmpty()) values.put(key, value);
+            }
+            all.put(step.cmdId).put(new JSONObject(values));
+        }
+        return all.toString();
+    }
+
     /** Vraie si une étape se lance en maintenant (réglage HOLD TO RUN du téléphone). */
     public boolean held(android.content.Context context, Catalogue catalogue) {
         for (Step step : steps) {

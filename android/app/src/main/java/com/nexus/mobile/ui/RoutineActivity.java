@@ -17,6 +17,7 @@ import android.widget.TextView;
 import com.nexus.mobile.data.Agent;
 import com.nexus.mobile.data.Catalogue;
 import com.nexus.mobile.data.Command;
+import com.nexus.mobile.data.CommandIds;
 import com.nexus.mobile.data.Prefs;
 import com.nexus.mobile.data.Routine;
 import com.nexus.mobile.data.Session;
@@ -92,6 +93,8 @@ public class RoutineActivity extends NexusActivity {
     private int step;
     private CommandRun run;
     private boolean held;
+    /** Pas la version que ce téléphone a enregistrée ou lancée : elle se tient, et la lancer l'accepte. */
+    private boolean changed;
     private boolean failed;
     private boolean pressed;
     /** Le status tag et le hint du repos, à remettre quand un maintien est relâché trop tôt. */
@@ -249,18 +252,23 @@ public class RoutineActivity extends NexusActivity {
     private void showRoutine() {
         tag.setText(Tags.path(SimpleMenu.ROUTINES_LABEL, Catalogue.tagOf(routine.name)));
         tag.glitch();
-        held = routine.held(this, Session.catalogue());
+        changed = !Prefs.knowsRoutine(this, routine);
+        held = changed || routine.held(this, Session.catalogue());
         list.removeAllViews();
         rows.clear();
         marks.clear();
         for (int i = 0; i < routine.steps.size(); i++) {
-            StepRow row = new StepRow(this, i, routine.steps.get(i), ROW_DP);
+            Routine.Step s = routine.steps.get(i);
+            // La note a pu changer aussi : on montre la vraie valeur (sauf une sortie audio, un identifiant illisible)
+            if (changed && !CommandIds.AUDIO_OUTPUT_SET.equals(s.cmdId)) s = new Routine.Step(s.cmdId, s.parameters, "");
+            StepRow row = new StepRow(this, i, s, ROW_DP);
             rows.add(row);
             list.addView(row, Ui.fill());
             marks.add(Mark.WAITING);
         }
         settle();
-        rest("\\\\READY · " + steps(), verb(), false);
+        if (changed) rest("\\\\CHANGED OUTSIDE THIS PHONE", "check the steps · " + verb(), true);
+        else rest("\\\\READY · " + steps(), verb(), false);
         paintMarks();
     }
 
@@ -294,7 +302,7 @@ public class RoutineActivity extends NexusActivity {
         boolean inverted = backdrop.inverted();
         int alert = inverted ? Palette.ALERTE_SUR_BLANC : Palette.ALERTE_TEXTE;
         say(restStatus, restHint, failed ? alert : inverted ? Palette.NOIR : Palette.CATEGORIE, inverted ? Palette.ENCRE_DOUCE : Palette.CRAIE);
-        icon.setTone(inverted ? BigIconView.BLACK : failed ? BigIconView.RED : BigIconView.WHITE);
+        icon.setTone(inverted ? BigIconView.BLACK : failed && !changed ? BigIconView.RED : BigIconView.WHITE);
     }
 
     private void invert(boolean inverted) {
@@ -401,6 +409,9 @@ public class RoutineActivity extends NexusActivity {
         handler.removeCallbacksAndMessages(null);
         settle();
         Sfx.send(this);
+        Prefs.keepRoutine(this, routine.id, routine);
+        changed = false;
+        held = routine.held(this, Session.catalogue());
         running = true;
         failed = false;
         icon.setTone(BigIconView.WHITE);

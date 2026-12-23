@@ -12,7 +12,6 @@ import com.nexus.mobile.data.Command;
 import com.nexus.mobile.data.Session;
 import com.nexus.mobile.widget.Timing;
 
-import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.Locale;
@@ -32,7 +31,6 @@ final class CommandRun {
         void failed(String code, String message, Command command);
     }
 
-    private static final String COMMANDS = "/api/v1/commands";
     /** Le POST n'a pas encore répondu. */
     private static final String SENDING = "sending";
     /** Le serveur ne répond plus pendant le suivi. */
@@ -62,11 +60,7 @@ final class CommandRun {
     /** Envoie def avec ses paramètres. */
     static CommandRun send(NexusActivity activity, Agent agent, Catalogue.Command def, JSONObject params, Listener listener) {
         CommandRun run = new CommandRun(activity, listener);
-        JSONObject body = new JSONObject();
-        put(body, "agent_id", agent.id);
-        put(body, "cmd_id", def.id);
-        put(body, "parameters", params);
-        run.api.post(null, COMMANDS, body, run.posted(def));
+        run.api.command(null, agent.id, def.id, params, run.posted(def));
         return run;
     }
 
@@ -146,7 +140,7 @@ final class CommandRun {
     }
 
     private void poll(final String requestId) {
-        api.get(null, COMMANDS + "/" + requestId, new Api.Callback() {
+        api.get(null, Api.COMMANDS + "/" + requestId, new Api.Callback() {
             @Override
             public void done(JSONObject json) {
                 if (over) return;
@@ -180,13 +174,5 @@ final class CommandRun {
         // Appareil révoqué : retour à l'appairage, rien d'autre à montrer
         if (error != null && !away && activity.handleRevoked(error)) return;
         listener.failed(code, message, command);
-    }
-
-    private static void put(JSONObject json, String key, Object value) {
-        try {
-            json.put(key, value);
-        } catch (JSONException e) {
-            throw new IllegalStateException(e);
-        }
     }
 }
