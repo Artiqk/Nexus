@@ -1,5 +1,10 @@
 # Changelog — Nexus server
 
+## 1.0.1 — 2026-12-23
+No change to the server itself.
+- Docs: `network_devices` gives `scanned` and `gateway` from agent 1.1.0, and follows the real network mask.
+- Demo: the simulated network returns both fields.
+
 ## 1.0.0 — 2026-12-22
 First stable version. Same behaviour as 0.24.0. No migration.
 - Docs: `PROTOCOLE.md` gives the real size limit of an agent message (it still said 8 MB).

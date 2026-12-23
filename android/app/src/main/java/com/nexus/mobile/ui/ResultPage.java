@@ -40,10 +40,14 @@ abstract class ResultPage extends NexusActivity {
     protected AgentLine header;
     /** Le contenu qui défile. */
     protected LinearLayout content;
+    /** Entre l'étiquette et la fiche : la liste et la barre-minuteur. SMAP y pose sa propre page. */
+    protected FrameLayout body;
     /** La fiche de la ligne choisie, hors de la liste. */
     protected LinearLayout details;
     /** Sous la fiche, pour un bouton (SHOT). */
     protected LinearLayout bottom;
+    /** La durée de la commande, en ms ; à lire dans show. */
+    protected long took;
     private TextView status;
     private LoadBar loading;
 
@@ -83,7 +87,7 @@ abstract class ResultPage extends NexusActivity {
         box.addView(status, Ui.margins(Ui.fill(), this, STATUS_TOP_DP, 0));
         scroll.addView(box);
         // La barre-minuteur se pose là où viendra la liste
-        FrameLayout body = new FrameLayout(this);
+        body = new FrameLayout(this);
         body.addView(scroll, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         loading = new LoadBar(this, false);
         FrameLayout.LayoutParams bar = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL);
@@ -101,18 +105,22 @@ abstract class ResultPage extends NexusActivity {
         setPage(page);
 
         Command ready = Screens.ready(cmdId(), agent.id);
-        if (ready != null && !ready.isFailed() && ready.result instanceof JSONObject) show((JSONObject) ready.result);
-        else if (canRunAlone()) load();
+        if (ready != null && !ready.isFailed() && ready.result instanceof JSONObject) {
+            took = ready.took();
+            show((JSONObject) ready.result);
+        } else if (canRunAlone()) load();
         else say("> run it from its command page", false);
     }
 
     protected void load() {
         loading.start(cmdId(), agent.name);
+        final long at = System.currentTimeMillis();
         Runner.run(this, agent.id, cmdId(), null, (Command command, ApiException error) -> {
             loading.stop();
             if (error != null && handleRevoked(error)) return;
             if (command != null && !command.isFailed() && command.result instanceof JSONObject) {
                 say("", false);
+                took = System.currentTimeMillis() - at;
                 show((JSONObject) command.result);
             } else {
                 Sfx.failure(this);

@@ -1,7 +1,9 @@
 package com.nexus.mobile.ui;
 
 import android.content.Context;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.text.TextUtils;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -10,6 +12,7 @@ import android.widget.TableRow;
 import android.widget.TextView;
 
 import com.nexus.mobile.widget.Palette;
+import com.nexus.mobile.widget.Scanlines;
 
 /**
  * Les blocs des écrans de résultat (PROFILER, FILES, PROCESSES) : la ligne de « //// » qui
@@ -24,6 +27,7 @@ final class Blocks {
     private static final float RULE_BOTTOM_DP = 6;
     private static final float FACT_PAD_DP = 4;
     private static final float KEY_GAP_DP = 18;
+    private static final float VEIL_LINE_DP = 4;
     /** Les titres de bloc, plus petits que celui de l'écran. */
     static final float TITLE_SP = 30;
 
@@ -40,12 +44,25 @@ final class Blocks {
     /** Un bloc à part, fond noir et cadre fin : la fiche fixe de FILES et PROCESSES. */
     static LinearLayout frame(Context c, int pad) {
         LinearLayout box = Ui.column(c);
-        GradientDrawable border = new GradientDrawable();
-        border.setColor(Palette.NOIR);
-        border.setStroke(Ui.dp(c, RULE_DP), Palette.TRAIT);
-        box.setBackground(border);
+        box.setBackground(edged(c, Palette.TRAIT));
         box.setPadding(pad, pad, pad, pad);
         return box;
+    }
+
+    /** Un fond noir au bord fin. */
+    static Drawable edged(Context c, int color) {
+        GradientDrawable border = new GradientDrawable();
+        border.setColor(Palette.NOIR);
+        border.setStroke(Ui.dp(c, RULE_DP), color);
+        return border;
+    }
+
+    /** Le cadre du SHELL et des résultats : le fond se voit au travers, sous un voile et des lignes de balayage. */
+    static Drawable veil(Context c) {
+        GradientDrawable veil = new GradientDrawable();
+        veil.setColor(Palette.VOILE_TERMINAL);
+        veil.setStroke(Ui.dp(c, RULE_DP), Palette.TRAIT);
+        return new LayerDrawable(new Drawable[]{new Scanlines(Ui.dp(c, VEIL_LINE_DP), Ui.dp(c, RULE_DP), Palette.LIGNES_TERMINAL), veil});
     }
 
     /** Les « //// » en tête d'un bloc encadré, sans la marge du haut. */
