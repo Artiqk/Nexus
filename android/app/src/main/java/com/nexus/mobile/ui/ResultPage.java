@@ -37,7 +37,7 @@ abstract class ResultPage extends NexusActivity {
     private static final float ROW_PAD_Y_DP = 9;
 
     protected Agent agent;
-    protected TextView subtitle;
+    protected AgentLine header;
     /** Le contenu qui défile. */
     protected LinearLayout content;
     /** La fiche de la ligne choisie, hors de la liste. */
@@ -69,9 +69,8 @@ abstract class ResultPage extends NexusActivity {
             return;
         }
         LinearLayout page = Ui.column(this);
-        LinearLayout top = Chrome.header(this, agent);
-        subtitle = Chrome.subtitle(top);
-        page.addView(top, Ui.fill());
+        header = Chrome.header(this, agent);
+        page.addView(header, Ui.fill());
         Chrome.addPath(this, page, cmdId());
 
         int pad = Ui.dp(this, PAD_X_DP);

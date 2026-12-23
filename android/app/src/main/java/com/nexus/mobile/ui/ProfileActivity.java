@@ -78,7 +78,7 @@ public class ProfileActivity extends NexusActivity {
     private int cores;
 
     private Agent agent;
-    private TextView subtitle;
+    private AgentLine header;
     private View waiting;
     private LoadBar loading;
     private ScrollView results;
@@ -101,9 +101,8 @@ public class ProfileActivity extends NexusActivity {
             return;
         }
         LinearLayout page = Ui.column(this);
-        LinearLayout top = Chrome.header(this, agent);
-        subtitle = Chrome.subtitle(top);
-        page.addView(top, Ui.fill());
+        header = Chrome.header(this, agent);
+        page.addView(header, Ui.fill());
         Chrome.addPath(this, page, CommandIds.PROFILE);
         // \\LIVE | \\LOGS : la page du direct et du profil, ou la chronologie
         int side = Ui.dp(this, SIDE_DP);
@@ -181,7 +180,7 @@ public class ProfileActivity extends NexusActivity {
     private void showLogs(boolean on) {
         live.setVisibility(on ? View.GONE : View.VISIBLE);
         logs.view().setVisibility(on ? View.VISIBLE : View.GONE);
-        subtitle.setText(on ? "last 7 days" : Chrome.status(agent));
+        header.setInfo(on ? "last 7 days" : Chrome.status(agent), !agent.isOnline());
         results.scrollTo(0, 0);
         if (on && !logsLoaded) {
             logsLoaded = true;

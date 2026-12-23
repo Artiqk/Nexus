@@ -128,16 +128,14 @@ public class ConsoleActivity extends NexusActivity {
         int pad = Ui.dp(this, PAD_X_DP);
 
         LinearLayout page = Ui.column(this);
-        LinearLayout top = Chrome.header(this, agent.name, "");
-        Chrome.subtitle(top).setVisibility(View.GONE);
-        Chrome.addExit(this, top);
-        page.addView(top, Ui.fill());
+        page.addView(new AgentLine(this, agent.name), Ui.fill());
         TextView label = new TextView(this);
         Tags.style(label, LABEL_SP);
         label.setText(Tags.path("INTEL", "SHELL"));
         LinearLayout.LayoutParams labelParams = Ui.fill();
         labelParams.setMargins(Ui.dp(this, 20), 0, Ui.dp(this, 20), 0);
         page.addView(label, labelParams);
+        Chrome.addExit(this, label);
         TextView about = Ui.mono(this, "cmd.exe · " + agent.name + " · folder kept", TextSize.LEGEND, Palette.BRUME);
         about.setPadding(Ui.dp(this, 20), Ui.dp(this, 6), Ui.dp(this, 20), Ui.dp(this, 6));
         page.addView(about, Ui.fill());

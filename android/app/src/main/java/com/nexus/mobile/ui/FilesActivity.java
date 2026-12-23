@@ -197,10 +197,7 @@ public class FilesActivity extends NexusActivity {
         }
 
         LinearLayout page = Ui.column(this);
-        LinearLayout top = Chrome.header(this, agent.name, "");
-        Ui.gone(Chrome.subtitle(top), true);
-        Chrome.addExit(this, top);
-        page.addView(top, Ui.fill());
+        page.addView(new AgentLine(this, agent.name), Ui.fill());
         page.addView(toolbar(), Ui.fill());
 
         scroll = new ScrollView(this);
@@ -251,6 +248,7 @@ public class FilesActivity extends NexusActivity {
         Tags.style(pathTag, TAG_SP);
         pathTag.setMovementMethod(LinkMovementMethod.getInstance());
         bar.addView(pathTag, Ui.fill());
+        Chrome.addExit(this, pathTag);
 
         LinearLayout tools = Ui.row(this);
         TextView search = Tags.tool(this, "SEARCH", "search", v -> openSearch());
