@@ -44,7 +44,8 @@ import java.util.Locale;
  * TRANSFER : les fichiers choisis dans FILES arrivent sur le téléphone (Téléchargements/NEXUS).
  * Une page de commande, déjà lancée quand elle s'ouvre : la vague, le chargeur dans le main hex,
  * et en haut l'icône transfer à côté de TRANSFERRING, sa flèche du bas faisant un pas d'un pixel
- * à droite et revenant. Un toucher sur le main hex ne sert qu'à retenter les fichiers manqués. Un fichier après l'autre, sous la barre-minuteur. À la fin, la coche cyan seule.
+ * à droite et revenant. Un fichier après l'autre, sous la barre-minuteur. À la fin, la coche cyan
+ * seule. Un toucher sur le main hex ne sert qu'à retenter les fichiers manqués.
  * L'envoi vers le PC (↑ PC) viendra plus tard.
  */
 public class TransferActivity extends NexusActivity {

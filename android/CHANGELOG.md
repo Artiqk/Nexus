@@ -1,5 +1,15 @@
 # Changelog — Nexus Android app
 
+## 1.5.0 — 2026-12-23
+Mockups in the Nexus project files: `selection-v8.png`, `selection-v8.mp4` and `transfer-ab-v1.mp4`, choice A (`nexus/maquettes-files/`).
+- FILES: tapping a file and ticking its box are now the same thing. A selected file is shown in black on white. Tap it again to unselect it.
+- The actions are in one hexagon at the bottom: open, rename, transfer and delete, icons only. It grows when a file is selected and the list scrolls to keep that file visible. With nothing selected, the list takes the full height.
+- With several files, transfer and delete show how many. Open and rename are grey: they work on one file. A file too big to transfer can now be selected, to open, rename or delete it.
+- Delete is still held 0.5 s: the hexagon fills red.
+- TRANSFER left the toolbar. Its page starts the download at once, without a second tap.
+- SHORTCUTS and USER FOLDER are small grey labels with a line. They no longer look like buttons.
+- The background no longer moves when FILES opens.
+
 ## 1.4.0 — 2026-12-23
 Mockup in the Nexus project files: `signed-v1.png` (`nexus/maquettes-signed/`). Needs server 1.1.0 and agents 1.2.0: update the three together. No new pairing.
 - **The phone signs every command**, with a key of its own that never leaves it. The PC only obeys phones approved on that PC, so the server can no longer send a command by itself.
