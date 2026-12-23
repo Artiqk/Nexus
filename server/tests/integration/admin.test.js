@@ -26,3 +26,8 @@ test('admin : le flux envoie l’état puis les changements, sans jeton ni hash'
   abort.abort()
   await reading
 })
+
+test('admin : le tableau de bord ne peut pas envoyer de commande', async (t) => {
+  const { admin } = await setup(t)
+  assert.equal((await admin('/commands', { method: 'POST', body: { cmd_id: 'ping', agent_id: 'AGENT-001' } })).status, 404)
+})

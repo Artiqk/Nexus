@@ -21,7 +21,7 @@ Les animations se coupent si elles sont désactivées dans les réglages d'Andro
 ## Parcours
 
 1. **Carte** (`HomeActivity`) : le réseau (ce téléphone, le serveur, les PC) et l'onglet Logs. C'est l'écran parent.
-2. **HACK** (`TargetActivity`) : toucher un PC ouvre son verrou. Toucher le losange UNLOCK : Android demande l'empreinte ou le code du téléphone, puis l'hexagone se remplit pendant que le serveur ouvre ce PC à ce téléphone. Le réglage « Fingerprint lock » coupe cette demande pour un PC.
+2. **HACK** (`TargetActivity`) : toucher un PC ouvre son verrou. Toucher le losange UNLOCK : Android demande l'empreinte ou le code du téléphone, puis l'hexagone se remplit pendant que le serveur ouvre ce PC à ce téléphone. Le réglage « Fingerprint lock » coupe cette demande pour un PC. Au premier déverrouillage d'un PC, l'écran montre le code de ce téléphone, à approuver dans la fenêtre que le PC ouvre avec le même code.
 3. **ACCESS GRANTED** : l'hexagone cyan coché, puis le menu. Retour ramène à la carte.
 4. Après 5 minutes sans commande, le PC se reverrouille : la commande suivante ramène à HACK, qui rend ensuite la page d'où l'on vient.
 
@@ -111,6 +111,7 @@ Un code d'agent saisi par erreur crée un faux PC sur le serveur : l'app le sign
 
 - Le jeton est chiffré en AES-GCM avec une clé du Keystore Android, qui ne quitte pas le téléphone (`data/TokenStore.java`). Il n'est jamais mis dans une URL, et les redirections ne sont pas suivies (elles feraient perdre l'en-tête).
 - HACK : à l'appairage, le Keystore crée une clé qui ne signe qu'après l'empreinte ou le code du téléphone (`data/UnlockKey.java`). Le serveur vérifie la signature et refuse toute commande sans elle : un jeton volé ne suffit pas à commander un PC, sauf ceux dont le verrou a été coupé (« Fingerprint lock »). Le téléphone doit avoir un verrouillage d'écran.
+- Commandes signées : une autre clé du Keystore signe chaque commande (`data/CommandKey.java`), et le PC n'obéit qu'aux téléphones approuvés sur place. Le serveur ne peut donc rien envoyer lui-même. Une routine changée ailleurs que sur ce téléphone est signalée et se maintient pour partir.
 - Pas de sauvegarde Android ni de transfert : `allowBackup="false"`.
 - `http://` est autorisé pour le réseau local de développement. Une adresse `http://` hors réseau local est refusée, rien n'y est envoyé : sur le VPS, utiliser `https://` (Caddy).
 - « Forget this pairing » annule l'accès sur le serveur, puis efface le jeton. Si le serveur ne répond pas, l'app le dit : utiliser alors Revoke dans le tableau de bord. Si le serveur refuse le jeton (révoqué), l'app revient d'elle-même à l'appairage.

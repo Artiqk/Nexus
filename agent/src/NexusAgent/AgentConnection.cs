@@ -30,6 +30,8 @@ internal sealed class AgentConnection(AgentConfig config, string token, CommandR
     // Plusieurs commandes peuvent finir en même temps : un seul envoi à la fois sur le socket.
     private readonly SemaphoreSlim _sendLock = new(1, 1);
 
+    private readonly SignedCommands _signed = new(config);
+
     // Événements de session survenus hors connexion : envoyés après le prochain « hello ».
     private const int MaxPendingEvents = 20;
     private readonly Lock _eventsLock = new();
@@ -131,7 +133,7 @@ internal sealed class AgentConnection(AgentConfig config, string token, CommandR
                 agent_version = AgentVersion,
                 hostname = Environment.MachineName,
                 os = SystemDescription.WindowsVersion(),
-                commands = commands.Ids,
+                commands = commands.Ids.Prepend(CommandIds.TrustPhone),
                 apps = config.Apps.Select(app => new { id = app.Id, name = app.Name }),
             });
             object[] pending;
@@ -216,31 +218,46 @@ internal sealed class AgentConnection(AgentConfig config, string token, CommandR
     /// <summary>Lance la commande sans attendre sa fin : d'autres peuvent arriver pendant ce temps.</summary>
     private void Dispatch(ClientWebSocket socket, byte[] bytes, CancellationToken stop)
     {
-        string? requestId, cmdId;
-        JsonElement? parameters;
+        string? requestId;
+        JsonElement message;
         try
         {
             using var document = JsonDocument.Parse(bytes);
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object || Text(root, "type") != "command") return; // Rien d'autre n'est attendu.
             requestId = Text(root, "request_id");
-            cmdId = Text(root, "cmd_id");
-            parameters = root.TryGetProperty("parameters", out var value) ? value.Clone() : null;
+            message = root.Clone();
         }
         catch (JsonException)
         {
             Log.Error("Ignored a message that is not valid JSON.");
             return;
         }
-        if (requestId is null || cmdId is null) return;
+        if (requestId is null) return;
 
-        _ = Task.Run(() => ExecuteAsync(socket, requestId, cmdId, parameters, stop), stop);
+        _ = Task.Run(() => ExecuteAsync(socket, requestId, message, stop), stop);
     }
 
-    private async Task ExecuteAsync(ClientWebSocket socket, string requestId, string cmdId, JsonElement? parameters, CancellationToken stop)
+    private async Task ExecuteAsync(ClientWebSocket socket, string requestId, JsonElement message, CancellationToken stop)
     {
-        // L'agent garde sa propre liste : même un serveur compromis ne peut pas la contourner.
-        var command = commands.Find(cmdId);
+        SignedCommands.Opened signed;
+        try
+        {
+            signed = _signed.Open(message);
+        }
+        catch (CommandError error)
+        {
+            Log.Info($"Refused a command: {error.Code}.");
+            await TrySendAsync(socket, Failed(requestId, error.Code, error.Message));
+            return;
+        }
+        var (cmdId, parameters, key) = signed;
+        // Sans hôte, la route vers le téléphone : son adresse vient du serveur, seule valeur non signée utilisée.
+        if (cmdId == CommandIds.Traceroute && !(parameters is { ValueKind: JsonValueKind.Object } given && given.TryGetProperty("host", out _)))
+            parameters = JsonSerializer.SerializeToElement(new { host = Text(message, "sender") });
+
+        // L'agent garde sa propre liste : même un téléphone approuvé ne peut pas la contourner.
+        var command = cmdId == CommandIds.TrustPhone ? new TrustPhoneCommand(_signed, key) : commands.Find(cmdId);
         if (command is null)
         {
             Log.Info($"Refused {cmdId}: not accepted by this agent.");

@@ -3,6 +3,8 @@ namespace Nexus.Agent.Commands;
 /// <summary>Les cmd_id du catalogue du serveur (src/catalogue/definitions.js), au même endroit.</summary>
 internal static class CommandIds
 {
+    public const string TrustPhone = "trust_phone";
+
     public const string Shutdown = "shutdown";
     public const string Restart = "restart";
     public const string Sleep = "sleep";

@@ -8,13 +8,15 @@
  * C'est le request_id qui relie la réponse de l'agent à la demande d'origine.
  */
 
-/** @import { AgentMessage, Command, CommandDetail, Outcome } from '../types' */
+/** @import { AgentMessage, Command, CommandDetail, Outcome, SignedCommand } from '../types' */
 
 const crypto = require('node:crypto')
 const catalogue = require('../catalogue')
 const { NexusError } = require('../shared/errors')
 
 const HOUR = 60 * 60 * 1000
+/** Un agent qui ne l'annonce pas ne vérifie pas les signatures : il exécuterait n'importe quoi. */
+const TRUST_PHONE = 'trust_phone'
 
 /** @param {string} code @param {string} message @returns {Outcome} */
 const failure = (code, message) => ({ status: 'failed', error: { code, message } })
@@ -162,12 +164,13 @@ function createCommands({ table, devices, hub, journal, changes, volatileTtl, vo
 
   return {
     /**
-     * Vérifie tout, enregistre la commande, puis l'envoie. N'attend pas la réponse.
+     * Vérifie tout, enregistre la commande, puis transmet à l'agent ce que le téléphone a signé.
+     * N'attend pas la réponse.
      *
-     * @param {{ cmdId: unknown, agentId: unknown, parameters?: unknown, issuedBy: string, sender?: string }} request
+     * @param {{ cmdId: unknown, agentId: unknown, parameters?: unknown, signed: SignedCommand, issuedBy: string, sender?: string }} request
      * @returns {Command}
      */
-    create({ cmdId, agentId, parameters = {}, issuedBy, sender }) {
+    create({ cmdId, agentId, parameters = {}, signed, issuedBy, sender }) {
       const definition = catalogue.get(cmdId)
       if (!definition) throw new NexusError('UNKNOWN_COMMAND', 'This command does not exist.')
       if (definition.planned) throw new NexusError('NOT_IMPLEMENTED', 'This command is not available yet.')
@@ -176,6 +179,9 @@ function createCommands({ table, devices, hub, journal, changes, volatileTtl, vo
       if (agent?.type !== 'agent') throw new NexusError('AGENT_NOT_FOUND', 'This agent does not exist.')
       if (!agent.info || !hub.status(agent.device_id).online) {
         throw new NexusError('AGENT_OFFLINE', `${agent.name} is offline.`)
+      }
+      if (!agent.info.commands.includes(TRUST_PHONE)) {
+        throw new NexusError('AGENT_OUTDATED', `Update the agent on ${agent.name}: it does not check signed commands.`)
       }
       if (!agent.info.commands.includes(definition.cmd_id)) {
         throw new NexusError('COMMAND_NOT_ALLOWED', `${agent.name} does not accept this command.`)
@@ -186,7 +192,7 @@ function createCommands({ table, devices, hub, journal, changes, volatileTtl, vo
       const command = {
         request_id: crypto.randomUUID(),
         cmd_id: definition.cmd_id,
-        // Gardés sans le contenu des fichiers : l'agent seul reçoit les paramètres complets.
+        // Gardés sans le contenu des fichiers : l'agent seul reçoit les paramètres complets, dans « payload ».
         parameters: catalogue.storedParameters(definition, checked),
         agent_id: agent.device_id,
         issued_by: issuedBy,
@@ -196,8 +202,9 @@ function createCommands({ table, devices, hub, journal, changes, volatileTtl, vo
       table.insert(command)
       publish(command.request_id)
 
-      const { request_id, cmd_id } = command
-      if (!hub.send(agent.device_id, { type: 'command', request_id, cmd_id, parameters: checked })) {
+      const { request_id } = command
+      // sender n'est pas signé : l'agent ne s'en sert que pour un traceroute sans hôte
+      if (!hub.send(agent.device_id, { type: 'command', request_id, ...signed, sender })) {
         finish(mustFind(request_id), failure('SEND_FAILED', 'The command could not be sent.'))
       }
       return mustFind(request_id)

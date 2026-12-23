@@ -3,6 +3,7 @@ const { Router } = express
 const { currentDevice } = require('../../middleware/authenticate')
 const { clientAddress } = require('../../../shared/address')
 const { NexusError } = require('../../../shared/errors')
+const { readSigned } = require('../../../shared/signed')
 const { createThrottle } = require('../../../shared/limiter')
 const { COMMANDS_BURST, COMMANDS_PER_SECOND, MESSAGE_BYTES_MAX } = require('../../../shared/limits')
 
@@ -30,9 +31,9 @@ function commandRoutes({ commands, unlocks }) {
 
   // 202 : « accepté, pas encore terminé ». Location indique où lire le résultat.
   router.post('/', throttle, express.json({ limit: MESSAGE_BYTES_MAX }), (req, res) => {
-    const { cmd_id, agent_id, parameters } = req.body ?? {}
-    unlocks.check(currentDevice(res).device_id, agent_id)
-    const command = commands.create({ cmdId: cmd_id, agentId: agent_id, parameters, issuedBy: currentDevice(res).device_id, sender: clientAddress(req.ip) })
+    const request = readSigned(req.body)
+    unlocks.check(currentDevice(res).device_id, request.agentId)
+    const command = commands.create({ ...request, issuedBy: currentDevice(res).device_id, sender: clientAddress(req.ip) })
     res.status(202).location(`/api/v1/commands/${command.request_id}`).json(command)
   })
 

@@ -97,7 +97,7 @@ Tout est dans `%LOCALAPPDATA%\Nexus` :
 
 ## config.json
 
-`pair` remplit `server`, `device_id` et `name`. Le reste se règle à la main, puis on relance l'agent. Un nouvel appairage garde `apps` et `shell`.
+`pair` remplit `server`, `device_id` et `name`. Le reste se règle à la main, puis on relance l'agent. Un nouvel appairage garde `apps`, `shell` et `phones`.
 
 ```json
 {
@@ -108,12 +108,16 @@ Tout est dans `%LOCALAPPDATA%\Nexus` :
     { "id": "firefox", "name": "Firefox", "path": "C:\\Program Files\\Mozilla Firefox\\firefox.exe" },
     { "id": "notepad", "name": "Notepad", "path": "C:\\Windows\\notepad.exe", "arguments": ["C:\\notes.txt"] }
   ],
-  "shell": false
+  "shell": false,
+  "phones": {
+    "MFkwEwYHKoZIzj0CAQYI...": "Pixel 8"
+  }
 }
 ```
 
 - `apps` : les applications de `launch_app`. Le serveur ne reçoit que `id` et `name`. `path` doit mener à un `.exe` ; les `arguments` sont passés un par un. Sans application, `launch_app` n'est pas annoncée.
 - `shell` : `true` active la commande `shell` (cmd.exe). Faux par défaut, et réglable uniquement ici : quelqu'un qui prendrait le contrôle du serveur ne peut pas l'activer.
+- `phones` : les téléphones approuvés dans la fenêtre de l'agent, clé publique et nom. L'agent refuse toute commande signée par une autre clé. Pour retirer un téléphone, supprimer sa ligne et relancer l'agent.
 
 ## Comportement réseau
 
@@ -135,6 +139,7 @@ Tout est dans `%LOCALAPPDATA%\Nexus` :
 | `AgentConfig.cs`, `AgentPaths.cs` | Configuration et emplacements |
 | `AgentConnection.cs` | WebSocket : `hello`, réception des commandes, réponses, reconnexion |
 | `Commands/` | Une classe par commande (ou par famille : alimentation, audio, média), et `CommandRegistry`, la liste fermée annoncée au serveur |
+| `SignedCommands.cs` | Vérifie la signature de chaque commande, et garde les téléphones approuvés |
 | `Native.cs` | Les fonctions Windows appelées directement |
 | `SessionWatcher.cs` | Événements de session Windows envoyés au serveur |
 | `Autostart.cs` | Démarrage avec la session, par la clé `Run` de l'utilisateur |

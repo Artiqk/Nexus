@@ -5,7 +5,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 
-import org.json.JSONException;
 import org.json.JSONObject;
 
 import com.nexus.mobile.widget.Timing;
@@ -28,20 +27,12 @@ public final class Runner {
     }
 
     public static void run(final Activity owner, String agentId, String cmdId, JSONObject parameters, final Done done) {
-        JSONObject body = new JSONObject();
-        try {
-            body.put("agent_id", agentId);
-            body.put("cmd_id", cmdId);
-            body.put("parameters", parameters == null ? new JSONObject() : parameters);
-        } catch (JSONException e) {
-            throw new IllegalStateException(e);
-        }
         Catalogue catalogue = Session.catalogue();
         Catalogue.Command def = catalogue == null ? null : catalogue.command(cmdId);
         final long deadline = SystemClock.elapsedRealtime() + (def == null ? Catalogue.DEFAULT_TIMEOUT_MS : def.timeout) + Timing.FOLLOW_GRACE_MS;
         // Gardé pour toute la commande : l'appairage peut être oublié entre deux lectures
         final Api api = Session.api();
-        api.post(owner, "/api/v1/commands", body, new Api.Callback() {
+        api.command(owner, agentId, cmdId, parameters, new Api.Callback() {
             @Override
             public void done(JSONObject json) {
                 poll(api, owner, new Command(json).requestId, deadline, done);

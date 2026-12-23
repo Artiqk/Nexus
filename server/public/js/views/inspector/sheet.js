@@ -1,9 +1,9 @@
-/** Volet en bas du panneau : formulaire d'une commande, suivi, renommage ou révocation. */
+/** Volet en bas du panneau : suivi d'une commande, renommage ou révocation. */
 import { request } from '../../core/api.js'
 import { h, icon } from '../../core/dom.js'
 import { clock, duration, now } from '../../core/format.js'
 import { state, closeSheet, definitionOf, isActive, nameOf } from '../../core/state.js'
-import { sendCommand, statusOf } from '../../components/commands.js'
+import { statusOf } from '../../components/commands.js'
 import { toast } from '../../components/toast.js'
 import { resultView } from './result.js'
 
@@ -33,34 +33,6 @@ function commandSheet({ id, detail }) {
     h('p', { class: 'meta' },
       `${nameOf(command.agent_id)}, requested by ${nameOf(command.issued_by)} at ${clock(command.created_at)}`,
       h('code', {}, command.request_id)))
-}
-
-// --- Paramètres ou confirmation ---
-function field(agent, parameter) {
-  const id = `p-${parameter.name}`
-  const common = { id, name: parameter.name, required: parameter.required, autocomplete: 'off', 'data-focus': true }
-  const input = parameter.type === 'app'
-    ? h('select', common, agent.apps.map((app) => h('option', { value: app.id }, app.name)))
-    : parameter.type === 'face'
-      ? h('select', common, ['howler', 'smiler'].map((face) => h('option', { value: face }, face)))
-    : parameter.type === 'percent'
-      ? h('input', { ...common, type: 'number', min: 0, max: 100, step: 5, value: 50 })
-      : h('input', { ...common, maxlength: parameter.max, placeholder: parameter.placeholder, spellcheck: 'false', ...(parameter.type === 'screens' ? { pattern: '[1-9](,[1-9])*' } : {}) })
-  return h('div', { class: 'field' }, h('label', { for: id }, parameter.label), input, parameter.hint ? h('small', {}, parameter.hint) : null)
-}
-
-function formSheet(agent, { cmdId }) {
-  const { icon: iconName, label, parameters } = definitionOf(cmdId)
-  const submit = (event) => {
-    event.preventDefault()
-    sendCommand(agent.device_id, cmdId, Object.fromEntries(new FormData(event.target)))
-  }
-  return h('section', { class: 'sheet', 'data-key': `form-${agent.device_id}-${cmdId}` },
-    head(iconName, label),
-    parameters.length ? null : h('p', {}, `Confirm to send this command to ${agent.name}.`),
-    h('form', { onsubmit: submit },
-      parameters.map((parameter) => field(agent, parameter)),
-      h('div', { class: 'actions' }, h('button', { class: 'primary', type: 'submit' }, parameters.length ? 'Send' : label), cancel())))
 }
 
 // --- Gestion de l'appareil ---
@@ -101,5 +73,5 @@ export function sheetView(device) {
   if (!sheet) return null
   if (sheet.kind === 'command') return commandSheet(sheet)
   if (!device) return null
-  return { form: formSheet, rename: renameSheet, revoke: revokeSheet }[sheet.kind](device, sheet)
+  return { rename: renameSheet, revoke: revokeSheet }[sheet.kind](device)
 }

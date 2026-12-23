@@ -4,6 +4,10 @@
  */
 const { WebSocket } = require('ws')
 const { createFakeCommands } = require('./fake-commands')
+const { isSigned } = require('./phone-key')
+
+/** Une commande signée il y a plus longtemps est refusée, comme par le vrai agent. */
+const SIGNED_FOR_MS = 5 * 60_000
 
 /**
  * Démarre l'agent et le garde connecté.
@@ -14,6 +18,28 @@ const { createFakeCommands } = require('./fake-commands')
  */
 function startFakeAgent({ url, token, hostname = 'PC-SIMULE', os = 'Windows 11 (simulated)', ip = '192.168.1.24', onLog = () => {} }) {
   const commands = createFakeCommands({ hostname, os, ip })
+  /** Les clés des téléphones approuvés, et les signatures déjà vues. */
+  const phones = new Set()
+  const seen = new Set()
+
+  /** La commande signée, ou l'erreur à répondre. L'agent C# (SignedCommands.cs) fait de même. */
+  function open({ payload, signature, key, sender }) {
+    const refuse = (code, message) => { throw Object.assign(new Error(message), { code }) }
+    if (!isSigned({ payload, signature, key })) refuse('BAD_SIGNATURE', 'This command is not signed by a phone.')
+    const { cmd_id, parameters, at, nonce } = JSON.parse(payload)
+    if (Math.abs(Date.now() - at) > SIGNED_FOR_MS) refuse('EXPIRED', 'This command was signed too long ago.')
+    if (seen.has(nonce)) refuse('REPLAYED', 'This command was already received.')
+    seen.add(nonce)
+    if (cmd_id === 'trust_phone') {
+      if (parameters.name) phones.add(key) // le vrai agent demande sur le PC
+      return { cmd_id, run: () => ({ approved: phones.has(key) }), parameters }
+    }
+    if (!phones.has(key)) refuse('PHONE_NOT_APPROVED', 'This phone is not approved on this PC.')
+    // L'agent garde sa propre liste : même un serveur compromis ne peut pas la contourner.
+    if (!Object.hasOwn(commands, cmd_id)) refuse('NOT_ALLOWED', 'Command refused by the agent.')
+    if (cmd_id === 'traceroute' && !parameters.host) parameters.host = sender
+    return { cmd_id, run: commands[cmd_id], parameters }
+  }
   let socket
   let stopped = false
   let retry = 1000
@@ -28,7 +54,7 @@ function startFakeAgent({ url, token, hostname = 'PC-SIMULE', os = 'Windows 11 (
       retry = 1000
       send({
         type: 'hello', protocol_version: 1, agent_version: 'simulateur 0.1', hostname, os,
-        commands: Object.keys(commands),
+        commands: ['trust_phone', ...Object.keys(commands)],
         apps: [{ id: 'firefox', name: 'Firefox' }, { id: 'vscode', name: 'VS Code' }, { id: 'spotify', name: 'Spotify' }],
       })
       onLog('Connected to the server')
@@ -37,15 +63,14 @@ function startFakeAgent({ url, token, hostname = 'PC-SIMULE', os = 'Windows 11 (
     socket.on('message', async (data) => {
       const message = JSON.parse(data)
       if (message.type !== 'command') return
-      const { request_id, cmd_id, parameters } = message
-      onLog(`Received  ${cmd_id} ${Object.keys(parameters).length ? JSON.stringify(parameters) : ''}`)
-
-      // L'agent garde sa propre liste : même un serveur compromis ne peut pas la contourner.
-      const run = Object.hasOwn(commands, cmd_id) ? commands[cmd_id] : null
-      if (!run) return send({ type: 'result', request_id, status: 'failed', error: { code: 'NOT_ALLOWED', message: 'Command refused by the agent.' } })
-
-      send({ type: 'running', request_id })
+      const { request_id } = message
+      let cmd_id = 'command'
       try {
+        const command = open(message)
+        const { run, parameters } = command
+        cmd_id = command.cmd_id
+        onLog(`Received  ${cmd_id} ${Object.keys(parameters).length ? JSON.stringify(parameters) : ''}`)
+        send({ type: 'running', request_id })
         send({ type: 'result', request_id, status: 'done', result: await run(parameters) })
         onLog(`Fini  ${cmd_id}`)
       } catch (error) {

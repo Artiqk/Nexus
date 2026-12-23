@@ -1,8 +1,6 @@
-/** Un agent : son état, sa latence, et les commandes qu'on peut lui envoyer. */
-import { h, icon } from '../../core/dom.js'
+/** Un agent : son état et sa latence. Seul un téléphone approuvé sur le PC lui envoie des commandes. */
+import { h } from '../../core/dom.js'
 import { ago, latencyText, now, span } from '../../core/format.js'
-import { state, openSheet } from '../../core/state.js'
-import { sendCommand } from '../../components/commands.js'
 import { fact, manage } from './parts.js'
 
 function latency(agent) {
@@ -12,39 +10,6 @@ function latency(agent) {
     h('div', { class: 'reading' }, h('strong', {}, agent.latency_ms === null ? '…' : latencyText(agent.latency_ms)), ' ms latency'),
     h('div', { class: 'spark', role: 'img', 'aria-label': `Recent latency, maximum ${Math.max(0, ...samples)} milliseconds` },
       samples.map((value) => h('i', { title: `${value} ms`, style: { height: `${Math.max(6, (value / top) * 100)}%` } }))))
-}
-
-/** Pourquoi une commande est grisée, ou null si elle est utilisable. */
-function unavailable(agent, definition) {
-  if (definition.planned) return 'Not available yet'
-  if (definition.parameters.some((parameter) => parameter.type === 'file')) return 'Only from the phone'
-  if (!state.connected) return 'The server is unreachable'
-  if (agent.status === 'offline') return 'The agent is offline'
-  if (!agent.commands.includes(definition.cmd_id)) return 'Not allowed by this agent'
-  return null
-}
-
-function tile(agent, definition) {
-  const reason = unavailable(agent, definition)
-  const { cmd_id: cmdId } = definition
-  const open = state.sheet?.kind === 'form' && state.sheet.cmdId === cmdId
-  const needsForm = definition.confirm || definition.parameters.length > 0
-  return h('button', {
-    class: `tile${open ? ' on' : ''}`,
-    'data-key': cmdId,
-    disabled: Boolean(reason),
-    title: reason,
-    onclick: () => (needsForm ? openSheet({ kind: 'form', cmdId }) : sendCommand(agent.device_id, cmdId)),
-  }, icon(definition.icon), h('span', {}, definition.label))
-}
-
-function group(agent, category) {
-  const items = state.catalogue.commands.filter((item) => item.category === category.id && !item.hidden)
-  if (items.length === 0) return null
-  const columns = Math.min(items.length, 4) // au-delà de 4, les tuiles passent à la ligne
-  return h('section', { class: `group w${columns}` },
-    h('h2', {}, category.label),
-    h('div', { style: { '--columns': String(columns) } }, items.map((item) => tile(agent, item))))
 }
 
 function status(agent) {
@@ -60,7 +25,7 @@ export function agentView(agent) {
     online ? latency(agent) : null,
     h('dl', { class: 'facts' },
       fact('ID', agent.device_id), fact('Hostname', agent.hostname), fact('System', agent.os), fact('Agent', agent.agent_version)),
-    h('div', { class: 'commands' }, state.catalogue.categories.map((category) => group(agent, category))),
+    h('p', { class: 'source' }, 'Commands come only from a phone approved on this PC.'),
     manage(),
   ]
 }
