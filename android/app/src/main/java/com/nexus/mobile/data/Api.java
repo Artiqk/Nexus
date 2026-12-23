@@ -43,6 +43,8 @@ public final class Api {
         void failed(ApiException error);
     }
 
+    public static final String COMMANDS = "/api/v1/commands";
+
     /** Avancement d'un envoi : octets partis sur le total. Appelé sur le fil principal. */
     public interface Progress {
         void sent(long done, long total);
@@ -108,6 +110,12 @@ public final class Api {
         call(owner, "POST", path, body, callback);
     }
 
+    /** Envoie une commande, signée par ce téléphone (CommandKey). parameters peut être null. */
+    public void command(Activity owner, String agentId, String cmdId, JSONObject parameters, Callback callback) {
+        String text = parameters == null ? "{}" : parameters.toString();
+        run(owner, () -> request("POST", COMMANDS, CommandKey.body(agentId, cmdId, text), READ_TIMEOUT, null), callback);
+    }
+
     public void put(Activity owner, String path, JSONObject body, Callback callback) {
         call(owner, "PUT", path, body, callback);
     }
@@ -127,7 +135,7 @@ public final class Api {
             try {
                 byte[] bytes = body.build();
                 response = request("POST", path, bytes, TRANSFER_TIMEOUT, (done, total) -> MAIN.post(() -> {
-                    if (!owner.isFinishing() && !owner.isDestroyed()) progress.sent(done, total);
+                    if (!gone(owner)) progress.sent(done, total);
                 }));
             } catch (ApiException e) {
                 error = e;
@@ -139,7 +147,7 @@ public final class Api {
             final JSONObject finalResponse = response;
             final ApiException finalError = error;
             MAIN.post(() -> {
-                if (owner.isFinishing() || owner.isDestroyed()) return;
+                if (gone(owner)) return;
                 if (finalError != null) callback.failed(finalError);
                 else callback.done(finalResponse);
             });
@@ -219,12 +227,20 @@ public final class Api {
         return new ApiException("PHONE_STORAGE", "This phone could not keep the file: " + e.getMessage() + ".", 0);
     }
 
-    private void call(final Activity owner, final String method, final String path, final JSONObject body, final Callback callback) {
+    private void call(Activity owner, String method, String path, JSONObject body, Callback callback) {
+        run(owner, () -> request(method, path, body), callback);
+    }
+
+    private interface Request {
+        JSONObject send() throws ApiException;
+    }
+
+    private static void run(final Activity owner, final Request request, final Callback callback) {
         POOL.execute(() -> {
             JSONObject response = null;
             ApiException error = null;
             try {
-                response = request(method, path, body);
+                response = request.send();
             } catch (ApiException e) {
                 error = e;
             }

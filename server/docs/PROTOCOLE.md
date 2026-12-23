@@ -73,8 +73,11 @@ Envoyer une commande :
 
 ```
 POST /api/v1/commands
-{ "agent_id": "AGENT-001", "cmd_id": "ping", "parameters": { "host": "1.1.1.1" } }
+{ "payload": "{\"agent_id\":\"AGENT-001\",\"cmd_id\":\"ping\",\"parameters\":{\"host\":\"1.1.1.1\"},\"at\":1765890000000,\"nonce\":\"b1c9...\"}",
+  "signature": "MEUCIQ...", "key": "MFkwEwYH..." }
 ```
+
+La commande est dans `payload`, signée par le téléphone : voir « Commandes signées ».
 
 ```
 202
@@ -86,6 +89,22 @@ Puis interroger `GET /api/v1/commands/:request_id` (toutes les 300 à 500 ms) ju
 Une application peut envoyer 60 commandes d'un coup, puis 3 par seconde. Au-delà : `429 TOO_MANY_COMMANDS`, et la commande n'est pas enregistrée.
 
 `cmd_id` désigne le type de commande, `request_id` un envoi précis.
+
+### Commandes signées
+
+Le serveur transmet les commandes, il ne peut ni en créer ni en changer une : le téléphone signe chacune d'elles, et c'est l'agent qui vérifie.
+
+- `payload` : un texte JSON, `{ "agent_id", "cmd_id", "parameters", "at", "nonce" }`. `at` est l'heure du téléphone en millisecondes, `nonce` un identifiant unique (64 caractères au plus). Le serveur et l'agent le lisent tel qu'il a été signé, sans jamais le réécrire.
+- Texte signé, en UTF-8 : `nexus-command:1:` suivi de `payload`. ECDSA P-256 avec SHA-256, signature DER en base64.
+- `key` : la clé publique des commandes du téléphone, SPKI en base64. Ce n'est pas `unlock_key` : celle-ci ne signe qu'après l'empreinte, celle des commandes signe tant que le PC est déverrouillé.
+- L'agent garde les clés approuvées dans son `config.json`. Une clé inconnue n'a droit qu'à `trust_phone`.
+- Il refuse un `payload` fait pour un autre PC, signé à plus de 5 minutes de son heure ou avant son propre démarrage, ou un `nonce` déjà vu.
+
+**Approuver un téléphone.** Après chaque déverrouillage, le téléphone envoie `trust_phone` sans paramètre : `{ "approved": true }`, et il continue. Sinon il montre son code et renvoie `trust_phone` avec `name` : l'agent ouvre une fenêtre sur le PC avec le même code, et répond `{ "approved": true }`, ou échoue avec `PHONE_REFUSED`, `APPROVAL_TIMEOUT` (2 minutes), `APPROVAL_BUSY` (une fenêtre est déjà ouverte) ou `APPROVAL_BLOCKED` (3 demandes sans approbation en 10 minutes).
+
+Le code vient de la clé seule, des deux côtés : les 80 premiers bits du SHA-256 de la clé (les octets SPKI), 5 bits par caractère, dans l'alphabet `23456789ABCDEFGHJKLMNPQRSTUVWXYZ`, en quatre groupes de quatre. Un serveur qui donnerait sa propre clé ferait apparaître un autre code.
+
+Un agent qui n'annonce pas `trust_phone` ne vérifie pas les signatures : le serveur ne lui envoie rien (`409 AGENT_OUTDATED`).
 
 ### Déverrouillage
 
@@ -168,7 +187,7 @@ Se fier à `code`, le texte peut changer.
 | 401 | `UNAUTHORIZED`, `INVALID_CODE` |
 | 403 | `FORBIDDEN`, `UNLOCK_REFUSED`, `PAIR_AGAIN` |
 | 404 | `NOT_FOUND`, `AGENT_NOT_FOUND`, `COMMAND_NOT_FOUND`, `DEVICE_NOT_FOUND`, `FILE_NOT_AVAILABLE`, `ROUTINE_NOT_FOUND` |
-| 409 | `AGENT_OFFLINE`, `COMMAND_NOT_ALLOWED`, `TOO_MANY_ROUTINES` |
+| 409 | `AGENT_OFFLINE`, `AGENT_OUTDATED`, `COMMAND_NOT_ALLOWED`, `TOO_MANY_ROUTINES` |
 | 413 | `BODY_TOO_LARGE` |
 | 423 | `LOCKED` |
 | 429 | `TOO_MANY_ATTEMPTS`, `TOO_MANY_COMMANDS` |
@@ -192,7 +211,7 @@ Connexion à `/ws/agent`, avec l'en-tête `Authorization`. En C# : `ClientWebSoc
   "agent_version": "0.1.0",
   "hostname": "PC-BUREAU",
   "os": "Windows 11",
-  "commands": ["ping", "lock", "launch_app"],
+  "commands": ["trust_phone", "ping", "lock", "launch_app"],
   "apps": [{ "id": "firefox", "name": "Firefox" }]
 }
 ```
@@ -202,8 +221,12 @@ Connexion à `/ws/agent`, avec l'en-tête `Authorization`. En C# : `ClientWebSoc
 ### Le serveur envoie une commande
 
 ```
-{ "protocol_version": 1, "type": "command", "request_id": "f55fe7e1-...", "cmd_id": "ping", "parameters": {} }
+{ "protocol_version": 1, "type": "command", "request_id": "f55fe7e1-...", "payload": "{...}", "signature": "MEUCIQ...", "key": "MFkwEwYH...", "sender": "192.168.1.50" }
 ```
+
+`payload`, `signature` et `key` sont ceux du téléphone (voir « Commandes signées »). `request_id` et `sender` (l'adresse IP du téléphone, vue par le serveur) ne sont pas signés : `sender` ne sert qu'à `traceroute` sans `host`.
+
+Refus de l'agent : `BAD_SIGNATURE`, `WRONG_PC`, `EXPIRED`, `REPLAYED`, `PHONE_NOT_APPROVED`, `NOT_ALLOWED`.
 
 ### L'agent répond
 
@@ -244,7 +267,7 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 
 ### Règles pour l'agent
 
-1. Vérifier `cmd_id` et les paramètres lui-même, sans faire confiance au serveur.
+1. Vérifier la signature, `cmd_id` et les paramètres lui-même, sans faire confiance au serveur.
 2. Ne jamais construire une ligne de commande par concaténation : passer les arguments un par un (`ProcessStartInfo.ArgumentList`).
 3. Pour `shutdown`, `restart` et `sleep`, envoyer `done` **avant** d'agir. Sinon la commande finit en `AGENT_DISCONNECTED`.
 4. `shell` : absent de `commands` tant qu'il n'a pas été activé à la main sur le PC.
@@ -253,6 +276,7 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 
 | `cmd_id` | Paramètres | Délai max |
 |---|---|---|
+| `trust_phone` | `name` facultatif, 60 caractères max : demande l'approbation sur le PC | 130 s |
 | `shutdown`, `restart`, `sleep` | `delay` facultatif : minutes, de 5 à 180 par pas de 5 ; vide, tout de suite | 10 s |
 | `timer_status` | | 5 s |
 | `timer_abort` | | 10 s |
@@ -329,13 +353,13 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 
 `live_stats` est cachée (`hidden`) : elle n'apparaît pas dans les menus, mais alimente les jauges en direct de l'écran Profiler. Elle répond des mesures instantanées, interrogées environ toutes les secondes par l'application : `{ "cpu_percent": 12.5, "ram_used_mb": 9120, "ram_total_mb": 32768, "net_rx_kbps": 140.2, "net_tx_kbps": 12.0, "cpu_temp_c": 48 }`. `cpu_temp_c` vaut `null` si Windows ne la donne pas.
 
-`network_devices` liste les appareils du réseau local du PC : `{ "subnet": "192.168.1.0/24", "devices": [{ "ip": "192.168.1.1", "mac": "AA:BB:CC:DD:EE:FF", "name": "router.lan", "vendor": null, "self": false }], "partial": false }`. L'agent ne regarde que son propre sous-réseau privé (/24 au plus) et rien d'autre. Le balayage dure au plus 18 s environ ; `partial` vaut `true` si le temps a manqué et que des appareils peuvent manquer.
+`network_devices` liste les appareils du réseau local du PC : `{ "subnet": "192.168.1.0/24", "scanned": "192.168.1.0/24", "gateway": "192.168.1.1", "devices": [{ "ip": "192.168.1.1", "mac": "AA:BB:CC:DD:EE:FF", "name": "router.lan", "vendor": null, "self": false }], "partial": false }`. L'agent ne regarde que son propre sous-réseau privé et rien d'autre, selon son vrai masque, un /22 au plus : sur un réseau plus grand, `scanned` est le /22 autour du PC et `subnet` le réseau entier. `scanned` et `gateway` manquent avant l'agent 1.1.0, qui ne balayait que le /24 du PC. Le balayage dure au plus 18 s environ ; `partial` vaut `true` si le temps a manqué et que des appareils peuvent manquer.
 
 **Journal du PC** : `event_log` (cachée, jamais écrite sur le disque) répond les 7 derniers jours lus dans les journaux System et Application de Windows, sans droits d'administrateur : `{ "up_since": 1765890000000, "crashes_7d": 2, "pending_restart": true, "pending_reason": "Windows Update", "events": [{ "at", "kind", "title", "details": { "SOURCE": "Application Error · 1000", "APP": "Discord.exe 1.0.9175", "MODULE": "ntdll.dll", "CODE": "0xc0000374" } }] }`. `kind` vaut `boot`, `shutdown`, `sleep`, `crash` ou `update` ; les plus récents d'abord, 200 au plus. Pas d'échecs de connexion : le journal Security demande les droits d'administrateur.
 
 `profile` répond tout le profil du PC d'un coup : `{ "system": { "hostname", "os", "cpu", "cores", "memory_gb", "memory_used_percent" }, "session": { "user", "domain", "locked", "idle_seconds", "uptime_seconds" }, "network": { "interface", "description", "ipv4", "gateway", "dns", "mac", "speed_mbps" } }`.
 
-`traceroute` sans `host` : le serveur le remplace par l'adresse IP de l'appareil qui envoie la commande, telle qu'il la voit (derrière Caddy, la vraie adresse du client). L'agent reçoit donc toujours un `host`.
+`traceroute` sans `host` : l'agent prend `sender`, l'adresse IP de l'appareil qui envoie la commande telle que le serveur la voit (derrière Caddy, la vraie adresse du client).
 
 `message_box` doit répondre dès que la fenêtre est affichée, sans attendre que quelqu'un la ferme.
 

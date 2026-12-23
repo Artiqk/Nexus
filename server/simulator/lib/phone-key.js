@@ -1,4 +1,7 @@
-/** La clé de déverrouillage d'un téléphone simulé : celle que l'empreinte débloque sur un vrai. */
+/**
+ * La clé d'un téléphone simulé. Un vrai en a deux : celle du déverrouillage, que l'empreinte
+ * débloque, et celle des commandes. Ici la même sert aux deux.
+ */
 const crypto = require('node:crypto')
 
 /** @returns {{ publicKey: string, privateKey: string }} publique en SPKI base64, privée en PEM */
@@ -19,4 +22,20 @@ async function unlock(post, { device_id, private_key }, agentId) {
   return post('/unlock', { agent_id: agentId, signature: sign(private_key, device_id, agentId, challenge) })
 }
 
-module.exports = { createKey, sign, unlock }
+const SIGNED_PREFIX = 'nexus-command:1:'
+
+/** Le corps de POST /commands : la commande, signée pour ce PC, à cette heure, une seule fois. */
+function signCommand(privateKey, { agent_id, cmd_id, parameters = {} }) {
+  const payload = JSON.stringify({ agent_id, cmd_id, parameters, at: Date.now(), nonce: crypto.randomUUID() })
+  return {
+    payload,
+    signature: crypto.sign('sha256', Buffer.from(SIGNED_PREFIX + payload), privateKey).toString('base64'),
+    key: crypto.createPublicKey(privateKey).export({ format: 'der', type: 'spki' }).toString('base64'),
+  }
+}
+
+/** Ce que l'agent vérifie : la signature a bien été faite par cette clé. */
+const isSigned = ({ payload, signature, key }) =>
+  crypto.verify('sha256', Buffer.from(SIGNED_PREFIX + payload), { key: Buffer.from(key, 'base64'), format: 'der', type: 'spki' }, Buffer.from(signature, 'base64'))
+
+module.exports = { createKey, sign, unlock, signCommand, isSigned }

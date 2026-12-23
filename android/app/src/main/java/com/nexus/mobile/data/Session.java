@@ -43,6 +43,7 @@ public final class Session {
     public static void forget(Context context) {
         TokenStore.clear(context.getApplicationContext());
         UnlockKey.delete();
+        CommandKey.delete();
         Prefs.setAlertCursor(context, -1);
         pairing = null;
         api = null;

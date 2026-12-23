@@ -176,6 +176,16 @@ public final class Prefs {
         prefs(context).edit().putInt("screen_count." + agentId, count).apply();
     }
 
+    /** Vrai si la routine est celle que ce téléphone a enregistrée ou lancée en dernier. */
+    public static boolean knowsRoutine(Context context, Routine routine) {
+        return routine.fingerprint().equals(prefs(context).getString("routine." + routine.id, null));
+    }
+
+    /** id : celui du serveur, que routine n'a pas encore si elle vient d'être créée. */
+    public static void keepRoutine(Context context, long id, Routine routine) {
+        prefs(context).edit().putString("routine." + id, routine.fingerprint()).apply();
+    }
+
     /** Les favoris ont disparu (v0.7.1) : efface les compteurs d'usage laissés par les versions précédentes. */
     public static void dropUsage(Context context) {
         context.getSharedPreferences(USAGE, Context.MODE_PRIVATE).edit().clear().apply();

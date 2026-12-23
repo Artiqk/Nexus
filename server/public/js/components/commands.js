@@ -1,4 +1,4 @@
-/** Envoi et suivi d'une commande, partagés entre le panneau et les logs. */
+/** Suivi d'une commande, partagés entre le panneau et les logs. */
 import { request } from '../core/api.js'
 import { state, on, openSheet, changed } from '../core/state.js'
 import { toast } from './toast.js'
@@ -28,15 +28,6 @@ async function loadDetail(id) {
 export function openCommand(id) {
   openSheet({ kind: 'command', id, detail: null })
   return loadDetail(id)
-}
-
-export async function sendCommand(agentId, cmdId, parameters) {
-  try {
-    const created = await request('POST', '/commands', { agent_id: agentId, cmd_id: cmdId, parameters })
-    await openCommand(created.request_id)
-  } catch (error) {
-    toast(error.message, true)
-  }
 }
 
 on('command', (command) => { if (isShown(command.request_id)) loadDetail(command.request_id) })

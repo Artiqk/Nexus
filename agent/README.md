@@ -97,7 +97,7 @@ Tout est dans `%LOCALAPPDATA%\Nexus` :
 
 ## config.json
 
-`pair` remplit `server`, `device_id` et `name`. Le reste se règle à la main, puis on relance l'agent. Un nouvel appairage garde `apps` et `shell`.
+`pair` remplit `server`, `device_id` et `name`. Le reste se règle à la main, puis on relance l'agent. Un nouvel appairage garde `apps`, `shell` et `phones`.
 
 ```json
 {
@@ -108,12 +108,16 @@ Tout est dans `%LOCALAPPDATA%\Nexus` :
     { "id": "firefox", "name": "Firefox", "path": "C:\\Program Files\\Mozilla Firefox\\firefox.exe" },
     { "id": "notepad", "name": "Notepad", "path": "C:\\Windows\\notepad.exe", "arguments": ["C:\\notes.txt"] }
   ],
-  "shell": false
+  "shell": false,
+  "phones": {
+    "MFkwEwYHKoZIzj0CAQYI...": "Pixel 8"
+  }
 }
 ```
 
 - `apps` : les applications de `launch_app`. Le serveur ne reçoit que `id` et `name`. `path` doit mener à un `.exe` ; les `arguments` sont passés un par un. Sans application, `launch_app` n'est pas annoncée.
 - `shell` : `true` active la commande `shell` (cmd.exe). Faux par défaut, et réglable uniquement ici : quelqu'un qui prendrait le contrôle du serveur ne peut pas l'activer.
+- `phones` : les téléphones approuvés dans la fenêtre de l'agent, clé publique et nom. L'agent refuse toute commande signée par une autre clé. Pour retirer un téléphone, supprimer sa ligne et relancer l'agent.
 
 ## Comportement réseau
 
@@ -135,6 +139,7 @@ Tout est dans `%LOCALAPPDATA%\Nexus` :
 | `AgentConfig.cs`, `AgentPaths.cs` | Configuration et emplacements |
 | `AgentConnection.cs` | WebSocket : `hello`, réception des commandes, réponses, reconnexion |
 | `Commands/` | Une classe par commande (ou par famille : alimentation, audio, média), et `CommandRegistry`, la liste fermée annoncée au serveur |
+| `SignedCommands.cs` | Vérifie la signature de chaque commande, et garde les téléphones approuvés |
 | `Native.cs` | Les fonctions Windows appelées directement |
 | `SessionWatcher.cs` | Événements de session Windows envoyés au serveur |
 | `Autostart.cs` | Démarrage avec la session, par la clé `Run` de l'utilisateur |
@@ -166,7 +171,7 @@ Ajouter une commande : écrire une classe qui implémente `ICommand` dans `Comma
 | `process_kill` | `{ "name", "killed", "remaining" }` : toutes les copies du programme `name` ; `NO_SUCH_PROCESS`, ou `NOT_KILLABLE` si une seule copie est protégée |
 | `profile` | `{ "system": { "hostname", "os", "cpu", "cores", "memory_gb", "memory_used_percent" }, "session": { "user", "domain", "locked", "idle_seconds", "uptime_seconds" }, "network": { "interface", "description", "ipv4", "gateway", "dns", "mac", "speed_mbps" } }` ; une partie illisible vaut `null` |
 | `live_stats` | `{ "cpu_percent", "ram_used_mb", "ram_total_mb", "net_rx_kbps", "net_tx_kbps", "cpu_temp_c" }` ; la température vaut `null` si Windows ne l'expose pas (compteur « Thermal Zone Information ») |
-| `network_devices` | `{ "subnet", "devices": [{ "ip", "mac", "name", "vendor", "self" }], "partial" }` : une requête ARP par adresse du /24 privé de la carte principale (une vraie carte Ethernet ou Wi-Fi passe avant un VPN ou une carte virtuelle), aucun port sondé ; 64 threads dédiés, 18 s au plus, `partial` si le temps a manqué ; fabricant d'après la liste IEEE (`Resources/oui.txt.gz`), `NO_NETWORK` hors réseau privé |
+| `network_devices` | `{ "subnet", "scanned", "gateway", "devices": [{ "ip", "mac", "name", "vendor", "self" }], "partial" }` : une requête ARP par adresse du réseau privé de la carte principale, selon son masque, un /22 au plus (`scanned` : la partie balayée) (une vraie carte Ethernet ou Wi-Fi passe avant un VPN ou une carte virtuelle), aucun port sondé ; un thread dédié pour 4 adresses (256 au plus pour un /22), 18 s au plus, `partial` si le temps a manqué ; fabricant d'après la liste IEEE (`Resources/oui.txt.gz`), `NO_NETWORK` hors réseau privé |
 | `message_box` | `{ "shown": true, "text" }`, sans attendre qu'on ferme la fenêtre |
 | `lock` | `{ "locked": true }`, ou `LOCK_FAILED` |
 | `bsod` | `{ "up": true, "elapsed_s", "screens" }` : faux écran bleu sur tous les écrans (une fenêtre de l'agent, rien ne plante), ou `BSOD_FAILED` |

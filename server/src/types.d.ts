@@ -126,7 +126,7 @@ export interface Command {
   cmd_id: string
   parameters: Record<string, string>
   agent_id: string
-  /** device_id de l'application, ou « ADMIN » pour le tableau de bord. */
+  /** device_id de l'application, ou « ADMIN » pour une commande du tableau de bord d'avant 1.1.0. */
   issued_by: string
   status: CommandStatus
   error: CommandError | null
@@ -141,6 +141,16 @@ export interface CommandDetail extends Command {
   result: unknown
   /** Vrai si le résultat était temporaire et a déjà été effacé. */
   result_expired: boolean
+}
+
+/** Ce que le téléphone a signé, transmis tel quel à l'agent, qui seul le vérifie. */
+export interface SignedCommand {
+  /** Le JSON exact qui a été signé : agent_id, cmd_id, parameters, at, nonce. */
+  payload: string
+  /** ECDSA P-256 avec SHA-256, DER en base64. */
+  signature: string
+  /** La clé publique du téléphone, SPKI en base64. */
+  key: string
 }
 
 export type Outcome =

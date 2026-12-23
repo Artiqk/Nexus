@@ -91,6 +91,10 @@ public final class Timing {
     /** Une image grandit depuis sa place jusqu'au plein écran, puis y retourne. */
     public static final long PICTURE_OPEN_MS = 180;
     public static final long PICTURE_BACK_MS = 160;
+    /** DISCOVER : la liste se replie et la carte s'étale, ou l'inverse. */
+    public static final long LIST_FOLD_MS = 220;
+    /** DISCOVER : le paquet va du routeur à ce PC. */
+    public static final long MAP_PACKET_MS = 1800;
     /** Une jauge en direct glisse jusqu'à la nouvelle mesure. */
     public static final long METER_MS = 300;
 

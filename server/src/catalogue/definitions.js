@@ -167,6 +167,13 @@ const commands = [
     parameters: [{ ...PATH, label: 'File', required: true }],
   },
 
+  // Le PC connaît-il ce téléphone ? Avec « name », l'agent ouvre sa fenêtre d'approbation (2 min
+  // au plus) et répond une fois le choix fait. La seule commande acceptée d'un téléphone inconnu.
+  {
+    cmd_id: 'trust_phone', category: 'intel', label: 'Approve this phone', icon: 'phone', timeout: 130 * SECOND, hidden: true,
+    parameters: [{ name: 'name', type: 'string', label: 'Phone name', required: false, max: 60 }],
+  },
+
   // Les programmes ouverts, regroupés par nom. Fermer un programme les ferme tous.
   { cmd_id: 'process_list', category: 'intel', label: 'Processes', icon: 'processes', timeout: 15 * SECOND },
   {

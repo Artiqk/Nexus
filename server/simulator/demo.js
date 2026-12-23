@@ -7,7 +7,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { createNexus } = require('../src/nexus')
 const { startFakeAgent } = require('./lib/fake-agent')
-const { createKey, unlock } = require('./lib/phone-key')
+const { createKey, unlock, signCommand } = require('./lib/phone-key')
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const pick = (list) => list[Math.floor(Math.random() * list.length)]
@@ -42,6 +42,9 @@ async function main() {
 
   // Deux routines toutes faites sur le PC de bureau, une fois qu'il s'est présenté.
   await wait(500)
+  const send = (app, body) => request(`${apiUrl}/api/v1/commands`, signCommand(app.private_key, body), { authorization: `Bearer ${app.token}` })
+  // Les PC simulés approuvent les téléphones tout de suite.
+  for (const app of apps) for (const { device_id: agent_id } of agents) await send(app, { agent_id, cmd_id: 'trust_phone', parameters: { name: app.name } })
   const speakers = '{0.0.0.00000000}.{a7c2d1e4-5b6f-4a3c-8d2e-9f0a1b2c3d4e}'
   for (const routine of [
     { name: 'Movie', steps: [['volume_set', { level: '30' }, '30 %'], ['launch_app', { app_id: 'spotify' }, 'Spotify'], ['audio_output_set', { id: speakers }, 'Speakers']] },
@@ -85,7 +88,7 @@ async function main() {
     await wait(700 + Math.random() * 2600)
     const [cmd_id, parameters] = pick(scenarios)
     const body = { cmd_id, parameters, agent_id: pick(agents).device_id }
-    await request(`${apiUrl}/api/v1/commands`, body, { authorization: `Bearer ${pick(apps).token}` }).catch(() => {})
+    await send(pick(apps), body).catch(() => {})
   }
 }
 

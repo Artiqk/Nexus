@@ -69,7 +69,7 @@ internal static class Pairing
         }
 
         TokenStore.Save(device.Token);
-        // Un nouvel appairage garde les applications et le réglage du shell déjà configurés.
+        // Un nouvel appairage garde les applications, le réglage du shell et les téléphones approuvés.
         AgentConfig? previous;
         try
         {
@@ -80,7 +80,7 @@ internal static class Pairing
             previous = null; // Fichier abîmé : on repart de zéro.
         }
         var config = new AgentConfig(uri.GetLeftPart(UriPartial.Authority), device.DeviceId, device.Name);
-        if (previous is not null) config = config with { Apps = previous.Apps, Shell = previous.Shell };
+        if (previous is not null) config = config with { Apps = previous.Apps, Shell = previous.Shell, Phones = previous.Phones };
         config.Save();
         Log.Info($"Paired as {device.DeviceId} ({device.Name}).");
         return true;

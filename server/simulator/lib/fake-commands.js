@@ -271,6 +271,8 @@ function createFakeCommands(agent) {
       return {
         simulated: true,
         subnet: '192.168.1.0/24',
+        scanned: '192.168.1.0/24',
+        gateway: '192.168.1.1',
         devices: [
           { ip: '192.168.1.1', mac: '3C:A6:2F:10:22:01', name: 'router.lan', vendor: 'AVM', self: false },
           { ip: agent.ip, mac: '00:D8:61:4A:7B:12', name: agent.hostname.toLowerCase(), vendor: 'Micro-Star', self: true },
