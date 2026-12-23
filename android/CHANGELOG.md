@@ -1,5 +1,9 @@
 # Changelog — Nexus Android app
 
+## 1.1.2 — 2026-12-23
+Mockup in the Nexus project files: `center-v1.png` (`nexus/maquettes-screenshot/`).
+- Screenshot page: the picture sits halfway between the page tag and SAVE, with its facts right under it. Before, it stayed at the top with a hole above SAVE. A picture too tall for the space moves down only as far as it fits.
+
 ## 1.1.1 — 2026-12-23
 Mockup in the Nexus project files: `volume-fixed-grid-v1.png` (`nexus/maquettes-volume/`).
 - Fixed: the background moved when opening Volume, and when ticking the timer on Sleep, Restart and Shut down. The hexagon stays on the centre tile. The slider sits higher: the number on the left of the hexagon's tip, `now 35%` or the `\\TIMER` box on the right.

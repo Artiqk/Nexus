@@ -19,7 +19,8 @@ import com.nexus.mobile.widget.HexGlyph;
 final class Chrome {
 
     private static final float PAD_LEFT_DP = 20;
-    private static final float PAD_BOTTOM_DP = 8;
+    /** Sous l'étiquette. */
+    static final float PAD_BOTTOM_DP = 8;
     private static final float TAG_SP = 30;
     private static final float CLOSE_GAP_DP = 12;
 
