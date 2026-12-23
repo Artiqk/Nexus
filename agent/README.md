@@ -22,7 +22,7 @@ Le serveur (0.9.4 et plus) propose l'agent au téléchargement : un seul `NexusA
 2. Double-cliquer sur le fichier. Une fenêtre appaire le PC, copie l'agent dans `%LOCALAPPDATA%\Nexus\bin`, l'ajoute au démarrage de Windows et le lance. Le fichier téléchargé peut ensuite être supprimé.
 3. SmartScreen (« Éditeur inconnu ») : **Informations complémentaires** > **Exécuter quand même**. L'exécutable n'est pas signé ; Defender peut aussi demander une exclusion.
 
-Mise à jour : télécharger la nouvelle version et double-cliquer dessus. L'appairage est gardé, l'ancienne version est arrêtée et remplacée. `NexusAgent.exe setup` fait la même chose en ligne de commande.
+Mise à jour : télécharger la nouvelle version et double-cliquer dessus. L'appairage est gardé, sauf si le fichier a été téléchargé avec un code : le PC est alors appairé à ce serveur. L'ancienne version est arrêtée et remplacée. `NexusAgent.exe setup` fait la même chose en ligne de commande.
 
 Construire l'exécutable autonome (à déposer dans `agent/` du serveur) :
 
