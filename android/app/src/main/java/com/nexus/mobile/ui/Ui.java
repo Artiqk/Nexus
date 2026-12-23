@@ -121,6 +121,11 @@ public final class Ui {
         TextView view = text(c, value, sp, color);
         view.setTypeface(pixel(c));
         view.setIncludeFontPadding(false);
+        return oneLine(view);
+    }
+
+    /** Une seule ligne, coupée par « … » si elle est trop longue. */
+    static TextView oneLine(TextView view) {
         view.setSingleLine(true);
         view.setEllipsize(TextUtils.TruncateAt.END);
         return view;

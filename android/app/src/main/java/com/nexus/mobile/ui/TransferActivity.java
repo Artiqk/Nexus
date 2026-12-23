@@ -81,7 +81,7 @@ public class TransferActivity extends NexusActivity {
     private BigIconView icon;
     private BigIconView topIcon;
     private HexLoader loader;
-    private TextView title;
+    private AgentLine header;
     private TextView tag;
     private TextView word;
     private TextView topLegend;
@@ -127,10 +127,7 @@ public class TransferActivity extends NexusActivity {
         }
 
         LinearLayout page = Ui.column(this);
-        LinearLayout header = Chrome.header(this, agent.name, "");
-        title = Chrome.title(header);
-        Ui.gone(Chrome.subtitle(header), true);
-        Chrome.addExit(this, header);
+        header = new AgentLine(this, agent.name);
         page.addView(header, Ui.fill());
         LinearLayout head = Ui.column(this);
         int pad = Ui.dp(this, PAD_X_DP);
@@ -139,6 +136,7 @@ public class TransferActivity extends NexusActivity {
         Tags.style(tag, STATUS_SP);
         tag.setText(Tags.path("FILES", "TRANSFER"));
         head.addView(tag, Ui.fill());
+        Chrome.addExit(this, tag);
         head.addView(bullet(Format.plural(files.size(), "file") + " · " + Format.bytes(total()), true), Ui.margins(Ui.fill(), this, BULLETS_TOP_DP, 0));
         head.addView(bullet(names(), false), Ui.fill());
         head.addView(bullet("to phone · " + Downloads.WHERE, false), Ui.fill());
@@ -253,7 +251,7 @@ public class TransferActivity extends NexusActivity {
         if (backdrop.inverted() == inverted) return;
         backdrop.setInverted(inverted);
         icon.setTone(inverted ? BigIconView.BLACK : BigIconView.WHITE);
-        title.setTextColor(inverted ? Palette.NOIR : Palette.CRAIE);
+        header.setInverted(inverted);
         Tags.paint(tag, inverted);
         for (TextView bullet : bullets) bullet.setTextColor(Boolean.TRUE.equals(bullet.getTag()) ? (inverted ? Palette.NOIR : Palette.CRAIE) : (inverted ? Palette.ENCRE_DOUCE : Palette.BRUME));
         boolean failed = statusTag.getCurrentTextColor() == Palette.ALERTE_TEXTE || statusTag.getCurrentTextColor() == Palette.ALERTE_SUR_BLANC;

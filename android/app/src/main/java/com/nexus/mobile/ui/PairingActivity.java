@@ -113,7 +113,9 @@ public class PairingActivity extends NexusActivity {
         int side = Ui.dp(this, SIDE_DP);
 
         LinearLayout content = Ui.column(this);
-        content.addView(Chrome.header(this, "Nexus", "this phone is not paired"), Ui.fill());
+        AgentLine header = new AgentLine(this, "Nexus");
+        header.setInfo("this phone is not paired", false);
+        content.addView(header, Ui.fill());
         Chrome.addTag(this, content, Tags.of("Pair this phone"));
         form = Ui.column(this);
         form.setPadding(side, 0, side, 0);

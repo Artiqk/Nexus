@@ -75,7 +75,7 @@ public class ShotActivity extends ResultPage {
         final Bitmap picture = image;
         final String mime = result.optString("mime", "image/jpeg");
         String screens = result.optString("screens", "");
-        Chrome.facts(subtitle, screens.isEmpty() ? "all screens" : "screens " + screens);
+        header.setInfo(screens.isEmpty() ? "all screens" : "screens " + screens, false);
 
         content.removeAllViews();
         // Pleine largeur, à la proportion de l'image, sans dépasser la moitié de l'écran

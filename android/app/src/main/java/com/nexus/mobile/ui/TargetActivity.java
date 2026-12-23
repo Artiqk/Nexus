@@ -56,7 +56,7 @@ public class TargetActivity extends NexusActivity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable refresh = this::refreshAgent;
     private Agent agent;
-    private TextView online;
+    private AgentLine header;
     private LinearLayout top;
     private BulletInfo facts;
     private HexBackdrop backdrop;
@@ -114,8 +114,7 @@ public class TargetActivity extends NexusActivity {
 
         // En haut, jusqu'à la pointe du hex : le PC, l'étiquette, et les lignes à puces
         top = Ui.column(this);
-        LinearLayout header = Chrome.header(this, agent);
-        online = Chrome.subtitle(header);
+        header = Chrome.header(this, agent);
         top.addView(header, Ui.fill());
         Chrome.addTag(this, top, Tags.of("Target"));
         facts = new BulletInfo(this, Ui.mono(this));
@@ -217,8 +216,7 @@ public class TargetActivity extends NexusActivity {
         boolean up = agent.isOnline() && !unreachable;
         // Verrou coupé : rien à demander au téléphone
         boolean secure = !agent.lock || UnlockKey.phoneIsSecure(this);
-        online.setText(unreachable ? "server unreachable" : Chrome.status(agent));
-        online.setTextColor(up ? Palette.BRUME : Palette.ALERTE_TEXTE);
+        header.setInfo(unreachable ? "server unreachable" : Chrome.status(agent), !up);
         facts.set(version(), !agent.lock ? "lock off · no fingerprint" : secure ? "locked · fingerprint or pin" : "no screen lock on this phone");
         backdrop.setFill(0);
         backdrop.setDown(!up);

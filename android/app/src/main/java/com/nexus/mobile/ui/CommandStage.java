@@ -103,7 +103,6 @@ final class CommandStage {
     }
 
     // --- Tailles ---
-    private static final float PC_NAME_SP = 30;
     private static final float CATEGORY_SP = 22;
     private static final float LABEL_SP = 34;
     private static final float INPUT_SP = 19;
@@ -124,11 +123,7 @@ final class CommandStage {
     static final int MINUTES_STEP = 5;
     private static final int ICON_DP = 176;
     private static final int SIDE_DP = 20;
-    private static final int HEADER_TOP_DP = 12;
-    private static final int HEADER_END_DP = 16;
-    private static final int HEADER_BOTTOM_DP = 4;
     private static final int CATEGORY_TOP_DP = 14;
-    private static final int LABEL_TOP_DP = 4;
     private static final int INPUT_TOP_DP = 12;
     private static final int PASTE_TOP_DP = 8;
     private static final float PASTE_SP = 13;
@@ -172,8 +167,10 @@ final class CommandStage {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final FrameLayout root;
     private final HexBackdrop backdrop;
-    private final GlitchTextView pcName;
-    private final TextView pcStatus;
+    private final AgentLine agentLine;
+    /** « online · 3 ms », sans le compteur ; le menu le reprend. */
+    private String agentStatus = "";
+    private boolean agentTrouble;
     private final TextView category;
     private final View center;
     private final BigIconView icon;
@@ -215,7 +212,8 @@ final class CommandStage {
     private final HexCheck autoDetails;
     /** RESULT IN : SCREEN | PANEL, pour les commandes qui ont leur propre page. */
     private final RailSwitch pageToggle;
-    private final TextView counter;
+    /** « 08/24 », à la fin de la ligne du PC. */
+    private String counter = "";
     /** La rangée du bas (rail, AUTO) : la barre-minuteur se centre au-dessus. */
     private final View bottomRow;
     /** L'étiquette « \\POWER\RESTART » de la carte affichée, et la longueur de « \\POWER » ; null hors d'une carte. */
@@ -225,7 +223,6 @@ final class CommandStage {
     private int statusColor = Palette.BRUME;
     /** La poignée des détails annonce un échec (en rouge). */
     private boolean handleFailed;
-    private boolean online;
     /** Change à chaque nouvel état : une animation d'un ancien état s'arrête. */
     private int generation;
 
@@ -240,21 +237,8 @@ final class CommandStage {
 
         // En haut, sans fond (il s'inverse avec l'écran) : le PC visé.
         // Pas de flèche : le geste retour d'Android ramène au menu.
-        LinearLayout top = Ui.row(activity);
-        top.setPadding(side, dp(HEADER_TOP_DP), dp(HEADER_END_DP), dp(HEADER_BOTTOM_DP));
-        LinearLayout who = Ui.column(activity);
-        pcName = glitchTitle(PC_NAME_SP);
-        pcName.setIdle(false);
-        pcName.setSingleLine(true);
-        pcName.setEllipsize(TextUtils.TruncateAt.END);
-        who.addView(pcName, Ui.wrap());
-        pcStatus = Ui.text(activity, "", TextSize.NOTE, Palette.BRUME);
-        who.addView(pcStatus, Ui.wrap());
-        top.addView(who, Ui.weight(1));
-        // Le compteur (08/24) tout en haut à droite, sur la ligne du nom du PC
-        counter = Ui.mono(activity, "", TextSize.SMALL, Palette.BRUME);
-        top.addView(counter, Ui.wrap());
-        column.addView(top, Ui.fill());
+        agentLine = new AgentLine(activity, "");
+        column.addView(agentLine, Ui.fill());
 
         // En haut : « \\NETWORK » en gris, puis le nom de la commande, noir sur blanc
         category = Ui.title(activity, "", CATEGORY_SP, Palette.BRUME);
@@ -264,7 +248,7 @@ final class CommandStage {
         category.setVisibility(View.GONE);
         label = glitchTitle(LABEL_SP);
         Tags.style(label, LABEL_SP);
-        column.addView(label, sided(Ui.margins(Ui.fill(), activity, LABEL_TOP_DP, 0)));
+        column.addView(label, sided(Ui.fill()));
         // SHELL : MODE RUN | CONSOLE, sous le titre (en bas, la place est au rail RESULT IN)
         mode = new RailSwitch(activity, Ui.pixel(activity), Ui.mono(activity), "Mode", "MODE", "RUN", "CONSOLE");
         mode.setVisibility(View.GONE);
@@ -599,24 +583,29 @@ final class CommandStage {
     // --- Le PC ----------------------------------------------------------------------------
 
     void setAgent(Agent agent) {
-        pcName.setText(agent.name);
-        online = agent.isOnline();
-        pcStatus.setText(Chrome.status(agent));
-        pcStatus.setTextColor(online ? Palette.BRUME : Palette.ALERTE_TEXTE);
+        agentLine.setName(agent.name);
+        agentStatus = Chrome.status(agent);
+        agentTrouble = !agent.isOnline();
+        showLine();
+    }
+
+    private void showLine() {
+        agentLine.setInfo(counter.isEmpty() ? agentStatus : agentStatus + " · " + counter, agentTrouble);
     }
 
     void serverUnreachable() {
-        pcStatus.setText("server unreachable");
-        pcStatus.setTextColor(Palette.ALERTE_TEXTE);
+        agentStatus = "server unreachable";
+        agentTrouble = true;
+        showLine();
     }
 
     /** Hors ligne ou serveur injoignable : la ligne est rouge. */
     boolean agentTrouble() {
-        return pcStatus.getCurrentTextColor() == Palette.ALERTE_TEXTE;
+        return agentTrouble;
     }
 
     String agentStatus() {
-        return pcStatus.getText().toString();
+        return agentStatus;
     }
 
     // --- Une carte, au repos -------------------------------------------------------------
@@ -639,7 +628,8 @@ final class CommandStage {
         path = null;
         label.setText(Tags.of(title));
         say(text, Palette.BRUME);
-        counter.setText("");
+        counter = "";
+        showLine();
         icon.glitch();
     }
 
@@ -725,7 +715,8 @@ final class CommandStage {
         autoDetails.setLabel(hasPage ? AUTO : AUTO_DETAILS);
         autoDetails.setVisibility(console ? View.GONE : hasPage && state.openPage ? View.INVISIBLE : View.VISIBLE);
         autoDetails.setChecked(state.autoDetails, false);
-        counter.setText(String.format(Locale.ROOT, "%02d/%02d", position + 1, total));
+        counter = String.format(Locale.ROOT, "%02d/%02d", position + 1, total);
+        showLine();
         if (glitch) {
             icon.glitch();
             label.glitch();
@@ -1173,13 +1164,11 @@ final class CommandStage {
     void paint(boolean inverted) {
         backdrop.setInverted(inverted);
         if (root.getBackground() != backdrop) root.setBackground(backdrop);
-        int main = inverted ? Palette.NOIR : Palette.CRAIE;
         int soft = inverted ? Palette.ENCRE_DOUCE : Palette.BRUME;
         if (icon.tone() != BigIconView.RED || inverted) icon.setTone(inverted ? BigIconView.BLACK : BigIconView.WHITE);
         Tags.paint(label, inverted);
         category.setTextColor(soft);
-        pcName.setTextColor(main);
-        pcStatus.setTextColor(inverted ? Palette.ENCRE_DOUCE : online ? Palette.BRUME : Palette.ALERTE_TEXTE);
+        agentLine.setInverted(inverted);
         autoDetails.setInverted(inverted);
         pageToggle.setInverted(inverted);
         level.setInverted(inverted);
@@ -1189,7 +1178,6 @@ final class CommandStage {
         face.setInverted(inverted);
         status.setTextColor(inverted ? Palette.NOIR : statusColor);
         paintHandle(inverted);
-        counter.setTextColor(soft);
     }
 
     // --- Clavier ----------------------------------------------------------------------------

@@ -67,6 +67,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 | **Status tag** | Line under the main hex: cyan when active, grey when idle, red if the PC changed it | `\\SCREENS OFF · 2:14` |
 | **Hint line** | Lowercase, says what the next tap does | `hold to run` |
 | **Bullet info** | HACK page facts: square bullet, spaced caps, 3 lines max | `▪ ANTOINE · UNLOCKED · IDLE 12 MIN` |
+| **Agent line** | Line above the path tag: bullet, PC name in spaced caps, status on the right | `▪ DESKTOP PC    online · 3 ms` |
 | **Caption** | Small grey spaced caps above a rail or under a timer bar word | `RESULT IN` |
 
 ### Gestures and feedback
@@ -116,11 +117,11 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 - **All UI text in English.** Code in English, comments in French.
 - Title font: pixel (Jersey 10) by default, or IBM Plex Sans, Inter Display or Albert Sans with the Title font option (weight 100 to 700 for Plex, 900 for the others, 600 by default). Every "pixel font" in this document means the chosen one; always get it from `Ui.pixel()`.
 - Tags: black on white, pixel font, caps, `_` for spaces, short (server `tag` field for long names). Section headers use tags; the old `////` lines go when a screen is touched.
-- Header of every screen about a PC: its name, one grey line (status, or the facts of the result), then the path tag. That line is red only when the PC is offline or the server unreachable. An opened file or picture keeps its file name as title.
+- Header of every screen about a PC: the **agent line** (`AgentLine`), then the path tag right under it. The agent line is a square bullet and the PC name in small spaced caps on the left, the status or the facts of the result in grey on the right. The bullet and the status are red only when the PC is offline or the server unreachable. A long name is cut, the status keeps its place. The Agent map and pairing use the same line with `NEXUS`. An opened file or picture keeps its file name as title.
 - Durations: `42 s`, `3 min`, `2 h 05 min`, `1 d 4 h` (`Format.span`). "Ago" on a PC keeps one unit: `2 h ago`.
 - Diamonds and tags in capitals; ordinary buttons (panel, forms) as `Save`, `Cancel`, `Rename`.
 - Hint line in lowercase; status after `·`.
-- Close: Android back everywhere, close hex only on tool screens and on an opened file or picture.
+- Close: Android back everywhere, close hex only on tool screens (at the right of the path tag) and on an opened file or picture.
 - Tab bar: active tab cyan (icon + bar). No page number on category pages.
 - Check hex: a small main hex; on = filled white, cross turns black.
 - **Colours** (from `Palette` only):
@@ -135,7 +136,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 - Switching: the block stretches to the new side, spans both, labels swap halfway, then the tail snaps in (about 160 ms), light tick, no sound.
 - PAGE | DETAILS becomes **`RESULT IN` SCREEN | PANEL**: where a command's result opens. When PANEL is chosen, an **AUTO** check hex shows at the right end of the bottom row, its text on the same line as SCREEN and PANEL (the panel slides up by itself). Commands without a result screen show AUTO PANEL there.
 - Settings live in one place, behind the gear on the Agent map. The menu's last tab is `\\LOGS`.
-- The command counter (`08/24`) sits at the top right, on the PC name line.
+- The command counter (`08/24`) ends the agent line, after the status.
 - Same rail for `\\LIVE | \\LOGS` (Profiler) and ↓ PHONE | ↑ PC (Transfer).
 
 ## 6. Feedback

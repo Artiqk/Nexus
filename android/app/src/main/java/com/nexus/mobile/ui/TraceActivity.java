@@ -66,7 +66,7 @@ public class TraceActivity extends ResultPage {
         }
         String host = result.optString("host", "");
         long last = hops.isEmpty() || !answered(hops.get(hops.size() - 1)) ? -1 : hops.get(hops.size() - 1).optLong("ms");
-        Chrome.facts(subtitle, host + " · " + Format.plural(hops.size(), "hop") + (last >= 0 ? " · " + last + " ms" : ""));
+        header.setInfo(Format.plural(hops.size(), "hop") + (last >= 0 ? " · " + last + " ms" : "") + " · " + host, false);
         if (!result.optBoolean("reached", true)) say("> " + host + " did not answer at the end", true);
         draw();
     }

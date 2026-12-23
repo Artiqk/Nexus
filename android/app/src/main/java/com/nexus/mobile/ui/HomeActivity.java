@@ -6,7 +6,6 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
-import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -25,7 +24,6 @@ import com.nexus.mobile.alerts.AlertService;
 import com.nexus.mobile.data.Session;
 import com.nexus.mobile.data.TokenStore;
 import com.nexus.mobile.widget.CoinDrawable;
-import com.nexus.mobile.widget.GlitchTextView;
 import com.nexus.mobile.widget.HexBackdrop;
 import com.nexus.mobile.widget.HexMenuView;
 import com.nexus.mobile.widget.RailSwitch;
@@ -49,12 +47,7 @@ public class HomeActivity extends NexusActivity {
 
     // Tailles de l'écran, en dp (et sp pour les titres), les mêmes que la page de commande
     private static final int SIDE_DP = 20;
-    private static final int HEADER_TOP_DP = 12;
-    private static final int HEADER_END_DP = 16;
-    private static final int HEADER_BOTTOM_DP = 4;
-    private static final float TITLE_SP = 30;
     private static final float TAG_SP = 34;
-    private static final int TAG_TOP_DP = 4;
     private static final int BOTTOM_PAD_DP = 6;
     private static final int BOTTOM_ROW_DP = 46;
     private static final float LOGS_PAD_DP = 12;
@@ -81,8 +74,7 @@ public class HomeActivity extends NexusActivity {
     private final Runnable refreshLogs = this::refreshLogs;
     private final Runnable tick = this::tick;
     private NetworkMapView map;
-    private TextView status;
-    private TextView counter;
+    private AgentLine header;
     private TextView heading;
     private View mapPage;
     private View logsPage;
@@ -115,31 +107,14 @@ public class HomeActivity extends NexusActivity {
         page.addView(column, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         int side = Ui.dp(this, SIDE_DP);
 
-        // En-tête : « Nexus », ce téléphone ; le compteur des PC en ligne à droite, sur la ligne du titre
-        LinearLayout top = Ui.row(this);
-        top.setPadding(side, Ui.dp(this, HEADER_TOP_DP), Ui.dp(this, HEADER_END_DP), Ui.dp(this, HEADER_BOTTOM_DP));
-        LinearLayout names = Ui.column(this);
-        GlitchTextView brand = new GlitchTextView(this);
-        brand.setText("Nexus");
-        brand.setTypeface(Ui.pixel(this));
-        brand.setTextSize(TITLE_SP);
-        brand.setTextColor(Palette.CRAIE);
-        brand.setIncludeFontPadding(false);
-        brand.setIdle(false);
-        names.addView(brand, Ui.wrap());
-        status = Ui.text(this, "", TextSize.NOTE, Palette.BRUME);
-        status.setSingleLine(true);
-        status.setEllipsize(TextUtils.TruncateAt.END);
-        names.addView(status, Ui.wrap());
-        top.addView(names, Ui.weight(1));
-        counter = Ui.mono(this, "", TextSize.SMALL, Palette.BRUME);
-        top.addView(counter, Ui.wrap());
-        column.addView(top, Ui.fill());
+        // En-tête : « NEXUS » ; à droite, les PC en ligne, ce téléphone et le serveur
+        header = new AgentLine(this, "Nexus");
+        column.addView(header, Ui.fill());
 
         heading = new TextView(this);
         Tags.style(heading, TAG_SP);
         heading.setText(Tags.of("Agents"));
-        LinearLayout.LayoutParams headingParams = Ui.margins(Ui.fill(), this, TAG_TOP_DP, 0);
+        LinearLayout.LayoutParams headingParams = Ui.fill();
         headingParams.leftMargin = side;
         headingParams.rightMargin = side;
         column.addView(heading, headingParams);
@@ -298,14 +273,10 @@ public class HomeActivity extends NexusActivity {
         for (Agent agent : agents) if (agent.isOnline()) online++;
         if (reachable) {
             downSince = -1;
-            status.setText(NetworkMapView.tagName(pairing.name) + " · " + host);
-            status.setTextColor(Palette.BRUME);
-            counter.setText(online + "/" + agents.size() + " on");
+            header.setInfo(online + "/" + agents.size() + " on · " + NetworkMapView.tagName(pairing.name) + " · " + host, false);
         } else {
             if (downSince < 0) downSince = SystemClock.uptimeMillis();
-            status.setText("server unreachable");
-            status.setTextColor(Palette.ALERTE_TEXTE);
-            counter.setText("?/" + agents.size());
+            header.setInfo("server unreachable · ?/" + agents.size(), true);
         }
         timerBar.setVisibility(!showingLogs && !reachable ? View.VISIBLE : View.GONE);
         tick();
