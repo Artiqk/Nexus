@@ -205,7 +205,6 @@ struct ShellScreen: View {
     }
 
     private func fill(_ text: String) {
-        Sfx.send()
         line = text
         focused = true
         toEnd()

@@ -63,7 +63,6 @@ struct RoutineStepScreen: View {
         .onAppear {
             Router.shared.onBack {
                 guard asked != nil else { return false }
-                Sfx.send()
                 typing = false
                 asked = nil
                 return true
@@ -92,7 +91,6 @@ struct RoutineStepScreen: View {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0, alignment: .top), count: Self.columns), spacing: 0) {
                         ForEach(group.choices) { choice in
                             Button {
-                                Sfx.send()
                                 pick(choice)
                             } label: { ChoiceCell(icon: choice.def.icon, label: choice.label) }
                             .buttonStyle(Still())
@@ -138,7 +136,6 @@ struct RoutineStepScreen: View {
                 ForEach(outputs) { item in
                     let on = output == item.id
                     Button {
-                        Sfx.send()
                         output = item.id
                     } label: {
                         Text(verbatim: item.name)

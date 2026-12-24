@@ -129,7 +129,6 @@ struct HexMenu: View {
 
     private func show(_ next: Int) {
         guard next != tab else { return }
-        Sfx.send()
         jump = next > tab ? 1 : -1
         jumps += 1
         tab = next

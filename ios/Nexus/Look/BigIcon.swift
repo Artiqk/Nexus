@@ -3,8 +3,8 @@ import SwiftUI
 /// L'icône d'une commande, dans la case principale. Elle se découpe en bandes décalées chaque fois
 /// que glitch change.
 struct BigIcon: View {
-    /// Sur Android, une vue de 176 dont l'icône prend 92 % de la hauteur (BigIconView.HEIGHT_FILL).
-    static let size: CGFloat = 176 * 0.92
+    /// Un cinquième de moins que les 160 d'Android, au choix d'Antoine.
+    static let size: CGFloat = 128
 
     let name: String
     var tint: Color?

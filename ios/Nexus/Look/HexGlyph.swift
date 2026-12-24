@@ -6,7 +6,6 @@ struct CloseHex: View {
 
     /// Par défaut, quitte la page.
     var action: () -> Void = {
-        Sfx.send()
         Router.shared.close()
     }
 

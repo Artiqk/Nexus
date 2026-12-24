@@ -88,7 +88,6 @@ struct CommandsScreen: View {
 
     private func pick(_ index: Int) {
         guard trip == nil, picked == nil else { return }
-        Sfx.send()
         Haptics.tap()
         picked = index
         center = nil

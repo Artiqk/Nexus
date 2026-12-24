@@ -1,5 +1,13 @@
 # Changelog — Nexus iPhone app
 
+## 0.8.0 — 2026-12-24
+Last step of the iPhone plan: the comparison with Android 1.7.0.
+- The select sound plays only when a command runs, no longer when you pick a command, a file or a tab.
+- The big icon in the centre hexagon is 20% smaller: 128 points instead of 160.
+- Settings: the panel stays open behind Hold to run and Face ID lock, and is there when you go back.
+- Settings: sliding a finger up over the title weight scrolls the panel instead of changing the weight.
+- Sounds off also turns off the vibrations that go with the sounds.
+
 ## 0.7.0 — 2026-12-24
 Step 5 of the iPhone plan, second part. The screens are those of Android 1.7.0.
 - Agent map, \\LOGS: the last 50 commands sent from this phone, to every PC, with the PC and the error code.

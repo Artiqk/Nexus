@@ -103,7 +103,6 @@ final class RoutineModel {
             }
         }
         if holdStart != nil {
-            Sfx.send()
             endHold()
         } else if tapped, tapping {
             Haptics.tap()
@@ -346,7 +345,6 @@ struct RoutineScreen: View {
     private var under: some View {
         VStack(spacing: 0) {
             DiamondButton(label: "EDIT") {
-                Sfx.send()
                 Router.shared.push(.routineEdit(model.agent, model.routine, onDone: { fresh in if let fresh { model.show(fresh) } }))
             }
             .accessibilityLabel("Edit the routine")

@@ -56,7 +56,6 @@ struct OptionsPanel: View {
 
     private func link(_ name: String, _ description: String, _ screen: Screen) -> some View {
         Button {
-            Sfx.send()
             Router.shared.push(screen)
         } label: {
             OptionRow(name: name, description: description) { Text(">").font(Typeface.mono(Typeface.sp(16)).font).foregroundStyle(Palette.craie) }

@@ -146,7 +146,6 @@ final class ProcessesModel {
     /// Une autre colonne : du plus gros au plus petit ; la même : l'ordre s'inverse.
     func sort(by value: Sort) {
         if holdStart != nil { return }
-        Sfx.send()
         descending = sort != value || !descending
         sort = value
         arrange()
@@ -154,7 +153,6 @@ final class ProcessesModel {
 
     func toggleUserOnly() {
         if killing || holdStart != nil { return }
-        Sfx.send()
         userOnly.toggle()
         Prefs.userProgramsOnly = userOnly
         arrange()
@@ -162,14 +160,12 @@ final class ProcessesModel {
 
     /// FREEZE : les lignes restent en place pour qu'on les lise.
     func toggleFrozen() {
-        Sfx.send()
         frozen.toggle()
         if !frozen { Task { await load(quiet: true) } }
     }
 
     func choose(_ program: Program) {
         if killing || holdStart != nil { return }
-        Sfx.send()
         selected = selected == program.name ? nil : program.name
         offer()
     }

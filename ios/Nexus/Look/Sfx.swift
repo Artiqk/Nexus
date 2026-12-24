@@ -23,7 +23,7 @@ enum Sfx {
         Haptics.prepare()
     }
 
-    /// Commande envoyée : les deux rafales du lancement.
+    /// Commande envoyée : les deux rafales du lancement. Un simple choix à l'écran reste muet.
     static func send() { play("sfx_select") }
 
     /// Résultat reçu.

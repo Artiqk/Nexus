@@ -441,7 +441,6 @@ final class CommandModel {
         if bsodShown { return closeBsod() }
         if console {
             // Ouvrir une page ne change rien sur le PC : un simple toucher suffit
-            Sfx.send()
             return Router.shared.push(.shell(agent))
         }
         if card.def.isHeld, !held { return iconGlitch += 1 }

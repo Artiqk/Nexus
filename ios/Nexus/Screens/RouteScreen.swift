@@ -88,7 +88,6 @@ struct RouteScreen: View {
         let on = chosen == hop.id, red = table.jump == hop.id, ok = hop.address != nil
         let inks = on ? [Palette.noir, Palette.noir, Palette.noir] : [Palette.brume, ok ? Palette.craie : Palette.brume, red ? Palette.alerteTexte : ok ? Palette.craie : Palette.brume]
         return Button {
-            Sfx.send()
             chosen = on ? nil : hop.id
         } label: {
             VStack(alignment: .leading, spacing: 0) {

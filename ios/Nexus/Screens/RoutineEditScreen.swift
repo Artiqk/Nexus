@@ -41,7 +41,6 @@ struct RoutineEditScreen: View {
                 HStack(spacing: 12) {
                     PathTag(category: "Routines", name: kept.name.isEmpty ? Self.unnamed : Format.tagName(kept.name), p: 1, size: 26)
                     CloseHex {
-                        Sfx.send()
                         Router.shared.back()
                     }
                 }
@@ -96,7 +95,6 @@ struct RoutineEditScreen: View {
                     ForEach(Array(routine.steps.enumerated()), id: \.element.id) { i, step in
                         Button {
                             guard !busy else { return }
-                            Sfx.send()
                             choose(chosen == i ? nil : i)
                         } label: { StepRow(number: i + 1, step: step, height: 36, onLight: chosen == i) }
                         .buttonStyle(Still())
@@ -137,21 +135,18 @@ struct RoutineEditScreen: View {
     private func move(_ from: Int, _ by: Int) {
         let to = from + by
         guard !busy, routine.steps.indices.contains(to) else { return }
-        Sfx.send()
         routine.steps.swapAt(from, to)
         choose(to)
     }
 
     private func remove(_ step: Int) {
         guard !busy else { return }
-        Sfx.send()
         choose(nil)
         routine.steps.remove(at: step)
     }
 
     private func addStep() {
         guard !busy else { return }
-        Sfx.send()
         typing = false
         let name = routine.name.trimmingCharacters(in: .whitespaces)
         Router.shared.push(.routineStep(agent, title: name.isEmpty ? Self.unnamed : name, onAdd: { step in
@@ -180,7 +175,6 @@ struct RoutineEditScreen: View {
         if routine.steps.isEmpty { return Router.shared.notify("Add at least one step.") }
         busy = true
         typing = false
-        Sfx.send()
         let sent = routine
         Task {
             do {
@@ -207,7 +201,6 @@ struct RoutineEditScreen: View {
     /// Le losange devient DELETE, rouge et tenu ; toucher encore l'étiquette rend SAVE.
     private func armDelete() {
         guard !busy else { return }
-        Sfx.send()
         typing = false
         let arm = !deleting
         choose(nil)

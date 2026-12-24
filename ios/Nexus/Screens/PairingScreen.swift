@@ -138,7 +138,6 @@ struct PairingScreen: View {
         focus = nil
         busy = true
         problem = nil
-        Sfx.send()
         Task {
             do { try await pair() }
             catch let error as ApiError {
