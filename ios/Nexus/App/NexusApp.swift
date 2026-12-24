@@ -167,8 +167,12 @@ private struct HexZoom: ViewModifier {
                 .opacity(max(0.01, min(1, at / Self.fade)))
                 .overlay {
                     if run != nil {
-                        hex.stroke(Palette.cyan.opacity(0.3), lineWidth: Self.glow)
-                        hex.stroke(Palette.cyan, lineWidth: Hex.mainLine)
+                        // Un Canvas de la taille de l'écran : le tracé seul déborderait de bien plus, et se peindrait en entier
+                        Canvas { context, _ in
+                            context.stroke(hex, with: .color(Palette.cyan.opacity(0.3)), lineWidth: Self.glow)
+                            context.stroke(hex, with: .color(Palette.cyan), lineWidth: Hex.mainLine)
+                        }
+                        .allowsHitTesting(false)
                     }
                 }
         }

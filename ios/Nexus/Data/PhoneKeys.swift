@@ -21,7 +21,10 @@ enum UnlockKey {
     struct Missing: Error {}
 
     /// Sans code sur l'iPhone, iOS n'a rien à vérifier : ni clé, ni UNLOCK.
-    static var phoneIsSecure: Bool { LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) }
+    /// iOS met parfois longtemps à répondre : jamais sur le fil qui dessine.
+    static func phoneIsSecure() async -> Bool {
+        await Task.detached(priority: .userInitiated) { LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) }.value
+    }
 
     /// Faux si l'iPhone a perdu la clé ; une panne passagère ne fait pas oublier l'appairage.
     static var exists: Bool {

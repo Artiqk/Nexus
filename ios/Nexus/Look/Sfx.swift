@@ -71,13 +71,21 @@ enum Haptics {
     /// La montée en cours, pour la couper.
     nonisolated(unsafe) private static var rising: CHHapticPatternPlayer?
 
-    static func prepare() { Sfx.queue.async { _ = engine } }
+    // Gardés d'un toucher à l'autre : en créer un à chaque fois retardait l'image suivante
+    private static let selection = UISelectionFeedbackGenerator()
+    private static let light = UIImpactFeedbackGenerator(style: .light)
+    private static let heavy = UIImpactFeedbackGenerator(style: .heavy)
 
-    static func tick() { if Prefs.sounds { UISelectionFeedbackGenerator().selectionChanged() } }
+    static func prepare() {
+        Sfx.queue.async { _ = engine }
+        light.prepare()
+    }
 
-    static func tap() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+    static func tick() { if Prefs.sounds { selection.selectionChanged() } }
 
-    static func granted() { if Prefs.sounds { UIImpactFeedbackGenerator(style: .heavy).impactOccurred() } }
+    static func tap() { light.impactOccurred() }
+
+    static func granted() { if Prefs.sounds { heavy.impactOccurred() } }
 
     /// Deux coups de 30 ms séparés de 70 ms.
     static func failure() {

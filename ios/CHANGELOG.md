@@ -7,6 +7,8 @@ Last step of the iPhone plan: the comparison with Android 1.7.0.
 - Settings: the panel stays open behind Hold to run and Face ID lock, and is there when you go back.
 - Settings: sliding a finger up over the title weight scrolls the panel instead of changing the weight.
 - Sounds off also turns off the vibrations that go with the sounds.
+- Smoother opening of the unlock page: iOS is asked whether the iPhone has a passcode away from the screen thread, and the page asks the server for news only once it is open.
+- Smoother page transitions: the outline of the growing hexagon is only painted inside the screen, and a tap no longer starts the vibration engine again.
 
 ## 0.7.0 — 2026-12-24
 Step 5 of the iPhone plan, second part. The screens are those of Android 1.7.0.
