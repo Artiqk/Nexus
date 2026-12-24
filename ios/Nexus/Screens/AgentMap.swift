@@ -1,0 +1,187 @@
+import SwiftUI
+
+/// La carte des PC, posée sur le pavage : le serveur sur la case du centre de l'écran, chaque PC
+/// sur une case voisine. Les trajets suivent les lignes du pavage et des paquets y passent (gris
+/// au repos, cyan quand une commande tourne). Serveur injoignable : le serveur seul, en rouge.
+struct AgentMap: View {
+    let agents: [Agent]
+    let reachable: Bool
+    let serverLine: String
+    let onAgent: (Agent) -> Void
+    let onServer: () -> Void
+
+    @Environment(\.layout) private var layout
+    @Environment(\.front) private var front
+    /// La case touchée reste blanche un instant avant d'ouvrir sa page.
+    @State private var picked: String?
+
+    private static let labelRoom: CGFloat = 56
+    /// Un paquet va du serveur au PC en 2,4 s ; deux fois plus vite quand une commande tourne.
+    private static let packet = 2.4
+    private static let server = "server"
+
+    /// Le rayon des hexagones de la carte, le même que celui des cases du menu.
+    static func radius(_ width: CGFloat) -> CGFloat {
+        let column = min(width / 3, Hex.tile * Hex.halfWidth)
+        return min((column - 22) / 3.0.squareRoot(), 54)
+    }
+
+    var body: some View {
+        let r = Self.radius(layout.size.width)
+        GeometryReader { geo in
+            // Tout se compte depuis le centre de l'écran, comme le pavage
+            let c = CGPoint(x: layout.center.x, y: layout.center.y - geo.frame(in: .global).minY)
+            let rows = (agents.count + 1) / 2
+            // Au-delà de quatre PC, la carte descend et défile
+            let bottom = agents.count > 4 ? c.y + CGFloat(2 * rows - 3) * 1.5 * Hex.tile + r + Self.labelRoom : 0
+            ScrollView {
+                ZStack {
+                    if reachable {
+                        routes(c, r)
+                        ForEach(Array(agents.enumerated()), id: \.element.id) { i, agent in node(agent, Self.slot(c, i), r) }
+                    }
+                    HexNode(icon: reachable ? "server" : "server_red", name: "SERVER", state: serverLine, r: r,
+                            edge: reachable ? Palette.trait : Palette.alerte, ink: reachable ? Palette.brume : Palette.alerteTexte,
+                            picked: picked == Self.server) { pick(Self.server, onServer) }
+                        .accessibilityIdentifier("server-node")
+                        .position(c)
+                    if reachable && agents.isEmpty {
+                        Text("no PC yet · pair an agent from the dashboard").font(Typeface.mono(12).font).foregroundStyle(Palette.brume)
+                            .position(x: c.x, y: c.y + r + Self.labelRoom + 10)
+                    }
+                }
+                .frame(width: geo.size.width, height: max(geo.size.height, bottom))
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.hidden)
+        }
+        .onChange(of: front) { if front { picked = nil } }
+    }
+
+    private func node(_ agent: Agent, _ p: CGPoint, _ r: CGFloat) -> some View {
+        let busy = agent.isOnline && agent.activeCommands > 0
+        let state = busy ? "\(agent.activeCommands) running"
+            : agent.isOnline ? agent.latencyMs.map(Format.latency) ?? "online"
+            : "seen " + Format.agoRounded(agent.lastSeen)
+        return HexNode(icon: agent.isOnline ? "computer" : "computer_off", name: Format.tagName(agent.name), state: state, r: r,
+                       edge: busy ? Palette.cyan : agent.isOnline ? Palette.trait : Palette.obliques,
+                       ink: busy ? Palette.cyan : agent.isOnline ? Palette.brume : Palette.alerteTexte,
+                       ghost: !agent.isOnline, picked: picked == agent.id) { pick(agent.id) { onAgent(agent) } }
+            .accessibilityHint("Opens the unlock screen")
+            .position(p)
+    }
+
+    private func pick(_ id: String, _ open: @escaping () -> Void) {
+        guard picked == nil else { return }
+        picked = id
+        Haptics.tap()
+        Task {
+            if !calm { try? await Task.sleep(for: .seconds(Timing.menuPicked)) }
+            // Le volet laisse la carte visible : la case se relâche
+            if id == Self.server { picked = nil }
+            open()
+        }
+    }
+
+    /// Les quatre voisines du centre (haut gauche, haut droite, bas gauche, bas droite), puis des rangs plus bas.
+    static func slot(_ c: CGPoint, _ i: Int) -> CGPoint {
+        let row = i < 2 ? -1 : 2 * (i / 2) - 1
+        return CGPoint(x: c.x + (i % 2 == 0 ? -1 : 1) * Hex.tile * Hex.halfWidth, y: c.y + CGFloat(row) * 1.5 * Hex.tile)
+    }
+
+    /// Du serveur au PC sur les lignes du pavage, sans passer sur les étiquettes.
+    /// shortcut: au-delà de quatre PC, la descente traverse les PC du dessus ; à revoir avec Android.
+    private static func route(_ c: CGPoint, _ p: CGPoint) -> [CGPoint] {
+        [c, p.y < c.y ? CGPoint(x: c.x, y: c.y - Hex.tile) : CGPoint(x: p.x, y: c.y + Hex.tile / 2), p]
+    }
+
+    private func routes(_ c: CGPoint, _ r: CGFloat) -> some View {
+        TimelineView(.animation(paused: calm || !front)) { time in
+            Canvas { context, _ in
+                let now = time.date.timeIntervalSinceReferenceDate
+                for (i, agent) in agents.enumerated() {
+                    let points = Self.route(c, Self.slot(c, i))
+                    let busy = agent.isOnline && agent.activeCommands > 0
+                    context.stroke(Path { $0.addLines(points) }, with: .color(busy ? Palette.cyan : agent.isOnline ? Palette.trait : Palette.acier),
+                                   style: StrokeStyle(lineWidth: 2, dash: [2, 6]))
+                    guard agent.isOnline, !calm else { continue }
+                    let period = busy ? Self.packet / 2 : Self.packet
+                    for k in 0..<(busy ? 2 : 1) {
+                        let t = ((now + Double(k) * period / 2 + Double(i) * period / 3) / period).truncatingRemainder(dividingBy: 1)
+                        let at = Self.along(points, r, t)
+                        context.fill(Path(CGRect(x: at.x - 3, y: at.y - 3, width: 6, height: 6)), with: .color(busy ? Palette.cyan : Palette.brume))
+                    }
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    /// Le point à la part t du trajet, entre les bords des deux hexagones.
+    private static func along(_ points: [CGPoint], _ r: CGFloat, _ t: Double) -> CGPoint {
+        let first = hypot(points[1].x - points[0].x, points[1].y - points[0].y)
+        let second = hypot(points[2].x - points[1].x, points[2].y - points[1].y)
+        let d = r + t * max(0, first + second - 2 * r)
+        let (a, b, part) = d < first ? (points[0], points[1], d / first) : (points[1], points[2], (d - first) / second)
+        return CGPoint(x: a.x + (b.x - a.x) * part, y: a.y + (b.y - a.y) * part)
+    }
+}
+
+/// Un hexagone de la carte, son icône, son étiquette aussi large que lui et sa ligne d'état.
+private struct HexNode: View {
+    let icon: String
+    let name: String
+    let state: String
+    let r: CGFloat
+    let edge: Color
+    let ink: Color
+    var ghost = false
+    let picked: Bool
+    let action: () -> Void
+
+    private static let tag = Typeface.pixel(13)
+
+    var body: some View {
+        let width = 2 * r * Hex.halfWidth
+        let label = "\\\\" + name
+        Button(action: action) { Color.clear.contentShape(HexShape()) }
+            .buttonStyle(Node(icon: icon, r: r, edge: edge, ghost: ghost, picked: picked))
+            .frame(width: width, height: 2 * r)
+            .overlay(alignment: .topLeading) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(label).font(Self.tag.font).foregroundStyle(Palette.noir).lineLimit(1)
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 2)
+                        .frame(width: max(width, min(Self.tag.width(label) + 8, width + 8)), alignment: .leading)
+                        .background(Palette.craie)
+                    Text(state).font(Typeface.mono(12).font).foregroundStyle(ink).fixedSize().frame(width: width)
+                }
+                .offset(y: 2 * r + 8)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(name), \(state)")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(.default, action)
+    }
+
+    private struct Node: ButtonStyle {
+        let icon: String
+        let r: CGFloat
+        let edge: Color
+        let ghost: Bool
+        let picked: Bool
+
+        func makeBody(configuration: Configuration) -> some View {
+            let on = picked || configuration.isPressed
+            ZStack {
+                HexShape().fill(on ? Palette.craie : Palette.noir)
+                HexShape().stroke(on ? Palette.craie : edge, style: StrokeStyle(lineWidth: Hex.line, dash: ghost ? [5, 5] : []))
+                PixelIcon(name: icon, size: min(48, r * 0.9), onLight: on).opacity(ghost ? 90 / 255 : 1)
+                configuration.label
+            }
+        }
+    }
+}

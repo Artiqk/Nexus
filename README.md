@@ -1,10 +1,11 @@
 # Nexus
 
-Control your Windows PCs from an Android phone, through your own server.
+Control your Windows PCs from an Android phone or an iPhone, through your own server.
 
 | Folder | What |
 |---|---|
 | `android/` | Android app (Java, no AndroidX) |
+| `ios/` | iPhone app (Swift, SwiftUI) |
 | `server/` | Server and dashboard (Node.js 22, Express, ws, SQLite) |
 | `agent/` | Windows agent (C#, .NET 10) |
 

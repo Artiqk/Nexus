@@ -1,6 +1,6 @@
 # Nexus: working rules
 
-Antoine's personal project: control Windows PCs from an Android phone through a self-hosted server. Look inspired by Watch Dogs, inspired only: no logo, name, visual or sound from the game.
+Antoine's personal project: control Windows PCs from an Android phone or an iPhone through a self-hosted server. Look inspired by Watch Dogs, inspired only: no logo, name, visual or sound from the game.
 
 ## How to work with Antoine (most important)
 
@@ -14,6 +14,7 @@ Antoine's personal project: control Windows PCs from an Android phone through a 
 ## Code rules
 
 - Android: Java only (no Kotlin), no AndroidX, no dependencies beyond the Android SDK (minSdk 26, targetSdk 35).
+- iPhone: Swift and SwiftUI only, no outside library, iOS 18 or later. Same screens and values as Android: port them, no reinvention.
 - Code and UI text in English. Code comments in French.
 - New screens and commands follow `docs/UI-CONVENTIONS.md` and use its vocabulary (HACK screen, Menu, Command page, Panel, Rail, Agent map...).
 - `shell` can only be enabled locally on the PC (`config.json`), never from the server.
@@ -25,6 +26,7 @@ Antoine's personal project: control Windows PCs from an Android phone through a 
 | `server/` | Node.js 22, Express, `ws`, built-in SQLite; REST API for the app, WebSocket for agents, local dashboard | `package.json` | `npm run check` (lint, types, tests); `npm run demo` for a simulated network on :3001 |
 | `agent/` | Windows agent, C# .NET 10, windowless, started by the HKCU `Run` key | `src/NexusAgent/NexusAgent.csproj` `<Version>` | `dotnet build -c Release` (also builds on Linux) |
 | `android/` | Android app | `app/build.gradle` `versionName` / `versionCode` | `./gradlew assembleDebug`, see below |
+| `ios/` | iPhone app | `Nexus.xcodeproj` `MARKETING_VERSION` | built and tested by GitHub at each push (`.github/workflows/ios.yml`), no Mac here |
 | `docs/` | UI conventions and their sheets | | |
 
 - Protocol between the three: `server/docs/PROTOCOLE.md` (a server test checks it matches the catalogue). Architecture: `server/docs/ARCHITECTURE.md`.

@@ -1,0 +1,134 @@
+import SwiftUI
+
+/// Le pavage d'hexagones derrière chaque écran : une case centrée en origin, des facettes
+/// grises ou hachurées tirées au sort, toujours les mêmes, et des lignes de balayage.
+struct HexBackdrop: View, Equatable {
+    let origin: CGPoint
+
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.origin == b.origin }
+
+    @Environment(\.displayScale) private var scale
+
+    var body: some View {
+        Canvas(opaque: true) { context, size in
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Palette.noir))
+            var dim = Path(), light = Path(), hatched = Path(), lines = Path()
+            Self.forEachCell(origin: origin, size: size) { row, col, c in
+                for k in 0..<6 {
+                    let v = Self.roll(row, col, k)
+                    if v >= 91 { hatched.addPath(Hex.slice(c, Hex.tile, k)) }
+                    else if v >= 80 { light.addPath(Hex.slice(c, Hex.tile, k)) }
+                    else if v >= 55 { dim.addPath(Hex.slice(c, Hex.tile, k)) }
+                }
+                lines.addPath(Hex.outline(c, Hex.tile))
+                lines.addPath(Hex.diagonals(c, Hex.tile))
+            }
+            context.fill(dim, with: .color(.white.opacity(5 / 255)))
+            context.fill(light, with: .color(.white.opacity(10 / 255)))
+            context.drawLayer { layer in
+                // Hachures : des traits fins tous les 4 points, inclinés comme les côtés des cases
+                layer.clip(to: hatched)
+                layer.fill(hatched, with: .color(Color(hex: 0x050606)))
+                layer.rotate(by: .degrees(30))
+                let reach = hypot(size.width, size.height)
+                var stripes = Path()
+                for x in stride(from: -reach, to: reach, by: 4) { stripes.addRect(CGRect(x: x, y: -reach, width: 4 / 3, height: 2 * reach)) }
+                layer.fill(stripes, with: .color(Color(hex: 0x16181B)))
+            }
+            context.fill(scanlines(size, scale), with: .color(.white.opacity(7 / 255)))
+            context.stroke(lines, with: .color(Palette.pavage), lineWidth: Hex.line)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private static func forEachCell(origin: CGPoint, size: CGSize, _ body: (Int, Int, CGPoint) -> Void) {
+        let w = Hex.tile * Hex.halfWidth * 2
+        let dy = Hex.tile * 1.5
+        for row in Int(floor(-origin.y / dy)) - 1 ... Int(ceil((size.height - origin.y) / dy)) + 1 {
+            for col in Int(floor(-origin.x / w)) - 1 ... Int(ceil((size.width - origin.x) / w)) + 1 {
+                body(row, col, CGPoint(x: origin.x + CGFloat(col) * w + (row & 1 != 0 ? w / 2 : 0), y: origin.y + CGFloat(row) * dy))
+            }
+        }
+    }
+
+    /// Tirage fixe d'une part de case (0 à 99), le même que sur Android, dépassements compris.
+    nonisolated static func roll(_ row: Int, _ col: Int, _ k: Int) -> Int {
+        var h = Int32(row) &* 73_856_093 ^ Int32(col) &* 19_349_663 ^ Int32(k + 1) &* 83_492_791
+        h ^= Int32(bitPattern: UInt32(bitPattern: h) >> 13)
+        h = h &* 0x5bd1_e995
+        h ^= Int32(bitPattern: UInt32(bitPattern: h) >> 15)
+        return Int(h & 0x7fff_ffff) % 100
+    }
+}
+
+/// Une ligne d'un pixel tous les 3 points.
+func scanlines(_ size: CGSize, _ scale: CGFloat) -> Path {
+    Path { path in
+        for y in stride(from: 0, to: size.height, by: 3) { path.addRect(CGRect(x: 0, y: y, width: size.width, height: 1 / scale)) }
+    }
+}
+
+/// Lignes de balayage très discrètes, posées par-dessus tout l'écran.
+struct Scanlines: View {
+    @Environment(\.displayScale) private var scale
+
+    var body: some View {
+        Canvas { context, size in context.fill(scanlines(size, scale), with: .color(Palette.balayage)) }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// La case principale, en trait épais, posée sur le pavage par son centre.
+struct MainHex: View {
+    enum Mark { case none, done, down }
+
+    /// Part remplie de blanc, de 0 à 1.
+    var fill = 0.0
+    var mark = Mark.none
+
+    private static let side = 2 * (Hex.tile + Hex.mainLine)
+
+    var body: some View {
+        Canvas { context, size in
+            let c = CGPoint(x: size.width / 2, y: size.height / 2)
+            let r = Hex.tile
+            let hex = Hex.outline(c, r)
+            let thick = StrokeStyle(lineWidth: Hex.markLine, lineCap: .square, lineJoin: .miter)
+            switch mark {
+            case .done:
+                context.fill(hex, with: .color(Palette.cyan))
+                context.stroke(Hex.check(c, r), with: .color(Palette.noir), style: thick)
+            case .down:
+                context.fill(hex, with: .color(Palette.alerte))
+                context.stroke(Hex.cross(c, r), with: .color(Palette.noir), style: thick)
+            case .none:
+                context.fill(hex, with: .color(Palette.noir))
+                context.stroke(Hex.diagonals(c, r), with: .color(Palette.pavage), lineWidth: Hex.line)
+                // Chaque triangle paraît au début de son tour : le dernier se voit avant la fin
+                for k in 0..<Int(ceil(fill * 6)) { context.fill(Hex.slice(c, r, k), with: .color(Palette.craie)) }
+                context.stroke(hex, with: .color(Palette.trait), lineWidth: Hex.mainLine)
+                context.stroke(Hex.cross(c, r), with: .color(Palette.trait), lineWidth: Hex.mainLine)
+            }
+        }
+        .frame(width: Self.side, height: Self.side)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Le chargeur : un triangle blanc qui tourne dans la case principale.
+struct HexLoader: View {
+    var body: some View {
+        TimelineView(.periodic(from: .distantPast, by: calm ? 3600 : Timing.loaderStep)) { time in
+            let step = calm ? 0 : Int(time.date.timeIntervalSinceReferenceDate / Timing.loaderStep) % 6
+            Canvas { context, size in
+                let c = CGPoint(x: size.width / 2, y: size.height / 2)
+                context.fill(Hex.slice(c, Hex.tile, step), with: .color(Palette.craie))
+                context.stroke(Hex.outline(c, Hex.tile), with: .color(Palette.trait), lineWidth: Hex.mainLine)
+                context.stroke(Hex.cross(c, Hex.tile), with: .color(Palette.trait), lineWidth: Hex.mainLine)
+            }
+        }
+        .frame(width: 2 * (Hex.tile + Hex.mainLine), height: 2 * (Hex.tile + Hex.mainLine))
+        .accessibilityLabel("Waiting")
+    }
+}
