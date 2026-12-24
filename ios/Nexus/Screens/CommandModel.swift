@@ -69,6 +69,7 @@ final class CommandModel {
 
     /// Sous le doigt, l'écran s'inverse.
     private(set) var inverted = false
+    private var invertedAt = Date.distantPast
     /// HOLD TO RUN et ABORT : début du maintien.
     private(set) var holdStart: Date?
     private(set) var abortStart: Date?
@@ -182,7 +183,7 @@ final class CommandModel {
     private func reset() {
         stageGeneration += 1
         stage = Stage()
-        inverted = false
+        invert(false)
         endHold()
     }
 
@@ -379,7 +380,7 @@ final class CommandModel {
 
     /// Le doigt se pose sur l'icône, ou la quitte.
     func press(_ down: Bool) {
-        inverted = down && !calm
+        invert(down && !calm)
         if down {
             holdSent = false
             if let card, card.def.isHeld, !console, !bsodShown, canPress { startHold(card) }
@@ -387,6 +388,21 @@ final class CommandModel {
             // Lâché trop tôt, ou sorti de l'hexagone : rien ne part
             endHold()
             if let card { say("hold \(Format.tenths(Timing.hold)) to \(card.label.lowercased())", Palette.alerteTexte) }
+        }
+    }
+
+    private func invert(_ on: Bool) {
+        if on {
+            inverted = true
+            invertedAt = .now
+            return
+        }
+        guard inverted else { return }
+        let since = invertedAt
+        Task {
+            try? await Task.sleep(for: .seconds(max(0, Timing.inverted - Date.now.timeIntervalSince(since))))
+            // Un nouvel appui a pu commencer entre-temps
+            if invertedAt == since { inverted = false }
         }
     }
 
@@ -402,7 +418,7 @@ final class CommandModel {
             stopSound = nil
             holdStart = nil
             holdSent = true
-            inverted = false
+            invert(false)
             Haptics.granted()
             tap(held: true)
         }

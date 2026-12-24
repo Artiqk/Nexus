@@ -45,13 +45,15 @@ final class Router {
 
     /// Le passage en cours : la page de devant grandit depuis la case du centre, ou y retourne.
     struct Zoom {
+        let id = UUID()
         let opening: Bool
-        let start = Date.now
+        /// nil : la page se construit encore, le passage attend sur sa première image.
+        var start: Date?
         var length: Double { opening ? Timing.pageOpen : Timing.pageBack }
 
         /// 0 : sur la case du centre ; 1 : l'écran est couvert.
         func at(_ date: Date) -> Double {
-            let t = Timing.inOut.value(at: min(1, max(0, date.timeIntervalSince(start) / length)))
+            let t = start.map { Timing.inOut.value(at: min(1, max(0, date.timeIntervalSince($0) / length))) } ?? 0
             return opening ? t : 1 - t
         }
     }
@@ -151,8 +153,12 @@ final class Router {
         let run = Zoom(opening: opening)
         zoom = run
         Task {
+            // La page se construit et se dessine avant que son horloge ne parte
+            try? await Task.sleep(for: .milliseconds(20))
+            guard zoom?.id == run.id else { return }
+            zoom?.start = .now
             try? await Task.sleep(for: .seconds(run.length))
-            if zoom?.start == run.start { settle() }
+            if zoom?.id == run.id { settle() }
         }
     }
 

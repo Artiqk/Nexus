@@ -17,6 +17,27 @@ final class StateScreenshots: XCTestCase {
         try await shoot("hack-offline", HackScreen(agent: off))
     }
 
+    /// Le doigt posé, puis levé aussitôt : l'écran est encore en négatif, et ne le reste pas.
+    func testTapInverts() async throws {
+        defer { Session.shared.catalogue = nil }
+        Session.shared.catalogue = Catalogue(["categories": [["id": "power", "label": "Power", "icon": "power"]],
+                                              "commands": [["cmd_id": "ping", "category": "power", "label": "Ping", "icon": "computer"]]])
+        let model = CommandModel(Agent(["device_id": "pc", "name": "Desktop PC", "status": "online", "agent_version": "1.2.1", "commands": ["ping"]]))
+        model.menuOpen = false
+        try await shoot("command-rest", CommandsScreen(model: model))
+        // La page qui paraît remet la carte au repos : le doigt se pose ensuite
+        Task {
+            try await Task.sleep(for: .seconds(0.3))
+            model.press(true)
+        }
+        try await shoot("command-inverted", CommandsScreen(model: model), after: 0.8)
+        model.press(true)
+        model.press(false)
+        XCTAssertTrue(model.inverted)
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertFalse(model.inverted)
+    }
+
     func testServerUnreachable() async throws {
         defer {
             Session.shared.forget()

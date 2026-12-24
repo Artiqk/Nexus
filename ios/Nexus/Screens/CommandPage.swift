@@ -37,7 +37,7 @@ struct CommandPage: View {
             liveLines(c)
             SendWave(origin: c, start: model.waveStart)
             // Tout l'écran passe en négatif sous le doigt
-            Rectangle().fill(model.inverted ? Palette.craie : .black).blendMode(.difference).opacity(model.inverted ? 1 : 0).allowsHitTesting(false)
+            if model.inverted { Rectangle().fill(Palette.craie).blendMode(.difference).allowsHitTesting(false).transition(.identity) }
         }
         .onChange(of: c, initial: true) { onCenter(c) }
         .onChange(of: focused) { model.typing = focused }
