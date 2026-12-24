@@ -4,6 +4,10 @@ on:
   push:
     paths: ['ios/**', '.github/workflows/ios.yml']
   workflow_dispatch:
+    inputs:
+      only:
+        description: 'One test only, e.g. NexusUITests/WalkthroughTests/testToolsAndSettings (empty: all)'
+        default: ''
 
 permissions:
   contents: read
@@ -59,6 +63,8 @@ jobs:
       - name: Test
         if: github.event_name == 'workflow_dispatch'
         working-directory: ios
+        env:
+          ONLY: ${{ inputs.only }}
         run: |
           xcrun simctl boot "$SIMULATOR"
           xcrun simctl bootstatus "$SIMULATOR"
@@ -66,7 +72,7 @@ jobs:
           xcrun simctl spawn "$SIMULATOR" notifyutil -s com.apple.BiometricKit.enrollmentChanged 1
           xcrun simctl spawn "$SIMULATOR" notifyutil -p com.apple.BiometricKit.enrollmentChanged
           xcodebuild test -project Nexus.xcodeproj -scheme Nexus -destination "id=$SIMULATOR" \
-            -derivedDataPath build -resultBundlePath out/tests.xcresult -quiet
+            -derivedDataPath build -resultBundlePath out/tests.xcresult -quiet ${ONLY:+"-only-testing:$ONLY"}
       - name: Screenshots
         if: always() && github.event_name == 'workflow_dispatch'
         working-directory: ios

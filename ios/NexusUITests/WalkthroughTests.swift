@@ -9,6 +9,192 @@ final class WalkthroughTests: XCTestCase {
 
     override func setUp() { continueAfterFailure = false }
 
+    /// Les pages ajoutées après la première version : outils en direct, réseau, routines, logs et
+    /// réglages. Un écran manqué n'arrête pas le parcours : les autres sont quand même capturés.
+    func testToolsAndSettings() throws {
+        app.launch()
+        let server = app.textFields["server"]
+        XCTAssertTrue(server.waitForExistence(timeout: 20))
+        sleep(1)
+        server.tap()
+        server.typeText("127.0.0.1:3000\n")
+        let code = try pairingCode().filter { $0 != "-" }
+        app.textFields["code"].typeText(String(code.prefix(4)))
+        sleep(1)
+        app.textFields["code"].typeText(String(code.dropFirst(4)) + "\n")
+        let pc = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'DESKTOP_PC'")).firstMatch
+        XCTAssertTrue(pc.waitForExistence(timeout: 20))
+        sleep(1)
+        try unlock(pc, "first")
+
+        continueAfterFailure = true
+        liveTools()
+        network()
+        routines()
+        back()
+        XCTAssertTrue(pc.waitForExistence(timeout: 5))
+        sleep(1)
+        settings()
+        // L'ouverture WAVE, choisie dans les réglages
+        continueAfterFailure = false
+        try unlock(pc, "second")
+        shoot("menu-inter")
+    }
+
+    private func liveTools() {
+        tab("INTEL")
+        open("Shell command")
+        rail("MODE", 0.75)
+        shoot("shell-page")
+        tapHex("Shell command")
+        let line = app.textFields["shell"]
+        if line.waitForExistence(timeout: 10) {
+            line.tap()
+            line.typeText("dir\n")
+            sleep(3)
+        }
+        shoot("shell-console")
+        back()
+        sleep(1)
+        closePage()
+
+        open("Profiler")
+        tapHex("Profiler")
+        sleep(6)
+        shoot("profiler")
+        app.swipeUp()
+        sleep(1)
+        shoot("profiler-down")
+        app.swipeDown()
+        press(app.buttons.matching(NSPredicate(format: "label ==[c] 'LOGS' OR label CONTAINS[c] 'event log'")).firstMatch)
+        sleep(2)
+        shoot("profiler-logs")
+        back()
+        sleep(1)
+        closePage()
+
+        open("Eavesdrop")
+        tapHex("Eavesdrop")
+        sleep(3)
+        shoot("eavesdrop")
+        press(anything("Tap to stop listening"))
+        sleep(1)
+        shoot("eavesdrop-stopped")
+        back()
+        sleep(1)
+        closePage()
+    }
+
+    private func network() {
+        tab("NETWORK")
+        for (name, wait) in [("Network scan", 12), ("Port scan", 6), ("Traceroute", 12)] {
+            open(name)
+            tapHex(name)
+            sleep(UInt32(wait))
+            shoot(name)
+            if name == "Network scan" {
+                app.buttons["List of devices, tap to fold or open"].tap()
+                sleep(1)
+                shoot("Network scan folded")
+            }
+            back()
+            sleep(1)
+            closePage()
+        }
+    }
+
+    private func routines() {
+        tab("ROUTINES")
+        app.buttons["New routine"].tap()
+        sleep(1)
+        shoot("routine-new")
+        app.textFields["routine name"].tap()
+        app.textFields["routine name"].typeText("Movie\n")
+        app.buttons["Add Step"].tap()
+        sleep(1)
+        shoot("routine-choices")
+        app.buttons["VOLUME"].tap()
+        sleep(1)
+        shoot("routine-level")
+        press(app.buttons["Add"])
+        sleep(1)
+        app.buttons["Add Step"].tap()
+        sleep(1)
+        app.buttons["OUTPUT"].tap()
+        sleep(3)
+        shoot("routine-output")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'speakers'")).firstMatch.tap()
+        press(app.buttons["Add"])
+        sleep(1)
+        app.buttons["Add Step"].tap()
+        sleep(1)
+        app.buttons["LOCK"].tap()
+        sleep(1)
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Volume'")).firstMatch.tap()
+        sleep(1)
+        shoot("routine-edit")
+        press(app.buttons["Save"])
+        sleep(2)
+        shoot("menu-routine")
+        app.buttons["Movie"].tap()
+        sleep(1)
+        shoot("routine")
+        press(app.buttons["Run the routine"])
+        usleep(300_000)
+        shoot("routine-running")
+        sleep(6)
+        shoot("routine-done")
+        press(app.buttons["Edit the routine"])
+        sleep(1)
+        app.buttons["Delete"].tap()
+        sleep(1)
+        shoot("routine-delete")
+        app.buttons["Hold to delete"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1)
+        XCTAssertTrue(app.buttons["New routine"].waitForExistence(timeout: 10), "holding did not delete the routine")
+        sleep(1)
+        XCTAssertFalse(app.buttons["Movie"].exists, "the routine is still in the menu")
+    }
+
+    private func settings() {
+        rail("View", 0.75)
+        sleep(1)
+        shoot("map-logs")
+        rail("View", 0.25)
+        openSettings()
+        shoot("settings")
+        rail("Opening animation", 0.5)
+        app.swipeUp()
+        sleep(1)
+        rail("Title font", 0.6)
+        app.swipeUp()
+        sleep(1)
+        shoot("settings-inter")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Hold to run'")).firstMatch.tap()
+        sleep(1)
+        shoot("settings-hold")
+        back()
+        sleep(1)
+        openSettings()
+        app.swipeUp()
+        app.swipeUp()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Face ID lock'")).firstMatch.tap()
+        sleep(1)
+        shoot("settings-lock")
+        back()
+        sleep(1)
+        shoot("map-inter")
+    }
+
+    private func openSettings() {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'SERVER'")).firstMatch.tap()
+        sleep(1)
+    }
+
+    private func rail(_ name: String, _ x: CGFloat) {
+        app.buttons[name].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5)).tap()
+        sleep(1)
+    }
+
     func testPairUnlockForget() throws {
         app.launch()
         shoot("boot")
