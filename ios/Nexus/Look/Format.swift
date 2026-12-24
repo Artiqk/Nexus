@@ -81,6 +81,12 @@ enum Format {
     /// « 21:52 ».
     static func hour(_ date: Date) -> String { formatted(date, "HH:mm") }
 
+    /// « 12 Dec ».
+    static func day(_ date: Date) -> String { formatted(date, "d MMM") }
+
+    /// « Mon 09:12 ».
+    static func weekday(_ date: Date) -> String { formatted(date, "EEE HH:mm") }
+
     private static func formatted(_ date: Date, _ format: String) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")

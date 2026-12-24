@@ -25,6 +25,9 @@ enum Palette {
     static let voileVolet = Color(hex: 0x141719).opacity(0.8)
     /// L'en-tête et le losange d'une image en plein écran.
     static let voile = Color.black.opacity(0.8)
+    /// Le cadre du SHELL et des résultats : un voile léger sur le pavage, et ses lignes.
+    static let voileTerminal = Color.black.opacity(0.4)
+    static let lignesTerminal = Color.white.opacity(15 / 255)
     /// Les lignes de balayage, par-dessus tout l'écran.
     static let balayage = Color.black.opacity(22 / 255)
 

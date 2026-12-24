@@ -13,6 +13,15 @@ enum Screen {
     /// TRANSFER, pour des fichiers d'un même dossier. onSaved : au moins un est arrivé.
     case transfer(Agent, folder: String, files: [RemoteFile], onSaved: () -> Void)
     case shot(Agent, Command)
+    /// La console de SHELL.
+    case shell(Agent)
+    case processes(Agent, Command)
+    case eavesdrop(Agent)
+    case profiler(Agent, Command)
+    /// DISCOVER, SMAP et TRACEROUTE.
+    case devices(Agent, Command)
+    case ports(Agent, Command)
+    case route(Agent, Command)
 }
 
 /// Le volet du bas : une icône, un titre, un contenu.

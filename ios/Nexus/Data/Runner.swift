@@ -37,9 +37,16 @@ enum Runner {
     /// elle s'est fermée, ou l'appairage est perdu.
     @MainActor
     static func result(_ agent: Agent, _ cmdId: String, _ parameters: Json) async throws -> (requestId: String, json: Json) {
+        let command = try await answer(agent, cmdId, parameters)
+        return (command.requestId, command.object ?? [:])
+    }
+
+    /// La commande entière, pour ceux qui montrent les clés du résultat dans l'ordre du PC. Mêmes erreurs que result.
+    @MainActor
+    static func answer(_ agent: Agent, _ cmdId: String, _ parameters: Json = [:]) async throws -> Command {
         do {
             let command = try await run(agentId: agent.id, cmdId: cmdId, parameters: parameters)
-            if !command.isFailed, let json = command.object { return (command.requestId, json) }
+            if !command.isFailed, command.object != nil { return command }
             let code = command.errorCode ?? "NO_ANSWER"
             throw Refusal(code: code, why: [code, command.errorMessage].compactMap { $0 }.joined(separator: " · "))
         } catch let error as ApiError { throw refusal(error, agent) }

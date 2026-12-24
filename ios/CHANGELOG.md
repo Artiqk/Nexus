@@ -1,5 +1,19 @@
 # Changelog — Nexus iPhone app
 
+## 0.5.0 — 2026-12-24
+Step 4 of the iPhone plan, second part. The screens are those of Android 1.7.0.
+- EAVESDROP: now in the menu. Plays the PC microphone live, even with the silent switch on. A tap on the hexagon stops it.
+- PROFILER: live CPU, RAM, network and temperature gauges, then the profile of the PC. The \\LOGS page shows its last 7 days.
+- DISCOVER: the map of the local network and its list, which folds.
+- SMAP: the number of open ports, the often attacked ones first in red.
+- TRACEROUTE: one line per hop with its time, the biggest jump in red.
+
+## 0.4.0 — 2026-12-24
+Step 4 of the iPhone plan, first part. The screens are those of Android 1.7.0.
+- PROCESSES: the open programs, grouped by name, sorted by CPU or RAM with a tap on the column. The list refreshes every 3 s, FREEZE stops it. Tap a program for its facts, hold KILL 0.5 s to close it.
+- SHELL: a MODE rail on the command page, RUN or CONSOLE. The console keeps its folder and its history as long as the app runs.
+- iOS no longer changes the quotes and dashes typed in a command field.
+
 ## 0.3.1 — 2026-12-24
 - Smoother animations: a page is drawn before its transition starts, sounds and vibrations no longer hold up the screen, open pages are not rebuilt at each transition, and the map only redraws its moving packets.
 - The screen inverts for at least 0.12 s under a tap on a command, even a very quick one.

@@ -93,6 +93,7 @@ final class CommandModel {
     private(set) var timerMinutes = 30
     private var reversed: Set<String> = []
     private(set) var smiler = Prefs.smiler
+    private var shellConsole = Prefs.shellConsole
     private(set) var autoDetails = false
     private(set) var openPage = true
     private(set) var screenCount = 0
@@ -158,6 +159,9 @@ final class CommandModel {
     var onMedia: Bool { card.map { CommandIds.media.contains($0.def.id) } ?? false }
     /// La commande a sa propre page de résultat.
     var hasPage: Bool { card.map { ResultPages.has($0.def.id) } ?? false }
+    var isShell: Bool { card?.def.id == CommandIds.shell }
+    /// SHELL en mode CONSOLE : l'icône ouvre la console au lieu d'envoyer.
+    var console: Bool { isShell && shellConsole }
 
     /// La sortie que l'icône choisira : celle touchée, sinon la suivante après l'actuelle.
     var nextOutput: Output? {
@@ -224,7 +228,9 @@ final class CommandModel {
         let input = card.input
         var color = Palette.brume
         var what = "tap the icon to run"
-        if toPhone {
+        if console {
+            what = "tap the icon to open the console\nfolder kept · history"
+        } else if toPhone {
             what = "tap the icon to copy the PC clipboard"
         } else if card.sendsClipboard {
             // Lire le presse-papiers ferait demander l'autorisation à iOS à chaque passage : on
@@ -251,7 +257,7 @@ final class CommandModel {
                     : "\(input.hint.lowercased().replacingOccurrences(of: ".", with: ""))\nor type \(label), then tap the icon"
             }
         }
-        if card.def.isHeld { what = what.replacingOccurrences(of: "tap the icon", with: "hold the icon") }
+        if card.def.isHeld, !console { what = what.replacingOccurrences(of: "tap the icon", with: "hold the icon") }
         say(what, color)
     }
 
@@ -331,6 +337,13 @@ final class CommandModel {
         Prefs.smiler = on
     }
 
+    func setConsole(_ on: Bool) {
+        guard phase != .running else { return }
+        shellConsole = on
+        Prefs.shellConsole = on
+        show()
+    }
+
     func setToPhone(_ on: Bool) {
         guard let card, phase != .running else { return }
         if on { reversed.insert(card.id) } else { reversed.remove(card.id) }
@@ -370,7 +383,7 @@ final class CommandModel {
         invert(down && !calm)
         if down {
             holdSent = false
-            if let card, card.def.isHeld, !bsodShown, canPress { startHold(card) }
+            if let card, card.def.isHeld, !console, !bsodShown, canPress { startHold(card) }
         } else if holdStart != nil {
             // Lâché trop tôt, ou sorti de l'hexagone : rien ne part
             endHold()
@@ -426,6 +439,11 @@ final class CommandModel {
         guard agent.isOnline, let card, !menuOpen else { return iconGlitch += 1 }
         if phase == .running || countdown != nil { return }
         if bsodShown { return closeBsod() }
+        if console {
+            // Ouvrir une page ne change rien sur le PC : un simple toucher suffit
+            Sfx.send()
+            return Router.shared.push(.shell(agent))
+        }
         if card.def.isHeld, !held { return iconGlitch += 1 }
         if toPhone, let id = card.toPhone, let def = Session.shared.catalogue?.command(id) { return send(card, def, [:]) }
 
@@ -940,15 +958,20 @@ final class CommandModel {
     }
 }
 
-/// Les commandes qui montrent leur résultat dans leur propre page. Elles arrivent aux étapes 3 à 5
-/// du plan : ajouter ici le cmd_id et sa page suffit pour que le rail RESULT IN paraisse et que le
-/// résultat l'ouvre. En attendant, il s'ouvre dans le volet.
+/// Les commandes qui montrent leur résultat dans leur propre page. Ajouter ici le cmd_id et sa page
+/// suffit pour que le rail RESULT IN paraisse et que le résultat l'ouvre.
 @MainActor
 enum ResultPages {
     /// La page d'un résultat, ou nil si la commande n'en a pas.
     private static let pages: [String: (Command, Agent) -> Screen] = [
         CommandIds.fileList: { .files($1, $0) },
         CommandIds.screenshot: { .shot($1, $0) },
+        CommandIds.processList: { .processes($1, $0) },
+        CommandIds.eavesdrop: { .eavesdrop($1) },
+        CommandIds.profile: { .profiler($1, $0) },
+        CommandIds.networkDevices: { .devices($1, $0) },
+        CommandIds.portScan: { .ports($1, $0) },
+        CommandIds.traceroute: { .route($1, $0) },
     ]
 
     static func has(_ cmdId: String) -> Bool { pages[cmdId] != nil }

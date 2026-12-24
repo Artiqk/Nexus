@@ -72,6 +72,11 @@ struct CommandPage: View {
             }
             .allowsHitTesting(false)
             Group {
+                if settings, model.isShell {
+                    RailSwitch(caption: "MODE", labels: ["RUN", "CONSOLE"], choice: Binding { model.console ? 1 : 0 } set: { model.setConsole($0 == 1) })
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(EdgeInsets(top: 12, leading: Self.side, bottom: 0, trailing: Self.side))
+                }
                 if settings, model.card?.def.parameter(.face) != nil {
                     RailSwitch(caption: "FACE", labels: ["HOWLER", "SMILER"], choice: Binding { model.smiler ? 1 : 0 } set: { model.setSmiler($0 == 1) })
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -89,7 +94,7 @@ struct CommandPage: View {
                     room = CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height)
                 }
             Group {
-                if settings, let card = model.card { inputs(card) }
+                if settings, !model.console, let card = model.card { inputs(card) }
                 feedback
                 if keyboard == 0 { bottom }
             }
@@ -114,7 +119,7 @@ struct CommandPage: View {
 
     private var bottom: some View {
         HStack(spacing: 10) {
-            if let card = model.card, model.agent.isOnline {
+            if let card = model.card, model.agent.isOnline, !model.console {
                 if model.hasPage {
                     RailSwitch(caption: "RESULT IN", labels: ["SCREEN", "PANEL"], choice: Binding { model.openPage ? 0 : 1 } set: { model.setOpenPage($0 == 0) })
                 }
@@ -181,6 +186,7 @@ struct CommandPage: View {
                 .textInputAutocapitalization(.never)
                 .keyboardType([.host, .url].contains(input.kind) ? .URL : .default)
                 .submitLabel(.go)
+                .plainTyping()
                 .focused($focused)
                 .onSubmit { model.tap() }
                 .padding(.horizontal, 12)
@@ -422,36 +428,15 @@ private struct MainCase: View {
     }
 }
 
-/// ABORT : un losange rouge collé sous l'hexagone, à tenir 0,5 s. Tenu, il n'est plus que tracé.
+/// ABORT : un losange rouge collé sous l'hexagone, à tenir 0,5 s.
 private struct AbortDiamond: View {
-    static let height = Hex.tile
+    static let height = DiamondButton.height
 
     let model: CommandModel
-    @GestureState private var touching = false
 
     var body: some View {
-        let busy = model.abortStart != nil
-        let size = CGSize(width: Hex.tile * Hex.halfWidth * 2, height: Self.height)
-        ZStack {
-            Diamond().fill(busy ? Palette.noir : Palette.alerte)
-            if busy { Diamond().stroke(Palette.alerte, lineWidth: Hex.line).padding(1) }
-            Text("ABORT").font(Typeface.pixel(50).font).foregroundStyle(busy ? Palette.alerteTexte : Palette.craie)
-        }
-        .frame(width: size.width, height: size.height)
-        .contentShape(Diamond())
-        .gesture(
-            DragGesture(minimumDistance: 0)
-                .updating($touching) { _, on, _ in on = true }
-                .onChanged { drag in
-                    if !Diamond().path(in: CGRect(origin: .zero, size: size)).contains(drag.location) { model.endAbort() }
-                    else if drag.translation == .zero { model.startAbort() }
-                }
-        )
-        .onChange(of: touching) { if !touching { model.endAbort() } }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Abort the power timer")
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { model.startAbort() }
+        HoldDiamond(label: "ABORT", busy: model.abortStart != nil, onStart: { model.startAbort() }, onEnd: { model.endAbort() })
+            .accessibilityLabel("Abort the power timer")
     }
 }
 
