@@ -13,14 +13,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # L'app sans signature : AltStore la signe sur le PC avec le compte Apple d'Antoine.
-  package:
-    name: Unsigned .ipa
+  # Un seul travail : un Mac de GitHub se fait parfois attendre longtemps, deux encore plus.
+  ios:
+    name: App and tests
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - name: Build
+      # L'app sans signature : AltStore la signe sur le PC avec le compte Apple d'Antoine.
+      - name: Unsigned .ipa
         working-directory: ios
         run: |
           xcodebuild -version
@@ -30,19 +31,13 @@ jobs:
           cp -R build/Build/Products/Release-iphoneos/Nexus.app out/Payload/
           cd out && zip -qry Nexus.ipa Payload
           plutil -p Payload/Nexus.app/Info.plist && ls Payload/Nexus.app && ls -la Nexus.ipa # TEMP
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Nexus-ipa
           path: ios/out/Nexus.ipa
           if-no-files-found: error
 
-  # Tests, puis captures des écrans face au réseau simulé du serveur (npm run demo).
-  test:
-    name: Tests and screenshots
-    runs-on: xcode-27
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
+      # Tests, puis captures des écrans face au réseau simulé du serveur (npm run demo).
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -76,7 +71,7 @@ jobs:
           cat out/screenshots/manifest.json | jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' | while IFS=$'\t' read -r f n; do # TEMP
             case "$f" in *.png|*.jpg|*.jpeg|*.heic) sips -Z 844 -s format jpeg -s formatOptions 60 "out/screenshots/$f" --out /tmp/s.jpg > /dev/null && echo "SHOT $n $(base64 -i /tmp/s.jpg | tr -d '\n')";; esac # TEMP
           done # TEMP
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: screenshots

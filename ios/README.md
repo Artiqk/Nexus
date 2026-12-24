@@ -18,10 +18,10 @@ The `.ipa` holds no server address, account or key.
 
 There is no Mac in the project: `.github/workflows/ios.yml` does it on GitHub at each push that touches `ios/`.
 
-| Job | What |
+| Step | What |
 |---|---|
 | Unsigned .ipa | the app for a real iPhone, unsigned |
-| Tests and screenshots | unit tests, then the whole path (pair, unlock, approve, forget) against `npm run demo`, on a simulated iPhone 13. The images are in `screenshots` |
+| Test | unit tests, then the whole path (pair, unlock, approve, forget) against `npm run demo`, on a simulated iPhone 13. The images are in `screenshots` |
 
 With a Mac: open `Nexus.xcodeproj` in Xcode 27.
 
