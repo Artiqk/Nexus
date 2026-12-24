@@ -9,7 +9,7 @@ struct Agent: Identifiable, Equatable {
     /// En millisecondes, nil si inconnu.
     let lastSeen: Int?
     /// UNLOCK demande Face ID ou le code ; faux si le verrou de ce PC est coupé.
-    let lock: Bool
+    var lock: Bool
     let version: String?
     /// Ce que ce PC accepte d'exécuter.
     let commands: Set<String>

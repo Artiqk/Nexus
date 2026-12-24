@@ -44,6 +44,7 @@ final class Api: Sendable {
 
     func get(_ path: String) async throws -> Json { try await request("GET", path, nil).json }
     func post(_ path: String, _ body: Json) async throws -> Json { try await request("POST", path, body).json }
+    func put(_ path: String, _ body: Json) async throws -> Json { try await request("PUT", path, body).json }
     func delete(_ path: String) async throws -> Json { try await request("DELETE", path, nil).json }
 
     /// Une commande et son résultat.

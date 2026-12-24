@@ -43,12 +43,21 @@ struct RootView: View {
                         .opacity(last || router.zoom != nil ? 1 : 0)
                         .allowsHitTesting(front)
                         .accessibilityHidden(!front)
+                        .zIndex(depth(page.id))
                 }
+                // Juste au-dessus de sa page : une page ouverte ensuite grandit par-dessus
                 PanelHost(panel: router.panel)
-                PictureHost(picture: router.picture)
-                ToastHost(toast: router.toast)
-                Scanlines()
-                EdgeBack(bottom: layout.insets.bottom)
+                    .opacity(router.panel == nil || router.panelPage == router.pages.last?.id || router.zoom != nil ? 1 : 0)
+                    .allowsHitTesting(router.panelPage == router.front)
+                    .accessibilityHidden(router.panelPage != router.front)
+                    .zIndex(router.panelPage.map { depth($0) + 0.5 } ?? Double(router.pages.count))
+                Group {
+                    PictureHost(picture: router.picture)
+                    ToastHost(toast: router.toast)
+                    Scanlines()
+                    EdgeBack(bottom: layout.insets.bottom)
+                }
+                .zIndex(1000)
             }
             .environment(\.layout, layout)
             .frame(width: layout.size.width, height: layout.size.height)
@@ -58,6 +67,8 @@ struct RootView: View {
         .ignoresSafeArea(.keyboard)
         .preferredColorScheme(.dark)
     }
+
+    private func depth(_ id: Router.Page.ID) -> Double { Double(router.pages.firstIndex { $0.id == id } ?? 0) }
 }
 
 /// Glisser depuis le bord gauche : retour. La bande est au-dessus des pages, pour que le geste ne
@@ -126,6 +137,11 @@ private struct PageView: View, Equatable {
         case .devices(let agent, let command): DevicesScreen(agent: agent, command: command)
         case .ports(let agent, let command): PortsScreen(agent: agent, command: command)
         case .route(let agent, let command): RouteScreen(agent: agent, command: command)
+        case .holdSettings: HoldSettingsScreen()
+        case .lockSettings: LockSettingsScreen()
+        case .routine(let agent, let routine): RoutineScreen(agent: agent, routine: routine)
+        case .routineEdit(let agent, let routine, let onDone): RoutineEditScreen(agent: agent, routine: routine, onDone: onDone)
+        case .routineStep(let agent, let title, let onAdd): RoutineStepScreen(agent: agent, title: title, onAdd: onAdd)
         }
     }
 }
@@ -151,8 +167,12 @@ private struct HexZoom: ViewModifier {
                 .opacity(max(0.01, min(1, at / Self.fade)))
                 .overlay {
                     if run != nil {
-                        hex.stroke(Palette.cyan.opacity(0.3), lineWidth: Self.glow)
-                        hex.stroke(Palette.cyan, lineWidth: Hex.mainLine)
+                        // Un Canvas de la taille de l'écran : le tracé seul déborderait de bien plus, et se peindrait en entier
+                        Canvas { context, _ in
+                            context.stroke(hex, with: .color(Palette.cyan.opacity(0.3)), lineWidth: Self.glow)
+                            context.stroke(hex, with: .color(Palette.cyan), lineWidth: Hex.mainLine)
+                        }
+                        .allowsHitTesting(false)
                     }
                 }
         }

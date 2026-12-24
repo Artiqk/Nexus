@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// L'animation d'ouverture, de HACK au menu : quatre lignes de connexion se tapent sur le noir, puis
-/// un hexagone cyan s'ouvre au centre et dévoile le menu. Un toucher passe directement au menu.
-/// shortcut: l'onde (WAVE) joue l'iris ; elle arrive avec son réglage, à l'étape 5 du plan.
+/// un hexagone cyan s'ouvre au centre et dévoile le menu (IRIS), ou une onde part du centre (WAVE).
+/// Un toucher passe directement au menu.
 struct IntroOverlay: View {
     let name: String
     /// Le menu commence à paraître.
@@ -19,13 +19,20 @@ struct IntroOverlay: View {
     /// Les lignes, plus un temps sur « > ready ».
     private static let log = 0.48
     private static let iris = 0.34
+    private static let wave = 0.66
+    /// L'hexagone qui part du centre avec l'onde.
+    private static let pulse = 0.1
+
+    private let isWave = Prefs.openingStyle == 2
+    private var length: Double { isWave ? Self.wave : Self.iris }
 
     var body: some View {
         TimelineView(.animation) { time in
             Canvas { context, size in
                 let t = start.map { max(0, time.date.timeIntervalSince($0)) } ?? 0
                 if t < Self.log { return drawLog(context, size, t) }
-                let p = min(1, (t - Self.log) / Self.iris)
+                let p = min(1, (t - Self.log) / length)
+                if isWave { return drawWave(context, size, p, t - Self.log) }
                 let c = CGPoint(x: size.width / 2, y: size.height / 2)
                 // Un hexagone couvre l'écran quand son apothème dépasse la demi-diagonale
                 let cover = hypot(c.x, c.y) / Hex.halfWidth
@@ -46,7 +53,7 @@ struct IntroOverlay: View {
             Haptics.tick()
             guard (try? await Task.sleep(for: .seconds(Self.log))) != nil else { return }
             reveal()
-            guard (try? await Task.sleep(for: .seconds(Self.iris))) != nil else { return }
+            guard (try? await Task.sleep(for: .seconds(length))) != nil else { return }
             finish()
         }
     }
@@ -60,6 +67,24 @@ struct IntroOverlay: View {
     private func finish() {
         reveal()
         onDone()
+    }
+
+    /// Le menu paraît dans le disque ; les cases du pavage que l'onde passe s'allument, puis pâlissent.
+    private func drawWave(_ context: GraphicsContext, _ size: CGSize, _ p: Double, _ t: Double) {
+        let c = CGPoint(x: size.width / 2, y: size.height / 2)
+        let r = (hypot(c.x, c.y) + Hex.tile) * (1 - pow(1 - p, 3))
+        context.drawLayer { layer in
+            layer.clip(to: Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)), options: .inverse)
+            drawLog(layer, size, Self.log)
+        }
+        HexBackdrop.forEachCell(origin: c, size: size) { _, _, at in
+            let behind = r - hypot(at.x - c.x, at.y - c.y)
+            guard behind >= 0, behind <= Hex.tile else { return }
+            let glow = 1 - behind / Hex.tile, cell = Hex.outline(at, Hex.tile)
+            context.fill(cell, with: .color(Palette.cyan.opacity(26 / 255 * glow)))
+            context.stroke(cell, with: .color(Palette.cyan.opacity(glow)), lineWidth: Hex.line)
+        }
+        if t < Self.pulse { context.stroke(Hex.outline(c, 20 + 120 * t / Self.pulse), with: .color(Palette.cyan.opacity(1 - t / Self.pulse)), lineWidth: 3) }
     }
 
     /// Les lignes l'une après l'autre ; un curseur clignote après la dernière lettre.

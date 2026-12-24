@@ -69,13 +69,11 @@ final class EventLogModel {
 
     func choose(filter value: Int) {
         guard value != filter else { return }
-        Sfx.send()
         filter = value
         open = nil
     }
 
     func toggle(_ event: Event) {
-        Sfx.send()
         open = open == event.id ? nil : event.id
     }
 

@@ -211,13 +211,11 @@ final class FilesModel {
     /// Un dossier parent touché dans le path tag.
     func open(_ target: String) {
         if acting { return }
-        Sfx.send()
         list(target)
     }
 
     func refresh() {
         if acting { return }
-        Sfx.send()
         if searching { closeSearch() } else { list(path) }
     }
 
@@ -243,7 +241,6 @@ final class FilesModel {
 
     func openSearch() {
         if acting { return }
-        Sfx.send()
         searching = true
         renaming = nil
         offer()
@@ -286,14 +283,13 @@ final class FilesModel {
     func tap(_ file: RemoteFile, found: Bool) {
         if found {
             if acting { return }
-            Sfx.send()
             if file.kind == .folder { return list(file.path) }
             pendingSelect = file.name
             return list(PcPath.parent(file.path))
         }
         if file.kind == .folder { return open(PcPath.join(path, file.name)) }
         if busy { return }
-        feel()
+        Haptics.tap()
         current = current == file.name ? nil : file.name
         offer(current)
     }
@@ -301,15 +297,10 @@ final class FilesModel {
     /// La case touchée : le fichier entre dans le groupe, ou en sort.
     func tick(_ file: RemoteFile) {
         if busy { return }
-        feel()
+        Haptics.tap()
         let on = !ticked.contains(file.name)
         if on { ticked.append(file.name) } else { ticked.removeAll { $0 == file.name } }
         offer(on ? file.name : nil)
-    }
-
-    private func feel() {
-        Sfx.send()
-        Haptics.tap()
     }
 
     /// Le fichier d'OPEN et de RENAME.
@@ -370,11 +361,9 @@ final class FilesModel {
         switch part {
         case .open: if let single { preview(single) }
         case .rename:
-            Sfx.send()
             renaming = single
             isOpen = false
         case .transfer:
-            Sfx.send()
             Router.shared.push(.transfer(agent, folder: path, files: group) { [weak self] in self?.transferred() })
         case .delete: break
         }
@@ -424,7 +413,6 @@ final class FilesModel {
     // MARK: - RENAME
 
     func cancelRename() {
-        Sfx.send()
         endRename()
     }
 

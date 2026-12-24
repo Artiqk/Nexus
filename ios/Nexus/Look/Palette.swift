@@ -21,6 +21,9 @@ enum Palette {
     static let alerteEnfoncee = Color(hex: 0xC80000)
     static let alerteTexte = Color(hex: 0xFF7A70)
     static let cyan = Color(hex: 0x00E5FF)
+    /// Sur une ligne blanche : le rouge lisible, et le trait.
+    static let alerteSurBlanc = Color(hex: 0xC40000)
+    static let acierSurBlanc = Color(hex: 0xC9CED1)
     /// Sous le volet du bas.
     static let voileVolet = Color(hex: 0x141719).opacity(0.8)
     /// L'en-tête et le losange d'une image en plein écran.

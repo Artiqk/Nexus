@@ -22,6 +22,14 @@ enum Screen {
     case devices(Agent, Command)
     case ports(Agent, Command)
     case route(Agent, Command)
+    /// Les réglages : HOLD TO RUN, et le verrou de chaque PC.
+    case holdSettings
+    case lockSettings
+    case routine(Agent, Routine)
+    /// onDone : la routine enregistrée, ou nil si elle vient d'être supprimée.
+    case routineEdit(Agent, Routine, onDone: (Routine?) -> Void)
+    /// Le choix d'une étape, pour la routine qui s'appelle title.
+    case routineStep(Agent, title: String, onAdd: (Routine.Step) -> Void)
 }
 
 /// Le volet du bas : une icône, un titre, un contenu.
@@ -60,7 +68,9 @@ final class Router {
 
     private(set) var pages = [Page(screen: .boot)]
     private(set) var zoom: Zoom?
-    var panel: Panel?
+    /// Il reste ouvert derrière une page poussée par-dessus la sienne, et on l'y retrouve au retour.
+    var panel: Panel? { didSet { panelPage = panel == nil ? nil : front } }
+    private(set) var panelPage: Page.ID?
     /// L'image en plein écran, par-dessus tout ; retour la ferme.
     var picture: Picture?
     /// Vrai jusqu'à ce que l'image soit revenue à sa vignette.
@@ -121,9 +131,17 @@ final class Router {
         close()
     }
 
+    /// Ferme la page de devant et celle du dessous : une routine supprimée depuis son éditeur.
+    func closeTwo() {
+        settle()
+        if pages.count > 2 { keep(Array(pages.dropLast(2)) + [pages[pages.count - 1]]) }
+        close()
+    }
+
     private func keep(_ kept: [Page]) {
         pages = kept
         backs = backs.filter { id, _ in kept.contains { $0.id == id } }
+        if let panelPage, !kept.contains(where: { $0.id == panelPage }) { panel = nil }
     }
 
     /// Retour : ferme l'image ou le volet s'il est ouvert, sinon la page.
@@ -132,7 +150,7 @@ final class Router {
             picture = nil
             return
         }
-        if panel != nil {
+        if panel != nil, panelPage == front {
             panel = nil
             return
         }

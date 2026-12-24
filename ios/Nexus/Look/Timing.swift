@@ -9,6 +9,7 @@ enum Timing {
     static let followGrace = 15.0
     static let agentsRefresh = 3.0
     static let agentRefresh = 4.0
+    static let logsRefresh = 5.0
     static let clockTick = 0.1
     static let nowPlaying = 3.0
     /// Après une commande média, le temps que le PC change de morceau.
@@ -75,6 +76,10 @@ enum Timing {
     /// La liste se replie et la carte s'étale.
     static let listFold = 0.22
     static let mapPacket = 1.8
+
+    // Routines
+    /// WAIT 2 S BETWEEN STEPS.
+    static let waitBetween = 2.0
 
     // FILES, TRANSFER et les images
     /// D'un dossier à l'autre.

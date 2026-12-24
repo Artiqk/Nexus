@@ -59,6 +59,8 @@ struct Catalogue {
         let planned: Bool
         /// Utilisable, mais jamais montrée dans les menus (volume_get).
         let hidden: Bool
+        /// Peut servir d'étape dans une routine : rien à montrer au retour.
+        let routine: Bool
         /// Nom court en majuscules, sans les barres : « NET_SCAN ».
         let tag: String
 
@@ -72,6 +74,7 @@ struct Catalogue {
             confirm = json.bool("confirm") ?? false
             planned = json.bool("planned") ?? false
             hidden = json.bool("hidden") ?? false
+            routine = json.bool("routine") ?? false
             tag = json.text("tag").flatMap { $0.isEmpty ? nil : $0 } ?? Format.tagName(label)
         }
 

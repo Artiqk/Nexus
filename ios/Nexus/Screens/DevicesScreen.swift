@@ -182,6 +182,7 @@ private struct DeviceMap: View {
     let onDevice: (String) -> Void
     /// « +4 » : les appareils sans place sur la carte.
     let onMore: () -> Void
+    @Environment(\.front) private var front
 
     private static let radius: CGFloat = 23
     /// Les places, en côtés de case autour du routeur : six sommets du pavage, puis quatre de plus.
@@ -252,7 +253,7 @@ private struct DeviceMap: View {
 
     /// Le carré qui va du routeur à ce PC, sans fin.
     private func packet(to end: CGPoint) -> some View {
-        TimelineView(.animation) { time in
+        TimelineView(.animation(paused: !front)) { time in
             let t = time.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: Timing.mapPacket) / Timing.mapPacket
             Rectangle().fill(Palette.cyan).frame(width: 6, height: 6).position(x: hub.x + (end.x - hub.x) * t, y: hub.y + (end.y - hub.y) * t)
         }

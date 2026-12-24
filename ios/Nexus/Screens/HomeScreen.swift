@@ -27,13 +27,7 @@ struct HomeScreen: View {
                     AgentMap(agents: agents, reachable: downSince == nil, serverLine: downSince != nil ? "no answer" : serverMs.map { "\($0) ms" } ?? "running",
                              onAgent: { Router.shared.push(.hack($0)) }, onServer: showPhone)
                 } else {
-                    // shortcut: les logs arrivent à l'étape 5 du plan, avec les réglages
-                    Text("  not in this version yet").font(Typeface.mono(Typeface.sp(13)).font).foregroundStyle(Palette.brume)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(EdgeInsets(top: 10, leading: 4, bottom: 10, trailing: 4))
-                        .background(CoinShape().fill(Palette.noir))
-                        .padding(12)
-                    Spacer()
+                    AllLogs()
                 }
                 RailSwitch(caption: "View", labels: ["MAP", "LOGS"], choice: $tab)
                     .padding(.horizontal, 20)
@@ -82,7 +76,6 @@ struct HomeScreen: View {
 
     private func showPhone() {
         guard let pairing = Session.shared.pairing else { return }
-        // shortcut: les options arrivent à l'étape 5 du plan ; en attendant, seul l'oubli de l'appairage
         open("provisoires/phone", "This phone") {
             VStack(alignment: .leading, spacing: 22) {
                 Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 18, verticalSpacing: 6) {
@@ -91,6 +84,10 @@ struct HomeScreen: View {
                     fact("Server", pairing.server)
                     fact("Link", pairing.server.hasPrefix("https://") ? "Encrypted (https)" : "Unencrypted, local network")
                     fact("Token", "In the iPhone Keychain")
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    Tag(name: "Options")
+                    OptionsPanel()
                 }
                 ActionButton(label: "Forget this pairing", kind: .danger, action: confirmForget)
             }

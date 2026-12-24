@@ -149,7 +149,7 @@ private struct HexNode: View {
     let picked: Bool
     let action: () -> Void
 
-    private static let tag = Typeface.pixel(13)
+    private static var tag: Typeface { Typeface.pixel(13) }
 
     var body: some View {
         let width = 2 * r * Hex.halfWidth

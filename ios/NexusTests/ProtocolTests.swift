@@ -12,6 +12,7 @@ final class ProtocolTests: XCTestCase {
 
     func testUnlockText() {
         XCTAssertEqual(UnlockKey.signedText(deviceId: "phone", agentId: "pc", challenge: "abc"), "nexus-unlock:1:phone:pc:abc")
+        XCTAssertEqual(UnlockKey.signedText(.lockOff, deviceId: "phone", agentId: "pc", challenge: "abc"), "nexus-lock-off:1:phone:pc:abc")
     }
 
     /// Le corps d'une commande : signé sur le texte exact envoyé, avec la clé jointe.
@@ -204,6 +205,31 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(table.jump, 2)
         XCTAssertEqual(table.slowest, 31)
         XCTAssertNil(table.hops[1].address)
+    }
+
+    /// L'empreinte ne change ni avec les notes, ni avec un aller-retour par le serveur ; elle change avec un paramètre.
+    func testRoutineFingerprint() {
+        var routine = Routine(agentId: "a")
+        routine.name = " Movie "
+        routine.steps = [.init(cmdId: "volume_set", parameters: ["volume": "30"], note: "30 %")]
+        let known = routine.fingerprint
+        routine.name = "Movie"
+        XCTAssertEqual(routine.fingerprint, known)
+        let back = Routine(["id": 4, "agent_id": "a", "name": "Movie", "steps": [["cmd_id": "volume_set", "parameters": ["volume": 30]]], "stop_on_failure": true, "wait_between": false])
+        XCTAssertEqual(back.fingerprint, known)
+        XCTAssertEqual(back.steps[0].value, "30")
+        routine.steps = [.init(cmdId: "volume_set", parameters: ["volume": "100"], note: "30 %")]
+        XCTAssertNotEqual(routine.fingerprint, known)
+    }
+
+    /// Chaque police des titres se trouve par son nom ; sinon l'app s'arrêterait au premier titre.
+    func testTitleFonts() {
+        for font in TitleFont.allCases {
+            for weight in stride(from: 100, through: font.maxWeight, by: 100) {
+                XCTAssertNotEqual(Typeface.title(font, weight, 20).uiFont.familyName, ".AppleSystemUIFont", "\(font) \(weight)")
+            }
+        }
+        XCTAssertNotEqual(Typeface.title(.inter, 100, 40).width("NEXUS"), Typeface.title(.inter, 900, 40).width("NEXUS"))
     }
 
     @MainActor

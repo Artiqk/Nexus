@@ -9,6 +9,196 @@ final class WalkthroughTests: XCTestCase {
 
     override func setUp() { continueAfterFailure = false }
 
+    /// Les pages ajoutées après la première version, en deux parcours : relancer l'un ne refait pas
+    /// l'autre. Un écran manqué n'arrête pas un parcours : les suivants sont quand même capturés.
+    func testTools() throws {
+        _ = try enter()
+        continueAfterFailure = true
+        liveTools()
+        network()
+    }
+
+    func testRoutinesAndSettings() throws {
+        let pc = try enter()
+        continueAfterFailure = true
+        routines()
+        back()
+        XCTAssertTrue(pc.waitForExistence(timeout: 20))
+        sleep(1)
+        settings()
+        // L'ouverture WAVE, choisie dans les réglages
+        continueAfterFailure = false
+        try unlock(pc, "second")
+        shoot("menu-inter")
+    }
+
+    /// Appaire l'app et ouvre le menu du PC de bureau.
+    private func enter() throws -> XCUIElement {
+        app.launch()
+        let server = app.textFields["server"]
+        XCTAssertTrue(server.waitForExistence(timeout: 20))
+        sleep(1)
+        server.tap()
+        server.typeText("127.0.0.1:3000\n")
+        let code = try pairingCode().filter { $0 != "-" }
+        app.textFields["code"].typeText(String(code.prefix(4)))
+        sleep(1)
+        app.textFields["code"].typeText(String(code.dropFirst(4)) + "\n")
+        let pc = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'DESKTOP_PC'")).firstMatch
+        XCTAssertTrue(pc.waitForExistence(timeout: 20))
+        sleep(1)
+        try unlock(pc, "first")
+        return pc
+    }
+
+    /// Sans SHELL ni EAVESDROP : le PC simulé ne les a pas.
+    private func liveTools() {
+        tab("INTEL")
+        open("Profiler")
+        tapHex("Profiler")
+        sleep(6)
+        shoot("profiler")
+        app.swipeUp()
+        sleep(1)
+        shoot("profiler-down")
+        app.swipeDown()
+        rail("Page", 0.75)
+        sleep(2)
+        shoot("profiler-logs")
+        back()
+        sleep(1)
+        closePage()
+    }
+
+    private func network() {
+        tab("NETWORK")
+        for (name, wait) in [("Network scan", 12), ("Port scan", 6), ("Traceroute", 12)] {
+            open(name)
+            tapHex(name)
+            sleep(UInt32(wait))
+            shoot(name)
+            if name == "Network scan" {
+                app.buttons["List of devices, tap to fold or open"].tap()
+                sleep(1)
+                shoot("Network scan folded")
+            }
+            back()
+            sleep(1)
+            closePage()
+        }
+    }
+
+    /// Des pauses longues : sur le Mac de GitHub, une page met plusieurs secondes à s'ouvrir.
+    private func routines() {
+        tab("ROUTINES")
+        app.buttons["New routine"].tap()
+        sleep(4)
+        shoot("routine-new")
+        let name = app.textFields["routine name"]
+        // Un toucher se perd si la page n'est pas encore ouverte
+        for _ in 0..<3 where !app.keyboards.firstMatch.waitForExistence(timeout: 2) {
+            name.tap()
+            sleep(4)
+        }
+        name.typeText("Party\n")
+        app.buttons["Add Step"].tap()
+        sleep(4)
+        shoot("routine-choices")
+        choose("VOLUME")
+        sleep(4)
+        shoot("routine-level")
+        press(app.buttons["Add"])
+        sleep(4)
+        app.buttons["Add Step"].tap()
+        sleep(4)
+        choose("OUTPUT")
+        sleep(3)
+        shoot("routine-output")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'speakers'")).firstMatch.tap()
+        press(app.buttons["Add"])
+        sleep(4)
+        app.buttons["Add Step"].tap()
+        sleep(4)
+        choose("LOCK")
+        sleep(4)
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Volume'")).firstMatch.tap()
+        sleep(4)
+        shoot("routine-edit")
+        press(app.buttons["Save"])
+        sleep(4)
+        shoot("menu-routine")
+        // Créée hors de ce téléphone : elle se tient
+        app.buttons["Movie"].tap()
+        sleep(4)
+        shoot("routine-changed")
+        back()
+        sleep(4)
+        app.buttons["Party"].tap()
+        sleep(4)
+        shoot("routine")
+        press(app.buttons["Run the routine"])
+        usleep(300_000)
+        shoot("routine-running")
+        sleep(6)
+        shoot("routine-done")
+        press(app.buttons["Edit the routine"])
+        sleep(4)
+        app.buttons["Delete"].tap()
+        sleep(4)
+        shoot("routine-delete")
+        app.buttons["Hold to delete"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1)
+        XCTAssertTrue(app.buttons["New routine"].waitForExistence(timeout: 10), "holding did not delete the routine")
+        sleep(4)
+        XCTAssertFalse(app.buttons["Party"].exists, "the routine is still in the menu")
+    }
+
+    /// Une commande d'ADD STEP : plus bas que l'écran, elle n'existe qu'une fois la liste descendue.
+    private func choose(_ tag: String) {
+        for _ in 0..<3 where !app.buttons[tag].exists { app.swipeUp() }
+        app.buttons[tag].tap()
+    }
+
+    private func settings() {
+        rail("View", 0.75)
+        sleep(4)
+        shoot("map-logs")
+        rail("View", 0.25)
+        openSettings()
+        shoot("settings")
+        rail("Opening animation", 0.5)
+        app.swipeUp()
+        sleep(4)
+        rail("Title font", 0.6)
+        app.swipeUp()
+        sleep(4)
+        shoot("settings-inter")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Hold to run'")).firstMatch.tap()
+        sleep(4)
+        shoot("settings-hold")
+        back()
+        sleep(4)
+        // Le volet est resté ouvert derrière la page
+        shoot("settings-back")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Face ID lock'")).firstMatch.tap()
+        sleep(4)
+        shoot("settings-lock")
+        back()
+        sleep(4)
+        back()
+        sleep(4)
+        shoot("map-inter")
+    }
+
+    private func openSettings() {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'SERVER'")).firstMatch.tap()
+        sleep(1)
+    }
+
+    private func rail(_ name: String, _ x: CGFloat) {
+        app.buttons[name].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5)).tap()
+        sleep(1)
+    }
+
     func testPairUnlockForget() throws {
         app.launch()
         shoot("boot")
@@ -46,7 +236,7 @@ final class WalkthroughTests: XCTestCase {
         try unlock(pc, "first")
         commands()
         back()
-        XCTAssertTrue(pc.waitForExistence(timeout: 5))
+        XCTAssertTrue(pc.waitForExistence(timeout: 20))
         sleep(1)
         // Déjà approuvé : ACCESS GRANTED sans repasser par le code
         try unlock(pc, "second")
@@ -60,18 +250,18 @@ final class WalkthroughTests: XCTestCase {
 
         // Retour par le bord gauche
         pc.tap()
-        XCTAssertTrue(app.buttons["Unlock Desktop PC"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Unlock Desktop PC"].waitForExistence(timeout: 20))
         sleep(1)
         back()
-        XCTAssertTrue(pc.waitForExistence(timeout: 5))
+        XCTAssertTrue(pc.waitForExistence(timeout: 20))
         sleep(1)
 
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'SERVER'")).firstMatch.tap()
-        XCTAssertTrue(app.buttons["Forget this pairing"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Forget this pairing"].waitForExistence(timeout: 20))
         sleep(1)
         shoot("phone-panel")
         app.buttons["Forget this pairing"].tap()
-        XCTAssertTrue(app.buttons["Forget"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Forget"].waitForExistence(timeout: 20))
         sleep(1)
         shoot("forget-panel")
         app.buttons["Forget"].tap()
@@ -81,7 +271,7 @@ final class WalkthroughTests: XCTestCase {
     private func unlock(_ pc: XCUIElement, _ name: String) throws {
         pc.tap()
         let button = app.buttons["Unlock Desktop PC"]
-        XCTAssertTrue(button.waitForExistence(timeout: 5))
+        XCTAssertTrue(button.waitForExistence(timeout: 20))
         sleep(1)
         shoot("hack-" + name)
         button.tap()
@@ -117,14 +307,14 @@ final class WalkthroughTests: XCTestCase {
         sleep(1)
         shoot("lock-done")
         press(app.buttons["DETAILS"])
-        XCTAssertTrue(app.staticTexts["Simulator response: nothing was run on a real PC."].waitForExistence(timeout: 5), "no result in the panel")
+        XCTAssertTrue(app.staticTexts["Simulator response: nothing was run on a real PC."].waitForExistence(timeout: 20), "no result in the panel")
         sleep(1)
         shoot("lock-panel")
         back()
         sleep(1)
         // Glisser de côté : la commande suivante
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.72)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.72)))
-        XCTAssertTrue(app.buttons["Run Blackout"].waitForExistence(timeout: 5), "swipe did not change the command")
+        XCTAssertTrue(app.buttons["Run Blackout"].waitForExistence(timeout: 20), "swipe did not change the command")
         sleep(1)
         tapHex("Blackout")
         sleep(4)
@@ -272,7 +462,7 @@ final class WalkthroughTests: XCTestCase {
         back()
         sleep(1)
         action(0.2, 0.5).tap()
-        XCTAssertTrue(app.textFields["new name"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["new name"].waitForExistence(timeout: 20))
         sleep(1)
         shoot("files-rename")
         app.textFields["new name"].typeText("dog\n")
@@ -287,7 +477,7 @@ final class WalkthroughTests: XCTestCase {
         waitFor("Documents")
         sleep(1)
         back()
-        XCTAssertTrue(app.buttons["Run Files"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Run Files"].waitForExistence(timeout: 20))
         sleep(1)
         closePage()
     }
@@ -365,9 +555,9 @@ final class WalkthroughTests: XCTestCase {
     /// Une case du menu, jusqu'à la page posée.
     private func open(_ name: String) {
         let cell = app.buttons[name]
-        XCTAssertTrue(cell.waitForExistence(timeout: 5), name + " is not in the menu")
+        XCTAssertTrue(cell.waitForExistence(timeout: 20), name + " is not in the menu")
         cell.tap()
-        XCTAssertTrue(app.buttons["Run " + name].waitForExistence(timeout: 5), name + " did not open")
+        XCTAssertTrue(app.buttons["Run " + name].waitForExistence(timeout: 20), name + " did not open")
         sleep(1)
     }
 
@@ -383,7 +573,7 @@ final class WalkthroughTests: XCTestCase {
     /// De la page d'une commande au menu.
     private func closePage() {
         back()
-        XCTAssertTrue(app.buttons["Tab POWER"].waitForExistence(timeout: 5), "back did not reach the menu")
+        XCTAssertTrue(app.buttons["Tab POWER"].waitForExistence(timeout: 20), "back did not reach the menu")
         sleep(1)
     }
 

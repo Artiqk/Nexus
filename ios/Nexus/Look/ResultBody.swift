@@ -87,7 +87,6 @@ struct ResultStrip<Key: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             Button {
-                Sfx.send()
                 onTap()
             } label: {
                 HStack(spacing: 0) {

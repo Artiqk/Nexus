@@ -23,7 +23,7 @@ enum Sfx {
         Haptics.prepare()
     }
 
-    /// Commande envoyée : les deux rafales du lancement.
+    /// Commande envoyée : les deux rafales du lancement. Un simple choix à l'écran reste muet.
     static func send() { play("sfx_select") }
 
     /// Résultat reçu.
@@ -58,7 +58,7 @@ enum Sfx {
     }
 }
 
-/// Les vibrations qui accompagnent les sons.
+/// Les vibrations qui accompagnent les sons. Coupées avec eux, sauf celle du toucher.
 @MainActor
 enum Haptics {
     nonisolated(unsafe) private static let engine: CHHapticEngine? = {
@@ -71,19 +71,31 @@ enum Haptics {
     /// La montée en cours, pour la couper.
     nonisolated(unsafe) private static var rising: CHHapticPatternPlayer?
 
-    static func prepare() { Sfx.queue.async { _ = engine } }
+    // Gardés d'un toucher à l'autre : en créer un à chaque fois retardait l'image suivante
+    private static let selection = UISelectionFeedbackGenerator()
+    private static let light = UIImpactFeedbackGenerator(style: .light)
+    private static let heavy = UIImpactFeedbackGenerator(style: .heavy)
 
-    static func tick() { UISelectionFeedbackGenerator().selectionChanged() }
+    static func prepare() {
+        Sfx.queue.async { _ = engine }
+        light.prepare()
+    }
 
-    static func tap() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+    static func tick() { if Prefs.sounds { selection.selectionChanged() } }
 
-    static func granted() { UIImpactFeedbackGenerator(style: .heavy).impactOccurred() }
+    static func tap() { light.impactOccurred() }
+
+    static func granted() { if Prefs.sounds { heavy.impactOccurred() } }
 
     /// Deux coups de 30 ms séparés de 70 ms.
-    static func failure() { Sfx.queue.async { play([buzz(at: 0, for: 0.03), buzz(at: 0.1, for: 0.03)]) } }
+    static func failure() {
+        guard Prefs.sounds else { return }
+        Sfx.queue.async { play([buzz(at: 0, for: 0.03), buzz(at: 0.1, for: 0.03)]) }
+    }
 
     /// La vibration monte en 0,5 s, du léger au plein ; l'action rendue la coupe.
     static func rise() -> () -> Void {
+        guard Prefs.sounds else { return {} }
         Sfx.queue.async {
             let curve = CHHapticParameterCurve(parameterID: .hapticIntensityControl, controlPoints: [
                 .init(relativeTime: 0, value: 20 / 255), .init(relativeTime: Timing.hold, value: 1),

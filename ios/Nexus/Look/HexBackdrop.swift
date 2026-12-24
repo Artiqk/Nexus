@@ -41,7 +41,7 @@ struct HexBackdrop: View, Equatable {
         .accessibilityHidden(true)
     }
 
-    private static func forEachCell(origin: CGPoint, size: CGSize, _ body: (Int, Int, CGPoint) -> Void) {
+    static func forEachCell(origin: CGPoint, size: CGSize, _ body: (Int, Int, CGPoint) -> Void) {
         let w = Hex.tile * Hex.halfWidth * 2
         let dy = Hex.tile * 1.5
         for row in Int(floor(-origin.y / dy)) - 1 ... Int(ceil((size.height - origin.y) / dy)) + 1 {

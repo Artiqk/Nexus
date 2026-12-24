@@ -58,6 +58,8 @@ struct HackScreen: View {
             }
         }
         .task(id: front) {
+            // La carte vient de lire l'état du PC : rien ne se redessine pendant l'ouverture de la page
+            if !calm { try? await Task.sleep(for: .seconds(Timing.pageOpen)) }
             while front, !Task.isCancelled {
                 await model.refresh()
                 try? await Task.sleep(for: .seconds(Timing.agentRefresh))
@@ -104,7 +106,7 @@ final class HackModel {
     private var granted: String?
     /// Le serveur ne répond plus : on ne sait rien du PC.
     private var unreachable = false
-    private var secure = UnlockKey.phoneIsSecure
+    private var secure = true
     /// Ce que disent les deux lignes d'état au repos.
     private var restStatus = "LOCKED"
     private var restHint = "tap to unlock"
@@ -152,7 +154,7 @@ final class HackModel {
     }
 
     func refresh() async {
-        secure = UnlockKey.phoneIsSecure
+        secure = await UnlockKey.phoneIsSecure()
         guard let api = Session.shared.api else { return }
         do {
             let list = Agent.list(try await api.get("/api/v1/agents"))

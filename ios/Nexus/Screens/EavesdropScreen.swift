@@ -110,7 +110,6 @@ struct EavesdropScreen: View {
     private func stop() {
         guard !stopping else { return }
         stopping = true
-        Sfx.send()
         speaker.stop()
         Task {
             try? await Task.sleep(for: .seconds(Timing.eavesdropFlash))

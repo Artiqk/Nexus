@@ -20,7 +20,7 @@ struct PairingScreen: View {
     @State private var problem: String?
     @State private var busy = false
     @State private var pairedAs: String?
-    @State private var secure = UnlockKey.phoneIsSecure
+    @State private var secure = true
 
     private var url: String { Api.normalizeServer(server) }
     private var refused: Bool { !url.isEmpty && Api.isExposed(url) }
@@ -51,7 +51,7 @@ struct PairingScreen: View {
             .opacity(focus == nil ? 1 : 0)
         }
         // Le code de l'iPhone a pu être posé dans les réglages entre-temps
-        .onChange(of: front) { secure = UnlockKey.phoneIsSecure }
+        .task(id: front) { secure = await UnlockKey.phoneIsSecure() }
     }
 
     private var form: some View {
@@ -138,7 +138,6 @@ struct PairingScreen: View {
         focus = nil
         busy = true
         problem = nil
-        Sfx.send()
         Task {
             do { try await pair() }
             catch let error as ApiError {

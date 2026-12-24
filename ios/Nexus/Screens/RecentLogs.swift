@@ -48,9 +48,58 @@ struct RecentLogs: View {
     }
 }
 
+/// L'onglet LOGS de la carte : les 50 dernières commandes de ce téléphone, tous PC confondus, relues
+/// tant qu'on les regarde.
+struct AllLogs: View {
+    @State private var commands: [Command]?
+    @State private var problem: String?
+    @Environment(\.front) private var front
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 0) {
+                    if let commands, !commands.isEmpty {
+                        ForEach(commands, id: \.requestId) { command in
+                            LogLine(command: command, showsAgent: true) {
+                                CommandPanel.show(command, Session.shared.agents.first { $0.id == command.agentId } ?? Agent(["device_id": command.agentId]))
+                            }
+                        }
+                    } else {
+                        Text(verbatim: commands != nil ? "  no command sent from this phone yet" : problem.map { "> cannot read the logs\n> " + $0 } ?? "  loading…")
+                            .font(Typeface.mono(Typeface.sp(13)).font)
+                            .foregroundStyle(commands == nil && problem != nil ? Palette.alerteTexte : Palette.brume)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(EdgeInsets(top: 10, leading: 4, bottom: 10, trailing: 4))
+                .background(CoinShape().fill(Palette.noir))
+                Text("The last 50 commands sent from this phone. Tap one to see its result.").font(Typeface.text(Typeface.sp(14)).font).foregroundStyle(Palette.brume)
+            }
+            .padding(EdgeInsets(top: 12, leading: 12, bottom: 24, trailing: 12))
+        }
+        .task(id: front) {
+            while front, !Task.isCancelled {
+                await load()
+                try? await Task.sleep(for: .seconds(Timing.logsRefresh))
+            }
+        }
+    }
+
+    private func load() async {
+        do {
+            commands = try await Session.shared.api?.commands() ?? commands
+        } catch let error as ApiError {
+            if !Router.shared.handleRevoked(error) { problem = error.message }
+        } catch {}
+    }
+}
+
 /// Une ligne de log : heure, état, icône, commande, durée ; le code d'un échec en dessous.
 struct LogLine: View {
     let command: Command
+    /// Sur la carte, où les logs de tous les PC se suivent : le PC visé, sous la commande.
+    var showsAgent = false
     let action: () -> Void
 
     var body: some View {
@@ -73,9 +122,9 @@ struct LogLine: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text(command.took > 0 ? Format.duration(command.took) : "…").foregroundStyle(Palette.brume)
                 }
-                if command.isFailed, let code = command.errorCode {
+                if !detail.isEmpty {
                     // Aligné sous le nom de la commande
-                    Text(code).foregroundStyle(Palette.alerteTexte).padding(.leading, mono.width(time) + mono.width("WAIT") + 6 + 16 + 3 * 8)
+                    Text(verbatim: detail).foregroundStyle(command.isFailed ? Palette.alerteTexte : Palette.brume).padding(.leading, mono.width(time) + mono.width("WAIT") + 6 + 16 + 3 * 8)
                 }
             }
             .font(mono.font)
@@ -85,6 +134,11 @@ struct LogLine: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(Row())
+    }
+
+    private var detail: String {
+        let agent = showsAgent ? "@" + (Session.shared.agents.first { $0.id == command.agentId }?.name ?? command.agentId) : ""
+        return [agent, command.isFailed ? command.errorCode ?? "" : ""].filter { !$0.isEmpty }.joined(separator: "  ")
     }
 
     /// Quatre lettres, pour garder les colonnes alignées.
