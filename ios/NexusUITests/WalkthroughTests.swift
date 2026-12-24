@@ -28,7 +28,9 @@ final class WalkthroughTests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         sleep(1)
         shoot("pairing-ready")
-        app.buttons["PAIR"].tap()
+        // Par la touche du clavier : la coche doit être au centre même quand il se ferme
+        app.textFields["code"].tap()
+        app.textFields["code"].typeText("\n")
         usleep(500_000)
         shoot("pairing-done")
 

@@ -10,6 +10,9 @@ Step 2 of the iPhone plan: the commands. The screens are those of Android 1.7.0.
 - Swiping from the left edge goes from the page to the menu, then to the map.
 - Not there yet: files and saving a screenshot, the pages of Processes, Shell, Profiler, Eavesdrop, Discover, SMAP and Traceroute (their results open in the Panel), routines, logs and options.
 
+## 0.1.1 — 2026-12-24
+- Pairing: the cyan check comes to the center of the screen, like the one of the HACK screen.
+
 ## 0.1.0 — 2026-12-24
 Mockup in the Nexus project files: `iphone-v2.png` (`nexus/maquettes-iphone/`), without its back hexagon. The screens are those of Android 1.7.0.
 - First version: start, pairing, agent map and HACK screen, with the backdrop, the page transition, the sounds and the vibrations of the Android app.
