@@ -206,6 +206,21 @@ final class ProtocolTests: XCTestCase {
         XCTAssertNil(table.hops[1].address)
     }
 
+    /// L'empreinte ne change ni avec les notes, ni avec un aller-retour par le serveur ; elle change avec un paramètre.
+    func testRoutineFingerprint() {
+        var routine = Routine(agentId: "a")
+        routine.name = " Movie "
+        routine.steps = [.init(cmdId: "volume_set", parameters: ["volume": "30"], note: "30 %")]
+        let known = routine.fingerprint
+        routine.name = "Movie"
+        XCTAssertEqual(routine.fingerprint, known)
+        let back = Routine(["id": 4, "agent_id": "a", "name": "Movie", "steps": [["cmd_id": "volume_set", "parameters": ["volume": 30]]], "stop_on_failure": true, "wait_between": false])
+        XCTAssertEqual(back.fingerprint, known)
+        XCTAssertEqual(back.steps[0].value, "30")
+        routine.steps = [.init(cmdId: "volume_set", parameters: ["volume": "100"], note: "30 %")]
+        XCTAssertNotEqual(routine.fingerprint, known)
+    }
+
     @MainActor
     func testTextLines() {
         XCTAssertEqual(FilesModel.lines("a\r\nb\rc\n\td").map { String($0) }, ["a", "b", "c", "    d"])

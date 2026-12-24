@@ -203,15 +203,14 @@ struct HexMenu: View {
         }
     }
 
-    /// Les routines s'ouvrent dans leur page, à l'étape 5 du plan.
-    /// shortcut: un message en attendant, à remplacer quand la page existe.
+    /// Les routines s'ouvrent dans leur page ; NEW ouvre l'éditeur.
     private var routines: some View {
         rows(Array(0...model.routines.count)) { at, links in
             let routine = at < model.routines.count ? model.routines[at] : nil
             MenuCell(name: Format.tagName(routine?.name ?? "New"), spoken: routine?.name ?? "New routine", icon: routine == nil ? "plus_circled" : "routine",
                      grid: Grid(layout.size.width), links: links, held: routine?.isHeld == true) {
                 Haptics.tap()
-                Router.shared.notify("Routines are not in this version yet.")
+                Router.shared.push(routine.map { .routine(model.agent, $0) } ?? .routineEdit(model.agent, Routine(agentId: model.agent.id), onDone: { _ in }))
             }
         }
     }

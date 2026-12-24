@@ -44,6 +44,11 @@ enum Prefs {
         set { store.set(newValue, forKey: "processes.user_only") }
     }
 
+    /// Vrai si la routine est celle que ce téléphone a enregistrée ou lancée en dernier.
+    static func knowsRoutine(_ routine: Routine) -> Bool { store.string(forKey: "routine.\(routine.id)") == routine.fingerprint }
+    /// id : celui du serveur, que routine n'a pas encore si elle vient d'être créée.
+    static func keepRoutine(_ id: Int, _ routine: Routine) { store.set(routine.fingerprint, forKey: "routine.\(id)") }
+
     /// SCREENSHOT : les écrans choisis sur ce PC (« 1,2 ») ; vide pour tous.
     static func screens(_ agent: String) -> String { store.string(forKey: "screens." + agent) ?? "" }
     static func setScreens(_ agent: String, _ value: String) { store.set(value, forKey: "screens." + agent) }

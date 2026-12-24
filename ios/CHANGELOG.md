@@ -1,5 +1,10 @@
 # Changelog — Nexus iPhone app
 
+## 0.6.0 — 2026-12-24
+Step 5 of the iPhone plan, first part. The screens are those of Android 1.7.0.
+- Routines: tap one in the menu to open its page, tap the hexagon to run its steps one after the other. If a step is held, or if the routine was changed outside this phone, hold the hexagon 0.5 s. Leaving the page stops the steps that have not started.
+- Routine editor: name, steps (add, move, remove), stop at the first failure, wait 2 s between steps, delete. Closing with unsaved changes asks for a second tap.
+
 ## 0.5.0 — 2026-12-24
 Step 4 of the iPhone plan, second part. The screens are those of Android 1.7.0.
 - EAVESDROP: now in the menu. Plays the PC microphone live, even with the silent switch on. A tap on the hexagon stops it.

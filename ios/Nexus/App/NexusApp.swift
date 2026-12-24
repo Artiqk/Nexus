@@ -126,6 +126,9 @@ private struct PageView: View, Equatable {
         case .devices(let agent, let command): DevicesScreen(agent: agent, command: command)
         case .ports(let agent, let command): PortsScreen(agent: agent, command: command)
         case .route(let agent, let command): RouteScreen(agent: agent, command: command)
+        case .routine(let agent, let routine): RoutineScreen(agent: agent, routine: routine)
+        case .routineEdit(let agent, let routine, let onDone): RoutineEditScreen(agent: agent, routine: routine, onDone: onDone)
+        case .routineStep(let agent, let title, let onAdd): RoutineStepScreen(agent: agent, title: title, onAdd: onAdd)
         }
     }
 }

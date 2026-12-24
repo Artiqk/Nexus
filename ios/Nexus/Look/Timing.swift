@@ -76,6 +76,10 @@ enum Timing {
     static let listFold = 0.22
     static let mapPacket = 1.8
 
+    // Routines
+    /// WAIT 2 S BETWEEN STEPS.
+    static let waitBetween = 2.0
+
     // FILES, TRANSFER et les images
     /// D'un dossier à l'autre.
     static let folder = 0.16

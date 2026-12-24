@@ -211,7 +211,7 @@ struct FilesScreen: View {
         }
     }
 
-    private struct FieldLook: ViewModifier {
+    struct FieldLook: ViewModifier {
         let focused: Bool
 
         func body(content: Content) -> some View {

@@ -22,6 +22,11 @@ enum Screen {
     case devices(Agent, Command)
     case ports(Agent, Command)
     case route(Agent, Command)
+    case routine(Agent, Routine)
+    /// onDone : la routine enregistrée, ou nil si elle vient d'être supprimée.
+    case routineEdit(Agent, Routine, onDone: (Routine?) -> Void)
+    /// Le choix d'une étape, pour la routine qui s'appelle title.
+    case routineStep(Agent, title: String, onAdd: (Routine.Step) -> Void)
 }
 
 /// Le volet du bas : une icône, un titre, un contenu.
@@ -118,6 +123,13 @@ final class Router {
         settle()
         guard pages.count > 2 else { return close() }
         keep([pages[0], pages[pages.count - 1]])
+        close()
+    }
+
+    /// Ferme la page de devant et celle du dessous : une routine supprimée depuis son éditeur.
+    func closeTwo() {
+        settle()
+        if pages.count > 2 { keep(Array(pages.dropLast(2)) + [pages[pages.count - 1]]) }
         close()
     }
 
