@@ -167,7 +167,8 @@ final class WalkthroughTests: XCTestCase {
         shoot("menu-media")
         open("Volume")
         shoot("volume")
-        app.otherElements["Volume"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.65)).tap()
+        // Le curseur porte le nom du paramètre, et SwiftUI ne lui donne pas de type sûr
+        app.descendants(matching: .any)["Level"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.65)).tap()
         tapHex("Volume")
         finished("volume", within: 10)
         sleep(1)
@@ -215,7 +216,7 @@ final class WalkthroughTests: XCTestCase {
         tab("LOGS")
         sleep(1)
         shoot("menu-logs")
-        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Whisper'")).firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Whisper' AND label CONTAINS ':'")).firstMatch.tap()
         sleep(2)
         shoot("log-panel")
         back()
