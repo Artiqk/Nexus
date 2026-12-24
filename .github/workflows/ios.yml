@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: 'One test only, e.g. NexusUITests/WalkthroughTests/testToolsAndSettings (empty: all)'
+        description: 'One test only, e.g. NexusUITests/WalkthroughTests/testRoutinesAndSettings (empty: all)'
         default: ''
 
 permissions:

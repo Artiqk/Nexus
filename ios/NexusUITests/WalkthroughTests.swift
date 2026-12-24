@@ -9,9 +9,31 @@ final class WalkthroughTests: XCTestCase {
 
     override func setUp() { continueAfterFailure = false }
 
-    /// Les pages ajoutées après la première version : outils en direct, réseau, routines, logs et
-    /// réglages. Un écran manqué n'arrête pas le parcours : les autres sont quand même capturés.
-    func testToolsAndSettings() throws {
+    /// Les pages ajoutées après la première version, en deux parcours : relancer l'un ne refait pas
+    /// l'autre. Un écran manqué n'arrête pas un parcours : les suivants sont quand même capturés.
+    func testTools() throws {
+        _ = try enter()
+        continueAfterFailure = true
+        liveTools()
+        network()
+    }
+
+    func testRoutinesAndSettings() throws {
+        let pc = try enter()
+        continueAfterFailure = true
+        routines()
+        back()
+        XCTAssertTrue(pc.waitForExistence(timeout: 20))
+        sleep(1)
+        settings()
+        // L'ouverture WAVE, choisie dans les réglages
+        continueAfterFailure = false
+        try unlock(pc, "second")
+        shoot("menu-inter")
+    }
+
+    /// Appaire l'app et ouvre le menu du PC de bureau.
+    private func enter() throws -> XCUIElement {
         app.launch()
         let server = app.textFields["server"]
         XCTAssertTrue(server.waitForExistence(timeout: 20))
@@ -26,19 +48,7 @@ final class WalkthroughTests: XCTestCase {
         XCTAssertTrue(pc.waitForExistence(timeout: 20))
         sleep(1)
         try unlock(pc, "first")
-
-        continueAfterFailure = true
-        liveTools()
-        network()
-        routines()
-        back()
-        XCTAssertTrue(pc.waitForExistence(timeout: 20))
-        sleep(1)
-        settings()
-        // L'ouverture WAVE, choisie dans les réglages
-        continueAfterFailure = false
-        try unlock(pc, "second")
-        shoot("menu-inter")
+        return pc
     }
 
     /// Sans SHELL ni EAVESDROP : le PC simulé ne les a pas.
@@ -88,14 +98,14 @@ final class WalkthroughTests: XCTestCase {
         app.buttons["Add Step"].tap()
         sleep(1)
         shoot("routine-choices")
-        app.buttons["VOLUME"].tap()
+        choose("VOLUME")
         sleep(1)
         shoot("routine-level")
         press(app.buttons["Add"])
         sleep(1)
         app.buttons["Add Step"].tap()
         sleep(1)
-        app.buttons["OUTPUT"].tap()
+        choose("OUTPUT")
         sleep(3)
         shoot("routine-output")
         app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'speakers'")).firstMatch.tap()
@@ -103,7 +113,7 @@ final class WalkthroughTests: XCTestCase {
         sleep(1)
         app.buttons["Add Step"].tap()
         sleep(1)
-        app.buttons["LOCK"].tap()
+        choose("LOCK")
         sleep(1)
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'Volume'")).firstMatch.tap()
         sleep(1)
@@ -134,6 +144,12 @@ final class WalkthroughTests: XCTestCase {
         XCTAssertTrue(app.buttons["New routine"].waitForExistence(timeout: 10), "holding did not delete the routine")
         sleep(1)
         XCTAssertFalse(app.buttons["Party"].exists, "the routine is still in the menu")
+    }
+
+    /// Une commande d'ADD STEP : plus bas que l'écran, elle n'existe qu'une fois la liste descendue.
+    private func choose(_ tag: String) {
+        for _ in 0..<3 where !app.buttons[tag].exists { app.swipeUp() }
+        app.buttons[tag].tap()
     }
 
     private func settings() {
