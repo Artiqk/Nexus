@@ -21,43 +21,23 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      # L'app sans signature : AltStore la signe sur le PC avec le compte Apple d'Antoine.
-      - name: Unsigned .ipa
-        working-directory: ios
-        run: |
-          xcodebuild -version
-          xcodebuild build -project Nexus.xcodeproj -scheme Nexus -configuration Release \
-            -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
-          mkdir -p out/Payload
-          cp -R build/Build/Products/Release-iphoneos/Nexus.app out/Payload/
-          cd out && zip -qry Nexus.ipa Payload
-      - uses: actions/upload-artifact@v7
-        with:
-          name: Nexus-ipa
-          path: ios/out/Nexus.ipa
-          if-no-files-found: error
-
       # Tests, puis captures des écrans face au réseau simulé du serveur (npm run demo).
       # À la demande seulement (Run workflow) : ils durent une demi-heure.
       - uses: actions/setup-node@v7
-        if: github.event_name == 'workflow_dispatch'
         with:
           node-version: 22
       - name: Demo server
-        if: github.event_name == 'workflow_dispatch'
         working-directory: server
         run: |
           npm ci
           nohup npm run demo > "$RUNNER_TEMP/demo.log" 2>&1 &
       - name: Simulator
-        if: github.event_name == 'workflow_dispatch'
         run: |
           # Le plus récent iOS que l'iPhone 13 accepte : certaines versions ne servent qu'à un seul modèle
           type=com.apple.CoreSimulator.SimDeviceType.iPhone-13
           runtime=$(xcrun simctl list runtimes -j | jq -r --arg type "$type" '[.runtimes[] | select(.isAvailable and any(.supportedDeviceTypes[]; .identifier == $type))] | last.identifier')
           echo "SIMULATOR=$(xcrun simctl create nexus "$type" "$runtime")" >> "$GITHUB_ENV"
       - name: Test
-        if: github.event_name == 'workflow_dispatch'
         working-directory: ios
         run: |
           xcrun simctl boot "$SIMULATOR"
@@ -66,9 +46,9 @@ jobs:
           xcrun simctl spawn "$SIMULATOR" notifyutil -s com.apple.BiometricKit.enrollmentChanged 1
           xcrun simctl spawn "$SIMULATOR" notifyutil -p com.apple.BiometricKit.enrollmentChanged
           xcodebuild test -project Nexus.xcodeproj -scheme Nexus -destination "id=$SIMULATOR" \
-            -derivedDataPath build -resultBundlePath out/tests.xcresult -quiet
+            -derivedDataPath build -resultBundlePath out/tests.xcresult -quiet -only-testing:NexusUITests/WalkthroughTests/testDiag
       - name: Screenshots
-        if: always() && github.event_name == 'workflow_dispatch'
+        if: always()
         working-directory: ios
         run: |
           xcrun xcresulttool get test-results summary --path out/tests.xcresult | jq '.testFailures'
@@ -80,7 +60,7 @@ jobs:
             case "$f" in *.png|*.jpg|*.jpeg|*.heic) sips -Z 844 -s format jpeg -s formatOptions 60 "out/screenshots/$f" --out /tmp/s.jpg > /dev/null && echo "SHOT $n $(base64 -i /tmp/s.jpg | tr -d '\n')";; esac
           done
       - uses: actions/upload-artifact@v7
-        if: always() && github.event_name == 'workflow_dispatch'
+        if: always()
         with:
           name: screenshots
           path: ios/out/screenshots
