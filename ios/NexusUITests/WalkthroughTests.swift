@@ -9,40 +9,6 @@ final class WalkthroughTests: XCTestCase {
 
     override func setUp() { continueAfterFailure = false }
 
-    func testDiag() throws { // TEMP
-        app.launch()
-        let server = app.textFields["server"]
-        XCTAssertTrue(server.waitForExistence(timeout: 20))
-        sleep(1)
-        server.tap()
-        server.typeText("127.0.0.1:3000\n")
-        let code = try pairingCode().filter { $0 != "-" }
-        app.textFields["code"].typeText(String(code.prefix(4)))
-        sleep(1)
-        app.textFields["code"].typeText(String(code.dropFirst(4)) + "\n")
-        let pc = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'DESKTOP_PC'")).firstMatch
-        XCTAssertTrue(pc.waitForExistence(timeout: 20))
-        sleep(1)
-        try unlock(pc, "first")
-        var log = "", since = Date.now
-        func say(_ text: String) { log += String(format: "[%.1f] ", Date.now.timeIntervalSince(since)) + text + " | "; since = .now }
-        let overlay = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Opening animation'")).firstMatch
-        say("overlay \(overlay.exists)")
-        for i in 1...4 {
-            let cell = app.buttons["Lock"]
-            say("cell \(cell.exists) hittable \(cell.exists && cell.isHittable) \(cell.exists ? "\(cell.frame)" : "")")
-            if cell.exists { cell.tap() }
-            say("tapped")
-            shoot("diag-\(i)")
-            let open = app.buttons["Run Lock"].waitForExistence(timeout: 12)
-            say("open \(open) overlay \(overlay.exists)")
-            shoot("diag-\(i)-after")
-            if open { break }
-        }
-        say(app.debugDescription)
-        XCTFail(log)
-    }
-
     func testPairUnlockForget() throws {
         app.launch()
         shoot("boot")
