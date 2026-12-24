@@ -52,15 +52,18 @@ jobs:
           nohup npm run demo > "$RUNNER_TEMP/demo.log" 2>&1 &
       - name: Simulator
         run: |
-          xcrun simctl list runtimes
-          runtime=$(xcrun simctl list runtimes -j | jq -r '[.runtimes[] | select(.isAvailable and .platform == "iOS")] | last.identifier')
-          type=$(xcrun simctl list devicetypes -j | jq -r '([.devicetypes[] | select(.name == "iPhone 13")] + [.devicetypes[] | select(.name | startswith("iPhone 1"))])[0].identifier')
+          # Le plus récent iOS que l'iPhone 13 accepte : certaines versions ne servent qu'à un seul modèle
+          type=com.apple.CoreSimulator.SimDeviceType.iPhone-13
+          runtime=$(xcrun simctl list runtimes -j | jq -r --arg type "$type" '[.runtimes[] | select(.isAvailable and any(.supportedDeviceTypes[]; .identifier == $type))] | last.identifier')
           echo "SIMULATOR=$(xcrun simctl create nexus "$type" "$runtime")" >> "$GITHUB_ENV"
       - name: Test
         working-directory: ios
         run: |
           xcrun simctl boot "$SIMULATOR"
           xcrun simctl bootstatus "$SIMULATOR"
+          # Un visage enregistré dans le simulateur, pour Face ID
+          xcrun simctl spawn "$SIMULATOR" notifyutil -s com.apple.BiometricKit.enrollmentChanged 1
+          xcrun simctl spawn "$SIMULATOR" notifyutil -p com.apple.BiometricKit.enrollmentChanged
           xcodebuild test -project Nexus.xcodeproj -scheme Nexus -destination "id=$SIMULATOR" \
             -derivedDataPath build -resultBundlePath out/tests.xcresult -quiet
       - name: Screenshots
