@@ -56,6 +56,11 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual([HexBackdrop.roll(0, 0, 0), HexBackdrop.roll(1, -1, 3), HexBackdrop.roll(-2, 3, 5), HexBackdrop.roll(4, 2, 1)], [24, 59, 49, 22])
     }
 
+    /// Une police absente ferme l'app au premier texte.
+    func testFonts() {
+        for type in [Typeface.pixel(12), .text(12), .bold(12), .mono(12)] { XCTAssertEqual(type.uiFont.pointSize, 12) }
+    }
+
     func testFormat() {
         let now = Date(timeIntervalSince1970: 1_000_000)
         XCTAssertEqual(Format.agoRounded(nil, now: now), "never")

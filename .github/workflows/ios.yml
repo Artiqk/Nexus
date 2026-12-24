@@ -66,6 +66,7 @@ jobs:
         if: always()
         working-directory: ios
         run: |
+          xcrun xcresulttool get test-results summary --path out/tests.xcresult | jq '.testFailures'
           xcrun xcresulttool export attachments --path out/tests.xcresult --output-path out/screenshots
           cp "$RUNNER_TEMP/demo.log" out/screenshots/
           cat out/screenshots/manifest.json | jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' | while IFS=$'\t' read -r f n; do # TEMP
