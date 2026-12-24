@@ -254,6 +254,10 @@ final class WalkthroughTests: XCTestCase {
         back()
         sleep(1)
 
+        // La photo est dans Pictures : la recherche part du dossier de l'utilisateur
+        back()
+        waitFor("Pictures")
+        sleep(1)
         app.buttons["Search"].tap()
         app.textFields["search"].typeText("cat\n")
         waitFor("cat.jpg")
@@ -278,7 +282,7 @@ final class WalkthroughTests: XCTestCase {
         XCTAssertTrue(app.buttons["dog.jpg"].waitForNonExistence(timeout: 10), "holding did not delete the file")
         sleep(1)
         shoot("files-deleted")
-        // Au dossier de l'utilisateur, puis à la commande
+        // Fin de la recherche, puis retour à la commande
         back()
         waitFor("Documents")
         sleep(1)
