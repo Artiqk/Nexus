@@ -12,16 +12,12 @@ struct Card: Identifiable {
     /// CLIPBOARD, TRANSFER : la commande du sens inverse, du PC vers le téléphone.
     let toPhone: String?
 
-    /// Leur page arrive à une étape suivante du plan, et sans elle il n'y a rien à montrer.
-    /// shortcut: cachées du menu, à retirer d'ici quand leur page existe.
-    private static let withoutPage: Set = [CommandIds.eavesdrop]
-
     /// Les commandes utilisables sur ce PC, dans l'ordre du catalogue.
     static func build(_ catalogue: Catalogue?, _ agent: Agent) -> [Card] {
         guard let catalogue else { return [] }
         return catalogue.categories.flatMap { category in
             catalogue.commands
-                .filter { $0.category == category.id && !$0.hidden && !$0.planned && agent.commands.contains($0.id) && !withoutPage.contains($0.id) }
+                .filter { $0.category == category.id && !$0.hidden && !$0.planned && agent.commands.contains($0.id) }
                 .flatMap { def -> [Card] in
                     guard def.id == CommandIds.launchApp else {
                         return [Card(id: def.id, def: def, label: def.label, tag: def.tag, category: category, preset: [:], toPhone: reverse(def.id, agent))]

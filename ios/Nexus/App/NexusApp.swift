@@ -114,6 +114,11 @@ private struct PageView: View {
         case .shot(let agent, let command): ShotScreen(agent: agent, command: command)
         case .shell(let agent): ShellScreen(agent: agent)
         case .processes(let agent, let listed): ProcessesScreen(agent: agent, listed: listed)
+        case .eavesdrop(let agent): EavesdropScreen(agent: agent)
+        case .profiler(let agent, let command): ProfilerScreen(agent: agent, command: command)
+        case .devices(let agent, let command): DevicesScreen(agent: agent, command: command)
+        case .ports(let agent, let command): PortsScreen(agent: agent, command: command)
+        case .route(let agent, let command): RouteScreen(agent: agent, command: command)
         }
     }
 }

@@ -30,6 +30,12 @@ enum CommandIds {
     static let processList = "process_list"
     static let processKill = "process_kill"
     static let eavesdrop = "eavesdrop"
+    static let profile = "profile"
+    static let networkDevices = "network_devices"
+    static let portScan = "port_scan"
+    static let traceroute = "traceroute"
+    static let liveStats = "live_stats"
+    static let eventLog = "event_log"
 
     /// Les pages qui montrent ce qui joue sur le PC.
     static let media: Set = ["media_previous", "media_play_pause", "media_next", "mute", volumeSet]

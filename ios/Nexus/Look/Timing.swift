@@ -60,6 +60,20 @@ enum Timing {
     /// Une ligne rejoint son nouveau rang.
     static let rowMove = 0.22
 
+    // PROFILER, EAVESDROP
+    /// Une mesure par seconde, et jamais moins de 0,2 s entre deux.
+    static let liveStats = 1.0
+    static let liveStatsMin = 0.2
+    /// La jauge et son nombre rejoignent la nouvelle mesure.
+    static let meter = 0.3
+    static let eavesdropPoll = 0.45
+    static let eavesdropFlash = 0.16
+
+    // DISCOVER
+    /// La liste se replie et la carte s'étale.
+    static let listFold = 0.22
+    static let mapPacket = 1.8
+
     // FILES, TRANSFER et les images
     /// D'un dossier à l'autre.
     static let folder = 0.16

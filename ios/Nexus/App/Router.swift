@@ -16,6 +16,12 @@ enum Screen {
     /// La console de SHELL.
     case shell(Agent)
     case processes(Agent, Command)
+    case eavesdrop(Agent)
+    case profiler(Agent, Command)
+    /// DISCOVER, SMAP et TRACEROUTE.
+    case devices(Agent, Command)
+    case ports(Agent, Command)
+    case route(Agent, Command)
 }
 
 /// Le volet du bas : une icône, un titre, un contenu.

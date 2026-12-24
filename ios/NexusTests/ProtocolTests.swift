@@ -184,6 +184,29 @@ final class ProtocolTests: XCTestCase {
     }
 
     @MainActor
+    func testMeterCount() {
+        XCTAssertEqual(LiveMeter.counted("10%", "20%", 0.5), "15%")
+        XCTAssertEqual(LiveMeter.counted("1.0 Mb/s", "2.0 Mb/s", 0.5), "1.5 Mb/s")
+        XCTAssertEqual(LiveMeter.counted("900 kb/s", "1.2 Mb/s", 0.5), "1.2 Mb/s")
+        XCTAssertEqual(LiveMeter.counted("--", "20%", 0.5), "20%")
+    }
+
+    func testDeviceIcons() {
+        XCTAssertEqual(Device.icon("android-tv"), "tv")
+        XCTAssertEqual(Device.icon("iphone-de-marie"), "phone")
+        XCTAssertEqual(Device.icon("raspberrypi"), "server")
+        XCTAssertEqual(Device.icon("desktop-pc"), "computer")
+    }
+
+    /// Le plus gros saut, sans compter les relais muets.
+    func testRoute() {
+        let table = HopTable(["hops": [["hop": 1, "address": "a", "ms": 2], ["hop": 2, "address": NSNull()], ["hop": 3, "address": "c", "ms": 30], ["hop": 4, "address": "d", "ms": 31]]])
+        XCTAssertEqual(table.jump, 2)
+        XCTAssertEqual(table.slowest, 31)
+        XCTAssertNil(table.hops[1].address)
+    }
+
+    @MainActor
     func testTextLines() {
         XCTAssertEqual(FilesModel.lines("a\r\nb\rc\n\td").map { String($0) }, ["a", "b", "c", "    d"])
     }

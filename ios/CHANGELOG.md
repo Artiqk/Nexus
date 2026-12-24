@@ -1,5 +1,13 @@
 # Changelog — Nexus iPhone app
 
+## 0.5.0 — 2026-12-24
+Step 4 of the iPhone plan, second part. The screens are those of Android 1.7.0.
+- EAVESDROP: now in the menu. Plays the PC microphone live, even with the silent switch on. A tap on the hexagon stops it.
+- PROFILER: live CPU, RAM, network and temperature gauges, then the profile of the PC. The \\LOGS page shows its last 7 days.
+- DISCOVER: the map of the local network and its list, which folds.
+- SMAP: the number of open ports, the often attacked ones first in red.
+- TRACEROUTE: one line per hop with its time, the biggest jump in red.
+
 ## 0.4.0 — 2026-12-24
 Step 4 of the iPhone plan, first part. The screens are those of Android 1.7.0.
 - PROCESSES: the open programs, grouped by name, sorted by CPU or RAM with a tap on the column. The list refreshes every 3 s, FREEZE stops it. Tap a program for its facts, hold KILL 0.5 s to close it.

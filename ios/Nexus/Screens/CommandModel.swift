@@ -942,9 +942,8 @@ final class CommandModel {
     }
 }
 
-/// Les commandes qui montrent leur résultat dans leur propre page. Elles arrivent aux étapes 3 à 5
-/// du plan : ajouter ici le cmd_id et sa page suffit pour que le rail RESULT IN paraisse et que le
-/// résultat l'ouvre. En attendant, il s'ouvre dans le volet.
+/// Les commandes qui montrent leur résultat dans leur propre page. Ajouter ici le cmd_id et sa page
+/// suffit pour que le rail RESULT IN paraisse et que le résultat l'ouvre.
 @MainActor
 enum ResultPages {
     /// La page d'un résultat, ou nil si la commande n'en a pas.
@@ -952,6 +951,11 @@ enum ResultPages {
         CommandIds.fileList: { .files($1, $0) },
         CommandIds.screenshot: { .shot($1, $0) },
         CommandIds.processList: { .processes($1, $0) },
+        CommandIds.eavesdrop: { .eavesdrop($1) },
+        CommandIds.profile: { .profiler($1, $0) },
+        CommandIds.networkDevices: { .devices($1, $0) },
+        CommandIds.portScan: { .ports($1, $0) },
+        CommandIds.traceroute: { .route($1, $0) },
     ]
 
     static func has(_ cmdId: String) -> Bool { pages[cmdId] != nil }

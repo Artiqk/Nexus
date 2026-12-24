@@ -28,34 +28,79 @@ struct Rule: View {
     var body: some View { Rectangle().fill(Palette.acier).frame(height: 1) }
 }
 
+/// Une ligne de fiche : une clé, petite et grise, et sa valeur.
+struct Fact: Equatable {
+    let key: String
+    let value: String
+    /// Une seule ligne, coupée au début : « …\AppData\Spotify ».
+    var isPath = false
+    /// La valeur en rouge.
+    var alert = false
+}
+
+struct Facts: View {
+    let facts: [Fact]
+
+    var body: some View {
+        Grid(alignment: .topLeading, horizontalSpacing: 18, verticalSpacing: 8) {
+            ForEach(facts, id: \.key) { fact in
+                GridRow {
+                    Text(fact.key).font(Typeface.mono(Typeface.sp(11)).font).foregroundStyle(Palette.brume)
+                    Text(verbatim: fact.value)
+                        .font(Typeface.mono(Typeface.sp(13)).font)
+                        .foregroundStyle(fact.alert ? Palette.alerteTexte : Palette.craie)
+                        .lineLimit(fact.isPath ? 1 : nil)
+                        .truncationMode(.head)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+/// Le haut d'un bloc : l'étiquette « \\LIVE » sur la moitié gauche, et à droite ce qu'on veut y ajouter.
+struct BlockTag<Side: View>: View {
+    let name: String
+    @ViewBuilder var side: Side
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Tag(name: name, size: 20, wide: true).frame(maxWidth: .infinity)
+            HStack(spacing: 0) { side }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.top, 22)
+        .padding(.bottom, 6)
+    }
+}
+
+/// Le point rouge du direct : il s'éclaire à chaque mesure, puis pâlit.
+struct BeatDot: View {
+    let size: CGFloat
+    let dim: Double
+    let duration: Double
+    /// Change à chaque mesure.
+    let beat: Int
+
+    var body: some View {
+        let dot = Rectangle().fill(Palette.alerte).frame(width: size, height: size).accessibilityHidden(true)
+        if calm { dot } else {
+            dot.keyframeAnimator(initialValue: dim, trigger: beat) { $0.opacity($1) } keyframes: { _ in
+                MoveKeyframe(1)
+                LinearKeyframe(dim, duration: duration)
+            }
+        }
+    }
+}
+
 /// La fiche fixe sous une liste : un cadre fin, une ligne de « //// », puis des lignes clé et valeur.
 struct FactsBlock: View {
-    struct Fact: Equatable {
-        let key: String
-        let value: String
-        /// Une seule ligne, coupée au début : « …\AppData\Spotify ».
-        var isPath = false
-    }
-
     let facts: [Fact]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(verbatim: "////////////////////").font(Typeface.mono(Typeface.sp(11)).font).foregroundStyle(Palette.obliques).lineLimit(1).accessibilityHidden(true)
-            Grid(alignment: .topLeading, horizontalSpacing: 18, verticalSpacing: 8) {
-                ForEach(facts, id: \.key) { fact in
-                    GridRow {
-                        Text(fact.key).font(Typeface.mono(Typeface.sp(11)).font).foregroundStyle(Palette.brume)
-                        Text(verbatim: fact.value)
-                            .font(Typeface.mono(Typeface.sp(13)).font)
-                            .foregroundStyle(Palette.craie)
-                            .lineLimit(fact.isPath ? 1 : nil)
-                            .truncationMode(.head)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
-            }
-            .padding(.vertical, 4)
+            Facts(facts: facts)
         }
         .padding(10)
         .background(Palette.noir)
