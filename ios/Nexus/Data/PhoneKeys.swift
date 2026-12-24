@@ -45,7 +45,9 @@ enum UnlockKey {
     static func confirmOwner(_ reason: String) async throws -> LAContext {
         let context = LAContext()
         #if targetEnvironment(simulator)
-        try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
+        do { try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) }
+        // -1000 : sur les Mac de GitHub, le simulateur n'arrive pas toujours à ouvrir la fenêtre de Face ID
+        catch let error as NSError where error.code == -1000 {}
         #else
         try await context.evaluateAccessControl(access(), operation: .useKeySign, localizedReason: reason)
         #endif

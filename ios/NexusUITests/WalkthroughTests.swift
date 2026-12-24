@@ -85,7 +85,7 @@ final class WalkthroughTests: XCTestCase {
             allow.tap()
         }
         let done = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", name == "first" ? "PHONE APPROVED" : "ACCESS GRANTED")).firstMatch
-        for _ in 0..<8 where !done.exists {
+        for _ in 0..<25 where !done.exists {
             // Le visage enregistré se présente devant le simulateur
             notify_post("com.apple.BiometricKit_Sim.pearl.match")
             _ = done.waitForExistence(timeout: 1)

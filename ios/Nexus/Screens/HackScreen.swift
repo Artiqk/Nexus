@@ -170,7 +170,7 @@ final class HackModel {
             catch let error as ApiError { refused(error) }
             catch is UnlockKey.Missing { Router.shared.pairAgain() }
             // Page fermée : personne à prévenir. Sinon Face ID refusé ou annulé, ou une clé qui n'a pas répondu
-            catch { if !Task.isCancelled { deny("TEMP \(error)") } }
+            catch { if !Task.isCancelled { deny("tap to try again") } }
         }
     }
 
@@ -200,7 +200,7 @@ final class HackModel {
     private func trust() async throws {
         guard Session.shared.catalogue?.command(Self.trustPhone) != nil else { return deny("update the server first") }
         let command = try await Runner.run(agentId: agent.id, cmdId: Self.trustPhone)
-        if command.isFailed { return deny("TEMP \(command)") }
+        if command.isFailed { return deny("the PC did not answer · tap to try again") }
         guard approved(command) else { return try await askPc() }
         // L'hexagone plein se montre un instant, sinon son dernier triangle ne se voit pas
         let full = (fillStart ?? .now) + Timing.hold + Timing.fullHex
@@ -256,7 +256,7 @@ final class HackModel {
         case "TOO_MANY_ATTEMPTS": deny("too many attempts · wait a minute")
         case "AGENT_OUTDATED": deny("update the agent on the PC first")
         case "NOT_FOUND": deny("update the server first")
-        default: deny("TEMP \(error)")
+        default: deny("tap to try again")
         }
     }
 

@@ -37,4 +37,4 @@ The project uses folders that Xcode reads by itself: a new file in `Nexus/` is b
 | `Nexus/Screens` | one file per screen |
 | `Nexus/Resources` | fonts, icons and sounds, copied from `android/` (`sofia_semibold.ttf` got a name of its own: iOS finds fonts by name, and both Sofia files had the same) |
 
-The simulator has no Secure Enclave on GitHub: it uses an ordinary key, only there (`Data/PhoneKeys.swift`).
+The simulator has no Secure Enclave on GitHub: it uses an ordinary key, only there (`Data/PhoneKeys.swift`). Face ID itself does not always open there either: test it on a real iPhone.
