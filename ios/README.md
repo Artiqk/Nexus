@@ -20,7 +20,7 @@ TRANSFER saves in the Files app, On My iPhone, Nexus. SAVE adds a screenshot to 
 
 ## Build and tests
 
-There is no Mac in the project: `.github/workflows/ios.yml` does it on GitHub at each push that touches `ios/`.
+There is no Mac in the project: `.github/workflows/ios.yml` builds the app on GitHub at each push that touches `ios/`. The tests take about 30 minutes, so they only run by hand: Actions, iOS app, Run workflow (GitHub shows it once the workflow is on `main`).
 
 | Step | What |
 |---|---|
