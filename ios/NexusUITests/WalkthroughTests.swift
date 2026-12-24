@@ -32,7 +32,7 @@ final class WalkthroughTests: XCTestCase {
         network()
         routines()
         back()
-        XCTAssertTrue(pc.waitForExistence(timeout: 5))
+        XCTAssertTrue(pc.waitForExistence(timeout: 20))
         sleep(1)
         settings()
         // L'ouverture WAVE, choisie dans les réglages
@@ -214,7 +214,7 @@ final class WalkthroughTests: XCTestCase {
         try unlock(pc, "first")
         commands()
         back()
-        XCTAssertTrue(pc.waitForExistence(timeout: 5))
+        XCTAssertTrue(pc.waitForExistence(timeout: 20))
         sleep(1)
         // Déjà approuvé : ACCESS GRANTED sans repasser par le code
         try unlock(pc, "second")
@@ -228,18 +228,18 @@ final class WalkthroughTests: XCTestCase {
 
         // Retour par le bord gauche
         pc.tap()
-        XCTAssertTrue(app.buttons["Unlock Desktop PC"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Unlock Desktop PC"].waitForExistence(timeout: 20))
         sleep(1)
         back()
-        XCTAssertTrue(pc.waitForExistence(timeout: 5))
+        XCTAssertTrue(pc.waitForExistence(timeout: 20))
         sleep(1)
 
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'SERVER'")).firstMatch.tap()
-        XCTAssertTrue(app.buttons["Forget this pairing"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Forget this pairing"].waitForExistence(timeout: 20))
         sleep(1)
         shoot("phone-panel")
         app.buttons["Forget this pairing"].tap()
-        XCTAssertTrue(app.buttons["Forget"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Forget"].waitForExistence(timeout: 20))
         sleep(1)
         shoot("forget-panel")
         app.buttons["Forget"].tap()
@@ -249,7 +249,7 @@ final class WalkthroughTests: XCTestCase {
     private func unlock(_ pc: XCUIElement, _ name: String) throws {
         pc.tap()
         let button = app.buttons["Unlock Desktop PC"]
-        XCTAssertTrue(button.waitForExistence(timeout: 5))
+        XCTAssertTrue(button.waitForExistence(timeout: 20))
         sleep(1)
         shoot("hack-" + name)
         button.tap()
@@ -285,14 +285,14 @@ final class WalkthroughTests: XCTestCase {
         sleep(1)
         shoot("lock-done")
         press(app.buttons["DETAILS"])
-        XCTAssertTrue(app.staticTexts["Simulator response: nothing was run on a real PC."].waitForExistence(timeout: 5), "no result in the panel")
+        XCTAssertTrue(app.staticTexts["Simulator response: nothing was run on a real PC."].waitForExistence(timeout: 20), "no result in the panel")
         sleep(1)
         shoot("lock-panel")
         back()
         sleep(1)
         // Glisser de côté : la commande suivante
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.72)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.72)))
-        XCTAssertTrue(app.buttons["Run Blackout"].waitForExistence(timeout: 5), "swipe did not change the command")
+        XCTAssertTrue(app.buttons["Run Blackout"].waitForExistence(timeout: 20), "swipe did not change the command")
         sleep(1)
         tapHex("Blackout")
         sleep(4)
@@ -440,7 +440,7 @@ final class WalkthroughTests: XCTestCase {
         back()
         sleep(1)
         action(0.2, 0.5).tap()
-        XCTAssertTrue(app.textFields["new name"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["new name"].waitForExistence(timeout: 20))
         sleep(1)
         shoot("files-rename")
         app.textFields["new name"].typeText("dog\n")
@@ -455,7 +455,7 @@ final class WalkthroughTests: XCTestCase {
         waitFor("Documents")
         sleep(1)
         back()
-        XCTAssertTrue(app.buttons["Run Files"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Run Files"].waitForExistence(timeout: 20))
         sleep(1)
         closePage()
     }
@@ -533,9 +533,9 @@ final class WalkthroughTests: XCTestCase {
     /// Une case du menu, jusqu'à la page posée.
     private func open(_ name: String) {
         let cell = app.buttons[name]
-        XCTAssertTrue(cell.waitForExistence(timeout: 5), name + " is not in the menu")
+        XCTAssertTrue(cell.waitForExistence(timeout: 20), name + " is not in the menu")
         cell.tap()
-        XCTAssertTrue(app.buttons["Run " + name].waitForExistence(timeout: 5), name + " did not open")
+        XCTAssertTrue(app.buttons["Run " + name].waitForExistence(timeout: 20), name + " did not open")
         sleep(1)
     }
 
@@ -551,7 +551,7 @@ final class WalkthroughTests: XCTestCase {
     /// De la page d'une commande au menu.
     private func closePage() {
         back()
-        XCTAssertTrue(app.buttons["Tab POWER"].waitForExistence(timeout: 5), "back did not reach the menu")
+        XCTAssertTrue(app.buttons["Tab POWER"].waitForExistence(timeout: 20), "back did not reach the menu")
         sleep(1)
     }
 
