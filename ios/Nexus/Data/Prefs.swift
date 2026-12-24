@@ -1,17 +1,34 @@
 import Foundation
 
 /// Les réglages de ce téléphone, sous les mêmes noms que sur Android (data/Prefs.java).
-/// L'écran des réglages arrive à l'étape 5 du plan ; d'ici là, les valeurs par défaut servent.
 enum Prefs {
     private static var store: UserDefaults { .standard }
 
     private static func flag(_ key: String, _ standard: Bool) -> Bool { store.object(forKey: key) as? Bool ?? standard }
 
-    static var sounds: Bool { flag("sounds", true) }
+    static var sounds: Bool {
+        get { flag("sounds", true) }
+        set { store.set(newValue, forKey: "sounds") }
+    }
     /// La vague de carrés à l'envoi.
-    static var commandWave: Bool { flag("command_wave", true) }
+    static var commandWave: Bool {
+        get { flag("command_wave", true) }
+        set { store.set(newValue, forKey: "command_wave") }
+    }
     /// L'animation de HACK au menu : 0, aucune ; 1, iris ; 2, onde.
-    static var openingStyle: Int { store.object(forKey: "opening_style") as? Int ?? 1 }
+    static var openingStyle: Int {
+        get { store.object(forKey: "opening_style") as? Int ?? 1 }
+        set { store.set(newValue, forKey: "opening_style") }
+    }
+    static var titleFont: TitleFont {
+        get { TitleFont(rawValue: store.integer(forKey: "title_font")) ?? .pixel }
+        set { store.set(newValue.rawValue, forKey: "title_font") }
+    }
+    /// La graisse des titres, commune aux polices réglables : 100 à 900 par pas de 100.
+    static var titleWeight: Int {
+        get { store.object(forKey: "title_weight") as? Int ?? 600 }
+        set { store.set(newValue, forKey: "title_weight") }
+    }
 
     /// AUTO PANEL : le résultat complet s'ouvre tout seul.
     static func autoDetails(_ card: String) -> Bool { flag("auto_details." + card, false) }
@@ -21,6 +38,8 @@ enum Prefs {
     static func holdToRun(_ command: Catalogue.Command) -> Bool {
         command.id == CommandIds.processKill || flag("hold." + command.id, command.confirm)
     }
+
+    static func setHoldToRun(_ command: Catalogue.Command, _ on: Bool) { store.set(on, forKey: "hold." + command.id) }
 
     /// RESULT IN : la page de la commande (SCREEN), ou le volet (PANEL).
     static func openPage(_ cmdId: String) -> Bool { flag("page." + cmdId, true) }

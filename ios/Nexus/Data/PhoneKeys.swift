@@ -54,20 +54,23 @@ enum UnlockKey {
         return context
     }
 
+    /// Ce que la signature autorise. L'une ne sert pas pour l'autre.
+    enum Action: String { case unlock = "nexus-unlock", lockOff = "nexus-lock-off" }
+
     /// Signe le défi du serveur pour ce PC.
-    static func sign(deviceId: String, agentId: String, challenge: String, owner: LAContext) throws -> String {
+    static func sign(_ action: Action = .unlock, deviceId: String, agentId: String, challenge: String, owner: LAContext) throws -> String {
         guard let data = try Keychain.read(name) else { throw Missing() }
         #if targetEnvironment(simulator)
         let key = try SigningKey(rawRepresentation: data)
         #else
         let key = try SigningKey(dataRepresentation: data, authenticationContext: owner)
         #endif
-        let text = signedText(deviceId: deviceId, agentId: agentId, challenge: challenge)
+        let text = signedText(action, deviceId: deviceId, agentId: agentId, challenge: challenge)
         return try key.signature(for: Data(text.utf8)).derRepresentation.base64EncodedString()
     }
 
-    static func signedText(deviceId: String, agentId: String, challenge: String) -> String {
-        "nexus-unlock:1:\(deviceId):\(agentId):\(challenge)"
+    static func signedText(_ action: Action = .unlock, deviceId: String, agentId: String, challenge: String) -> String {
+        "\(action.rawValue):1:\(deviceId):\(agentId):\(challenge)"
     }
 
     static func delete() { Keychain.delete(name) }

@@ -19,6 +19,15 @@
 		<string>jetbrains_mono.ttf</string>
 		<string>sofia_regular.ttf</string>
 		<string>sofia_semibold.ttf</string>
+		<string>nexus_inter.ttf</string>
+		<string>nexus_albert.ttf</string>
+		<string>nexus_title_100.ttf</string>
+		<string>nexus_title_200.ttf</string>
+		<string>nexus_title_300.ttf</string>
+		<string>nexus_title_400.ttf</string>
+		<string>nexus_title_500.ttf</string>
+		<string>nexus_title_600.ttf</string>
+		<string>nexus_title_700.ttf</string>
 	</array>
 	<key>UIUserInterfaceStyle</key>
 	<string>Dark</string>

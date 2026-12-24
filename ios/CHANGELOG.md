@@ -1,5 +1,13 @@
 # Changelog — Nexus iPhone app
 
+## 0.7.0 — 2026-12-24
+Step 5 of the iPhone plan, second part. The screens are those of Android 1.7.0.
+- Agent map, \\LOGS: the last 50 commands sent from this phone, to every PC, with the PC and the error code.
+- Settings, a tap on the server: sounds, opening animation (IRIS, WAVE or OFF), command wave, title font (PIXEL, PLEX, INTER, ALBERT) and its weight.
+- Hold to run: choose the commands you hold 0.5 s.
+- Face ID lock: choose the PCs that ask for Face ID at UNLOCK. Turning it off asks for Face ID once.
+- Opening animation: WAVE, a wave of cyan hexagons, is now drawn.
+
 ## 0.6.0 — 2026-12-24
 Step 5 of the iPhone plan, first part. The screens are those of Android 1.7.0.
 - Routines: tap one in the menu to open its page, tap the hexagon to run its steps one after the other. If a step is held, or if the routine was changed outside this phone, hold the hexagon 0.5 s. Leaving the page stops the steps that have not started.

@@ -12,6 +12,7 @@ final class ProtocolTests: XCTestCase {
 
     func testUnlockText() {
         XCTAssertEqual(UnlockKey.signedText(deviceId: "phone", agentId: "pc", challenge: "abc"), "nexus-unlock:1:phone:pc:abc")
+        XCTAssertEqual(UnlockKey.signedText(.lockOff, deviceId: "phone", agentId: "pc", challenge: "abc"), "nexus-lock-off:1:phone:pc:abc")
     }
 
     /// Le corps d'une commande : signé sur le texte exact envoyé, avec la clé jointe.
@@ -219,6 +220,16 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(back.steps[0].value, "30")
         routine.steps = [.init(cmdId: "volume_set", parameters: ["volume": "100"], note: "30 %")]
         XCTAssertNotEqual(routine.fingerprint, known)
+    }
+
+    /// Chaque police des titres se trouve par son nom ; sinon l'app s'arrêterait au premier titre.
+    func testTitleFonts() {
+        for font in TitleFont.allCases {
+            for weight in stride(from: 100, through: font.maxWeight, by: 100) {
+                XCTAssertNotEqual(Typeface.title(font, weight, 20).uiFont.familyName, ".AppleSystemUIFont", "\(font) \(weight)")
+            }
+        }
+        XCTAssertNotEqual(Typeface.title(.inter, 100, 40).width("NEXUS"), Typeface.title(.inter, 900, 40).width("NEXUS"))
     }
 
     @MainActor

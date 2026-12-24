@@ -22,6 +22,9 @@ enum Screen {
     case devices(Agent, Command)
     case ports(Agent, Command)
     case route(Agent, Command)
+    /// Les réglages : HOLD TO RUN, et le verrou de chaque PC.
+    case holdSettings
+    case lockSettings
     case routine(Agent, Routine)
     /// onDone : la routine enregistrée, ou nil si elle vient d'être supprimée.
     case routineEdit(Agent, Routine, onDone: (Routine?) -> Void)

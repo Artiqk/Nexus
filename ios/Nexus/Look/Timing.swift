@@ -9,6 +9,7 @@ enum Timing {
     static let followGrace = 15.0
     static let agentsRefresh = 3.0
     static let agentRefresh = 4.0
+    static let logsRefresh = 5.0
     static let clockTick = 0.1
     static let nowPlaying = 3.0
     /// Après une commande média, le temps que le PC change de morceau.
