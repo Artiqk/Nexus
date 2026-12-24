@@ -43,12 +43,21 @@ struct RootView: View {
                         .opacity(last || router.zoom != nil ? 1 : 0)
                         .allowsHitTesting(front)
                         .accessibilityHidden(!front)
+                        .zIndex(depth(page.id))
                 }
+                // Juste au-dessus de sa page : une page ouverte ensuite grandit par-dessus
                 PanelHost(panel: router.panel)
-                PictureHost(picture: router.picture)
-                ToastHost(toast: router.toast)
-                Scanlines()
-                EdgeBack(bottom: layout.insets.bottom)
+                    .opacity(router.panel == nil || router.panelPage == router.pages.last?.id || router.zoom != nil ? 1 : 0)
+                    .allowsHitTesting(router.panelPage == router.front)
+                    .accessibilityHidden(router.panelPage != router.front)
+                    .zIndex(router.panelPage.map { depth($0) + 0.5 } ?? Double(router.pages.count))
+                Group {
+                    PictureHost(picture: router.picture)
+                    ToastHost(toast: router.toast)
+                    Scanlines()
+                    EdgeBack(bottom: layout.insets.bottom)
+                }
+                .zIndex(1000)
             }
             .environment(\.layout, layout)
             .frame(width: layout.size.width, height: layout.size.height)
@@ -58,6 +67,8 @@ struct RootView: View {
         .ignoresSafeArea(.keyboard)
         .preferredColorScheme(.dark)
     }
+
+    private func depth(_ id: Router.Page.ID) -> Double { Double(router.pages.firstIndex { $0.id == id } ?? 0) }
 }
 
 /// Glisser depuis le bord gauche : retour. La bande est au-dessus des pages, pour que le geste ne

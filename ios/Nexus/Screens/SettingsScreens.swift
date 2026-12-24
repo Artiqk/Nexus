@@ -57,7 +57,6 @@ struct OptionsPanel: View {
     private func link(_ name: String, _ description: String, _ screen: Screen) -> some View {
         Button {
             Sfx.send()
-            Router.shared.panel = nil
             Router.shared.push(screen)
         } label: {
             OptionRow(name: name, description: description) { Text(">").font(Typeface.mono(Typeface.sp(16)).font).foregroundStyle(Palette.craie) }
@@ -106,6 +105,7 @@ private struct WeightBar: View {
     let onDrag: (Int) -> Void
     let onPick: () -> Void
     @State private var width: CGFloat = 1
+    @GestureState private var sliding = false
 
     var body: some View {
         HStack(spacing: 3) {
@@ -115,10 +115,16 @@ private struct WeightBar: View {
         .contentShape(Rectangle())
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .gesture(
-            DragGesture(minimumDistance: 0)
-                .onChanged { drag(100 * (1 + min(most / 100 - 1, max(0, Int($0.location.x * CGFloat(most / 100) / width))))) }
-                .onEnded { _ in onPick() }
+            // Un doigt qui part vers le haut ou le bas fait défiler le volet, sans toucher la graisse
+            DragGesture(minimumDistance: 10)
+                .updating($sliding) { _, on, _ in on = true }
+                .onChanged { drag(at($0.location.x)) }
         )
+        .onChange(of: sliding) { if !sliding { onPick() } }
+        .onTapGesture {
+            drag(at($0.x))
+            onPick()
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Title weight")
         .accessibilityValue("\(weight)")
@@ -127,6 +133,8 @@ private struct WeightBar: View {
             onPick()
         }
     }
+
+    private func at(_ x: CGFloat) -> Int { 100 * (1 + min(most / 100 - 1, max(0, Int(x * CGFloat(most / 100) / width)))) }
 
     private func drag(_ next: Int) {
         guard next != weight else { return }

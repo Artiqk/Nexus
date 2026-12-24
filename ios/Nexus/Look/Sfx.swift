@@ -58,7 +58,7 @@ enum Sfx {
     }
 }
 
-/// Les vibrations qui accompagnent les sons.
+/// Les vibrations qui accompagnent les sons. Coupées avec eux, sauf celle du toucher.
 @MainActor
 enum Haptics {
     nonisolated(unsafe) private static let engine: CHHapticEngine? = {
@@ -73,17 +73,21 @@ enum Haptics {
 
     static func prepare() { Sfx.queue.async { _ = engine } }
 
-    static func tick() { UISelectionFeedbackGenerator().selectionChanged() }
+    static func tick() { if Prefs.sounds { UISelectionFeedbackGenerator().selectionChanged() } }
 
     static func tap() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
 
-    static func granted() { UIImpactFeedbackGenerator(style: .heavy).impactOccurred() }
+    static func granted() { if Prefs.sounds { UIImpactFeedbackGenerator(style: .heavy).impactOccurred() } }
 
     /// Deux coups de 30 ms séparés de 70 ms.
-    static func failure() { Sfx.queue.async { play([buzz(at: 0, for: 0.03), buzz(at: 0.1, for: 0.03)]) } }
+    static func failure() {
+        guard Prefs.sounds else { return }
+        Sfx.queue.async { play([buzz(at: 0, for: 0.03), buzz(at: 0.1, for: 0.03)]) }
+    }
 
     /// La vibration monte en 0,5 s, du léger au plein ; l'action rendue la coupe.
     static func rise() -> () -> Void {
+        guard Prefs.sounds else { return {} }
         Sfx.queue.async {
             let curve = CHHapticParameterCurve(parameterID: .hapticIntensityControl, controlPoints: [
                 .init(relativeTime: 0, value: 20 / 255), .init(relativeTime: Timing.hold, value: 1),
