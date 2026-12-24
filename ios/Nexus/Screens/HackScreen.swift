@@ -14,7 +14,7 @@ struct HackScreen: View {
     private static let roomAbove: CGFloat = 170
     private static let roomBelow: CGFloat = 72
 
-    init(agent: Agent) { _model = State(initialValue: HackModel(agent)) }
+    init(agent: Agent, expired: Bool = false) { _model = State(initialValue: HackModel(agent, expired: expired)) }
 
     /// Un état donné, pour les captures des tests.
     init(model: HackModel) { _model = State(initialValue: model) }
@@ -63,6 +63,7 @@ struct HackScreen: View {
                 try? await Task.sleep(for: .seconds(Timing.agentRefresh))
             }
         }
+        .onAppear { model.guardBack() }
         .onDisappear { model.stop() }
     }
 
@@ -111,7 +112,14 @@ final class HackModel {
     private var stopSound: (() -> Void)?
     private var work: Task<Void, Never>?
 
-    init(_ agent: Agent) { self.agent = agent }
+    /// La session a expiré sous une page ouverte : UNLOCK y ramène.
+    private let expired: Bool
+
+    init(_ agent: Agent, expired: Bool = false) {
+        self.agent = agent
+        self.expired = expired
+        if expired { restStatus = "SESSION EXPIRED" }
+    }
 
     // MARK: - Ce que l'écran montre
 
@@ -131,8 +139,7 @@ final class HackModel {
     func fill(_ now: Date) -> Double { fillStart.map { min(1, max(0, now.timeIntervalSince($0) / Timing.hold)) } ?? 0 }
 
     func line(_ fill: Double, _ now: Date) -> (status: String, hint: String, color: Color) {
-        // shortcut: le menu des commandes arrive à l'étape 2 du plan ; d'ici là, la carte revient
-        if let granted { return ("\\\\" + granted, "commands come in the next version", Palette.cyan) }
+        if let granted { return ("\\\\" + granted, "", Palette.cyan) }
         if let asking {
             let left = Int(max(0, asking.timeIntervalSince(now)))
             return ("\\\\WAITING FOR THE PC", String(format: "same code on the PC? approve it there · %d:%02d", left / 60, left % 60), Palette.craie)
@@ -269,16 +276,24 @@ final class HackModel {
         Sfx.failure()
     }
 
-    /// Le serveur et le PC ont dit oui : la coche, puis la suite.
+    /// Le serveur et le PC ont dit oui : la coche, puis le menu.
     private func grant(_ status: String) async throws {
         // La montée est finie ; la couper ici arrêterait le coup d'ACCESS GRANTED
         fillStart = nil
         stopSound = nil
         granted = status
         Sfx.granted()
-        // Plus long que sur Android tant qu'il n'y a pas de menu : le temps de lire la ligne
-        try await Task.sleep(for: .seconds(Timing.grantedCheck + 1.5))
-        Router.shared.back()
+        try await Task.sleep(for: .seconds(Timing.grantedCheck))
+        if expired { Router.shared.close() } else { Router.shared.replace(with: .commands(agent, intro: true)) }
+    }
+
+    /// Retour sans déverrouiller : la page d'avant reviendrait aussitôt ici, donc on rentre à la carte.
+    func guardBack() {
+        guard expired else { return }
+        Router.shared.onBack {
+            Router.shared.home()
+            return true
+        }
     }
 }
 

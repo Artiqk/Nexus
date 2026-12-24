@@ -11,6 +11,9 @@ final class TerminalText {
 
     private(set) var lines: [Line] = []
 
+    /// Remplace tout, sans rien taper.
+    func set(_ texts: [(String, Color)]) { lines = texts.enumerated().map { Line(id: $0.offset, text: $0.element.0, color: $0.element.1) } }
+
     func type(_ text: String, _ color: Color) async throws {
         let at = lines.count
         lines.append(Line(id: at, text: calm ? text : "", color: color))
@@ -53,37 +56,54 @@ struct GlitchText: View {
     /// De temps en temps tout seul, ou seulement à l'apparition.
     var idle = true
 
-    @State private var until: Date?
-
     var body: some View {
-        TimelineView(.animation(paused: until == nil)) { _ in
-            if until == nil { label } else { glitched }
+        Text(text)
+            .font(Typeface.pixel(size).font)
+            .foregroundStyle(Palette.craie)
+            .lineLimit(1)
+            .modifier(Glitch(trigger: text, idle: idle))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(text)
+    }
+}
+
+/// Brouille un texte chaque fois que trigger change.
+struct Glitch: ViewModifier {
+    let trigger: AnyHashable
+    /// Aussi à l'apparition.
+    var atStart = true
+    /// Et de temps en temps tout seul.
+    var idle = false
+
+    @State private var glitching = false
+    @State private var seen: AnyHashable?
+
+    func body(content: Content) -> some View {
+        TimelineView(.animation(paused: !glitching)) { _ in
+            if glitching { bands(content) } else { content }
         }
-        .task(id: text) {
-            guard !calm else { return }
+        .task(id: trigger) {
+            let first = seen == nil
+            seen = trigger
+            guard !calm, atStart || !first else { return }
             do {
                 repeat {
-                    until = .now + Timing.glitch
+                    glitching = true
                     try await Task.sleep(for: .seconds(Timing.glitch))
-                    until = nil
+                    glitching = false
+                    guard idle else { return }
                     try await Task.sleep(for: .seconds(.random(in: Timing.idleGlitch)))
-                } while idle
-            } catch { until = nil }
+                } while true
+            } catch { glitching = false }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(text)
     }
 
-    private var label: some View {
-        Text(text).font(Typeface.pixel(size).font).foregroundStyle(Palette.craie).lineLimit(1)
-    }
-
-    private var glitched: some View {
+    private func bands(_ content: Content) -> some View {
         let bands = Int.random(in: 4...7)
         return ZStack {
-            label.opacity(70 / 255).offset(x: Bool.random() ? 4 : -4)
+            content.opacity(70 / 255).offset(x: Bool.random() ? 4 : -4)
             ForEach(0..<bands, id: \.self) { i in
-                label
+                content
                     .mask { Band(from: CGFloat(i) / CGFloat(bands), to: CGFloat(i + 1) / CGFloat(bands)) }
                     // Deux bandes sur trois bougent, de 8 points au plus, par blocs de 2
                     .offset(x: Int.random(in: 0..<3) > 0 ? CGFloat(Int.random(in: -4...4) * 2) : 0)

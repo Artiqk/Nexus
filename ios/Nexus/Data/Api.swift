@@ -39,16 +39,28 @@ final class Api: Sendable {
         self.token = token
     }
 
-    func get(_ path: String) async throws -> Json { try await request("GET", path, nil) }
-    func post(_ path: String, _ body: Json) async throws -> Json { try await request("POST", path, body) }
-    func delete(_ path: String) async throws -> Json { try await request("DELETE", path, nil) }
+    func get(_ path: String) async throws -> Json { try await request("GET", path, nil).json }
+    func post(_ path: String, _ body: Json) async throws -> Json { try await request("POST", path, body).json }
+    func delete(_ path: String) async throws -> Json { try await request("DELETE", path, nil).json }
+
+    /// Une commande et son résultat.
+    func command(_ requestId: String) async throws -> Command {
+        let answer = try await request("GET", "/api/v1/commands/" + requestId, nil)
+        let command = Command(answer.json)
+        return command.isFinished ? Command(answer.json, order: keyOrder(answer.data)) : command
+    }
+
+    /// Les dernières commandes de ce téléphone, sans leur résultat, la plus récente d'abord.
+    func commands(_ query: String = "") async throws -> [Command] {
+        try await get("/api/v1/commands" + query).list("commands").map { Command($0) }
+    }
 
     /// Envoie une commande, signée par ce téléphone (CommandKey).
     func command(agentId: String, cmdId: String, parameters: Json) async throws -> Json {
         try await post("/api/v1/commands", CommandKey.body(agentId: agentId, cmdId: cmdId, parameters: parameters))
     }
 
-    private func request(_ method: String, _ path: String, _ body: Json?) async throws -> Json {
+    private func request(_ method: String, _ path: String, _ body: Json?) async throws -> (json: Json, data: Data) {
         if Self.isExposed(server) {
             throw ApiError(code: ApiError.exposed, message: "Refused: http:// outside your local network. Use https://.")
         }
@@ -74,7 +86,7 @@ final class Api: Sendable {
         guard let json = data.isEmpty ? Json() : (try? JSONSerialization.jsonObject(with: data)) as? Json else {
             throw ApiError(code: ApiError.badResponse, message: "The server sent something that is not Nexus JSON (HTTP \(status)).", status: status)
         }
-        if status < 300 { return json }
+        if status < 300 { return (json, data) }
         guard let problem = json.object("error") else {
             throw ApiError(code: "HTTP_\(status)", message: "Unexpected answer: HTTP \(status).", status: status)
         }

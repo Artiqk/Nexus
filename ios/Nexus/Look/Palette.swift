@@ -3,8 +3,11 @@ import SwiftUI
 /// Les couleurs, les mêmes que sur Android (widget/Palette.java) et le tableau de bord.
 enum Palette {
     static let noir = Color(hex: 0x000000)
+    /// Une ligne de log sous le doigt.
+    static let graphite = Color(hex: 0x1F2326)
     /// Les traits du pavage.
     static let pavage = Color(hex: 0x1B1E21)
+    static let encreDouce = Color(hex: 0x4D565C)
     static let acier = Color(hex: 0x343A3F)
     static let obliques = Color(hex: 0x3A4046)
     static let trait = Color(hex: 0x4C5257)
@@ -20,6 +23,12 @@ enum Palette {
     static let voileVolet = Color(hex: 0x141719).opacity(0.8)
     /// Les lignes de balayage, par-dessus tout l'écran.
     static let balayage = Color.black.opacity(22 / 255)
+
+    /// Sous le doigt, la page d'une commande s'inverse par différence avec la craie : ces couleurs
+    /// y deviennent le rouge et le cyan, qui ne s'inversent pas.
+    static let alerteInversee = Color(hex: 0x00F3F4)
+    static let cyanInverse = Color(hex: 0xF10E00)
+    static let alerteTexteInverse = Color(hex: 0x31F3F4)
 }
 
 extension Color {

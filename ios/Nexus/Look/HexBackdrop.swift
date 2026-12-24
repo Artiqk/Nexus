@@ -83,9 +83,15 @@ struct Scanlines: View {
 struct MainHex: View {
     enum Mark { case none, done, down }
 
-    /// Part remplie de blanc, de 0 à 1.
+    /// Part remplie, de 0 à 1 : en blanc pour UNLOCK, en rouge pour lancer une commande en maintenant.
     var fill = 0.0
+    var fillColor = Palette.craie
     var mark = Mark.none
+    /// Une commande vient de partir : un triangle pâle tourne derrière l'icône.
+    var ghost: Int?
+    /// La part cyan du bord : le temps qui reste, ou un état en cours.
+    var drain = 0.0
+    var drainColor = Palette.cyan
 
     private static let side = 2 * (Hex.tile + Hex.mainLine)
 
@@ -106,9 +112,15 @@ struct MainHex: View {
                 context.fill(hex, with: .color(Palette.noir))
                 context.stroke(Hex.diagonals(c, r), with: .color(Palette.pavage), lineWidth: Hex.line)
                 // Chaque triangle paraît au début de son tour : le dernier se voit avant la fin
-                for k in 0..<Int(ceil(fill * 6)) { context.fill(Hex.slice(c, r, k), with: .color(Palette.craie)) }
+                for k in 0..<Int(ceil(fill * 6)) { context.fill(Hex.slice(c, r, k), with: .color(fillColor)) }
+                if let ghost { context.fill(Hex.slice(c, r, ghost), with: .color(.white.opacity(34 / 255))) }
                 context.stroke(hex, with: .color(Palette.trait), lineWidth: Hex.mainLine)
                 context.stroke(Hex.cross(c, r), with: .color(Palette.trait), lineWidth: Hex.mainLine)
+                if drain > 0 {
+                    // Une part entière garde son angle du haut
+                    let left = drain >= 1 ? hex : hex.trimmedPath(from: 0, to: drain)
+                    context.stroke(left, with: .color(drainColor), style: StrokeStyle(lineWidth: Hex.mainLine, lineCap: .square))
+                }
             }
         }
         .frame(width: Self.side, height: Self.side)
@@ -118,9 +130,12 @@ struct MainHex: View {
 
 /// Le chargeur : un triangle blanc qui tourne dans la case principale.
 struct HexLoader: View {
+    /// Le même pas partout : le triangle pâle de l'envoi continue sans saut dans le chargeur.
+    static func step(_ date: Date) -> Int { calm ? 0 : Int(date.timeIntervalSinceReferenceDate / Timing.loaderStep) % 6 }
+
     var body: some View {
         TimelineView(.periodic(from: .distantPast, by: calm ? 3600 : Timing.loaderStep)) { time in
-            let step = calm ? 0 : Int(time.date.timeIntervalSinceReferenceDate / Timing.loaderStep) % 6
+            let step = Self.step(time.date)
             Canvas { context, size in
                 let c = CGPoint(x: size.width / 2, y: size.height / 2)
                 context.fill(Hex.slice(c, Hex.tile, step), with: .color(Palette.craie))

@@ -9,13 +9,52 @@ struct Tag: View {
 
     var body: some View {
         Text("\\\\" + Format.tagName(name))
+            .modifier(TagStyle(size: size, wide: wide))
+            .accessibilityLabel(name)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Noir sur blanc, en police pixel. Se brouille quand glitch change.
+struct TagStyle: ViewModifier {
+    let size: CGFloat
+    var wide = false
+    var glitch: AnyHashable = 0
+
+    func body(content: Content) -> some View {
+        content
             .font(Typeface.pixel(Typeface.sp(size)).font)
             .foregroundStyle(Palette.noir)
             .lineLimit(1)
+            .modifier(Glitch(trigger: glitch, atStart: false))
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
             .frame(maxWidth: wide ? .infinity : nil, alignment: .leading)
             .background(Palette.craie)
+    }
+}
+
+/// L'étiquette d'une page : « \\POWER\LOCK », la catégorie en gris. Du menu à la page, le nom
+/// s'écrit lettre à lettre ; p va de 0 (menu) à 1 (page posée).
+struct PathTag: View, Animatable {
+    let category: String
+    let name: String
+    var p: Double
+    var glitch = 0
+
+    var animatableData: Double {
+        get { p }
+        set { p = newValue }
+    }
+
+    var body: some View {
+        let tail = "\\" + name
+        // Le nom est écrit un peu avant l'arrivée, et la catégorie passe au gris une fois commencé
+        let typed = String(tail.prefix(Int((Double(tail.count) * min(1, p * 1.4)).rounded())))
+        let head = Text(verbatim: "\\\\" + Format.tagName(category)).foregroundStyle(p > 0.3 ? Palette.categorie : Palette.noir)
+        Text("\(head)\(Text(verbatim: typed))")
+            .modifier(TagStyle(size: 34, wide: true, glitch: glitch))
+            .accessibilityElement(children: .ignore)
             .accessibilityLabel(name)
             .accessibilityAddTraits(.isHeader)
     }
@@ -75,6 +114,8 @@ struct PixelIcon: View {
     let size: CGFloat
     /// Posée sur du blanc : le blanc devient noir, le rouge reste rouge.
     var onLight = false
+    /// D'une seule couleur, à la place des siennes.
+    var tint: Color?
     @Environment(\.displayScale) private var scale
 
     private static let aliases = ["provisoires/port_scan": "spying", "audio_down": "audio_low", "audio_up": "audio_high",
@@ -84,12 +125,14 @@ struct PixelIcon: View {
         let side = max(1, (size * scale / 16).rounded()) * 16 / scale
         let image = Image(uiImage: Self.image(name)).resizable().interpolation(.none).frame(width: side, height: side)
         Group {
-            if onLight { image.colorInvert().hueRotation(.degrees(180)) } else { image }
+            if let tint {
+                Image(uiImage: Self.image(name)).renderingMode(.template).resizable().interpolation(.none).foregroundStyle(tint).frame(width: side, height: side)
+            } else if onLight { image.colorInvert().hueRotation(.degrees(180)) } else { image }
         }
         .accessibilityHidden(true)
     }
 
-    private static func image(_ name: String) -> UIImage {
+    static func image(_ name: String) -> UIImage {
         let key = (aliases[name] ?? name).replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "-", with: "_")
         return UIImage(named: "px_" + key) ?? UIImage(named: "px_info_circled")!
     }

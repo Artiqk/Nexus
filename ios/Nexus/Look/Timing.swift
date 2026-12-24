@@ -10,6 +10,37 @@ enum Timing {
     static let agentsRefresh = 3.0
     static let agentRefresh = 4.0
     static let clockTick = 0.1
+    static let nowPlaying = 3.0
+    /// Après une commande média, le temps que le PC change de morceau.
+    static let nowPlayingAfter = 0.4
+    /// BLACKOUT et BSOD : quelqu'un a pu toucher le PC.
+    static let stateRefresh = 5.0
+    /// SCREENSHOT : le nombre d'écrans n'est pas relu plus souvent.
+    static let screenCountFresh = 60.0
+
+    // La page d'une commande
+    /// Sans réponse après ce délai, le chargeur prend la place de l'icône.
+    static let loaderAfter = 1.0
+    static let doneFlash = 0.4
+    /// La case cyan, puis l'état du PC (minuterie, BSOD, BLACKOUT).
+    static let stateAfter = 0.9
+    static let autoDetails = 0.35
+    static let afterResultRefresh = 0.3
+    static let commandSwap = 0.14
+    static let failureBlinkFirst = 0.12
+    static let failureBlink = 0.11
+    static let notice = 1.5
+    static let wave = 0.75
+    static let waveTrail = 0.5
+
+    // Le menu
+    /// La case touchée se montre blanche, puis part vers la case principale.
+    static let menuFlash = 0.06
+    static let menuGrow = 0.18
+    static let menuBack = 0.16
+    /// Un onglet touché : sa page arrive de côté.
+    static let menuJump = 0.12
+    static let intro = 0.25
 
     // D'une page à l'autre
     static let menuPicked = 0.18
@@ -17,8 +48,11 @@ enum Timing {
     static let pageBack = 0.2
     /// Départ et arrivée en douceur.
     static let inOut = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.65, y: 0), endControlPoint: UnitPoint(x: 0.35, y: 1))
+    static func inOut(_ duration: Double) -> Animation { .timingCurve(0.65, 0, 0.35, 1, duration: duration) }
     /// Le volet du bas monte et redescend.
     static let slide = 0.16
+    static let toast = 3.2
+    static let toastSlide = 0.14
 
     // Démarrage
     static let bootDonePause = 0.38
@@ -37,7 +71,9 @@ enum Timing {
     // Composants
     static let railSwitch = 0.16
     static let loaderStep = 0.08
+    static let checkStep = 0.03
     static let glitch = 0.26
+    static let iconGlitch = 0.22
     static let idleGlitch = 2.5...7.5
 }
 
