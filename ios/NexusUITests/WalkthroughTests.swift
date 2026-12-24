@@ -22,13 +22,19 @@ final class WalkthroughTests: XCTestCase {
         shoot("pairing-refused")
         server.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 17))
         server.typeText("127.0.0.1:3000\n")
-        app.textFields["code"].typeText(try pairingCode())
+        // En deux fois : l'app ajoute le tiret après la quatrième lettre, et une frappe instantanée se perd pendant ce temps
+        let code = try pairingCode().filter { $0 != "-" }
+        app.textFields["code"].typeText(String(code.prefix(4)))
+        sleep(1)
+        app.textFields["code"].typeText(String(code.dropFirst(4)))
         shoot("pairing-keyboard")
         // Toucher le fond ferme le clavier
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         sleep(1)
         shoot("pairing-ready")
-        app.buttons["PAIR"].tap()
+        // Par la touche du clavier : la coche doit être au centre même quand il se ferme
+        app.textFields["code"].tap()
+        app.textFields["code"].typeText("\n")
         usleep(500_000)
         shoot("pairing-done")
 
@@ -38,6 +44,10 @@ final class WalkthroughTests: XCTestCase {
         shoot("map")
 
         try unlock(pc, "first")
+        commands()
+        back()
+        XCTAssertTrue(pc.waitForExistence(timeout: 5))
+        sleep(1)
         // Déjà approuvé : ACCESS GRANTED sans repasser par le code
         try unlock(pc, "second")
 
@@ -52,7 +62,7 @@ final class WalkthroughTests: XCTestCase {
         pc.tap()
         XCTAssertTrue(app.buttons["Unlock Desktop PC"].waitForExistence(timeout: 5))
         sleep(1)
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.4)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.4)))
+        back()
         XCTAssertTrue(pc.waitForExistence(timeout: 5))
         sleep(1)
 
@@ -83,14 +93,174 @@ final class WalkthroughTests: XCTestCase {
             allow.tap()
         }
         let granted = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", name == "first" ? "PHONE APPROVED" : "ACCESS GRANTED")).firstMatch
-        for _ in 0..<25 where !granted.exists && !pc.exists {
+        let menu = app.buttons["Tab POWER"]
+        for _ in 0..<25 where !granted.exists && !menu.exists {
             // Le visage enregistré se présente devant le simulateur
             notify_post("com.apple.BiometricKit_Sim.pearl.match")
             _ = granted.waitForExistence(timeout: 1)
         }
         shoot("hack-\(name)-granted")
-        // Seul un PC ouvert ramène à la carte ; la coche peut passer trop vite pour un Mac lent
-        XCTAssertTrue(pc.waitForExistence(timeout: 10), "still locked")
+        // Seul un PC ouvert mène au menu ; la coche peut passer trop vite pour un Mac lent
+        XCTAssertTrue(menu.waitForExistence(timeout: 10), "still locked")
+        sleep(2)
+    }
+
+    // MARK: - Le menu et les commandes
+
+    private func commands() {
+        shoot("menu-power")
+
+        open("Lock")
+        shoot("lock")
+        tapHex("Lock")
+        finished("lock", within: 10)
+        sleep(1)
+        shoot("lock-done")
+        press(app.buttons["DETAILS"])
+        XCTAssertTrue(app.staticTexts["Simulator response: nothing was run on a real PC."].waitForExistence(timeout: 5), "no result in the panel")
+        sleep(1)
+        shoot("lock-panel")
+        back()
+        sleep(1)
+        // Glisser de côté : la commande suivante
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.72)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.72)))
+        XCTAssertTrue(app.buttons["Run Blackout"].waitForExistence(timeout: 5), "swipe did not change the command")
+        sleep(1)
+        tapHex("Blackout")
+        sleep(4)
+        shoot("blackout-off")
+        tapHex("Blackout")
+        sleep(3)
+        shoot("blackout-on")
+        closePage()
+
+        // HOLD TO RUN, avec une minuterie : l'horloge, puis ABORT
+        open("Shut down")
+        app.buttons["TIMER"].tap()
+        sleep(1)
+        shoot("shutdown-timer")
+        tapHex("Shut down")
+        usleep(500_000)
+        shoot("shutdown-not-held")
+        hex("Shut down").press(forDuration: 1)
+        let abort = app.buttons["Abort the power timer"]
+        XCTAssertTrue(abort.waitForExistence(timeout: 10), "holding did not start the timer")
+        sleep(1)
+        shoot("shutdown-countdown")
+        closePage()
+        shoot("menu-countdown")
+        open("Shut down")
+        abort.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1)
+        XCTAssertTrue(abort.waitForNonExistence(timeout: 10), "abort did not stop the timer")
+        shoot("shutdown-aborted")
+        closePage()
+
+        open("BSOD")
+        hex("BSOD").press(forDuration: 1)
+        sleep(4)
+        shoot("bsod-live")
+        tapHex("BSOD")
+        sleep(2)
+        closePage()
+
+        tab("MEDIA")
+        shoot("menu-media")
+        open("Volume")
+        shoot("volume")
+        // Le curseur porte le nom du paramètre, et SwiftUI ne lui donne pas de type sûr
+        app.descendants(matching: .any)["Level"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.65)).tap()
+        tapHex("Volume")
+        finished("volume", within: 10)
+        sleep(1)
+        shoot("volume-done")
+        closePage()
+        open("Audio output")
+        sleep(1)
+        shoot("output")
+        closePage()
+
+        tab("INTEL")
+        shoot("menu-intel")
+        open("Whisper")
+        shoot("whisper")
+        // Rien de tapé : le clavier s'ouvre
+        tapHex("Whisper")
+        sleep(1)
+        shoot("whisper-empty")
+        app.textFields["parameter"].typeText("Follow the white rabbit")
+        shoot("whisper-typing")
+        app.textFields["parameter"].typeText("\n")
+        finished("whisper", within: 10)
+        sleep(1)
+        shoot("whisper-done")
+        closePage()
+        open("Clipboard")
+        shoot("clipboard")
+        closePage()
+
+        tab("NETWORK")
+        open("Port scan")
+        tapHex("Port scan")
+        usleep(1_600_000)
+        shoot("portscan-waiting")
+        finished("port scan", within: 25)
+        press(app.buttons["DETAILS"])
+        sleep(1)
+        shoot("portscan-panel")
+        back()
+        sleep(1)
+        closePage()
+
+        tab("ROUTINES")
+        shoot("menu-routines")
+        tab("LOGS")
+        sleep(1)
+        shoot("menu-logs")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Whisper' AND label CONTAINS ':'")).firstMatch.tap()
+        sleep(2)
+        shoot("log-panel")
+        back()
+        sleep(1)
+    }
+
+    /// Une case du menu, jusqu'à la page posée.
+    private func open(_ name: String) {
+        let cell = app.buttons[name]
+        XCTAssertTrue(cell.waitForExistence(timeout: 5), name + " is not in the menu")
+        cell.tap()
+        XCTAssertTrue(app.buttons["Run " + name].waitForExistence(timeout: 5), name + " did not open")
+        sleep(1)
+    }
+
+    /// La réponse du PC est arrivée. Sinon, l'échec dit ce que l'écran montrait : le journal du run
+    /// n'a rien d'autre.
+    private func finished(_ name: String, within seconds: TimeInterval) {
+        if app.buttons["DETAILS"].waitForExistence(timeout: seconds) { return }
+        shoot(name + "-stuck")
+        let seen = app.descendants(matching: .any).allElementsBoundByIndex.map { $0.label + (($0.value as? String).map { "=" + $0 } ?? "") }.filter { !$0.isEmpty }
+        XCTFail(name + " did not finish; on screen: " + seen.joined(separator: " | "))
+    }
+
+    /// De la page d'une commande au menu.
+    private func closePage() {
+        back()
+        XCTAssertTrue(app.buttons["Tab POWER"].waitForExistence(timeout: 5), "back did not reach the menu")
+        sleep(1)
+    }
+
+    private func tab(_ name: String) {
+        app.buttons["Tab " + name].tap()
+        sleep(1)
+    }
+
+    /// Le geste est lu par la page entière, pas par l'icône : on touche son milieu.
+    private func hex(_ name: String) -> XCUICoordinate { app.buttons["Run " + name].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)) }
+    private func tapHex(_ name: String) { hex(name).tap() }
+    private func press(_ element: XCUIElement) { element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+
+    /// Retour par le bord gauche.
+    private func back() {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.4)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.4)))
     }
 
     /// Un code « Application », comme le tableau de bord en crée.

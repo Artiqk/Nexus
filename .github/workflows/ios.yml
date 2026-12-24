@@ -16,7 +16,8 @@ jobs:
   # Un seul travail : un Mac de GitHub se fait parfois attendre longtemps, deux encore plus.
   ios:
     name: App and tests
-    runs-on: xcode-27
+    # xcode-27 et macos-26 n'ont souvent aucun Mac libre ; celui-ci arrive tout de suite.
+    runs-on: macos-26-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -68,6 +69,7 @@ jobs:
           xcrun xcresulttool get test-results summary --path out/tests.xcresult | jq '.testFailures'
           xcrun xcresulttool export attachments --path out/tests.xcresult --output-path out/screenshots
           cp "$RUNNER_TEMP/demo.log" out/screenshots/
+          tail -40 "$RUNNER_TEMP/demo.log"
           # Aussi en petit dans le journal : une session Claude ne peut pas télécharger les fichiers du run
           cat out/screenshots/manifest.json | jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' | while IFS=$'\t' read -r f n; do
             case "$f" in *.png|*.jpg|*.jpeg|*.heic) sips -Z 844 -s format jpeg -s formatOptions 60 "out/screenshots/$f" --out /tmp/s.jpg > /dev/null && echo "SHOT $n $(base64 -i /tmp/s.jpg | tr -d '\n')";; esac

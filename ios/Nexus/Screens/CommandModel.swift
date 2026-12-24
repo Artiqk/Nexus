@@ -1,0 +1,975 @@
+import SwiftUI
+
+/// Le menu et les pages des commandes d'un PC : ce qu'on y voit, ce qu'on envoie et ce qui revient
+/// (ui/SimpleActivity.java et ui/CommandStage.java sur Android).
+///
+/// Une commande passe par trois états : au repos, en cours, puis son résultat. On la lance en
+/// touchant l'icône, ou en la maintenant 0,5 s pour une commande sensible. Quitter sa page ne
+/// l'arrête pas (Runs). L'état du PC (minuterie, BSOD, BLACKOUT, ce qui joue) est relu à part.
+@MainActor @Observable
+final class CommandModel {
+
+    enum Phase { case idle, running, result }
+
+    struct Line: Equatable {
+        let text: String
+        let color: Color
+    }
+
+    /// La poignée du bas : elle ouvre le résultat, ou le dernier lancement.
+    struct Handle: Equatable {
+        let title: String
+        let failed: Bool
+    }
+
+    /// Ce qu'une page montre en plus de sa carte ; repart de zéro à chaque nouvel état.
+    struct Stage {
+        enum Center { case icon, blank, loader, done, down }
+
+        var center = Center.icon
+        var red = false
+        var ghost = false
+        /// Le lancement que la barre-minuteur suit, une fois la réponse en retard.
+        var waiting: Runs.Entry?
+        var lines: [Line] = []
+        /// Un message passager, à la place du reste.
+        var notice: String?
+        var handle: Handle?
+    }
+
+    struct Timer: Equatable {
+        /// « shutdown », « restart » ou « sleep ».
+        let action: String
+        let due: Date
+        let total: Double
+    }
+
+    struct Output: Identifiable, Equatable {
+        let id: String
+        let name: String
+        let adapter: String
+        let kind: String
+        let isCurrent: Bool
+    }
+
+    static let minutes = 5...180
+    private static let clipboardEmpty = "your clipboard is empty"
+
+    // MARK: - L'état
+
+    private(set) var agent: Agent
+    private(set) var cards: [Card] = []
+    private(set) var index = 0
+    private(set) var phase = Phase.idle
+    private(set) var stage = Stage()
+    /// Le menu couvre la page.
+    var menuOpen = true
+    private var unreachable = false
+    private(set) var routines: [Routine] = []
+
+    /// Sous le doigt, l'écran s'inverse.
+    private(set) var inverted = false
+    /// HOLD TO RUN et ABORT : début du maintien.
+    private(set) var holdStart: Date?
+    private(set) var abortStart: Date?
+    /// Changent quand l'icône, l'étiquette ou la carte doivent s'animer.
+    private(set) var iconGlitch = 0
+    private(set) var labelGlitch = 0
+    private(set) var slides = 0
+    private(set) var slideStep = 0
+    private(set) var waveStart: Date?
+    /// La page demande le clavier.
+    private(set) var focusRequest = 0
+    var typing = false
+
+    /// Ce qui a été tapé pour chaque carte, gardé quand on change de carte.
+    private var drafts: [String: String] = [:]
+    private(set) var level = 50
+    /// Le niveau du PC, et vrai si on a déjà choisi le sien.
+    private(set) var currentLevel: Int?
+    private var levelPicked = false
+    private(set) var timerOn: Set<String> = []
+    private(set) var timerMinutes = 30
+    private var reversed: Set<String> = []
+    private(set) var smiler = Prefs.smiler
+    private(set) var autoDetails = false
+    private(set) var openPage = true
+    private(set) var screenCount = 0
+    private(set) var screens = ""
+
+    /// Les sorties audio ; gardées d'une page à l'autre, pour que rien ne saute à l'arrivée.
+    private(set) var outputs: [Output]?
+    private var outputChoice: String?
+    private(set) var track: Track?
+    private(set) var timer: Timer?
+    /// Le faux écran bleu du PC : depuis quand, et sur combien d'écrans.
+    private(set) var bsodSince: Date?
+    private(set) var bsodScreens = 0
+    /// Les écrans du PC éteints depuis, ou rallumés sur place à.
+    private(set) var blackoutSince: Date?
+    private(set) var blackoutWoken: Date?
+
+    /// Le lancement que cette page montre ; les autres continuent dans Runs.
+    private(set) var current: Runs.Entry?
+    /// La case du menu rejoint encore la page : le lancement se montre à l'arrivée.
+    private var arriving = false
+    private var lastCommand: Command?
+    private var lastRuns: [String: Command] = [:]
+    private var lastRunAsked: Set<String> = []
+    private var holdSent = false
+    private var stopSound: (() -> Void)?
+    /// Changent à chaque nouvel état : un minuteur d'un ancien état ne fait plus rien.
+    private var generation = 0
+    private var stageGeneration = 0
+    private var asked: [String: Date] = [:]
+    private var closed = false
+
+    init(_ agent: Agent) {
+        self.agent = agent
+        cards = Card.build(Session.shared.catalogue, agent)
+        // Rien à choisir : la page dit pourquoi
+        menuOpen = canBrowse
+    }
+
+    /// La page paraît. À part : SwiftUI recrée la vue, donc un modèle de trop, à chaque passage.
+    func start() {
+        Runs.shared.screen = self
+        if !menuOpen { show() }
+    }
+
+    var card: Card? { cards.indices.contains(index) ? cards[index] : nil }
+    var canBrowse: Bool { agent.isOnline && !cards.isEmpty }
+
+    // MARK: - Ce que la page montre
+
+    var info: String { unreachable ? "server unreachable" : Format.status(agent) }
+    var trouble: Bool { unreachable || !agent.isOnline }
+    var counter: String { String(format: " · %02d/%02d", index + 1, cards.count) }
+    var toPhone: Bool { card.map { $0.toPhone != nil && reversed.contains($0.id) } ?? false }
+    var hasTimer: Bool { card.map { timerOn.contains($0.id) } ?? false }
+
+    /// La minuterie du PC est celle de cette carte : l'hexagone devient son horloge.
+    var countdown: Timer? { phase == .idle && timer?.action == card?.def.id ? timer : nil }
+    /// Le BSOD de cette page est affiché sur le PC.
+    var bsodShown: Bool { bsodSince != nil && card?.def.id == CommandIds.bsod }
+    var bsodLive: Bool { bsodShown && phase != .result }
+    var onBlackout: Bool { card?.def.id == CommandIds.blackout && phase == .idle && agent.isOnline }
+    var onMedia: Bool { card.map { CommandIds.media.contains($0.def.id) } ?? false }
+    /// La commande a sa propre page de résultat.
+    var hasPage: Bool { card.map { ResultPages.has($0.def.id) } ?? false }
+
+    /// La sortie que l'icône choisira : celle touchée, sinon la suivante après l'actuelle.
+    var nextOutput: Output? {
+        guard let outputs, outputs.count > 1 else { return nil }
+        if let picked = outputs.first(where: { $0.id == outputChoice && !$0.isCurrent }) { return picked }
+        let at = outputs.firstIndex(where: \.isCurrent) ?? 0
+        return (1...outputs.count).map { outputs[(at + $0) % outputs.count] }.first { !$0.isCurrent }
+    }
+
+    var draft: String { card.flatMap { drafts[$0.id] } ?? "" }
+
+    func setDraft(_ text: String) {
+        guard let card, let input = card.input else { return }
+        drafts[card.id] = String(text.prefix(input.max > 0 ? input.max : 2000))
+    }
+
+    // MARK: - Une carte, au repos
+
+    private func reset() {
+        stageGeneration += 1
+        stage = Stage()
+        inverted = false
+        endHold()
+    }
+
+    private func say(_ text: String, _ color: Color = Palette.brume) {
+        stage.lines = text.split(separator: "\n").map { Line(text: String($0), color: color) }
+    }
+
+    /// Affiche la carte courante, au repos.
+    private func show(glitch: Bool = false) {
+        generation += 1
+        leaveRun()
+        phase = .idle
+        lastCommand = nil
+        reset()
+        guard agent.isOnline else {
+            stage.center = .down
+            return say("commands come back when\nthe agent reconnects")
+        }
+        guard let card else {
+            iconGlitch += 1
+            return say("this PC accepts none of\nthe catalogue commands")
+        }
+        autoDetails = Prefs.autoDetails(card.id)
+        openPage = Prefs.openPage(card.def.id)
+        hint()
+        showLastRun(card)
+        if glitch {
+            iconGlitch += 1
+            labelGlitch += 1
+        }
+        switch card.input?.kind {
+        case .percent: readLevel(card)
+        case .audioDevice: readOutputs(card)
+        case .screens: readScreens()
+        default: break
+        }
+    }
+
+    /// Ce qu'il faut faire, sous l'icône.
+    private func hint() {
+        guard let card else { return }
+        let input = card.input
+        var color = Palette.brume
+        var what = "tap the icon to run"
+        if toPhone {
+            what = "tap the icon to copy the PC clipboard"
+        } else if card.sendsClipboard {
+            // Lire le presse-papiers ferait demander l'autorisation à iOS à chaque passage : on
+            // regarde seulement s'il contient du texte
+            what = UIPasteboard.general.hasStrings ? "tap the icon to paste it on the PC" : Self.clipboardEmpty
+        } else if card.def.id == CommandIds.fileList {
+            what = "tap the icon to browse the PC"
+        } else if let input {
+            let label = input.label.lowercased()
+            switch input.kind {
+            case .percent: what = "drag to choose, then tap the icon"
+            case .minutes:
+                if hasTimer {
+                    what = "\(card.def.label.lowercased()) in \(timerMinutes) min · tap the icon"
+                    if let timer, timer.action != card.def.id {
+                        what = "replaces the \(timer.action) set for \(Format.hour(timer.due))\n" + what
+                        color = Palette.alerteTexte
+                    }
+                }
+            case .audioDevice: what = outputHint
+            case .screens: break
+            default:
+                what = input.required || input.hint.isEmpty ? "\(label)\(input.required ? "" : " (optional)"), then tap the icon"
+                    : "\(input.hint.lowercased().replacingOccurrences(of: ".", with: ""))\nor type \(label), then tap the icon"
+            }
+        }
+        if card.def.isHeld { what = what.replacingOccurrences(of: "tap the icon", with: "hold the icon") }
+        say(what, color)
+    }
+
+    private var outputHint: String {
+        guard let outputs else { return "> reading the outputs" }
+        if outputs.isEmpty { return "no audio output found" }
+        if outputs.count == 1 { return "only one output on this PC" }
+        return nextOutput.map { "tap the icon to switch to \($0.name)\nor tap another output" } ?? "tap an output to choose it"
+    }
+
+    /// Un message passager en rouge, puis la page d'avant revient.
+    private func notice(_ text: String) {
+        stage.notice = text
+        iconGlitch += 1
+        laterOnStage(Timing.notice) { self.stage.notice = nil }
+    }
+
+    /// Fait quelque chose plus tard, si la page montre encore le même état.
+    private func later(_ seconds: Double, _ action: @escaping () -> Void) {
+        let mine = generation
+        Task {
+            try? await Task.sleep(for: .seconds(seconds))
+            if mine == generation, !closed { action() }
+        }
+    }
+
+    private func laterOnStage(_ seconds: Double, _ action: @escaping () -> Void) {
+        let mine = stageGeneration
+        Task {
+            try? await Task.sleep(for: .seconds(seconds))
+            if mine == stageGeneration, !closed { action() }
+        }
+    }
+
+    // MARK: - Les réglages d'une page
+
+    func move(_ step: Int) {
+        guard phase != .running, cards.count > 1 else { return }
+        Haptics.tick()
+        index = (index + step + cards.count) % cards.count
+        show(glitch: true)
+        slideStep = step
+        slides += 1
+        arrive(tapped: false)
+    }
+
+    func setLevel(_ value: Int) {
+        level = value
+        levelPicked = true
+    }
+
+    func setMinutes(_ value: Int) {
+        timerMinutes = value
+        hint()
+    }
+
+    func toggleTimer() {
+        guard let card else { return }
+        timerOn.formSymmetricDifference([card.id])
+        hint()
+    }
+
+    func toggleAutoDetails() {
+        guard let card else { return }
+        autoDetails.toggle()
+        Prefs.setAutoDetails(card.id, autoDetails)
+    }
+
+    func setOpenPage(_ on: Bool) {
+        guard let card else { return }
+        openPage = on
+        Prefs.setOpenPage(card.def.id, on)
+    }
+
+    func setSmiler(_ on: Bool) {
+        smiler = on
+        Prefs.smiler = on
+    }
+
+    func setToPhone(_ on: Bool) {
+        guard let card, phase != .running else { return }
+        if on { reversed.insert(card.id) } else { reversed.remove(card.id) }
+        show()
+    }
+
+    /// Toucher une sortie la choisit ; c'est l'icône qui bascule.
+    func choose(_ output: Output) {
+        guard phase != .running else { return }
+        if output.isCurrent { return notice("already the output") }
+        outputChoice = output.id
+        if phase == .result { show() } else { hint() }
+    }
+
+    func setScreens(_ value: String) {
+        screens = value
+        Prefs.setScreens(agent.id, value)
+    }
+
+    func needOneScreen() { if phase != .running { notice("at least one screen") } }
+
+    /// PASTE : iOS peut demander d'autoriser la lecture.
+    func pasteDraft() {
+        guard let text = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return }
+        setDraft(text)
+    }
+
+    /// Le presse-papiers a pu changer pendant qu'on était ailleurs.
+    func clipboardMayHaveChanged() { if phase == .idle, card?.sendsClipboard == true, !toPhone { hint() } }
+
+    // MARK: - Les gestes
+
+    var canPress: Bool { phase != .running && card != nil && agent.isOnline && countdown == nil }
+
+    /// Le doigt se pose sur l'icône, ou la quitte.
+    func press(_ down: Bool) {
+        inverted = down && !calm
+        if down {
+            holdSent = false
+            if let card, card.def.isHeld, !bsodShown, canPress { startHold(card) }
+        } else if holdStart != nil {
+            // Lâché trop tôt, ou sorti de l'hexagone : rien ne part
+            endHold()
+            if let card { say("hold \(Format.tenths(Timing.hold)) to \(card.label.lowercased())", Palette.alerteTexte) }
+        }
+    }
+
+    private func startHold(_ card: Card) {
+        let start = Date.now
+        holdStart = start
+        stopSound = Sfx.hold()
+        say("> hold to " + card.label.lowercased(), Palette.alerteTexte)
+        Task {
+            try? await Task.sleep(for: .seconds(Timing.hold))
+            guard holdStart == start, !closed else { return }
+            // Le son va au bout : seul un maintien rompu le coupe
+            stopSound = nil
+            holdStart = nil
+            holdSent = true
+            inverted = false
+            Haptics.granted()
+            tap(held: true)
+        }
+    }
+
+    private func endHold() {
+        holdStart = nil
+        stopSound?()
+        stopSound = nil
+    }
+
+    /// Le doigt se lève sur l'icône. Déjà partie à la fin du maintien : rien de plus.
+    func release() {
+        if holdSent { holdSent = false } else { tap() }
+    }
+
+    func tap(held: Bool = false) {
+        guard agent.isOnline, let card, !menuOpen else { return iconGlitch += 1 }
+        if phase == .running || countdown != nil { return }
+        if bsodShown { return closeBsod() }
+        if card.def.isHeld, !held { return iconGlitch += 1 }
+        if toPhone, let id = card.toPhone, let def = Session.shared.catalogue?.command(id) { return send(card, def, [:]) }
+
+        var parameters = card.preset
+        // HOWLER ne s'envoie pas : c'est le visage par défaut, et un ancien agent refuse « face »
+        if let face = card.def.parameter(.face), smiler { parameters[face.name] = "smiler" }
+        if let input = card.input {
+            switch input.kind {
+            case .percent: parameters[input.name] = String(level)
+            case .minutes: if hasTimer { parameters[input.name] = String(timerMinutes) }
+            case .screens: if screenCount > 1, !screens.isEmpty { parameters[input.name] = screens }
+            case .audioDevice:
+                guard let output = nextOutput else { return notice(outputs == nil ? "still reading the outputs" : "no other output to switch to") }
+                parameters[input.name] = output.id
+            default:
+                let text = card.sendsClipboard ? UIPasteboard.general.string ?? "" : draft.trimmingCharacters(in: .whitespacesAndNewlines)
+                if card.sendsClipboard, text.isEmpty { return notice(Self.clipboardEmpty) }
+                if card.sendsClipboard, input.max > 0, text.count > input.max { return notice("too long: \(input.max) characters at most") }
+                if text.isEmpty, input.required {
+                    say("type \(input.label.lowercased()) first", Palette.alerteTexte)
+                    iconGlitch += 1
+                    focusRequest += 1
+                    return
+                }
+                if !text.isEmpty { parameters[input.name] = text }
+            }
+        }
+        send(card, card.def, parameters)
+    }
+
+    // MARK: - Envoi
+
+    private func send(_ card: Card, _ def: Catalogue.Command, _ parameters: Json) {
+        // Le son à l'envoi ; un résultat réussi est muet, la case cyan suffit
+        Sfx.send()
+        leaveRun()
+        phase = .running
+        generation += 1
+        lastCommand = nil
+        let entry = Runs.Entry(agentId: agent.id, card: card, def: def, parameters: parameters)
+        current = entry
+        showSending(entry, after: Timing.loaderAfter)
+        if Prefs.commandWave, !calm { waveStart = .now }
+        Runs.shared.start(entry)
+    }
+
+    /// Parti : un triangle pâle tourne derrière l'icône. Sans réponse après 1 s, le chargeur prend
+    /// sa place, avec le temps écoulé.
+    private func showSending(_ entry: Runs.Entry, after delay: Double) {
+        reset()
+        stage.ghost = true
+        say("> sending")
+        later(delay) {
+            guard self.phase == .running, entry === self.current else { return }
+            self.stage.ghost = false
+            self.stage.center = .loader
+            self.stage.waiting = entry
+        }
+    }
+
+    /// La page montre autre chose : la commande continue, son résultat attendra dans le menu.
+    private func leaveRun() {
+        current = nil
+        arriving = false
+    }
+
+    /// La page d'une carte s'ouvre. Une commande qui tourne encore y reprend son chargeur ; une
+    /// commande finie s'y montre si on a touché sa case. En glissant d'une page à l'autre, LAST RUN
+    /// suffit : rien ne s'ouvre tout seul.
+    private func arrive(tapped: Bool) {
+        guard let card, agent.isOnline, let entry = Runs.shared.get(agent.id, card.id), !entry.over || tapped else { return }
+        current = entry
+        arriving = true
+        phase = .running
+        later(tapped && !calm ? Timing.menuFlash + Timing.menuGrow + 0.03 : 0) {
+            guard entry === self.current else { return }
+            self.arriving = false
+            if entry.over { return self.deliver(entry) }
+            self.showSending(entry, after: max(0, Timing.loaderAfter + entry.started.timeIntervalSinceNow))
+        }
+    }
+
+    /// Une commande de ce PC a fini (Runs). Vrai si l'écran le montre déjà.
+    func ended(_ entry: Runs.Entry) -> Bool {
+        if entry === current {
+            if !arriving { deliver(entry) }
+            return true
+        }
+        if let command = entry.command {
+            lastRuns[entry.key] = command
+            if !command.isFailed { read(command) }
+        }
+        return menuOpen && cards.contains { $0.id == entry.key && $0.category.id == menuCategory }
+    }
+
+    /// La catégorie que le menu montre.
+    @ObservationIgnored var menuCategory: String?
+
+    private func deliver(_ entry: Runs.Entry) {
+        Runs.shared.remove(entry)
+        current = nil
+        if let command = entry.command, !command.isFailed { return succeeded(command) }
+        phase = .result
+        lastCommand = entry.command
+        if let error = entry.error, Router.shared.handle(error, agent) { return }
+        Sfx.failure()
+        reset()
+        stage.red = true
+        if let command = entry.command {
+            remember(command)
+            stage.handle = Handle(title: "FAILED · DETAILS", failed: true)
+            autoOpen(command)
+        } else if let error = entry.error {
+            // Refusée par le serveur, ou réseau coupé : pas de détails, le code et le message à la place
+            say(error.code + "\n" + error.message, Palette.alerteTexte)
+        }
+        iconGlitch += 1
+        blink(4, after: Timing.failureBlinkFirst)
+    }
+
+    /// L'icône rouge clignote deux fois.
+    private func blink(_ left: Int, after delay: Double) {
+        guard left > 0 else { return }
+        laterOnStage(delay) {
+            self.stage.center = self.stage.center == .icon ? .blank : .icon
+            self.blink(left - 1, after: Timing.failureBlink)
+        }
+    }
+
+    private func succeeded(_ command: Command) {
+        phase = .result
+        lastCommand = command
+        remember(command)
+        reset()
+        let result = command.object
+        if let volume = result?.int("volume") { currentLevel = volume }
+        if command.cmdId == CommandIds.clipboardGet, let text = result?.text("text") {
+            UIPasteboard.general.string = text
+            say("> copied to your phone · " + Format.plural(text.count, "char"), Palette.craie)
+        }
+        stage.handle = Handle(title: "DETAILS", failed: false)
+        labelGlitch += 1
+        // La case cyan et la coche, puis l'icône revient
+        stage.center = .done
+        laterOnStage(Timing.doneFlash) { self.stage.center = .icon }
+
+        read(command)
+        if command.cmdId == CommandIds.bsod || command.cmdId == CommandIds.blackout || result?.object("timer") != nil {
+            // Après la case cyan, la page montre le nouvel état du PC
+            later(Timing.stateAfter) { if self.phase == .result { self.show() } }
+        }
+        if command.cmdId == CommandIds.audioOutputSet, let card {
+            outputChoice = nil
+            later(Timing.stateAfter) { self.readOutputs(card) }
+        }
+        if CommandIds.media.contains(command.cmdId) { later(Timing.nowPlayingAfter) { self.readTrack() } }
+        if ResultPages.has(command.cmdId), Prefs.openPage(command.cmdId) { ResultPages.open(command, agent) } else { autoOpen(command) }
+        later(Timing.afterResultRefresh) { self.refresh() }
+    }
+
+    /// Le nouvel état du PC, dit par la commande elle-même.
+    private func read(_ command: Command) {
+        guard let result = command.object else { return }
+        if command.cmdId == CommandIds.bsod { setBsod(result, fromPc: false) }
+        if command.cmdId == CommandIds.blackout { setBlackout(result) }
+        if CommandIds.power.contains(command.cmdId) { setTimer(result.object("timer")) }
+    }
+
+    private func remember(_ command: Command) {
+        if let card { lastRuns[card.id] = command }
+    }
+
+    // MARK: - Le volet
+
+    /// Le résultat affiché, ou le dernier lancement.
+    func details() {
+        guard let card, let command = lastCommand ?? lastRuns[card.id] else { return }
+        CommandPanel.show(command, agent)
+    }
+
+    /// AUTO PANEL : le résultat complet s'ouvre tout seul, un instant après la fin.
+    private func autoOpen(_ command: Command) {
+        guard let card, Prefs.autoDetails(card.id) else { return }
+        later(Timing.autoDetails) { CommandPanel.show(command, self.agent) }
+    }
+
+    /// LAST RUN : le dernier lancement de la carte, gardé par le serveur (sauf les applications, qui
+    /// partagent une même commande).
+    private func showLastRun(_ card: Card) {
+        if let known = lastRuns[card.id] { return lastRun(card, known) }
+        guard card.id == card.def.id, lastRunAsked.insert(card.id).inserted, let api = Session.shared.api else { return }
+        let mine = generation
+        Task {
+            do {
+                let found = try await api.commands("?agent_id=\(agent.id)&cmd_id=\(card.def.id)&limit=1").first
+                guard let found, found.isFinished, lastRuns[card.id] == nil else { return }
+                lastRuns[card.id] = found
+                if mine == generation, phase == .idle { lastRun(card, found) }
+            } catch let error as ApiError {
+                lastRunAsked.remove(card.id)
+                _ = Router.shared.handleRevoked(error)
+            }
+        }
+    }
+
+    private func lastRun(_ card: Card, _ command: Command) {
+        stage.handle = Handle(title: command.isFailed ? "LAST RUN · FAILED" : "LAST RUN", failed: command.isFailed)
+        // La dernière saisie revient dans le champ ; ce qu'on a déjà tapé gagne
+        if card.isTyped, drafts[card.id] == nil, !typing, let input = card.input, let value = command.parameters.text(input.name), !value.isEmpty {
+            drafts[card.id] = value
+        }
+    }
+
+    // MARK: - Le menu
+
+    /// Une case du menu touchée.
+    func open(_ position: Int) {
+        index = position
+        show()
+        arrive(tapped: true)
+    }
+
+    /// Retour au menu. Faux s'il n'y a rien à choisir.
+    func backToMenu() -> Bool {
+        guard !menuOpen, canBrowse else { return false }
+        // Une commande tourne encore : sa page revient au repos, elle continue dans le menu
+        if current != nil { show() }
+        menuOpen = true
+        return true
+    }
+
+    /// L'état en cours d'une case, en cyan à la place de son nom.
+    func accent(_ position: Int, _ now: Date) -> String? {
+        let card = cards[position]
+        if let timer, timer.action == card.def.id { return Format.countdown(timer.due.timeIntervalSince(now)) }
+        if let bsodSince, card.def.id == CommandIds.bsod { return "ON_" + Format.elapsed(now.timeIntervalSince(bsodSince)) }
+        if let blackoutSince, card.def.id == CommandIds.blackout { return "OFF_" + Format.elapsed(now.timeIntervalSince(blackoutSince)) }
+        guard let run = Runs.shared.get(agent.id, card.id), !run.over, run !== current else { return nil }
+        return Format.elapsed(now.timeIntervalSince(run.started))
+    }
+
+    var hasAccents: Bool { timer != nil || bsodSince != nil || blackoutSince != nil || Runs.shared.of(agent.id).contains { !$0.over } }
+
+    /// Une commande finie attend dans sa case : vrai si elle a échoué.
+    func outcome(_ card: Card) -> Bool? {
+        guard let run = Runs.shared.get(agent.id, card.id), run.over, run !== current else { return nil }
+        return run.isFailed
+    }
+
+    // MARK: - Le PC, relu tant que la page est devant
+
+    func live() async {
+        refresh()
+        readState()
+        loadRoutines()
+        while !Task.isCancelled {
+            tick()
+            try? await Task.sleep(for: .seconds(0.5))
+        }
+    }
+
+    private func tick() {
+        if due("agents", Timing.agentRefresh) { refresh() }
+        if let timer, timer.due <= .now {
+            self.timer = nil
+            if phase == .idle, card?.def.id == timer.action { show() }
+        }
+        if bsodSince != nil, due(CommandIds.bsodStatus, Timing.stateRefresh) { readBsod() }
+        if blackoutSince != nil || onBlackout && !menuOpen, due(CommandIds.blackoutStatus, Timing.stateRefresh) { readBlackout() }
+        if trackShown, due(CommandIds.nowPlaying, Timing.nowPlaying) { readTrack() }
+    }
+
+    private func due(_ what: String, _ every: Double) -> Bool { asked[what].map { -$0.timeIntervalSinceNow >= every } ?? true }
+
+    func close() {
+        closed = true
+        endHold()
+        endAbort()
+        leaveRun()
+        if Runs.shared.screen === self { Runs.shared.screen = nil }
+    }
+
+    private func refresh() {
+        asked["agents"] = .now
+        guard let api = Session.shared.api else { return }
+        Task {
+            do {
+                let list = Agent.list(try await api.get("/api/v1/agents"))
+                guard !closed else { return }
+                Session.shared.agents = list
+                guard let fresh = list.first(where: { $0.id == agent.id }) else {
+                    // Révoqué depuis le tableau de bord : retour à la carte
+                    Router.shared.notify(agent.name + " was revoked.")
+                    return Router.shared.home()
+                }
+                unreachable = false
+                update(fresh)
+            } catch let error as ApiError {
+                if !closed, !Router.shared.handleRevoked(error) { unreachable = true }
+            }
+        }
+    }
+
+    private func update(_ fresh: Agent) {
+        let changed = fresh.isOnline != agent.isOnline || fresh.commands != agent.commands || fresh.apps != agent.apps
+        agent = fresh
+        // On ne touche pas à la page pendant un envoi ou un résultat affiché
+        guard changed, phase == .idle else { return }
+        let open = card?.id
+        cards = Card.build(Session.shared.catalogue, fresh)
+        index = cards.firstIndex { $0.id == open } ?? 0
+        show(glitch: true)
+        // Rien à choisir : la page dit pourquoi. Commande disparue : au menu, pas sur une autre
+        if !canBrowse { menuOpen = false } else if card?.id != open { menuOpen = true }
+    }
+
+    private func loadRoutines() {
+        guard let api = Session.shared.api else { return }
+        Task { if let list = try? await api.get(Routine.path + "?agent_id=" + agent.id) { routines = list.list("routines").map(Routine.init) } }
+    }
+
+    private func readState() {
+        readTimer()
+        readBsod()
+        readBlackout()
+    }
+
+    /// Une lecture discrète : le résultat, ou nil si le PC ne sait pas ou ne répond pas.
+    private func ask(_ cmdId: String) async -> Json? {
+        guard agent.isOnline, agent.commands.contains(cmdId) else { return nil }
+        asked[cmdId] = .now
+        guard let command = try? await Runner.run(agentId: agent.id, cmdId: cmdId), !command.isFailed, !closed else { return nil }
+        return command.object
+    }
+
+    // MARK: - Volume, sorties, écrans
+
+    private func readLevel(_ card: Card) {
+        currentLevel = nil
+        Task {
+            guard let now = await ask(CommandIds.volumeGet)?.int("volume"), self.card?.id == card.id else { return }
+            currentLevel = now
+            // Sans choix précédent, le curseur part du niveau actuel
+            if !levelPicked, phase == .idle { level = Int((Double(now) / 5).rounded()) * 5 }
+        }
+    }
+
+    private func readOutputs(_ card: Card) {
+        guard agent.commands.contains(CommandIds.audioOutputs) else { return }
+        Task {
+            let list = await ask(CommandIds.audioOutputs)?.list("outputs")
+            guard self.card?.id == card.id, phase != .running else { return }
+            guard let list else { return notice("cannot read the outputs") }
+            outputs = list.map {
+                Output(id: $0.text("id") ?? "", name: $0.text("name") ?? "Output", adapter: $0.text("adapter") ?? "", kind: $0.text("kind") ?? "", isCurrent: $0.bool("default") ?? false)
+            }
+            if phase == .idle { hint() }
+        }
+    }
+
+    private func readScreens() {
+        screenCount = Prefs.screenCount(agent.id)
+        screens = Prefs.screens(agent.id)
+        guard screenCount == 0 || due(CommandIds.screenList, Timing.screenCountFresh) else { return }
+        Task {
+            guard let list = await ask(CommandIds.screenList)?.list("screens") else { return }
+            screenCount = list.count
+            Prefs.setScreenCount(agent.id, list.count)
+        }
+    }
+
+    // MARK: - Ce qui joue
+
+    private var trackShown: Bool { menuOpen ? menuCategory == "media" : onMedia }
+
+    func readTrack() {
+        guard trackShown else { return }
+        Task { if let result = await ask(CommandIds.nowPlaying) { track = Track(result) } }
+    }
+
+    // MARK: - Minuterie d'alimentation
+
+    private func readTimer() {
+        Task {
+            guard let result = await ask(CommandIds.timerStatus) else { return }
+            let before = timer?.action
+            setTimer(result)
+            if before != timer?.action, phase == .idle, !menuOpen, let card, CommandIds.power.contains(card.def.id) { show() }
+        }
+    }
+
+    /// Une description { action, remaining_s, total_s } du PC, ou nil : plus de minuterie.
+    private func setTimer(_ json: Json?) {
+        guard let json, let action = json.text("action"), let left = json.int("remaining_s"), left > 0 else { return timer = nil }
+        timer = Timer(action: action, due: .now + Double(left), total: Double(max(left, json.int("total_s") ?? left)))
+    }
+
+    /// ABORT : le losange tenu 0,5 s ; lâché ou quitté avant, rien ne part.
+    func startAbort() {
+        guard phase != .running, abortStart == nil else { return }
+        let start = Date.now
+        abortStart = start
+        stopSound = Sfx.hold()
+        Task {
+            try? await Task.sleep(for: .seconds(Timing.hold))
+            guard abortStart == start, !closed else { return }
+            stopSound = nil
+            await abort()
+        }
+    }
+
+    func endAbort() {
+        guard abortStart != nil, phase != .running else { return }
+        abortStart = nil
+        stopSound?()
+        stopSound = nil
+    }
+
+    private func abort() async {
+        defer { abortStart = nil }
+        do {
+            let command = try await Runner.run(agentId: agent.id, cmdId: CommandIds.timerAbort)
+            if command.isFailed, command.errorCode != "NO_TIMER" { return refused(command) }
+            Sfx.granted()
+            timer = nil
+            show()
+            notice("timer aborted")
+        } catch let error as ApiError {
+            refused(error)
+        } catch {}
+    }
+
+    private func refused(_ command: Command) {
+        Sfx.failure()
+        notice([command.errorCode, command.errorMessage].compactMap { $0 }.joined(separator: " · "))
+    }
+
+    private func refused(_ error: ApiError) {
+        if Router.shared.handle(error, agent) { return }
+        Sfx.failure()
+        notice(error.isUnreachable ? "server unreachable" : error.code)
+    }
+
+    // MARK: - BSOD
+
+    private func readBsod() {
+        Task { if let result = await ask(CommandIds.bsodStatus) { setBsod(result, fromPc: true) } }
+    }
+
+    /// Une description { up, elapsed_s, screens } du PC ; fromPc : lue, pas après un envoi d'ici.
+    private func setBsod(_ json: Json, fromPc: Bool) {
+        let was = bsodSince != nil
+        if json.bool("up") == true {
+            // Relue toutes les 5 s : l'horloge ne saute pas pour une fraction de seconde
+            let since = Date.now - Double(json.int("elapsed_s") ?? 0)
+            if bsodSince.map({ abs($0.timeIntervalSince(since)) > 2 }) ?? true { bsodSince = since }
+            bsodScreens = json.int("screens") ?? 0
+            return
+        }
+        bsodSince = nil
+        // Fermé sur le PC (Échap, Alt+F4) : l'étiquette rouge dit quand
+        if was, fromPc, phase == .idle, !menuOpen, card?.def.id == CommandIds.bsod {
+            reset()
+            stage.lines = [Line(text: "\\\\CLOSED ON THE PC · " + Format.hour(.now), color: Palette.alerteTexte), Line(text: "hold the icon to run it again", color: Palette.brume)]
+        }
+    }
+
+    private func closeBsod() {
+        Sfx.send()
+        phase = .running
+        generation += 1
+        Task {
+            defer { if phase == .running { phase = .idle } }
+            do {
+                let command = try await Runner.run(agentId: agent.id, cmdId: CommandIds.bsodClose)
+                if command.isFailed { return refused(command) }
+                bsodSince = nil
+                show()
+            } catch let error as ApiError {
+                refused(error)
+            } catch {}
+        }
+    }
+
+    // MARK: - BLACKOUT
+
+    private func readBlackout() {
+        Task { if let result = await ask(CommandIds.blackoutStatus) { setBlackout(result) } }
+    }
+
+    /// { screens: "off", elapsed_s } ou { screens: "on", woken_s }.
+    private func setBlackout(_ json: Json) {
+        if json.text("screens") == "off" {
+            let since = Date.now - Double(json.int("elapsed_s") ?? 0)
+            if blackoutSince.map({ abs($0.timeIntervalSince(since)) > 2 }) ?? true { blackoutSince = since }
+            blackoutWoken = nil
+        } else {
+            blackoutSince = nil
+            blackoutWoken = json.int("woken_s").map { Date.now - Double($0) }
+        }
+    }
+
+    /// L'état des écrans sous l'hexagone : éteints (cyan), allumés (gris) ou rallumés sur le PC (rouge).
+    func blackoutLines(_ now: Date) -> [Line] {
+        if let blackoutSince {
+            return [Line(text: "\\\\SCREENS OFF · " + Format.elapsed(now.timeIntervalSince(blackoutSince)), color: Palette.cyan), Line(text: "tap to turn them back on", color: Palette.brume)]
+        }
+        if let blackoutWoken {
+            return [Line(text: "\\\\WOKEN ON THE PC · " + Format.hour(blackoutWoken), color: Palette.alerteTexte), Line(text: "tap to turn them off again", color: Palette.brume)]
+        }
+        return [Line(text: "\\\\SCREENS ON", color: Palette.brume), Line(text: "tap to turn the screens off", color: Palette.brume)]
+    }
+}
+
+/// Les commandes qui montrent leur résultat dans leur propre page. Elles arrivent aux étapes 3 à 5
+/// du plan : ajouter ici le cmd_id et sa page suffit pour que le rail RESULT IN paraisse et que le
+/// résultat l'ouvre. En attendant, il s'ouvre dans le volet.
+@MainActor
+enum ResultPages {
+    /// La page d'un résultat, ou nil si la commande n'en a pas.
+    private static let pages: [String: (Command, Agent) -> Screen] = [:]
+
+    static func has(_ cmdId: String) -> Bool { pages[cmdId] != nil }
+
+    static func open(_ command: Command, _ agent: Agent) {
+        if let page = pages[command.cmdId] { Router.shared.push(page(command, agent)) }
+    }
+}
+
+// MARK: - Les onglets du menu
+
+extension CommandModel {
+    struct Tab {
+        enum Kind { case commands, routines, logs }
+
+        let kind: Kind
+        /// L'identifiant de la catégorie, ou le nom de l'onglet.
+        let id: String
+        let label: String
+        let icon: String
+    }
+
+    /// Les catégories du catalogue, même vides sur ce PC, puis ROUTINES et LOGS.
+    var tabs: [Tab] {
+        (Session.shared.catalogue?.categories ?? []).map { Tab(kind: .commands, id: $0.id, label: $0.label, icon: $0.icon) }
+            + [Tab(kind: .routines, id: "routines", label: "Routines", icon: "routine"), Tab(kind: .logs, id: "logs", label: "Logs", icon: "logs")]
+    }
+
+    /// Le rang des cartes d'un onglet.
+    func positions(_ tab: Int) -> [Int] {
+        let tab = tabs[tab]
+        return tab.kind == .commands ? cards.indices.filter { cards[$0].category.id == tab.id } : []
+    }
+
+    func tab(of index: Int) -> Int { tabs.firstIndex { $0.kind == .commands && $0.id == cards[index].category.id } ?? 0 }
+    func isMedia(_ tab: Int) -> Bool { tabs[tab].kind == .commands && tabs[tab].id == "media" }
+
+    /// Un onglet paraît ; celui de MEDIA relit tout de suite ce qui joue.
+    func showTab(_ tab: Int) {
+        menuCategory = tabs[tab].kind == .commands ? tabs[tab].id : nil
+        if menuOpen, isMedia(tab) { readTrack() }
+    }
+}

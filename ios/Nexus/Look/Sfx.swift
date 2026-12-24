@@ -35,6 +35,7 @@ enum Sfx {
 
     @discardableResult
     private static func play(_ name: String) -> AVAudioPlayer? {
+        guard Prefs.sounds else { return nil }
         if players.isEmpty { try? AVAudioSession.sharedInstance().setCategory(.ambient) }
         if players[name] == nil, let url = Bundle.main.url(forResource: name, withExtension: "wav") {
             players[name] = try? AVAudioPlayer(contentsOf: url)

@@ -70,4 +70,57 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(Format.clock(72.45), "00:01:12.4")
         XCTAssertEqual(Format.tagName("Living  Room PC"), "LIVING_ROOM_PC")
     }
+
+    /// Les résultats gardent l'ordre du PC, que JSONSerialization mélange.
+    func testResultOrder() throws {
+        let data = Data(#"{"result":{"zeta":"a \"b\": c","open": [{"port":80,"alpha":true}]},"cmd_id":"x"}"#.utf8)
+        let order = keyOrder(data)
+        XCTAssertNil(order["b"], "a quoted value is not a key")
+        let command = Command(try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? Json), order: order)
+        XCTAssertEqual(command.keys(try XCTUnwrap(command.object)), ["zeta", "open"])
+        XCTAssertEqual(command.keys(command.object!.list("open")[0]), ["port", "alpha"])
+        XCTAssertEqual(ResultView.scalar(command.object!.list("open")[0]["alpha"]), "yes")
+        XCTAssertEqual(ResultView.scalar(command.object!.list("open")[0]["port"]), "80")
+        XCTAssertEqual(ResultView.scalar(NSNull()), "none")
+    }
+
+    /// Une case par commande acceptée et visible, une par application ; le bon réglage pour chacune.
+    @MainActor
+    func testCards() {
+        let catalogue = Catalogue(["categories": [["id": "intel", "label": "Intel"], ["id": "power", "label": "Power"]], "commands": [
+            ["cmd_id": "sleep", "category": "power", "label": "Sleep", "confirm": true, "parameters": [["name": "delay", "type": "minutes"]]],
+            ["cmd_id": "launch_app", "category": "intel", "label": "Launch an app", "parameters": [["name": "app_id", "type": "app", "required": true]]],
+            ["cmd_id": "clipboard_set", "category": "intel", "label": "Clipboard", "parameters": [["name": "text", "type": "string", "private": true]]],
+            ["cmd_id": "clipboard_get", "category": "intel", "label": "Read", "hidden": true],
+            ["cmd_id": "lock", "category": "power", "label": "Lock"],
+        ]])
+        let agent = Agent(["device_id": "pc", "commands": ["sleep", "launch_app", "clipboard_set", "clipboard_get"], "apps": [["id": "code", "name": "VS Code"]]])
+        let cards = Card.build(catalogue, agent)
+        XCTAssertEqual(cards.map(\.id), ["app:code", "clipboard_set", "sleep"])
+        XCTAssertEqual(cards[0].tag, "VS_CODE")
+        XCTAssertEqual(cards[0].preset.text("app_id"), "code")
+        XCTAssertNil(cards[0].input)
+        XCTAssertEqual(cards[1].toPhone, "clipboard_get")
+        XCTAssertTrue(cards[1].sendsClipboard)
+        XCTAssertEqual(cards[2].input?.kind, .minutes)
+        XCTAssertTrue(cards[2].def.isHeld)
+    }
+
+    /// La première ligne du menu tombe sur une rangée du pavage, ou garde sa place si elle est trop loin.
+    func testMenuRow() {
+        XCTAssertEqual(HexMenu.rowShift(200, 422, 130), 27, accuracy: 0.01)
+        XCTAssertEqual(HexMenu.rowShift(230, 422, 130), -3, accuracy: 0.01)
+        XCTAssertEqual(HexMenu.rowShift(100, 422, 130), 0)
+    }
+
+    func testTimes() {
+        XCTAssertEqual(Format.elapsed(134.9), "2:14")
+        XCTAssertEqual(Format.elapsed(3900), "1:05:00")
+        XCTAssertEqual(Format.countdown(1780.2), "29:41")
+        XCTAssertEqual(Format.duration(143), "143 ms")
+        XCTAssertEqual(Format.duration(1500), "1.5 s")
+        XCTAssertEqual(Format.span(7500), "2 h 05 min")
+        XCTAssertEqual(Format.adapter("Realtek(R) Audio"), "Realtek")
+        XCTAssertEqual(Format.adapter("NVIDIA High Definition Audio"), "HDMI")
+    }
 }

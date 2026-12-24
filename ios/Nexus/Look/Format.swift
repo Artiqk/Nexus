@@ -33,4 +33,64 @@ enum Format {
     static func tagName(_ name: String) -> String {
         name.uppercased().split(whereSeparator: \.isWhitespace).joined(separator: "_")
     }
+
+    /// « 42 s », « 3 min », « 2 h 05 min », « 1 d 4 h ».
+    static func span(_ s: Int) -> String {
+        if s < 60 { return "\(s) s" }
+        if s < 3600 { return "\(s / 60) min" }
+        if s < 86_400 { return String(format: "%d h %02d min", s / 3600, s / 60 % 60) }
+        return "\(s / 86_400) d \(s % 86_400 / 3600) h"
+    }
+
+    /// « 3 min ago ». L'horloge du téléphone peut différer un peu de celle du serveur.
+    static func ago(_ at: Int, now: Date = .now) -> String {
+        let s = max(0, Int(now.timeIntervalSince1970) - at / 1000)
+        return s < 5 ? "just now" : span(s) + " ago"
+    }
+
+    /// « 143 ms », « 1.5 s ».
+    static func duration(_ ms: Int) -> String { ms < 1000 ? "\(ms) ms" : tenths(Double(ms) / 1000) }
+
+    static func tenths(_ seconds: Double) -> String { String(format: "%.1f s", seconds) }
+
+    /// « 05:33:12 » aujourd'hui, « 14/12 05:33 » avant.
+    static func time(_ at: Int) -> String {
+        let date = Date(timeIntervalSince1970: Double(at) / 1000)
+        return formatted(date, Calendar.current.isDateInToday(date) ? "HH:mm:ss" : "dd/MM HH:mm")
+    }
+
+    /// « 21:52 ».
+    static func hour(_ date: Date) -> String { formatted(date, "HH:mm") }
+
+    private static func formatted(_ date: Date, _ format: String) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = format
+        return formatter.string(from: date)
+    }
+
+    /// « 2:14 », ou « 1:05:00 » au-delà d'une heure.
+    static func elapsed(_ seconds: Double) -> String {
+        let s = Int(max(0, seconds))
+        return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
+    }
+
+    /// « 29:41 », ou « 1:05:00 » au-delà d'une heure : ce qui reste, arrondi vers le haut.
+    static func countdown(_ seconds: Double) -> String {
+        let s = Int(max(0, seconds).rounded(.up))
+        return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%02d:%02d", s / 60, s % 60)
+    }
+
+    /// « 1 screen », « 3 screens ».
+    static func plural(_ n: Int, _ one: String) -> String { "\(n) \(one)\(n == 1 ? "" : "s")" }
+
+    /// « Realtek(R) Audio » devient « Realtek », « NVIDIA High Definition Audio » « HDMI ».
+    static func adapter(_ name: String) -> String {
+        let low = name.lowercased()
+        if ["nvidia", "hdmi", "display"].contains(where: { low.contains($0) }) { return "HDMI" }
+        if low.contains("usb") { return "USB Audio" }
+        if low.contains("bluetooth") { return "Bluetooth" }
+        let first = name.replacingOccurrences(of: "(R)", with: "").replacingOccurrences(of: "(TM)", with: "").split(separator: " ").first ?? ""
+        return String(first.prefix(14))
+    }
 }

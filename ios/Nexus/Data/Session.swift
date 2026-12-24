@@ -47,6 +47,7 @@ final class Session {
         Keychain.delete(Self.item)
         UnlockKey.delete()
         CommandKey.delete()
+        Runs.shared.clear()
         pairing = nil
         api = nil
         catalogue = nil

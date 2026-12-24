@@ -42,7 +42,9 @@ struct RootView: View {
                         .accessibilityHidden(!front)
                 }
                 PanelHost(panel: router.panel)
+                ToastHost(toast: router.toast)
                 Scanlines()
+                EdgeBack(bottom: layout.insets.bottom)
             }
             .environment(\.layout, layout)
             .frame(width: layout.size.width, height: layout.size.height)
@@ -50,11 +52,49 @@ struct RootView: View {
         }
         // Le clavier recouvre la page sans la pousser : le pavage ne bouge pas
         .ignoresSafeArea(.keyboard)
-        .simultaneousGesture(DragGesture(minimumDistance: 20, coordinateSpace: .global).onEnded { drag in
-            // Glisser depuis le bord gauche : retour
-            if drag.startLocation.x < 24, drag.translation.width > 60, drag.translation.width > abs(drag.translation.height) { router.back() }
-        })
         .preferredColorScheme(.dark)
+    }
+}
+
+/// Glisser depuis le bord gauche : retour. La bande est au-dessus des pages, pour que le geste ne
+/// change pas en même temps d'onglet ou de commande ; elle laisse les onglets du bas.
+private struct EdgeBack: View {
+    let bottom: CGFloat
+
+    var body: some View {
+        Color.clear
+            .frame(width: 24)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 10, coordinateSpace: .global).onEnded { drag in
+                if drag.translation.width > 60, drag.translation.width > abs(drag.translation.height) { Router.shared.back() }
+            })
+            .padding(.bottom, TabBar.height + bottom)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Un message qui monte du bas, le temps de le lire.
+private struct ToastHost: View {
+    let toast: Router.Toast?
+    @Environment(\.layout) private var layout
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Color.clear
+            if let toast {
+                Text(toast.text)
+                    .font(Typeface.text(Typeface.sp(15)).font)
+                    .foregroundStyle(Palette.noir)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(CoinShape().fill(Palette.craie))
+                    .padding(EdgeInsets(top: 0, leading: 20, bottom: 24 + layout.insets.bottom, trailing: 20))
+                    .transition(.offset(y: 24).combined(with: .opacity))
+            }
+        }
+        .allowsHitTesting(false)
+        .animation(calm ? nil : .easeOut(duration: Timing.toastSlide), value: toast)
     }
 }
 
@@ -66,7 +106,8 @@ private struct PageView: View {
         case .boot: BootScreen()
         case .pairing(let notice): PairingScreen(notice: notice)
         case .home: HomeScreen()
-        case .hack(let agent): HackScreen(agent: agent)
+        case .hack(let agent, let expired): HackScreen(agent: agent, expired: expired)
+        case .commands(let agent, let intro): CommandsScreen(agent: agent, intro: intro)
         }
     }
 }

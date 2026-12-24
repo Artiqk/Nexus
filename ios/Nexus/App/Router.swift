@@ -4,7 +4,10 @@ enum Screen {
     case boot
     case pairing(notice: String?)
     case home
-    case hack(Agent)
+    /// expired : la session s'est refermée sous une page ouverte, qui revient après UNLOCK.
+    case hack(Agent, expired: Bool = false)
+    /// Le menu et les pages des commandes d'un PC. intro : l'animation d'ouverture.
+    case commands(Agent, intro: Bool = false)
 }
 
 /// Le volet du bas : une icône, un titre, un contenu.
@@ -43,6 +46,27 @@ final class Router {
     private(set) var zoom: Zoom?
     var panel: Panel?
     private var ending: (() -> Void)?
+    private var backs: [Page.ID: () -> Bool] = [:]
+
+    /// Le message qui passe en bas de l'écran.
+    struct Toast: Equatable {
+        let id = UUID()
+        let text: String
+    }
+    private(set) var toast: Toast?
+
+    func notify(_ text: String) {
+        let shown = Toast(text: text)
+        toast = shown
+        Task {
+            try? await Task.sleep(for: .seconds(Timing.toast))
+            if toast == shown { toast = nil }
+        }
+    }
+
+    /// La page de devant traite elle-même le retour : vrai si elle s'en est chargée (une commande
+    /// revient au menu). À appeler quand la page paraît.
+    func onBack(_ action: @escaping () -> Bool) { backs[pages[pages.count - 1].id] = action }
 
     /// La seule page active : au retour, déjà celle du dessous.
     var front: Page.ID { zoom?.opening == false ? pages[pages.count - 2].id : pages[pages.count - 1].id }
@@ -59,7 +83,26 @@ final class Router {
         settle()
         panel = nil
         pages.append(Page(screen: screen))
-        play(opening: true) { self.pages = [self.pages[self.pages.count - 1]] }
+        play(opening: true) { self.keep([self.pages[self.pages.count - 1]]) }
+    }
+
+    /// Remplace la page de devant, sans passage : HACK laisse sa place au menu.
+    func replace(with screen: Screen) {
+        settle()
+        keep(Array(pages.dropLast()) + [Page(screen: screen)])
+    }
+
+    /// Retour à la carte, d'où que l'on soit.
+    func home() {
+        settle()
+        guard pages.count > 2 else { return close() }
+        keep([pages[0], pages[pages.count - 1]])
+        close()
+    }
+
+    private func keep(_ kept: [Page]) {
+        pages = kept
+        backs = backs.filter { id, _ in kept.contains { $0.id == id } }
     }
 
     /// Retour : ferme le volet s'il est ouvert, sinon la page.
@@ -68,8 +111,15 @@ final class Router {
             panel = nil
             return
         }
+        guard zoom == nil else { return }
+        if backs[pages[pages.count - 1].id]?() == true { return }
+        close()
+    }
+
+    /// Ferme la page de devant, sans lui demander.
+    func close() {
         guard zoom == nil, pages.count > 1 else { return }
-        play(opening: false) { self.pages.removeLast() }
+        play(opening: false) { self.keep(Array(self.pages.dropLast())) }
     }
 
     private func play(opening: Bool, then: @escaping () -> Void) {
@@ -91,6 +141,17 @@ final class Router {
     }
 
     // MARK: - L'appairage perdu
+
+    /// Une réponse du serveur à une page d'un PC. Reverrouillé : l'écran HACK s'ouvre par-dessus,
+    /// et la page dit quand même ce qui a échoué. Vrai si l'appairage est perdu, plus rien à montrer.
+    func handle(_ error: ApiError, _ agent: Agent) -> Bool {
+        if error.isLocked, case .hack = pages[pages.count - 1].screen { return false }
+        if error.isLocked {
+            panel = nil
+            push(.hack(agent, expired: true))
+        }
+        return handleRevoked(error)
+    }
 
     /// Le serveur ne reconnaît plus le jeton (appareil révoqué) : on l'oublie. Vrai si l'erreur a été traitée ainsi.
     func handleRevoked(_ error: ApiError) -> Bool {

@@ -11,6 +11,14 @@ struct Agent: Identifiable, Equatable {
     /// UNLOCK demande Face ID ou le code ; faux si le verrou de ce PC est coupé.
     let lock: Bool
     let version: String?
+    /// Ce que ce PC accepte d'exécuter.
+    let commands: Set<String>
+    let apps: [App]
+
+    struct App: Equatable {
+        let id: String
+        let name: String
+    }
 
     init(_ json: Json) {
         id = json.text("device_id") ?? ""
@@ -21,6 +29,8 @@ struct Agent: Identifiable, Equatable {
         lastSeen = json.int("last_seen")
         lock = json.bool("lock") ?? true
         version = json.text("agent_version")
+        commands = Set(json["commands"] as? [String] ?? [])
+        apps = json.list("apps").compactMap { app in app.text("id").map { App(id: $0, name: app.text("name") ?? $0) } }
     }
 
     static func list(_ body: Json) -> [Agent] { body.list("agents").map(Agent.init) }
