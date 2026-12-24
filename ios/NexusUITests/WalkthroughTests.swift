@@ -109,7 +109,7 @@ final class WalkthroughTests: XCTestCase {
         open("Lock")
         shoot("lock")
         tapHex("Lock")
-        XCTAssertTrue(app.buttons["DETAILS"].waitForExistence(timeout: 10), "lock did not finish")
+        finished("lock", within: 10)
         sleep(1)
         shoot("lock-done")
         press(app.buttons["DETAILS"])
@@ -165,7 +165,7 @@ final class WalkthroughTests: XCTestCase {
         shoot("volume")
         app.otherElements["Volume"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.65)).tap()
         tapHex("Volume")
-        XCTAssertTrue(app.buttons["DETAILS"].waitForExistence(timeout: 10), "volume did not finish")
+        finished("volume", within: 10)
         sleep(1)
         shoot("volume-done")
         closePage()
@@ -185,7 +185,7 @@ final class WalkthroughTests: XCTestCase {
         app.textFields["parameter"].typeText("Follow the white rabbit")
         shoot("whisper-typing")
         app.textFields["parameter"].typeText("\n")
-        XCTAssertTrue(app.buttons["DETAILS"].waitForExistence(timeout: 10), "whisper did not finish")
+        finished("whisper", within: 10)
         sleep(1)
         shoot("whisper-done")
         closePage()
@@ -198,7 +198,7 @@ final class WalkthroughTests: XCTestCase {
         tapHex("Port scan")
         usleep(1_600_000)
         shoot("portscan-waiting")
-        XCTAssertTrue(app.buttons["DETAILS"].waitForExistence(timeout: 25), "port scan did not finish")
+        finished("port scan", within: 25)
         press(app.buttons["DETAILS"])
         sleep(1)
         shoot("portscan-panel")
@@ -225,6 +225,15 @@ final class WalkthroughTests: XCTestCase {
         cell.tap()
         XCTAssertTrue(app.buttons["Run " + name].waitForExistence(timeout: 5), name + " did not open")
         sleep(1)
+    }
+
+    /// La réponse du PC est arrivée. Sinon, l'échec dit ce que l'écran montrait : le journal du run
+    /// n'a rien d'autre.
+    private func finished(_ name: String, within seconds: TimeInterval) {
+        if app.buttons["DETAILS"].waitForExistence(timeout: seconds) { return }
+        shoot(name + "-stuck")
+        let seen = app.descendants(matching: .any).allElementsBoundByIndex.map { $0.label + (($0.value as? String).map { "=" + $0 } ?? "") }.filter { !$0.isEmpty }
+        XCTFail(name + " did not finish; on screen: " + seen.joined(separator: " | "))
     }
 
     /// De la page d'une commande au menu.

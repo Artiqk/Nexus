@@ -49,16 +49,19 @@ struct CommandsScreen: View {
             HexBackdrop(origin: pageShown ? center ?? layout.center : layout.center).equatable()
             if pageShown {
                 CommandPage(model: model, p: p, landed: trip == nil) { center = $0 }
+                    // Au-dessus du menu, qui reste en vie dessous et garderait les touchers
+                    .zIndex(1)
             }
             HexMenu(model: model, tab: $tab, places: places, p: p, traveling: trip != nil, picked: picked, shown: shown, decipher: decipher, onPick: pick)
                 .opacity(model.menuOpen ? 1 : 0)
                 .allowsHitTesting(model.menuOpen && trip == nil)
                 .accessibilityHidden(!model.menuOpen)
+                .zIndex(model.menuOpen && trip == nil ? 2 : 0)
             if let trip {
-                HexTravel(cell: trip.cell, target: center ?? layout.center, filled: trip.opening, p: p)
+                HexTravel(cell: trip.cell, target: center ?? layout.center, filled: trip.opening, p: p).zIndex(3)
             }
             if covered {
-                IntroOverlay(name: model.agent.name, onReveal: reveal) { covered = false }
+                IntroOverlay(name: model.agent.name, onReveal: reveal) { covered = false }.zIndex(4)
             }
         }
         .frame(width: layout.size.width, height: layout.size.height)
