@@ -2,6 +2,8 @@ import SwiftUI
 
 @main
 struct NexusApp: App {
+    init() { Sfx.prepare() }
+
     var body: some Scene {
         WindowGroup { RootView() }
     }
@@ -33,7 +35,8 @@ struct RootView: View {
                 ForEach(router.pages) { page in
                     let last = page.id == router.pages.last?.id
                     let front = page.id == router.front
-                    PageView(screen: page.screen)
+                    PageView(id: page.id, screen: page.screen)
+                        .equatable()
                         .modifier(HexZoom(run: last ? router.zoom : nil, layout: layout))
                         .environment(\.front, front && phase != .background)
                         // La page du dessous ne se dessine que pendant le passage
@@ -99,8 +102,12 @@ private struct ToastHost: View {
     }
 }
 
-private struct PageView: View {
+/// Construite une seule fois : sinon chaque passage recréait le modèle de toutes les pages ouvertes.
+private struct PageView: View, Equatable {
+    let id: UUID
     let screen: Screen
+
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.id == b.id }
 
     var body: some View {
         switch screen {
@@ -133,7 +140,8 @@ private struct HexZoom: ViewModifier {
             let hex = Hex.outline(layout.center, Hex.tile + (cover - Hex.tile) * at)
             content
                 .clipShape(run == nil ? AnyShape(Rectangle()) : AnyShape(Fixed(shape: hex)))
-                .opacity(min(1, at / Self.fade))
+                // Jamais tout à fait nulle : iOS ne dessinerait pas la page avant le départ
+                .opacity(max(0.01, min(1, at / Self.fade)))
                 .overlay {
                     if run != nil {
                         hex.stroke(Palette.cyan.opacity(0.3), lineWidth: Self.glow)
