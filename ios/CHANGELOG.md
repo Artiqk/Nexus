@@ -1,5 +1,9 @@
 # Changelog — Nexus iPhone app
 
+## 1.0.0 — 2026-12-24
+The iPhone app has the screens of Android 1.7.0. Same code as 0.8.0.
+- Left out on purpose: alerts, the Battery settings link, the Screens page, the choice of app icon, sending a file from the phone to the PC, and searching for the server on the local network.
+
 ## 0.8.0 — 2026-12-24
 Last step of the iPhone plan: the comparison with Android 1.7.0.
 - The select sound plays only when a command runs, no longer when you pick a command, a file or a tab.
