@@ -59,6 +59,25 @@ enum Format {
         return formatted(date, Calendar.current.isDateInToday(date) ? "HH:mm:ss" : "dd/MM HH:mm")
     }
 
+    /// « 812 B », « 14 KB », « 3.0 MB » ; « ? » si inconnue.
+    static func bytes(_ n: Int) -> String {
+        if n < 0 { return "?" }
+        if n >= Limits.gb { return String(format: "%.1f GB", Double(n) / Double(Limits.gb)) }
+        if n >= Limits.mb { return String(format: "%.1f MB", Double(n) / Double(Limits.mb)) }
+        return n >= Limits.kb ? "\(kilo(n)) KB" : "\(n) B"
+    }
+
+    /// « 1.9 / 3.0 MB », dans l'unité du total.
+    static func progress(_ done: Int, _ total: Int) -> String {
+        if total >= Limits.mb { return String(format: "%.1f / %.1f MB", Double(done) / Double(Limits.mb), Double(total) / Double(Limits.mb)) }
+        return total >= Limits.kb ? "\(kilo(done)) / \(kilo(total)) KB" : "\(done) / \(max(0, total)) B"
+    }
+
+    private static func kilo(_ n: Int) -> Int { Int((Double(n) / Double(Limits.kb)).rounded()) }
+
+    /// « 12 Dec 2026 · 18:42 » ; « ? » si inconnue.
+    static func date(_ at: Int) -> String { at <= 0 ? "?" : formatted(Date(timeIntervalSince1970: Double(at) / 1000), "dd MMM yyyy · HH:mm") }
+
     /// « 21:52 ».
     static func hour(_ date: Date) -> String { formatted(date, "HH:mm") }
 

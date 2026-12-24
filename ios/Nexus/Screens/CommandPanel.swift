@@ -130,8 +130,9 @@ struct ResultView: View {
         let keys = command.keys(json).filter { !["simulated", "mime", "data"].contains($0) }
         let lists = keys.filter { json[$0] is [Json] }
         let values = keys.filter { !lists.contains($0) }
-        if let image = picture(json) {
-            Image(uiImage: image).resizable().scaledToFit().padding(.bottom, 12).accessibilityLabel("Screenshot of the PC's screen")
+        let shot = Shot(json)
+        if let shot {
+            ShotThumbnail(shot: shot).padding(.bottom, 12)
         }
         if !values.isEmpty {
             Grid(alignment: .topLeading, horizontalSpacing: 18, verticalSpacing: 4) {
@@ -151,11 +152,10 @@ struct ResultView: View {
         if json.bool("simulated") == true {
             Text("Simulator response: nothing was run on a real PC.").font(Typeface.text(Typeface.sp(14)).font).foregroundStyle(Palette.brume).padding(.top, 12)
         }
-    }
-
-    private func picture(_ json: Json) -> UIImage? {
-        guard ["image/png", "image/jpeg"].contains(json.text("mime")), let data = json.text("data") else { return nil }
-        return Data(base64Encoded: data, options: .ignoreUnknownCharacters).flatMap { UIImage(data: $0) }
+        if let shot {
+            ActionButton(label: "Save", kind: .link) { Task { if await Downloads.toPhotos(shot.data) { Router.shared.notify("Saved in Photos.") } } }
+                .padding(.top, 18)
+        }
     }
 
     @ViewBuilder

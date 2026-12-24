@@ -23,12 +23,15 @@ struct ApiError: Error {
 final class Api: Sendable {
 
     private static let readTimeout: TimeInterval = 15
-    private static let session: URLSession = {
+    /// Un fichier : le PC peut mettre du temps à en envoyer la suite.
+    private static let fileTimeout: TimeInterval = 120
+    private static let config: URLSessionConfiguration = {
         let config = URLSessionConfiguration.ephemeral
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
         config.httpShouldSetCookies = false
-        return URLSession(configuration: config, delegate: NoRedirect(), delegateQueue: nil)
+        return config
     }()
+    private static let session = URLSession(configuration: config, delegate: NoRedirect(), delegateQueue: nil)
 
     private let server: String
     private let token: String?
@@ -60,16 +63,49 @@ final class Api: Sendable {
         try await post("/api/v1/commands", CommandKey.body(agentId: agentId, cmdId: cmdId, parameters: parameters))
     }
 
-    private func request(_ method: String, _ path: String, _ body: Json?) async throws -> (json: Json, data: Data) {
+    /// Les octets d'un fichier que le PC vient de lire, dans un fichier temporaire : à l'appelant de
+    /// le ranger ou de l'effacer. onProgress : reçus et total, -1 si le total n'est pas connu.
+    func download(_ requestId: String, onProgress: @escaping @MainActor (Int, Int) -> Void) async throws -> URL {
+        let receiver = Receiver(onProgress)
+        let session = URLSession(configuration: Self.config, delegate: receiver, delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
+        let task = session.downloadTask(with: try authorized("GET", "/api/v1/commands/\(requestId)/file", Self.fileTimeout))
+        let file: URL
+        do {
+            file = try await withTaskCancellationHandler { try await receiver.run(task) } onCancel: { task.cancel() }
+        } catch {
+            try Task.checkCancellation()
+            throw ApiError(code: ApiError.network, message: "Server unreachable: " + error.localizedDescription)
+        }
+        let status = (task.response as? HTTPURLResponse)?.statusCode ?? 0
+        if (200..<300).contains(status) { return file }
+        defer { try? FileManager.default.removeItem(at: file) }
+        throw problem((try? Data(contentsOf: file)).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? Json, status)
+    }
+
+    /// Une requête vers le serveur, jeton compris ; jamais en clair hors du réseau local.
+    private func authorized(_ method: String, _ path: String, _ timeout: TimeInterval) throws -> URLRequest {
         if Self.isExposed(server) {
             throw ApiError(code: ApiError.exposed, message: "Refused: http:// outside your local network. Use https://.")
         }
         guard let url = URL(string: server + path) else { throw ApiError(code: ApiError.network, message: "Invalid server address.") }
-        var request = URLRequest(url: url, timeoutInterval: Self.readTimeout)
+        var request = URLRequest(url: url, timeoutInterval: timeout)
         request.httpMethod = method
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
         // Jamais le jeton dans l'URL : les URL finissent dans les logs.
         if let token { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
+        return request
+    }
+
+    private func problem(_ json: Json?, _ status: Int) -> ApiError {
+        guard let problem = json?.object("error") else {
+            return ApiError(code: "HTTP_\(status)", message: "Unexpected answer: HTTP \(status).", status: status)
+        }
+        return ApiError(code: problem.text("code") ?? "HTTP_\(status)", message: problem.text("message") ?? "HTTP \(status)", status: status)
+    }
+
+    private func request(_ method: String, _ path: String, _ body: Json?) async throws -> (json: Json, data: Data) {
+        var request = try authorized(method, path, Self.readTimeout)
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
         if let body {
             request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
@@ -87,17 +123,55 @@ final class Api: Sendable {
             throw ApiError(code: ApiError.badResponse, message: "The server sent something that is not Nexus JSON (HTTP \(status)).", status: status)
         }
         if status < 300 { return (json, data) }
-        guard let problem = json.object("error") else {
-            throw ApiError(code: "HTTP_\(status)", message: "Unexpected answer: HTTP \(status).", status: status)
-        }
-        throw ApiError(code: problem.text("code") ?? "HTTP_\(status)", message: problem.text("message") ?? "HTTP \(status)", status: status)
+        throw problem(json, status)
     }
 
     /// Une redirection emporterait le jeton vers une autre adresse : elle n'est jamais suivie.
-    private final class NoRedirect: NSObject, URLSessionTaskDelegate {
+    private class NoRedirect: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
         func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                         newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
             completionHandler(nil)
+        }
+    }
+
+    /// Un téléchargement et son avancement. Le système écrit le fichier au fur et à mesure et
+    /// l'efface s'il est coupé ; complet, il faut le déplacer avant que l'appel ne se termine.
+    private final class Receiver: NoRedirect, URLSessionDownloadDelegate, @unchecked Sendable {
+        private static let every = 0.05
+
+        private let onProgress: @MainActor (Int, Int) -> Void
+        private var waiting: CheckedContinuation<URL, Error>?
+        private var result: Result<URL, Error> = .failure(URLError(.badServerResponse))
+        private var told = Date.distantPast
+
+        init(_ onProgress: @escaping @MainActor (Int, Int) -> Void) { self.onProgress = onProgress }
+
+        func run(_ task: URLSessionDownloadTask) async throws -> URL {
+            try await withCheckedThrowingContinuation {
+                waiting = $0
+                task.resume()
+            }
+        }
+
+        func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64,
+                        totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
+            guard told.timeIntervalSinceNow < -Self.every else { return }
+            told = .now
+            let onProgress = onProgress
+            Task { @MainActor in onProgress(Int(totalBytesWritten), Int(totalBytesExpectedToWrite)) }
+        }
+
+        func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
+            let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
+            result = Result {
+                try FileManager.default.moveItem(at: location, to: file)
+                return file
+            }
+        }
+
+        func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+            waiting?.resume(with: error.map { .failure($0) } ?? result)
+            waiting = nil
         }
     }
 

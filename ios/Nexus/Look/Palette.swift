@@ -7,6 +7,8 @@ enum Palette {
     static let graphite = Color(hex: 0x1F2326)
     /// Les traits du pavage.
     static let pavage = Color(hex: 0x1B1E21)
+    /// Les barres derrière DOWNLOADING...
+    static let obliquesFond = Color(hex: 0x1C1F22)
     static let encreDouce = Color(hex: 0x4D565C)
     static let acier = Color(hex: 0x343A3F)
     static let obliques = Color(hex: 0x3A4046)
@@ -21,6 +23,8 @@ enum Palette {
     static let cyan = Color(hex: 0x00E5FF)
     /// Sous le volet du bas.
     static let voileVolet = Color(hex: 0x141719).opacity(0.8)
+    /// L'en-tête et le losange d'une image en plein écran.
+    static let voile = Color.black.opacity(0.8)
     /// Les lignes de balayage, par-dessus tout l'écran.
     static let balayage = Color.black.opacity(22 / 255)
 

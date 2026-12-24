@@ -14,6 +14,10 @@ Every 7 days, with the PC on and AltServer running on the same Wi-Fi: AltStore, 
 
 The `.ipa` holds no server address, account or key.
 
+## Where files go
+
+TRANSFER saves in the Files app, On My iPhone, Nexus. SAVE adds a screenshot to Photos. Removing the app also removes that Nexus folder: move the files you want to keep.
+
 ## Build and tests
 
 There is no Mac in the project: `.github/workflows/ios.yml` does it on GitHub at each push that touches `ios/`.

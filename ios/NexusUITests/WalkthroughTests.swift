@@ -196,6 +196,8 @@ final class WalkthroughTests: XCTestCase {
         open("Clipboard")
         shoot("clipboard")
         closePage()
+        files()
+        screenshot()
 
         tab("NETWORK")
         open("Port scan")
@@ -220,6 +222,115 @@ final class WalkthroughTests: XCTestCase {
         shoot("log-panel")
         back()
         sleep(1)
+    }
+
+    /// Un dossier, un texte, deux fichiers transférés, une recherche, une image, RENAME et DELETE.
+    private func files() {
+        open("Files")
+        tapHex("Files")
+        waitFor("Documents")
+        shoot("files-root")
+        app.buttons["Documents"].tap()
+        waitFor("notes.txt")
+        app.buttons["notes.txt"].tap()
+        sleep(1)
+        shoot("files-chosen")
+        action(0.5, 0.25).tap()
+        see("READ ONLY")
+        shoot("files-text")
+        back()
+        app.buttons["notes.txt"].tap()
+        app.buttons["Tick notes.txt"].tap()
+        app.buttons["Tick budget.csv"].tap()
+        sleep(1)
+        shoot("files-ticked")
+        action(0.5, 0.75).tap()
+        usleep(700_000)
+        shoot("transfer-running")
+        XCTAssertTrue(anything("All files saved").waitForExistence(timeout: 30), "the transfer did not finish")
+        sleep(1)
+        shoot("transfer-done")
+        back()
+        sleep(1)
+
+        app.buttons["Search"].tap()
+        app.textFields["search"].typeText("cat\n")
+        waitFor("cat.jpg")
+        shoot("files-search")
+        app.buttons["cat.jpg"].tap()
+        waitFor("Tick cat.jpg")
+        sleep(1)
+        shoot("files-found")
+        action(0.5, 0.25).tap()
+        see("cat.jpg, pinch")
+        shoot("files-image")
+        back()
+        sleep(1)
+        action(0.2, 0.5).tap()
+        XCTAssertTrue(app.textFields["new name"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("files-rename")
+        app.textFields["new name"].typeText("dog\n")
+        waitFor("dog.jpg")
+        sleep(1)
+        action(0.8, 0.5).press(forDuration: 1)
+        XCTAssertTrue(app.buttons["dog.jpg"].waitForNonExistence(timeout: 10), "holding did not delete the file")
+        sleep(1)
+        shoot("files-deleted")
+        // Au dossier de l'utilisateur, puis à la commande
+        back()
+        waitFor("Documents")
+        sleep(1)
+        back()
+        XCTAssertTrue(app.buttons["Run Files"].waitForExistence(timeout: 5))
+        sleep(1)
+        closePage()
+    }
+
+    private func screenshot() {
+        open("Screenshot")
+        shoot("screenshot")
+        tapHex("Screenshot")
+        let picture = app.buttons["Screenshot, tap to open it"]
+        XCTAssertTrue(picture.waitForExistence(timeout: 10))
+        sleep(1)
+        shoot("shot")
+        picture.tap()
+        see("Screenshot, pinch")
+        shoot("shot-open")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).doubleTap()
+        sleep(1)
+        shoot("shot-zoomed")
+        back()
+        sleep(1)
+        app.buttons["Save"].tap()
+        // La première fois, iOS demande d'autoriser l'ajout aux photos
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons.element(boundBy: 1)
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        XCTAssertTrue(app.staticTexts["saved · Photos"].waitForExistence(timeout: 10), "the screenshot was not saved")
+        shoot("shot-saved")
+        back()
+        sleep(1)
+        closePage()
+    }
+
+    /// Une partie de l'hexagone d'actions de FILES.
+    private func action(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate { anything("File actions").coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+
+    private func anything(_ label: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch }
+
+    private func waitFor(_ button: String) { expect(app.buttons[button], button) }
+
+    /// Une page plein écran, d'après une partie de ce qu'elle dit.
+    private func see(_ part: String) {
+        expect(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch, part)
+        sleep(1)
+    }
+
+    private func expect(_ element: XCUIElement, _ name: String) {
+        if element.waitForExistence(timeout: 15) { return }
+        shoot("missing " + name)
+        XCTFail(name + " did not show")
     }
 
     /// Une case du menu, jusqu'à la page posée.

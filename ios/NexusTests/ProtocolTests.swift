@@ -123,4 +123,44 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(Format.adapter("Realtek(R) Audio"), "Realtek")
         XCTAssertEqual(Format.adapter("NVIDIA High Definition Audio"), "HDMI")
     }
+
+    func testSizes() {
+        XCTAssertEqual([-1, 812, 1536, 3_145_728, 1_610_612_736].map(Format.bytes), ["?", "812 B", "2 KB", "3.0 MB", "1.5 GB"])
+        XCTAssertEqual(Format.progress(1_992_294, 3_145_728), "1.9 / 3.0 MB")
+        XCTAssertEqual(Format.progress(512, 2048), "1 / 2 KB")
+        XCTAssertEqual(Format.progress(3, -1), "3 / 0 B")
+    }
+
+    func testPaths() {
+        XCTAssertEqual(["", "Documents", "a\\b", "a\\b\\c\\d"].map(PcPath.shown), ["~", "~\\Documents", "~\\a\\b", "~\\…\\c\\d"])
+        XCTAssertEqual(PcPath.crumbs("a\\b\\c\\d").map(\.target), ["", "a\\b", "a\\b\\c", nil])
+        XCTAssertEqual([PcPath.parent("a\\b\\c"), PcPath.parent("a"), PcPath.join("", "a"), PcPath.join("a", "b")], ["a\\b", "", "a", "a\\b"])
+    }
+
+    func testFileTypes() {
+        func file(_ name: String, _ kind: String) -> RemoteFile { RemoteFile(["name": name, "kind": kind, "size": NSNull()]) }
+        XCTAssertEqual([file("a.JPG", "image"), file("a.webp", "image"), file("Makefile", "text"), file("a.bin", "other"), file(".env", "other")].map(\.type),
+                       ["JPEG image", "WEBP image", "Text", "BIN file", "File"])
+        XCTAssertEqual(["a.jpeg", "a.torrent", "a", ".env", "a."].map(RemoteFile.shortType), ["JPEG", "TORR", "?", "?", "?"])
+        XCTAssertEqual(file("a", "other").size, -1)
+    }
+
+    /// Le nom vient du PC : il ne doit ni sortir du dossier, ni écraser un fichier.
+    func testSavedFiles() throws {
+        XCTAssertEqual(["../../a.txt", "C:\\b\\c.txt", "..", "", "a\nb.txt", ".env", " x "].map(Downloads.safeName), ["a.txt", "c.txt", "file", "file", "ab.txt", "_.env", "x"])
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for (i, name) in ["100% é.tar.gz", "100% é.tar (1).gz", "100% é.tar (2).gz"].enumerated() {
+            let received = URL.temporaryDirectory.appending(path: UUID().uuidString)
+            try Data([UInt8(i)]).write(to: received)
+            XCTAssertEqual(try Downloads.keep(received, as: "100% é.tar.gz", in: folder).lastPathComponent, name)
+            XCTAssertEqual(try Data(contentsOf: folder.appending(path: name)), Data([UInt8(i)]))
+        }
+    }
+
+    @MainActor
+    func testTextLines() {
+        XCTAssertEqual(FilesModel.lines("a\r\nb\rc\n\td").map { String($0) }, ["a", "b", "c", "    d"])
+    }
 }
