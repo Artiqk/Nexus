@@ -8,6 +8,11 @@ enum Screen {
     case hack(Agent, expired: Bool = false)
     /// Le menu et les pages des commandes d'un PC. intro : l'animation d'ouverture.
     case commands(Agent, intro: Bool = false)
+    /// FILES, sur le dossier que la commande vient de lire.
+    case files(Agent, Command)
+    /// TRANSFER, pour des fichiers d'un même dossier. onSaved : au moins un est arrivé.
+    case transfer(Agent, folder: String, files: [RemoteFile], onSaved: () -> Void)
+    case shot(Agent, Command)
 }
 
 /// Le volet du bas : une icône, un titre, un contenu.
@@ -45,6 +50,10 @@ final class Router {
     private(set) var pages = [Page(screen: .boot)]
     private(set) var zoom: Zoom?
     var panel: Panel?
+    /// L'image en plein écran, par-dessus tout ; retour la ferme.
+    var picture: Picture?
+    /// Vrai jusqu'à ce que l'image soit revenue à sa vignette.
+    var pictureOpen = false
     private var ending: (() -> Void)?
     private var backs: [Page.ID: () -> Bool] = [:]
 
@@ -82,6 +91,7 @@ final class Router {
     func reset(to screen: Screen) {
         settle()
         panel = nil
+        picture = nil
         pages.append(Page(screen: screen))
         play(opening: true) { self.keep([self.pages[self.pages.count - 1]]) }
     }
@@ -105,8 +115,12 @@ final class Router {
         backs = backs.filter { id, _ in kept.contains { $0.id == id } }
     }
 
-    /// Retour : ferme le volet s'il est ouvert, sinon la page.
+    /// Retour : ferme l'image ou le volet s'il est ouvert, sinon la page.
     func back() {
+        if picture != nil {
+            picture = nil
+            return
+        }
         if panel != nil {
             panel = nil
             return
@@ -148,6 +162,7 @@ final class Router {
         if error.isLocked, case .hack = pages[pages.count - 1].screen { return false }
         if error.isLocked {
             panel = nil
+            picture = nil
             push(.hack(agent, expired: true))
         }
         return handleRevoked(error)

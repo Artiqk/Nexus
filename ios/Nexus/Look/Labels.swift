@@ -40,6 +40,7 @@ struct PathTag: View, Animatable {
     let category: String
     let name: String
     var p: Double
+    var size: CGFloat = 34
     var glitch = 0
 
     var animatableData: Double {
@@ -53,7 +54,7 @@ struct PathTag: View, Animatable {
         let typed = String(tail.prefix(Int((Double(tail.count) * min(1, p * 1.4)).rounded())))
         let head = Text(verbatim: "\\\\" + Format.tagName(category)).foregroundStyle(p > 0.3 ? Palette.categorie : Palette.noir)
         Text("\(head)\(Text(verbatim: typed))")
-            .modifier(TagStyle(size: 34, wide: true, glitch: glitch))
+            .modifier(TagStyle(size: size, wide: true, glitch: glitch))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(name)
             .accessibilityAddTraits(.isHeader)
@@ -144,6 +145,8 @@ struct ActionButton: View {
 
     let label: String
     var kind = Kind.primary
+    /// Sur toute la largeur donnée.
+    var wide = false
     let action: () -> Void
 
     var body: some View {
@@ -152,6 +155,7 @@ struct ActionButton: View {
                 .font(Typeface.bold(Typeface.sp(16)).font)
                 .underline(kind == .link)
                 .foregroundStyle(kind == .link ? Palette.craie : Palette.noir)
+                .frame(maxWidth: wide ? .infinity : nil)
                 .padding(.horizontal, kind == .link ? 4 : 22)
                 .padding(.vertical, kind == .link ? 10 : 11)
         }

@@ -1,5 +1,13 @@
 # Changelog — Nexus iPhone app
 
+## 0.3.0 — 2026-12-24
+Step 3 of the iPhone plan: files and screenshots. The screens are those of Android 1.7.0.
+- FILES: folders with their path, shortcuts, sections and types. Tap a file to choose it, tap its box to tick it. The action hexagon opens it, transfers it, renames it, or moves it to the Recycle Bin when held 0.5 s. Search, refresh, and back goes up one folder.
+- Text files open with numbered lines, images in full screen: pinch, drag, double tap.
+- TRANSFER: the files arrive one after the other in the Nexus folder of the Files app (On My iPhone), without replacing another file. Files that failed can be tried again. The screen stays on during a transfer. As on Android, only from the PC to the phone.
+- SCREENSHOT opens its own page: tap the picture to zoom, SAVE adds it to Photos. The picture in the Panel opens and is saved too.
+- Files and Screenshot open their page by themselves; RESULT IN on the command page keeps them in the Panel.
+
 ## 0.2.0 — 2026-12-24
 Step 2 of the iPhone plan: the commands. The screens are those of Android 1.7.0.
 - UNLOCK opens the menu of the PC, with the opening animation: one tab per category, ROUTINES and LOGS. The hexagon you tap travels to the center of the command's page, and back.

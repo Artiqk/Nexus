@@ -8,6 +8,11 @@
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
+	<!-- Les fichiers reçus d'un PC se voient dans l'app Fichiers, dossier Nexus. -->
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
+	<key>UIFileSharingEnabled</key>
+	<true/>
 	<key>UIAppFonts</key>
 	<array>
 		<string>jersey10.ttf</string>

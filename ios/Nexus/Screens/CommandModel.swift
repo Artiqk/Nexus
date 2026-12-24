@@ -930,7 +930,10 @@ final class CommandModel {
 @MainActor
 enum ResultPages {
     /// La page d'un résultat, ou nil si la commande n'en a pas.
-    private static let pages: [String: (Command, Agent) -> Screen] = [:]
+    private static let pages: [String: (Command, Agent) -> Screen] = [
+        CommandIds.fileList: { .files($1, $0) },
+        CommandIds.screenshot: { .shot($1, $0) },
+    ]
 
     static func has(_ cmdId: String) -> Bool { pages[cmdId] != nil }
 

@@ -42,6 +42,7 @@ struct RootView: View {
                         .accessibilityHidden(!front)
                 }
                 PanelHost(panel: router.panel)
+                PictureHost(picture: router.picture)
                 ToastHost(toast: router.toast)
                 Scanlines()
                 EdgeBack(bottom: layout.insets.bottom)
@@ -108,6 +109,9 @@ private struct PageView: View {
         case .home: HomeScreen()
         case .hack(let agent, let expired): HackScreen(agent: agent, expired: expired)
         case .commands(let agent, let intro): CommandsScreen(agent: agent, intro: intro)
+        case .files(let agent, let listed): FilesScreen(agent: agent, listed: listed)
+        case .transfer(let agent, let folder, let files, let onSaved): TransferScreen(agent: agent, folder: folder, files: files, onSaved: onSaved)
+        case .shot(let agent, let command): ShotScreen(agent: agent, command: command)
         }
     }
 }
