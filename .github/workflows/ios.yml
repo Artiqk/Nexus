@@ -16,10 +16,7 @@ jobs:
   # Un seul travail : un Mac de GitHub se fait parfois attendre longtemps, deux encore plus.
   ios:
     name: App and tests
-    strategy: # TEMP
-      fail-fast: false # TEMP
-      matrix: { image: [macos-26-intel, xcode-27] } # TEMP
-    runs-on: ${{ matrix.image }}
+    runs-on: xcode-27
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -33,10 +30,9 @@ jobs:
           mkdir -p out/Payload
           cp -R build/Build/Products/Release-iphoneos/Nexus.app out/Payload/
           cd out && zip -qry Nexus.ipa Payload
-          plutil -p Payload/Nexus.app/Info.plist && ls Payload/Nexus.app && ls -la Nexus.ipa # TEMP
       - uses: actions/upload-artifact@v7
         with:
-          name: Nexus-ipa-${{ matrix.image }}
+          name: Nexus-ipa
           path: ios/out/Nexus.ipa
           if-no-files-found: error
 
@@ -72,11 +68,12 @@ jobs:
           xcrun xcresulttool get test-results summary --path out/tests.xcresult | jq '.testFailures'
           xcrun xcresulttool export attachments --path out/tests.xcresult --output-path out/screenshots
           cp "$RUNNER_TEMP/demo.log" out/screenshots/
-          cat out/screenshots/manifest.json | jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' | while IFS=$'\t' read -r f n; do # TEMP
-            case "$f" in *.png|*.jpg|*.jpeg|*.heic) sips -Z 844 -s format jpeg -s formatOptions 60 "out/screenshots/$f" --out /tmp/s.jpg > /dev/null && echo "SHOT $n $(base64 -i /tmp/s.jpg | tr -d '\n')";; esac # TEMP
-          done # TEMP
+          # Aussi en petit dans le journal : une session Claude ne peut pas télécharger les fichiers du run
+          cat out/screenshots/manifest.json | jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' | while IFS=$'\t' read -r f n; do
+            case "$f" in *.png|*.jpg|*.jpeg|*.heic) sips -Z 844 -s format jpeg -s formatOptions 60 "out/screenshots/$f" --out /tmp/s.jpg > /dev/null && echo "SHOT $n $(base64 -i /tmp/s.jpg | tr -d '\n')";; esac
+          done
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: screenshots-${{ matrix.image }}
+          name: screenshots
           path: ios/out/screenshots

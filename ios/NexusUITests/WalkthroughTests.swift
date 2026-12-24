@@ -38,10 +38,8 @@ final class WalkthroughTests: XCTestCase {
         shoot("map")
 
         try unlock(pc, "first")
-        XCTAssertTrue(pc.waitForExistence(timeout: 10))
         // Déjà approuvé : ACCESS GRANTED sans repasser par le code
         try unlock(pc, "second")
-        XCTAssertTrue(pc.waitForExistence(timeout: 10))
 
         // L'appairage survit à un redémarrage de l'app
         app.terminate()
@@ -84,15 +82,15 @@ final class WalkthroughTests: XCTestCase {
             shoot("face-id-permission")
             allow.tap()
         }
-        let done = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", name == "first" ? "PHONE APPROVED" : "ACCESS GRANTED")).firstMatch
-        for _ in 0..<25 where !done.exists {
+        let granted = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", name == "first" ? "PHONE APPROVED" : "ACCESS GRANTED")).firstMatch
+        for _ in 0..<25 where !granted.exists && !pc.exists {
             // Le visage enregistré se présente devant le simulateur
             notify_post("com.apple.BiometricKit_Sim.pearl.match")
-            _ = done.waitForExistence(timeout: 1)
+            _ = granted.waitForExistence(timeout: 1)
         }
-        if !done.exists { shoot("hack-\(name)-stuck") }
-        XCTAssertTrue(done.exists)
         shoot("hack-\(name)-granted")
+        // Seul un PC ouvert ramène à la carte ; la coche peut passer trop vite pour un Mac lent
+        XCTAssertTrue(pc.waitForExistence(timeout: 10), "still locked")
     }
 
     /// Un code « Application », comme le tableau de bord en crée.
