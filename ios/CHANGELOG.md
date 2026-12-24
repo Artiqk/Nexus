@@ -1,5 +1,8 @@
 # Changelog — Nexus iPhone app
 
+## 0.1.1 — 2026-12-24
+- Pairing: the cyan check comes to the center of the screen, like the one of the HACK screen.
+
 ## 0.1.0 — 2026-12-24
 Mockup in the Nexus project files: `iphone-v2.png` (`nexus/maquettes-iphone/`), without its back hexagon. The screens are those of Android 1.7.0.
 - First version: start, pairing, agent map and HACK screen, with the backdrop, the page transition, the sounds and the vibrations of the Android app.

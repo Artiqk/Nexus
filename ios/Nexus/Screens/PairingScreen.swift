@@ -28,7 +28,8 @@ struct PairingScreen: View {
 
     var body: some View {
         // Le pavage est aligné pour que la pointe basse d'une case touche le haut du losange
-        let top = layout.size.height - layout.insets.bottom - Self.hintHeight - DiamondButton.height
+        // Appairé : la case vient au centre de l'écran, comme sur la page HACK et au démarrage
+        let top = pairedAs == nil ? layout.size.height - layout.insets.bottom - Self.hintHeight - DiamondButton.height : layout.center.y + Hex.tile
         let above = CGPoint(x: layout.center.x, y: top - Hex.tile)
         ZStack {
             HexBackdrop(origin: above).equatable()
