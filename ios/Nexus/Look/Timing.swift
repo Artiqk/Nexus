@@ -54,6 +54,12 @@ enum Timing {
     static let toast = 3.2
     static let toastSlide = 0.14
 
+    // PROCESSES
+    /// La liste se relit toute seule.
+    static let programs = 3.0
+    /// Une ligne rejoint son nouveau rang.
+    static let rowMove = 0.22
+
     // FILES, TRANSFER et les images
     /// D'un dossier à l'autre.
     static let folder = 0.16

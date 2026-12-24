@@ -112,6 +112,8 @@ private struct PageView: View {
         case .files(let agent, let listed): FilesScreen(agent: agent, listed: listed)
         case .transfer(let agent, let folder, let files, let onSaved): TransferScreen(agent: agent, folder: folder, files: files, onSaved: onSaved)
         case .shot(let agent, let command): ShotScreen(agent: agent, command: command)
+        case .shell(let agent): ShellScreen(agent: agent)
+        case .processes(let agent, let listed): ProcessesScreen(agent: agent, listed: listed)
         }
     }
 }

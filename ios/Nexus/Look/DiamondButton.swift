@@ -47,6 +47,39 @@ struct DiamondButton: View {
     }
 }
 
+/// Une action dangereuse (ABORT, KILL) : un losange rouge, à tenir. Tenu, il n'est plus que tracé ; en
+/// sortir vaut annulation, et y revenir ne reprend pas.
+struct HoldDiamond: View {
+    let label: String
+    let busy: Bool
+    let onStart: () -> Void
+    let onEnd: () -> Void
+    @GestureState private var touching = false
+
+    var body: some View {
+        let size = CGSize(width: Hex.tile * Hex.halfWidth * 2, height: DiamondButton.height)
+        ZStack {
+            Diamond().fill(busy ? Palette.noir : Palette.alerte)
+            if busy { Diamond().stroke(Palette.alerte, lineWidth: Hex.line).padding(1) }
+            Text(label).font(Typeface.pixel(50).font).foregroundStyle(busy ? Palette.alerteTexte : Palette.craie)
+        }
+        .frame(width: size.width, height: size.height)
+        .contentShape(Diamond())
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .updating($touching) { _, on, _ in on = true }
+                .onChanged { drag in
+                    if !Diamond().path(in: CGRect(origin: .zero, size: size)).contains(drag.location) { onEnd() }
+                    else if drag.translation == .zero { onStart() }
+                }
+        )
+        .onChange(of: touching) { if !touching { onEnd() } }
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { onStart() }
+    }
+}
+
 /// Sans l'effet d'iOS sous le doigt ni la pâleur d'un bouton inactif : chaque composant dessine ses états.
 struct Still: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { configuration.label }

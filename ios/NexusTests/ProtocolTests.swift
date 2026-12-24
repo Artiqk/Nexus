@@ -159,6 +159,30 @@ final class ProtocolTests: XCTestCase {
         }
     }
 
+    func testShellOutput() {
+        XCTAssertEqual(ShellSession.cut("a\r\nb\r\n\r\n"), "a\nb")
+        XCTAssertEqual(ShellSession.cut("1\n2\n3\n4", to: 2), "1\n2\n… 2 more lines")
+        XCTAssertEqual(ShellSession.cut("\n"), "")
+    }
+
+    /// Le programme choisi reste choisi quand l'ordre change ; Windows ne se choisit pas.
+    @MainActor
+    func testPrograms() {
+        let model = ProcessesModel(Agent([:]))
+        func program(_ name: String, _ cpu: Double, _ ram: Double, _ killable: Bool) -> Json { ["name": name, "count": 2, "cpu_percent": cpu, "ram_mb": ram, "killable": killable] }
+        model.start(Command(["result": ["processes": [program("a", 1, 2048, true), program("b", 5, 10, true), program("System", 9, 1, false)]]]))
+        XCTAssertEqual(model.running, 6)
+        if model.userOnly { model.toggleUserOnly() }
+        XCTAssertEqual(model.rows.map(\.name), ["System", "b", "a"])
+        model.choose(model.rows[1])
+        model.sort(by: .ram)
+        XCTAssertEqual(model.rows.map(\.name), ["a", "b", "System"])
+        XCTAssertEqual(model.chosen?.name, "b")
+        XCTAssertEqual(model.rows[0].memory, "2.0 GB")
+        model.toggleUserOnly()
+        XCTAssertEqual(model.rows.map(\.name), ["a", "b"])
+    }
+
     @MainActor
     func testTextLines() {
         XCTAssertEqual(FilesModel.lines("a\r\nb\rc\n\td").map { String($0) }, ["a", "b", "c", "    d"])

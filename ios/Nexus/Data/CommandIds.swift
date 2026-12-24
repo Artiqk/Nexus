@@ -26,6 +26,8 @@ enum CommandIds {
     static let fileGet = "file_get"
     static let screenshot = "screenshot"
     static let screenList = "screen_list"
+    static let shell = "shell"
+    static let processList = "process_list"
     static let processKill = "process_kill"
     static let eavesdrop = "eavesdrop"
 

@@ -199,6 +199,7 @@ final class WalkthroughTests: XCTestCase {
         closePage()
         files()
         screenshot()
+        processes()
 
         tab("NETWORK")
         open("Port scan")
@@ -314,6 +315,23 @@ final class WalkthroughTests: XCTestCase {
         if allow.waitForExistence(timeout: 5) { allow.tap() }
         XCTAssertTrue(app.staticTexts["saved · Photos"].waitForExistence(timeout: 10), "the screenshot was not saved")
         shoot("shot-saved")
+        back()
+        sleep(1)
+        closePage()
+    }
+
+    private func processes() {
+        open("Processes")
+        tapHex("Processes")
+        let program = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'chrome.exe'")).firstMatch
+        expect(program, "chrome.exe")
+        shoot("processes")
+        program.tap()
+        sleep(1)
+        shoot("processes-chosen")
+        app.buttons["Kill chrome.exe"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1)
+        see("closed · ")
+        shoot("processes-killed")
         back()
         sleep(1)
         closePage()

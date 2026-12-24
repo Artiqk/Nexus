@@ -32,6 +32,18 @@ enum Prefs {
         set { store.set(newValue, forKey: "screamer.smiler") }
     }
 
+    /// SHELL : le rail MODE sur CONSOLE.
+    static var shellConsole: Bool {
+        get { flag("shell.console", false) }
+        set { store.set(newValue, forKey: "shell.console") }
+    }
+
+    /// PROCESSES : sans Windows ni ses services.
+    static var userProgramsOnly: Bool {
+        get { flag("processes.user_only", true) }
+        set { store.set(newValue, forKey: "processes.user_only") }
+    }
+
     /// SCREENSHOT : les écrans choisis sur ce PC (« 1,2 ») ; vide pour tous.
     static func screens(_ agent: String) -> String { store.string(forKey: "screens." + agent) ?? "" }
     static func setScreens(_ agent: String, _ value: String) { store.set(value, forKey: "screens." + agent) }

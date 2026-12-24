@@ -1,5 +1,11 @@
 # Changelog — Nexus iPhone app
 
+## 0.4.0 — 2026-12-24
+Step 4 of the iPhone plan, first part. The screens are those of Android 1.7.0.
+- PROCESSES: the open programs, grouped by name, sorted by CPU or RAM with a tap on the column. The list refreshes every 3 s, FREEZE stops it. Tap a program for its facts, hold KILL 0.5 s to close it.
+- SHELL: a MODE rail on the command page, RUN or CONSOLE. The console keeps its folder and its history as long as the app runs.
+- iOS no longer changes the quotes and dashes typed in a command field.
+
 ## 0.3.0 — 2026-12-24
 Step 3 of the iPhone plan: files and screenshots. The screens are those of Android 1.7.0.
 - FILES: folders with their path, shortcuts, sections and types. Tap a file to choose it, tap its box to tick it. The action hexagon opens it, transfers it, renames it, or moves it to the Recycle Bin when held 0.5 s. Search, refresh, and back goes up one folder.
