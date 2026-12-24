@@ -38,7 +38,7 @@ struct Terminal: View {
             .padding(.top, 3)
             .accessibilityHidden(true)
         }
-        .font(Type.mono(Type.sp(13)).font)
+        .font(Typeface.mono(Typeface.sp(13)).font)
         .lineSpacing(2)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
@@ -75,7 +75,7 @@ struct GlitchText: View {
     }
 
     private var label: some View {
-        Text(text).font(Type.pixel(size).font).foregroundStyle(Palette.craie).lineLimit(1)
+        Text(text).font(Typeface.pixel(size).font).foregroundStyle(Palette.craie).lineLimit(1)
     }
 
     private var glitched: some View {

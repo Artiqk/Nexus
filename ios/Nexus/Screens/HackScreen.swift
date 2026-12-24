@@ -70,8 +70,8 @@ struct HackScreen: View {
         TimelineView(.periodic(from: .now, by: model.asking == nil ? 3600 : Timing.clockTick)) { time in
             let line = model.line(fill, time.date)
             VStack(spacing: 6) {
-                Text(line.status).font(Type.pixel(Type.sp(22)).font).foregroundStyle(line.color)
-                Text(line.hint).font(Type.mono(Type.sp(12)).font).foregroundStyle(Palette.craie).multilineTextAlignment(.center)
+                Text(line.status).font(Typeface.pixel(Typeface.sp(22)).font).foregroundStyle(line.color)
+                Text(line.hint).font(Typeface.mono(Typeface.sp(12)).font).foregroundStyle(Palette.craie).multilineTextAlignment(.center)
             }
         }
         .padding(.horizontal, 20)
@@ -79,9 +79,9 @@ struct HackScreen: View {
 
     private func phoneCode(_ code: String) -> some View {
         VStack(spacing: 8) {
-            Text("CODE OF THIS PHONE").font(Type.mono(Type.sp(11)).font).kerning(11 * 0.2).foregroundStyle(Palette.brume)
+            Text("CODE OF THIS PHONE").font(Typeface.mono(Typeface.sp(11)).font).kerning(11 * 0.2).foregroundStyle(Palette.brume)
             // La police pixel, comme sur le PC, à la taille qui tient sur une ligne
-            Text(code).font(Type.pixel(36).font).foregroundStyle(Palette.craie).lineLimit(1).minimumScaleFactor(0.5).frame(height: 44)
+            Text(code).font(Typeface.pixel(36).font).foregroundStyle(Palette.craie).lineLimit(1).minimumScaleFactor(0.5).frame(height: 44)
         }
     }
 }

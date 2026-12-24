@@ -46,7 +46,7 @@ struct AgentMap: View {
                         .accessibilityIdentifier("server-node")
                         .position(c)
                     if reachable && agents.isEmpty {
-                        Text("no PC yet · pair an agent from the dashboard").font(Type.mono(12).font).foregroundStyle(Palette.brume)
+                        Text("no PC yet · pair an agent from the dashboard").font(Typeface.mono(12).font).foregroundStyle(Palette.brume)
                             .position(x: c.x, y: c.y + r + Self.labelRoom + 10)
                     }
                 }
@@ -140,7 +140,7 @@ private struct HexNode: View {
     let picked: Bool
     let action: () -> Void
 
-    private static let tag = Type.pixel(13)
+    private static let tag = Typeface.pixel(13)
 
     var body: some View {
         let width = 2 * r * Hex.halfWidth
@@ -155,7 +155,7 @@ private struct HexNode: View {
                         .padding(.vertical, 2)
                         .frame(width: max(width, min(Self.tag.width(label) + 8, width + 8)), alignment: .leading)
                         .background(Palette.craie)
-                    Text(state).font(Type.mono(12).font).foregroundStyle(ink).fixedSize().frame(width: width)
+                    Text(state).font(Typeface.mono(12).font).foregroundStyle(ink).fixedSize().frame(width: width)
                 }
                 .offset(y: 2 * r + 8)
                 .allowsHitTesting(false)

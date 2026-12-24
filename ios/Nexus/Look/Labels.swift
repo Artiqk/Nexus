@@ -9,7 +9,7 @@ struct Tag: View {
 
     var body: some View {
         Text("\\\\" + Format.tagName(name))
-            .font(Type.pixel(Type.sp(size)).font)
+            .font(Typeface.pixel(Typeface.sp(size)).font)
             .foregroundStyle(Palette.noir)
             .lineLimit(1)
             .padding(.horizontal, 6)
@@ -30,11 +30,11 @@ struct AgentLine: View {
     @Environment(\.layout) private var layout
 
     var body: some View {
-        let small = Type.mono(Type.sp(11))
+        let small = Typeface.mono(Typeface.sp(11))
         HStack(spacing: 0) {
             Rectangle().fill(trouble ? Palette.alerte : Palette.craie).frame(width: 7, height: 7).padding(.trailing, 7)
             Text(title.uppercased())
-                .font(Type.mono(Type.sp(12)).font)
+                .font(Typeface.mono(Typeface.sp(12)).font)
                 .kerning(12 * 0.16)
                 .foregroundStyle(Palette.craie)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -59,7 +59,7 @@ struct BulletInfo: View {
             ForEach(Array(lines.enumerated()), id: \.offset) { i, line in
                 HStack(spacing: 10) {
                     Rectangle().frame(width: 4, height: 4)
-                    Text(line.uppercased()).font(Type.mono(11).font).kerning(11 * 0.2).lineLimit(1).minimumScaleFactor(0.75)
+                    Text(line.uppercased()).font(Typeface.mono(11).font).kerning(11 * 0.2).lineLimit(1).minimumScaleFactor(0.75)
                     Spacer(minLength: 0)
                 }
                 .foregroundStyle(i < 2 ? Palette.craie : Palette.brume)
@@ -106,7 +106,7 @@ struct ActionButton: View {
     var body: some View {
         Button(action: action) {
             Text(label)
-                .font(Type.bold(Type.sp(16)).font)
+                .font(Typeface.bold(Typeface.sp(16)).font)
                 .underline(kind == .link)
                 .foregroundStyle(kind == .link ? Palette.craie : Palette.noir)
                 .padding(.horizontal, kind == .link ? 4 : 22)

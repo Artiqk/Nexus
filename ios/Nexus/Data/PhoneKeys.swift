@@ -24,7 +24,9 @@ enum UnlockKey {
     static var phoneIsSecure: Bool { LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) }
 
     /// Faux si l'iPhone a perdu la clé ; une panne passagère ne fait pas oublier l'appairage.
-    static var exists: Bool { (try? Keychain.read(name)) != .some(nil) }
+    static var exists: Bool {
+        do { return try Keychain.read(name) != nil } catch { return true }
+    }
 
     /// Crée la clé (l'ancienne est remplacée). Rend la clé publique, SPKI en base64.
     static func create() throws -> String {

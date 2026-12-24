@@ -18,8 +18,8 @@ struct BootScreen: View {
         ZStack {
             HexBackdrop(origin: layout.center).equatable()
             VStack(alignment: .leading, spacing: 0) {
-                GlitchText(text: Type.brand, size: 88)
-                Text("remote control uplink // mobile").font(Type.mono(Type.sp(13)).font).foregroundStyle(Palette.brume)
+                GlitchText(text: Typeface.brand, size: 88)
+                Text("remote control uplink // mobile").font(Typeface.mono(Typeface.sp(13)).font).foregroundStyle(Palette.brume)
                     .padding(EdgeInsets(top: 2, leading: 0, bottom: 24, trailing: 0))
                 Terminal(text: terminal)
                 HStack(spacing: 20) {
@@ -41,7 +41,7 @@ struct BootScreen: View {
     private func start() async throws {
         if attempt == 0 {
             let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-            try await terminal.type("\(Type.brand) MOBILE \(version)", Palette.craie)
+            try await terminal.type("\(Typeface.brand) MOBILE \(version)", Palette.craie)
         }
         let paired: Bool
         do { paired = try session.open() }

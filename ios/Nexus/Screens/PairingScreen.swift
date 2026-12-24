@@ -37,7 +37,7 @@ struct PairingScreen: View {
             VStack(spacing: 0) {
                 DiamondButton(label: "PAIR", ready: ready || busy, busy: busy) { submit() }
                 Text(hint)
-                    .font(Type.mono(Type.sp(12)).font)
+                    .font(Typeface.mono(Typeface.sp(12)).font)
                     .foregroundStyle(secure ? Palette.brume : Palette.alerteTexte)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -61,7 +61,7 @@ struct PairingScreen: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if let notice { note(notice, Palette.alerteTexte).padding(.top, 8) }
                     Tag(name: "Server").padding(.top, 14).padding(.bottom, 8)
-                    input("https://nexus.example.com", $server, .server, Type.mono(Type.sp(17)))
+                    input("https://nexus.example.com", $server, .server, Typeface.mono(Typeface.sp(17)))
                         .keyboardType(.URL)
                         .textInputAutocapitalization(.never)
                         .submitLabel(.next)
@@ -70,7 +70,7 @@ struct PairingScreen: View {
                         .accessibilityIdentifier("server")
                     if refused { note("Refused: http:// outside your local network. Anyone on the way could read the token. Use https://", Palette.alerteTexte).padding(.top, 8) }
                     Tag(name: "Code").padding(.top, 22)
-                    input("K7QF-2M9X", $code, .code, Type.pixel(Type.sp(40)))
+                    input("K7QF-2M9X", $code, .code, Typeface.pixel(Typeface.sp(40)))
                         .multilineTextAlignment(.center)
                         .keyboardType(.asciiCapable)
                         .textInputAutocapitalization(.characters)
@@ -101,7 +101,7 @@ struct PairingScreen: View {
     }
 
     /// Un champ sans fond : le pavage passe derrière, un trait blanc dessous.
-    private func input(_ placeholder: String, _ text: Binding<String>, _ field: Field, _ type: Type) -> some View {
+    private func input(_ placeholder: String, _ text: Binding<String>, _ field: Field, _ type: Typeface) -> some View {
         TextField("", text: text, prompt: Text(verbatim: placeholder).foregroundStyle(Palette.trait))
             .font(type.font)
             .foregroundStyle(Palette.craie)
@@ -116,7 +116,7 @@ struct PairingScreen: View {
     }
 
     private func note(_ text: String, _ color: Color) -> some View {
-        Text(verbatim: text).font(Type.mono(Type.sp(12)).font).foregroundStyle(color).fixedSize(horizontal: false, vertical: true)
+        Text(verbatim: text).font(Typeface.mono(Typeface.sp(12)).font).foregroundStyle(color).fixedSize(horizontal: false, vertical: true)
     }
 
     private var target: String { url.hasPrefix("http://") ? String(url.dropFirst(7)) : url }

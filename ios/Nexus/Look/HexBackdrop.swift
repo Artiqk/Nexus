@@ -52,7 +52,7 @@ struct HexBackdrop: View, Equatable {
     }
 
     /// Tirage fixe d'une part de case (0 à 99), le même que sur Android, dépassements compris.
-    static func roll(_ row: Int, _ col: Int, _ k: Int) -> Int {
+    nonisolated static func roll(_ row: Int, _ col: Int, _ k: Int) -> Int {
         var h = Int32(row) &* 73_856_093 ^ Int32(col) &* 19_349_663 ^ Int32(k + 1) &* 83_492_791
         h ^= Int32(bitPattern: UInt32(bitPattern: h) >> 13)
         h = h &* 0x5bd1_e995

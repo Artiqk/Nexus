@@ -28,7 +28,7 @@ struct HomeScreen: View {
                              onAgent: { Router.shared.push(.hack($0)) }, onServer: showPhone)
                 } else {
                     // shortcut: les logs arrivent à l'étape 5 du plan, avec les réglages
-                    Text("  not in this version yet").font(Type.mono(Type.sp(13)).font).foregroundStyle(Palette.brume)
+                    Text("  not in this version yet").font(Typeface.mono(Typeface.sp(13)).font).foregroundStyle(Palette.brume)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(EdgeInsets(top: 10, leading: 4, bottom: 10, trailing: 4))
                         .background(CoinShape().fill(Palette.noir))
@@ -137,15 +137,15 @@ struct HomeScreen: View {
 
     private func fact(_ key: String, _ value: String) -> some View {
         GridRow {
-            Text(key).font(Type.text(Type.sp(15)).font).foregroundStyle(Palette.brume)
-            Text(verbatim: value).font(Type.mono(Type.sp(14)).font).foregroundStyle(Palette.craie)
+            Text(key).font(Typeface.text(Typeface.sp(15)).font).foregroundStyle(Palette.brume)
+            Text(verbatim: value).font(Typeface.mono(Typeface.sp(14)).font).foregroundStyle(Palette.craie)
         }
     }
 
     private func choice(_ lead: String, _ note: String, @ViewBuilder _ buttons: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(lead).font(Type.text(Type.sp(16)).font).foregroundStyle(Palette.craie)
-            Text(note).font(Type.text(Type.sp(15)).font).foregroundStyle(Palette.brume).padding(.top, 6)
+            Text(lead).font(Typeface.text(Typeface.sp(16)).font).foregroundStyle(Palette.craie)
+            Text(note).font(Typeface.text(Typeface.sp(15)).font).foregroundStyle(Palette.brume).padding(.top, 6)
             HStack(spacing: 20) { buttons() }.padding(.top, 20)
         }
     }

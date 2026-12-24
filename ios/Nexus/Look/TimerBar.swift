@@ -9,8 +9,8 @@ struct TimerBar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(title).font(Type.text(30).font).kerning(30 * 0.08).minimumScaleFactor(0.5).foregroundStyle(Palette.craie).padding(.bottom, 6)
-            Text(caption.uppercased()).font(Type.mono(10).font).kerning(10 * 0.2).foregroundStyle(Palette.brume).padding(.bottom, 5)
+            Text(title).font(Typeface.text(30).font).kerning(30 * 0.08).minimumScaleFactor(0.5).foregroundStyle(Palette.craie).padding(.bottom, 6)
+            Text(caption.uppercased()).font(Typeface.mono(10).font).kerning(10 * 0.2).foregroundStyle(Palette.brume).padding(.bottom, 5)
             TimelineView(.animation(paused: calm)) { time in
                 Canvas { context, size in
                     context.fill(Path(CGRect(x: 0, y: 1.25, width: size.width, height: 1.5)), with: .color(Palette.craie))
@@ -23,7 +23,7 @@ struct TimerBar: View {
             .frame(height: 4)
             .padding(.bottom, 6)
             TimelineView(.periodic(from: since, by: Timing.clockTick)) { time in
-                Text(Format.clock(time.date.timeIntervalSince(since))).font(Type.bold(14).font).monospacedDigit().foregroundStyle(Palette.craie)
+                Text(Format.clock(time.date.timeIntervalSince(since))).font(Typeface.bold(14).font).monospacedDigit().foregroundStyle(Palette.craie)
             }
         }
         .lineLimit(1)

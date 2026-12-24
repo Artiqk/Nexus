@@ -29,7 +29,7 @@ struct DiamondButton: View {
             ZStack {
                 Diamond().fill(busy ? Palette.noir : ready ? Palette.craie : Palette.acier)
                 if busy { Diamond().stroke(Palette.craie, lineWidth: Hex.line).padding(1) }
-                Text(label).font(Type.pixel(50).font).foregroundStyle(ink)
+                Text(label).font(Typeface.pixel(50).font).foregroundStyle(ink)
                 if edge { Edge().stroke(ink, lineWidth: 2.5) }
             }
             .contentShape(Diamond())

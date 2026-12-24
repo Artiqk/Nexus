@@ -31,7 +31,7 @@ struct PanelHost: View {
                 CoinShape(step: 2).fill(Palette.brume).frame(width: 44, height: 4)
                 HStack(spacing: 12) {
                     PixelIcon(name: panel.icon, size: 24)
-                    GlitchText(text: panel.title, size: Type.sp(28), idle: false).minimumScaleFactor(0.6)
+                    GlitchText(text: panel.title, size: Typeface.sp(28), idle: false).minimumScaleFactor(0.6)
                     Spacer(minLength: 0)
                 }
                 .frame(minHeight: 44)
