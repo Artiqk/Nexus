@@ -18,7 +18,7 @@ jobs:
     name: App and tests
     strategy: # TEMP
       fail-fast: false # TEMP
-      matrix: { image: [macos-26, xcode-27] } # TEMP
+      matrix: { image: [macos-26-intel, xcode-27] } # TEMP
     runs-on: ${{ matrix.image }}
     timeout-minutes: 60
     steps:
