@@ -18,10 +18,14 @@ final class StateScreenshots: XCTestCase {
     }
 
     func testServerUnreachable() async throws {
-        defer { Session.shared.forget() }
+        defer {
+            Session.shared.forget()
+            // Sinon le parcours trouverait cette adresse dans le champ
+            UserDefaults.standard.removePersistentDomain(forName: Bundle.main.bundleIdentifier!)
+        }
         try Session.shared.start(Pairing(server: "http://127.0.0.1:1", token: "none", deviceId: "phone", name: "iPhone"))
         Session.shared.agents = [desktop]
-        try await shoot("map-unreachable", HomeScreen().environment(\.front, true), after: 1.5)
+        try await shoot("map-unreachable", HomeScreen().environment(\.front, true), after: 5)
     }
 
     private func shoot(_ name: String, _ view: some View, after delay: Double = 0.3) async throws {
