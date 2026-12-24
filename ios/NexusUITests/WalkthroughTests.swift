@@ -41,23 +41,9 @@ final class WalkthroughTests: XCTestCase {
         shoot("menu-inter")
     }
 
+    /// Sans SHELL ni EAVESDROP : le PC simulé ne les a pas.
     private func liveTools() {
         tab("INTEL")
-        open("Shell command")
-        rail("MODE", 0.75)
-        shoot("shell-page")
-        tapHex("Shell command")
-        let line = app.textFields["shell"]
-        if line.waitForExistence(timeout: 10) {
-            line.tap()
-            line.typeText("dir\n")
-            sleep(3)
-        }
-        shoot("shell-console")
-        back()
-        sleep(1)
-        closePage()
-
         open("Profiler")
         tapHex("Profiler")
         sleep(6)
@@ -69,17 +55,6 @@ final class WalkthroughTests: XCTestCase {
         rail("Page", 0.75)
         sleep(2)
         shoot("profiler-logs")
-        back()
-        sleep(1)
-        closePage()
-
-        open("Eavesdrop")
-        tapHex("Eavesdrop")
-        sleep(3)
-        shoot("eavesdrop")
-        press(anything("Tap to stop listening"))
-        sleep(1)
-        shoot("eavesdrop-stopped")
         back()
         sleep(1)
         closePage()
