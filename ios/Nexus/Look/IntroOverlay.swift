@@ -9,7 +9,8 @@ struct IntroOverlay: View {
     let onReveal: () -> Void
     let onDone: () -> Void
 
-    @State private var start = Date.now
+    /// nil tant que le menu se construit dessous.
+    @State private var start: Date?
     @State private var revealed = false
 
     /// Une ligne commence toutes les 110 ms et se tape en 70 ms.
@@ -22,7 +23,7 @@ struct IntroOverlay: View {
     var body: some View {
         TimelineView(.animation) { time in
             Canvas { context, size in
-                let t = time.date.timeIntervalSince(start)
+                let t = start.map { max(0, time.date.timeIntervalSince($0)) } ?? 0
                 if t < Self.log { return drawLog(context, size, t) }
                 let p = min(1, (t - Self.log) / Self.iris)
                 let c = CGPoint(x: size.width / 2, y: size.height / 2)
@@ -41,6 +42,7 @@ struct IntroOverlay: View {
         .onTapGesture { finish() }
         .accessibilityLabel("Opening animation, tap to skip")
         .task {
+            start = .now
             Haptics.tick()
             guard (try? await Task.sleep(for: .seconds(Self.log))) != nil else { return }
             reveal()

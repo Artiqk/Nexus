@@ -161,7 +161,7 @@ struct TransferScreen: View {
             foot.padding(.top, c.y + Hex.tile + 12)
             SendWave(origin: c, start: waveStart)
             // Tout l'écran passe en négatif sous le doigt
-            Rectangle().fill(pressed ? Palette.craie : .black).blendMode(.difference).opacity(pressed ? 1 : 0).allowsHitTesting(false)
+            if pressed { Rectangle().fill(Palette.craie).blendMode(.difference).allowsHitTesting(false).transition(.identity) }
         }
         .frame(width: layout.size.width, height: layout.size.height)
         .onAppear {

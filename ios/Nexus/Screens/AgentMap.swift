@@ -59,7 +59,7 @@ struct AgentMap: View {
     }
 
     private func node(_ agent: Agent, _ p: CGPoint, _ r: CGFloat) -> some View {
-        let busy = agent.isOnline && agent.activeCommands > 0
+        let busy = Self.busy(agent)
         let state = busy ? "\(agent.activeCommands) running"
             : agent.isOnline ? agent.latencyMs.map(Format.latency) ?? "online"
             : "seen " + Format.agoRounded(agent.lastSeen)
@@ -96,20 +96,27 @@ struct AgentMap: View {
     }
 
     private func routes(_ c: CGPoint, _ r: CGFloat) -> some View {
-        TimelineView(.animation(paused: calm || !front)) { time in
+        ZStack {
             Canvas { context, _ in
-                let now = time.date.timeIntervalSinceReferenceDate
                 for (i, agent) in agents.enumerated() {
-                    let points = Self.route(c, Self.slot(c, i))
-                    let busy = agent.isOnline && agent.activeCommands > 0
-                    context.stroke(Path { $0.addLines(points) }, with: .color(busy ? Palette.cyan : agent.isOnline ? Palette.trait : Palette.acier),
+                    context.stroke(Path { $0.addLines(Self.route(c, Self.slot(c, i))) },
+                                   with: .color(Self.busy(agent) ? Palette.cyan : agent.isOnline ? Palette.trait : Palette.acier),
                                    style: StrokeStyle(lineWidth: 2, dash: [2, 6]))
-                    guard agent.isOnline, !calm else { continue }
-                    let period = busy ? Self.packet / 2 : Self.packet
-                    for k in 0..<(busy ? 2 : 1) {
-                        let t = ((now + Double(k) * period / 2 + Double(i) * period / 3) / period).truncatingRemainder(dividingBy: 1)
-                        let at = Self.along(points, r, t)
-                        context.fill(Path(CGRect(x: at.x - 3, y: at.y - 3, width: 6, height: 6)), with: .color(busy ? Palette.cyan : Palette.brume))
+                }
+            }
+            // À part : les paquets bougent à chaque image, les trajets non
+            if !calm {
+                TimelineView(.animation(paused: !front)) { time in
+                    let now = time.date.timeIntervalSinceReferenceDate
+                    ZStack {
+                        ForEach(Array(agents.enumerated()), id: \.element.id) { i, agent in
+                            let busy = Self.busy(agent), period = busy ? Self.packet / 2 : Self.packet
+                            ForEach(0..<(!agent.isOnline ? 0 : busy ? 2 : 1), id: \.self) { k in
+                                let t = ((now + Double(k) * period / 2 + Double(i) * period / 3) / period).truncatingRemainder(dividingBy: 1)
+                                Rectangle().fill(busy ? Palette.cyan : Palette.brume).frame(width: 6, height: 6)
+                                    .position(Self.along(Self.route(c, Self.slot(c, i)), r, t))
+                            }
+                        }
                     }
                 }
             }
@@ -117,6 +124,8 @@ struct AgentMap: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
+
+    private static func busy(_ agent: Agent) -> Bool { agent.isOnline && agent.activeCommands > 0 }
 
     /// Le point à la part t du trajet, entre les bords des deux hexagones.
     private static func along(_ points: [CGPoint], _ r: CGFloat, _ t: Double) -> CGPoint {

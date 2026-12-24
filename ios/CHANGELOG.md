@@ -1,5 +1,10 @@
 # Changelog — Nexus iPhone app
 
+## 0.3.1 — 2026-12-24
+- Smoother animations: a page is drawn before its transition starts, sounds and vibrations no longer hold up the screen, open pages are not rebuilt at each transition, and the map only redraws its moving packets.
+- The screen inverts for at least 0.12 s under a tap on a command, even a very quick one.
+- The big icon of a command page has the size it has on Android: 160 points instead of 176.
+
 ## 0.3.0 — 2026-12-24
 Step 3 of the iPhone plan: files and screenshots. The screens are those of Android 1.7.0.
 - FILES: folders with their path, shortcuts, sections and types. Tap a file to choose it, tap its box to tick it. The action hexagon opens it, transfers it, renames it, or moves it to the Recycle Bin when held 0.5 s. Search, refresh, and back goes up one folder.
