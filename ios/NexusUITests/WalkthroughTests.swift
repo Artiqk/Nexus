@@ -80,10 +80,18 @@ final class WalkthroughTests: XCTestCase {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         // La première fois, iOS demande d'autoriser Face ID
         let allow = springboard.alerts.buttons.element(boundBy: 1)
-        if name == "first", allow.waitForExistence(timeout: 5) { allow.tap() }
-        sleep(1)
-        notify_post("com.apple.BiometricKit_Sim.pearl.match")
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", name == "first" ? "PHONE APPROVED" : "ACCESS GRANTED")).firstMatch.waitForExistence(timeout: 15))
+        if name == "first", allow.waitForExistence(timeout: 5) {
+            shoot("face-id-permission")
+            allow.tap()
+        }
+        let done = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", name == "first" ? "PHONE APPROVED" : "ACCESS GRANTED")).firstMatch
+        for _ in 0..<8 where !done.exists {
+            // Le visage enregistré se présente devant le simulateur
+            notify_post("com.apple.BiometricKit_Sim.pearl.match")
+            _ = done.waitForExistence(timeout: 1)
+        }
+        if !done.exists { shoot("hack-\(name)-stuck") }
+        XCTAssertTrue(done.exists)
         shoot("hack-\(name)-granted")
     }
 
@@ -106,7 +114,7 @@ final class WalkthroughTests: XCTestCase {
     }
 
     private func shoot(_ name: String) {
-        let shot = XCTAttachment(screenshot: app.screenshot())
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = name
         shot.lifetime = .keepAlways
         add(shot)
