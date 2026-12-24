@@ -22,7 +22,11 @@ final class WalkthroughTests: XCTestCase {
         shoot("pairing-refused")
         server.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 17))
         server.typeText("127.0.0.1:3000\n")
-        app.textFields["code"].typeText(try pairingCode())
+        // En deux fois : l'app ajoute le tiret après la quatrième lettre, et une frappe instantanée se perd pendant ce temps
+        let code = try pairingCode().filter { $0 != "-" }
+        app.textFields["code"].typeText(String(code.prefix(4)))
+        sleep(1)
+        app.textFields["code"].typeText(String(code.dropFirst(4)))
         shoot("pairing-keyboard")
         // Toucher le fond ferme le clavier
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
