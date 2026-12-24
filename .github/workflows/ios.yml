@@ -16,7 +16,10 @@ jobs:
   # Un seul travail : un Mac de GitHub se fait parfois attendre longtemps, deux encore plus.
   ios:
     name: App and tests
-    runs-on: xcode-27
+    strategy: # TEMP
+      fail-fast: false # TEMP
+      matrix: { image: [macos-26, xcode-27] } # TEMP
+    runs-on: ${{ matrix.image }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -33,7 +36,7 @@ jobs:
           plutil -p Payload/Nexus.app/Info.plist && ls Payload/Nexus.app && ls -la Nexus.ipa # TEMP
       - uses: actions/upload-artifact@v7
         with:
-          name: Nexus-ipa
+          name: Nexus-ipa-${{ matrix.image }}
           path: ios/out/Nexus.ipa
           if-no-files-found: error
 
@@ -75,5 +78,5 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.image }}
           path: ios/out/screenshots
