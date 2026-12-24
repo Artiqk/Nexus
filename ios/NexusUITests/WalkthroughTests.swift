@@ -66,7 +66,7 @@ final class WalkthroughTests: XCTestCase {
         sleep(1)
         shoot("profiler-down")
         app.swipeDown()
-        press(app.buttons.matching(NSPredicate(format: "label ==[c] 'LOGS' OR label CONTAINS[c] 'event log'")).firstMatch)
+        rail("Page", 0.75)
         sleep(2)
         shoot("profiler-logs")
         back()
@@ -109,7 +109,7 @@ final class WalkthroughTests: XCTestCase {
         sleep(1)
         shoot("routine-new")
         app.textFields["routine name"].tap()
-        app.textFields["routine name"].typeText("Movie\n")
+        app.textFields["routine name"].typeText("Party\n")
         app.buttons["Add Step"].tap()
         sleep(1)
         shoot("routine-choices")
@@ -136,7 +136,13 @@ final class WalkthroughTests: XCTestCase {
         press(app.buttons["Save"])
         sleep(2)
         shoot("menu-routine")
+        // Créée hors de ce téléphone : elle se tient
         app.buttons["Movie"].tap()
+        sleep(1)
+        shoot("routine-changed")
+        back()
+        sleep(1)
+        app.buttons["Party"].tap()
         sleep(1)
         shoot("routine")
         press(app.buttons["Run the routine"])
@@ -152,7 +158,7 @@ final class WalkthroughTests: XCTestCase {
         app.buttons["Hold to delete"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1)
         XCTAssertTrue(app.buttons["New routine"].waitForExistence(timeout: 10), "holding did not delete the routine")
         sleep(1)
-        XCTAssertFalse(app.buttons["Movie"].exists, "the routine is still in the menu")
+        XCTAssertFalse(app.buttons["Party"].exists, "the routine is still in the menu")
     }
 
     private func settings() {
