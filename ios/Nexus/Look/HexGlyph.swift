@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Le bouton de fermeture : un petit hexagone noir au contour gris, à la croix blanche. Blanc sous le doigt.
+/// Le bouton de fermeture : un petit hexagone rouge plein, à la croix noire fine. Blanc sous le doigt.
 struct CloseHex: View {
     static let size: CGFloat = 30
 
@@ -13,10 +13,9 @@ struct CloseHex: View {
         Button("Close", action: action)
             .buttonStyle(Press { _, down in
                 Canvas { context, size in
-                    let c = CGPoint(x: size.width / 2, y: size.height / 2), r = size.height / 2 - 1
-                    context.fill(Hex.outline(c, r), with: .color(down ? Palette.craie : Palette.noir))
-                    context.stroke(Hex.outline(c, r), with: .color(down ? Palette.craie : Palette.brume), lineWidth: 2)
-                    context.stroke(Hex.cross(c, r), with: .color(down ? Palette.noir : Palette.craie), lineWidth: 2)
+                    let c = CGPoint(x: size.width / 2, y: size.height / 2), r = size.height / 2
+                    context.fill(Hex.outline(c, r), with: .color(down ? Palette.craie : Palette.alerte))
+                    context.stroke(Hex.cross(c, r), with: .color(Palette.noir), lineWidth: 1.5)
                 }
                 .frame(width: Self.size, height: Self.size)
                 .contentShape(Rectangle().inset(by: -7))

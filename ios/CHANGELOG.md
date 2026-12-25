@@ -1,5 +1,10 @@
 # Changelog — Nexus iPhone app
 
+## 1.4.1 — 2026-12-25
+- The close hexagon is red again.
+- SETTINGS and LOGS scroll inside the same frame as SHELL.
+- Agent map: the rail sits lower, clear of the block above it.
+
 ## 1.4.0 — 2026-12-25
 Needs server 1.2.0 and agent 1.3.0. With an older one, files stay limited to 100 MB.
 - **TRANSFER: files up to 1 GB**, instead of 100 MB.

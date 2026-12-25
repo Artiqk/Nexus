@@ -29,18 +29,20 @@ struct HomeScreen: View {
                 } else if tab == 1 {
                     AllLogs()
                 } else {
-                    ScrollView { OptionsPanel().padding(EdgeInsets(top: 12, leading: 20, bottom: 24, trailing: 20)) }.scrollBounceBehavior(.basedOnSize)
+                    ScrollView { OptionsPanel().padding(EdgeInsets(top: 6, leading: OptionsPanel.side, bottom: 12, trailing: OptionsPanel.side)) }
+                        .scrollBounceBehavior(.basedOnSize)
+                        .modifier(Framed())
                 }
                 RailSwitch(caption: "View", labels: ["MAP", "LOGS", "SETTINGS"], choice: $tab, width: 285)
                     .padding(.horizontal, 20)
                     .frame(height: Self.railHeight, alignment: .top)
             }
             .padding(.top, layout.insets.top)
-            .padding(.bottom, layout.insets.bottom)
+            .padding(.bottom, TabBar.under(layout.insets.bottom))
             if tab == 0, let downSince {
                 // Au milieu du vide entre l'étiquette du serveur et le rail
                 let from = layout.center.y + AgentMap.radius(layout.size.width) + 56
-                let to = layout.size.height - layout.insets.bottom - Self.railHeight
+                let to = layout.size.height - TabBar.under(layout.insets.bottom) - Self.railHeight
                 TimerBar(title: "RETRYING...", caption: "SERVER · \(host) · EVERY \(Int(Timing.agentsRefresh)) S", since: downSince)
                     .padding(.horizontal, 20)
                     .position(x: layout.center.x, y: (from + to) / 2)

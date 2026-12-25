@@ -48,7 +48,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 | **Rail** | The switch between two options (or three): a line, a white block under the chosen one | RailSwitch |
 | **Timer bar** | Big thin word + caption + line + elapsed time, for any job over 1 s | TimerBar |
 | **Slash block** | A still block of dark grey pixel slashes behind the arrows and DOWNLOADING... Transfer only, while files arrive | TransferActivity.slashes |
-| **Close hex** | Small black hexagon, grey edge, white cross (iPhone 1.2.0; Android still has the red one) | HexGlyph.close |
+| **Close hex** | Small red filled hexagon with a thin black cross (was the close square, 0.27) | HexGlyph.close |
 | **Tab bar** | Bottom nav bar; the active tab is cyan | TabBar |
 | **Hex zoom** | The main hex, edge in cyan, that grows past the screen with the new page inside when you open a page, and shrinks back to the centre tile when you go back | HexZoom |
 
@@ -149,13 +149,14 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 - Diamonds and tags in capitals; ordinary buttons (panel, forms) as `Save`, `Cancel`, `Rename`.
 - Hint line in lowercase; status after `·`.
 - Close: Android back everywhere, close hex only on tool screens (at the right of the path tag) and on an opened file or picture.
+- A block that scrolls between the tag and the bottom (SETTINGS, LOGS, SHELL, results) has the SHELL frame (iPhone 1.4.1).
 - Tab bar: active tab cyan (icon + bar). No page number on category pages.
 - Check hex: on = filled white with a black check mark, off = empty.
 - Smallest text: 11 pt captions, 17 pt check hex labels, 18 pt rail labels (iPhone 1.2.0). On a white label, the category is `#5B646A`.
 - **Colours** (from `Palette` only):
   - black, grey, white: everything by default. The backdrop stays dim so the interface reads first.
   - **cyan = good or still running**: access granted, done check, active edge, drain, timer bar, active tab, active menu hex. Never danger.
-  - **red = danger or failure**: failure, agent down, danger diamond, hold-to-run fill, the LIVE recording light. Never success.
+  - **red = danger or failure**: failure, agent down, danger diamond, hold-to-run fill, close hex, the LIVE recording light. Never success.
 
 ## 5. Rail and the result switch (sheet 5)
 

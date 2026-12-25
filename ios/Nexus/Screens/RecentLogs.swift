@@ -29,8 +29,7 @@ struct RecentLogs: View {
             .padding(6)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .overlay { Rectangle().strokeBorder(Palette.acier, lineWidth: 1).allowsHitTesting(false) }
-        .padding(EdgeInsets(top: 0, leading: 20, bottom: 16, trailing: 20))
+        .modifier(Framed())
         .task(id: visible) { if visible { await load() } }
     }
 
@@ -72,12 +71,11 @@ struct AllLogs: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(EdgeInsets(top: 10, leading: 4, bottom: 10, trailing: 4))
-                .background(CoinShape().fill(Palette.noir))
-                Text("The last 50 commands sent from this phone. Tap one to see its result.").font(Typeface.text(Typeface.sp(14)).font).foregroundStyle(Palette.brume)
+                Text("The last 50 commands sent from this phone. Tap one to see its result.").font(Typeface.text(Typeface.sp(14)).font).foregroundStyle(Palette.brume).padding(.horizontal, 6)
             }
-            .padding(EdgeInsets(top: 12, leading: 12, bottom: 24, trailing: 12))
+            .padding(EdgeInsets(top: 6, leading: 4, bottom: 12, trailing: 4))
         }
+        .modifier(Framed())
         .task(id: front) {
             while front, !Task.isCancelled {
                 await load()
