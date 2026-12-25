@@ -1,5 +1,8 @@
 # Changelog — Nexus Android app
 
+## 1.7.1 — 2026-12-25
+- SHELL, RUN mode: the field no longer fills itself with `8 characters` (or another number). The server keeps only the length of a shell command, and the app put that text back as if you had typed it.
+
 ## 1.7.0 — 2026-12-23
 Mockups in the Nexus project files: `selection-v9.png` and `transfer-list-v1.png`, choice A (`nexus/maquettes-files/`).
 - FILES: tapping a file and ticking its box are two different things again. The file you tap turns white, one at a time: open and rename use it, even when other files are ticked. The ticked files are the ones to transfer and delete. With nothing ticked, all four actions use the white file.

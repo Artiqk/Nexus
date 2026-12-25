@@ -122,6 +122,18 @@ final class ProtocolTests: XCTestCase {
         XCTAssertTrue(cards[2].def.isHeld)
     }
 
+    /// La dernière saisie revient dans le champ, sauf d'un paramètre privé : le serveur n'en garde que la longueur.
+    @MainActor
+    func testLastTyped() {
+        let catalogue = Catalogue(["categories": [["id": "intel", "label": "Intel"]], "commands": [
+            ["cmd_id": "ping", "category": "intel", "label": "Ping", "parameters": [["name": "host", "type": "host"]]],
+            ["cmd_id": "shell", "category": "intel", "label": "Shell command", "parameters": [["name": "command", "type": "string", "private": true]]],
+        ]])
+        let cards = Card.build(catalogue, Agent(["device_id": "pc", "commands": ["ping", "shell"]]))
+        XCTAssertEqual(cards[0].lastTyped(["host": "1.1.1.1"]), "1.1.1.1")
+        XCTAssertNil(cards[1].lastTyped(["command": "8 characters"]))
+    }
+
     /// UPDATE : une case seulement si une version attend, avec cette version ; puis laquelle des deux est revenue.
     @MainActor
     func testUpdate() {

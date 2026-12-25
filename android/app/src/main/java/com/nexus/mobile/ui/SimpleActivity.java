@@ -419,12 +419,12 @@ public class SimpleActivity extends NexusActivity implements CommandStage.Listen
     /**
      * Dernière saisie : une commande à saisir (hôte, message, lien…) repart de ce qui a été
      * envoyé la dernière fois, lu dans son LAST RUN. Pas le volume ni les écrans (ils viennent
-     * du PC), ni Clipboard (le serveur n'en garde que la longueur). Ce qu'on a déjà tapé gagne.
+     * du PC), ni un texte privé, Clipboard ou Shell (le serveur n'en garde que la longueur). Ce qu'on a déjà tapé gagne.
      */
     private void prefill(Card card, Command run) {
         Catalogue.Parameter param = card.input();
         if (param == null || param.is(Catalogue.Parameter.PERCENT) || param.is(Catalogue.Parameter.SCREENS)
-                || param.is(Catalogue.Parameter.MINUTES) || param.is(Catalogue.Parameter.AUDIO_DEVICE) || card.sendsClipboard()) return;
+                || param.is(Catalogue.Parameter.MINUTES) || param.is(Catalogue.Parameter.AUDIO_DEVICE) || param.secret) return;
         if (drafts.containsKey(card.key)) return;
         String value = run.parameters.optString(param.name, "");
         if (value.isEmpty()) return;

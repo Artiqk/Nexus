@@ -59,6 +59,13 @@ struct Card: Identifiable {
         return ![.percent, .minutes, .audioDevice, .screens].contains(input.kind)
     }
 
+    /// Ce qui a été tapé au dernier lancement, ou nil. D'un paramètre privé (SHELL), le serveur ne garde
+    /// que la longueur : « 8 characters » n'est pas une saisie.
+    func lastTyped(_ parameters: Json) -> String? {
+        guard isTyped, let input, !input.secret, let value = parameters.text(input.name), !value.isEmpty else { return nil }
+        return value
+    }
+
     /// CLIPBOARD : le texte part du presse-papiers du téléphone, il ne se tape pas.
     var sendsClipboard: Bool { def.id == CommandIds.clipboardSet }
 }
