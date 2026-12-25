@@ -182,10 +182,12 @@ const commands = [
     cmd_id: 'screenshot', category: 'intel', label: 'Screenshot', icon: 'screenshot', timeout: 20 * SECOND, volatile: true,
     parameters: [{ name: 'screens', type: 'screens', label: 'Screens', required: false, placeholder: 'all, or 1,2', max: 17 }],
   },
+  // Les applications du menu Démarrer, pour la page LAUNCH de l'iPhone. Cachée ; jamais écrite sur le disque.
+  { cmd_id: 'app_list', category: 'intel', label: 'Apps', icon: 'media_launch', timeout: 15 * SECOND, volatile: true, hidden: true },
   // Dans Intel depuis 0.19.0, avec les autres commandes qui agissent sur la session du PC
   {
     cmd_id: 'launch_app', routine: true, category: 'intel', label: 'Launch an app', tag: 'LAUNCH', icon: 'media_launch', timeout: 20 * SECOND,
-    parameters: [{ name: 'app_id', type: 'app', label: 'Application', required: true }],
+    parameters: [{ name: 'app_id', type: 'app', label: 'Application', required: true, max: 70 }],
   },
 
   // PRANK, depuis 1.3.0 : ce qui se montre à la personne devant le PC. Un menu trié

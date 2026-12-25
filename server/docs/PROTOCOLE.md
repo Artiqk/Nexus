@@ -218,7 +218,7 @@ Connexion à `/ws/agent`, avec l'en-tête `Authorization`. En C# : `ClientWebSoc
 }
 ```
 
-`commands` est la liste de ce que **ce PC** accepte. `apps` est la liste des applications lançables, définie dans la configuration locale de l'agent : le serveur ne transmet qu'un identifiant, jamais un chemin.
+`commands` est la liste de ce que **ce PC** accepte. `apps` est la liste des applications lançables, définie dans la configuration locale de l'agent : le serveur ne transmet qu'un identifiant, jamais un chemin. Celles du menu Démarrer se lisent à part, avec `app_list`.
 
 ### Le serveur envoie une commande
 
@@ -316,7 +316,8 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 | `eavesdrop` | | 10 s |
 | `blackout_status` | | 5 s |
 | `media_play_pause`, `media_previous`, `media_next` | | 10 s |
-| `launch_app` | `app_id` | 20 s |
+| `app_list` | | 15 s |
+| `launch_app` | `app_id` : un identifiant de `apps` ou de `app_list`, ou `run:` et un nom de programme (`run:calc.exe`) | 20 s |
 | `open_url` | `url` : un lien `http` ou `https`, 2048 caractères max | 15 s |
 | `live_feed` | pas encore disponible | |
 
@@ -328,7 +329,7 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 
 **Chemins** (type `path`) : toujours relatifs au dossier de l'utilisateur Windows (`C:\Users\antoine`), avec `/` ou `\` : `Documents`, `Downloads/NEXUS/note.txt`. Le serveur refuse un lecteur (`C:`), un chemin qui commence par `/` ou `\`, un `.` ou `..` entre deux séparateurs, et les caractères interdits par Windows. L'agent vérifie à nouveau, sur le chemin complet résolu, et refuse tout ce qui sort du dossier de l'utilisateur, y compris par un raccourci ou une jonction (`OUTSIDE_USER_FOLDER`).
 
-**Gérer les fichiers** (FILES, toujours dans le dossier de l'utilisateur) : `file_search` cherche les noms qui contiennent `query` dans `path` et ses sous-dossiers, les plus proches d'abord, et répond `{ "path", "query", "results": [{ "path": "Documents\\Invoices\\invoice-2026-11.pdf", "name", "kind", "size" }], "truncated", "elapsed_ms" }` (50 résultats, 8 s au plus). `file_rename` répond `{ "path", "name" }` avec le nouveau chemin, ou `ALREADY_EXISTS` ; il ne déplace jamais. `file_delete` envoie à la Corbeille (récupérable, jamais d'effacement définitif) et répond `{ "path", "recycled": true }`. Le dossier de l'utilisateur lui-même ne peut être ni renommé ni supprimé (`OUTSIDE_USER_FOLDER`).
+**Gérer les fichiers** (FILES, toujours dans le dossier de l'utilisateur) : `file_search` cherche les noms qui contiennent `query` dans `path` et ses sous-dossiers, les plus proches d'abord, et répond `{ "path", "query", "results": [{ "path": "Documents\\Invoices\\invoice-2026-11.pdf", "name", "kind", "size" }], "truncated", "elapsed_ms" }` (50 résultats, 8 s au plus). `file_rename` répond `{ "path", "name" }` avec le nouveau chemin, ou `ALREADY_EXISTS` ; il ne déplace jamais. `file_delete` envoie à la Corbeille (récupérable, jamais d'effacement définitif) et répond `{ "path", "recycled": true }`. Le dossier de l'utilisateur lui-même ne peut être ni renommé ni supprimé (`OUTSIDE_USER_FOLDER`). `drop_file` (avec `path`) et `file_rename` refusent les endroits où Windows ou un terminal exécute les fichiers tout seul (`PROTECTED_FOLDER`) : `AppData`, les dossiers `PowerShell` et `WindowsPowerShell` de Documents, et tout nom qui commence par un point.
 
 `file_list` (FILES, et TRANSFER vers le téléphone) répond `{ "path": "Documents", "entries": [{ "name": "notes.txt", "kind": "text", "size": 1234, "modified": 1765890000000, "created": 1765800000000 }, { "name": "Photos", "kind": "folder", "items": 42, "modified": …, "created": … }], "truncated": false }`. `kind` vaut `folder`, `text`, `image` ou `other` ; les dossiers viennent d'abord, puis tout par nom. Les éléments cachés ou système et les liens sont omis, 500 éléments au plus (`truncated`). `items` s'arrête à 1000.
 
@@ -364,6 +365,8 @@ PUT /api/v1/uploads/:transfer_id        → 204 quand tout est passé
 **Liens** : `open_url` ouvre `url` dans le navigateur par défaut du PC et répond `{ "url" }`. Le serveur puis l'agent n'acceptent que `http` et `https` : un lien ne peut pas lancer un programme ni ouvrir un fichier (`file:`, `ms-settings:`…).
 
 **Programmes** : `process_list` répond `{ "processes": [{ "name": "chrome.exe", "count": 14, "cpu_percent": 12.5, "ram_mb": 1830.4, "path": "C:\\Program Files\\…\\chrome.exe", "killable": true }] }`, regroupés par nom et triés par processeur. `cpu_percent` est mesuré sur une demi-seconde, rapporté à tout le processeur. `killable` vaut `false` pour Windows et ses services (autre session, dossier Windows, ou l'agent lui-même). `process_kill` ferme toutes les copies du programme `name` et répond `{ "name", "killed", "remaining" }` ; `NO_SUCH_PROCESS` s'il n'en reste aucune, `NOT_KILLABLE` si c'est un programme protégé.
+
+**Applications** : `app_list` (cachée) répond `{ "apps": [{ "id": "start:3f0c9a51e27b84d6", "name": "Steam" }] }`, les applications de la configuration de l'agent et celles du menu Démarrer de Windows, par nom. `start:` porte une empreinte, jamais un chemin, stable d'un démarrage à l'autre. `launch_app` répond `{ "app_id", "name", "pid" }` (`pid` vaut `null` quand Windows ne le donne pas), ou `UNKNOWN_APP`, `UNKNOWN_PROGRAM`, `PROGRAM_BLOCKED` ou `LAUNCH_FAILED`. Avec `run:`, le nom est seul, sans dossier ni option : l'agent le cherche dans les dossiers de Windows et parmi les programmes enregistrés auprès de Windows (« App Paths »), jamais dans le PATH. `logoff.exe` est refusé (`PROGRAM_BLOCKED`).
 
 **Média en cours** : `now_playing` (cachée) répond ce que Windows montre dans ses contrôles média : `{ "state": "playing", "app": "Spotify", "title", "artist", "position_s", "duration_s" }`, ou `{ "state": null }` quand rien ne joue ni n'est en pause. `state` vaut `playing` ou `paused` ; les durées sont en secondes, ou `null` quand l'application ne les donne pas.
 

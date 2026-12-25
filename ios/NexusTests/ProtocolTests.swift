@@ -122,6 +122,26 @@ final class ProtocolTests: XCTestCase {
         XCTAssertTrue(cards[2].def.isHeld)
     }
 
+    /// LAUNCH : une seule case si le PC donne sa liste, le filtre, et ce qui passe pour un nom de programme.
+    @MainActor
+    func testLaunch() {
+        let catalogue = Catalogue(["categories": [["id": "intel", "label": "Intel"]], "commands": [
+            ["cmd_id": "app_list", "category": "intel", "hidden": true],
+            ["cmd_id": "launch_app", "category": "intel", "tag": "LAUNCH", "parameters": [["name": "app_id", "type": "app", "required": true]]],
+        ]])
+        let cards = Card.build(catalogue, Agent(["device_id": "pc", "commands": ["app_list", "launch_app"], "apps": [["id": "code", "name": "VS Code"]]]))
+        XCTAssertEqual(cards.map(\.id), ["launch_app"])
+        XCTAssertTrue(cards[0].opensApps)
+        XCTAssertNil(cards[0].input)
+
+        let apps = ["OBS Studio", "Paint", "Steam", "Éditeur"].map { LaunchModel.App(id: $0, name: $0) }
+        XCTAssertEqual(LaunchModel.matches("st", apps).map(\.name), ["Steam", "OBS Studio"])
+        XCTAssertEqual(LaunchModel.matches("edit", apps).map(\.name), ["Éditeur"])
+        XCTAssertEqual(LaunchModel.App.program("calc")?.id, "run:calc.exe")
+        XCTAssertEqual(LaunchModel.App.program("Calc.EXE")?.id, "run:Calc.EXE")
+        for text in ["", "calc.exe /x", "C:\\calc.exe", "../calc", "-calc"] { XCTAssertNil(LaunchModel.App.program(text), text) }
+    }
+
     /// Le tri du menu : dans un onglet, vers un autre, et ce que ce PC n'a pas garde sa place.
     @MainActor
     func testCardOrder() {

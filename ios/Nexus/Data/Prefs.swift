@@ -84,6 +84,12 @@ enum Prefs {
     /// id : celui du serveur, que routine n'a pas encore si elle vient d'être créée.
     static func keepRoutine(_ id: Int, _ routine: Routine) { store.set(routine.fingerprint, forKey: "routine.\(id)") }
 
+    /// LAUNCH : les dernières applications lancées sur ce PC, la plus récente d'abord.
+    static func recentApps(_ agent: String) -> [LaunchModel.App] {
+        (store.array(forKey: "recent_apps." + agent) as? [[String]] ?? []).filter { $0.count == 2 }.map { LaunchModel.App(id: $0[0], name: $0[1]) }
+    }
+    static func setRecentApps(_ agent: String, _ apps: [LaunchModel.App]) { store.set(apps.map { [$0.id, $0.name] }, forKey: "recent_apps." + agent) }
+
     /// SCREENSHOT : les écrans choisis sur ce PC (« 1,2 ») ; vide pour tous.
     static func screens(_ agent: String) -> String { store.string(forKey: "screens." + agent) ?? "" }
     static func setScreens(_ agent: String, _ value: String) { store.set(value, forKey: "screens." + agent) }

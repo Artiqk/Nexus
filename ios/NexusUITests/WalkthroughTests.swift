@@ -113,6 +113,28 @@ final class WalkthroughTests: XCTestCase {
         return pc
     }
 
+    /// LAUNCH : la liste, le filtre, une application lancée, un programme inconnu.
+    func testLaunch() throws {
+        _ = try enter()
+        continueAfterFailure = true
+        tab("INTEL")
+        app.buttons["Launch an app"].tap()
+        let started = app.buttons.matching(NSPredicate(format: "label CONTAINS 'started'")).firstMatch
+        XCTAssertTrue(app.buttons["Audacity"].waitForExistence(timeout: 30), "the apps did not show")
+        shoot("launch")
+        let field = app.textFields["app"]
+        field.tap()
+        field.typeText("st")
+        sleep(1)
+        shoot("launch-filter")
+        app.buttons["Steam"].tap()
+        XCTAssertTrue(started.waitForExistence(timeout: 30), "Steam did not start")
+        shoot("launch-started")
+        field.typeText("\u{8}\u{8}clac.exe\n")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'not on this PC'")).firstMatch.waitForExistence(timeout: 30), "clac.exe was not refused")
+        shoot("launch-missing")
+    }
+
     /// Sans SHELL ni EAVESDROP : le PC simulé ne les a pas.
     private func liveTools() {
         tab("INTEL")

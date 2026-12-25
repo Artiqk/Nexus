@@ -76,9 +76,11 @@ test('presse-papiers : le texte va à l’agent, l’historique ne garde que sa 
   assert.throws(() => check('clipboard_set', { text: 'a'.repeat(100_001) }), refused)
 })
 
-test('application : seulement celles que l’agent a déclarées', () => {
-  assert.deepEqual(check('launch_app', { app_id: 'firefox' }), { app_id: 'firefox' })
-  assert.throws(() => check('launch_app', { app_id: 'C:\\Windows\\cmd.exe' }), refused)
+test('application : celles que l’agent a déclarées, du menu Démarrer, ou un nom de programme seul', () => {
+  for (const app_id of ['firefox', 'start:0123456789abcdef', 'run:calc.exe', 'run:Notepad++.exe']) assert.deepEqual(check('launch_app', { app_id }), { app_id })
+  for (const app_id of ['C:\\Windows\\cmd.exe', 'start:nope', 'calc.exe', 'run:calc', 'run:C:\\Windows\\cmd.exe', 'run:..\\a.exe', 'run:a/b.exe', 'run:calc.exe /x', 'run:LOGOFF~1.exe', 'run:-a.exe', 'run:a.bat', `run:${'a'.repeat(70)}.exe`]) {
+    assert.throws(() => check('launch_app', { app_id }), refused, app_id)
+  }
 })
 
 test('lien : seulement http et https, jamais un programme ni un fichier', () => {

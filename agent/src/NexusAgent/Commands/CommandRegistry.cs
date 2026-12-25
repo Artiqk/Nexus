@@ -59,10 +59,10 @@ internal sealed class CommandRegistry
             MediaKeyCommand.Previous(),
             MediaKeyCommand.Next(),
             new OpenUrlCommand(),
+            new AppListCommand(config.Apps),
+            new LaunchAppCommand(config.Apps),
         ];
 
-        // Sans application configurée, launch_app n'aurait rien à lancer : on ne l'annonce pas.
-        if (config.Apps.Count > 0) commands.Add(new LaunchAppCommand(config.Apps));
         // Seulement si activé à la main dans config.json, jamais à distance.
         if (config.Shell) commands.Add(new ShellCommand());
 

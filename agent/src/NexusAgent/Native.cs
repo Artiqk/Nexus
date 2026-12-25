@@ -9,6 +9,10 @@ internal static partial class Native
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool LockWorkStation();
 
+    /// <summary>Remplace les noms courts d'un chemin (« APPDAT~1 ») par les vrais ; 0 s'il n'existe pas.</summary>
+    [LibraryImport("kernel32.dll", EntryPoint = "GetLongPathNameW", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int GetLongPathName(string path, [Out] char[] buffer, int length);
+
     [StructLayout(LayoutKind.Sequential)]
     public sealed class MemoryStatusEx
     {

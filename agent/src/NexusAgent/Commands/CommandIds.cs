@@ -36,6 +36,7 @@ internal static class CommandIds
     public const string AudioOutputSet = "audio_output_set";
     public const string VolumeSet = "volume_set";
     public const string VolumeGet = "volume_get";
+    public const string AppList = "app_list";
     public const string LaunchApp = "launch_app";
     public const string OpenUrl = "open_url";
 

@@ -193,8 +193,9 @@ struct HoldSettingsScreen: View {
     var body: some View {
         SettingsPage(name: "Hold to run", note: "checked = hold 0.5 s, the hexagon fills\nunchecked = a normal tap") {
             if let catalogue = Session.shared.catalogue {
+                // LAUNCH ouvre une liste, où un toucher suffit : rien à tenir
                 ForEach(catalogue.categories) { category in
-                    let commands = catalogue.commands.filter { $0.category == category.id && !$0.hidden }
+                    let commands = catalogue.commands.filter { $0.category == category.id && !$0.hidden && !($0.id == CommandIds.launchApp && catalogue.command(CommandIds.appList) != nil) }
                     if !commands.isEmpty {
                         Tag(name: category.label).padding(.top, 16)
                         ForEach(commands, id: \.id) { row($0) }

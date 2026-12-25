@@ -1,5 +1,13 @@
 # Changelog — Nexus iPhone app
 
+## 1.6.0 — 2026-12-25
+Needs server 1.4.0 and agent 1.4.0. With an older one, LAUNCH stays one hexagon per app of `config.json`. Mockups: `nexus/maquettes-launch/`.
+- **LAUNCH: every app of the PC.** One hexagon in INTEL opens the list of the Start menu. Type a few letters to filter, tap an app to start it. The list stays open, and the last three are on top.
+- Type a program name, like `calc.exe`, to run it even if it is not in the list. Only a name: no folder, no options.
+- Routines: the LAUNCH step opens the same list.
+- LAUNCH left the Hold to run settings: a tap starts the app.
+- New icon, a rocket. Temporary, until the icon review.
+
 ## 1.5.4 — 2026-12-25
 - UNLOCK is a tap, so the hexagon no longer fills. After Face ID, the white triangle turns while the PC answers, as for a command. After 1 s, the loading bar shows under UNLOCK.
 - The menu opens as soon as the PC says yes: no more minimum wait, and the check shows for 0.4 s instead of 0.75 s.

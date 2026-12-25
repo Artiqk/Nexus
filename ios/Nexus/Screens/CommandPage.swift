@@ -472,7 +472,7 @@ enum Waiting {
         case "drop_file", "file_get": "TRANSFERRING"
         case "screenshot", "screen_list": "CAPTURING..."
         case "profile", "live_stats", "event_log": "PROFILING..."
-        case "process_list", "file_list": "LISTING..."
+        case "process_list", "file_list", "app_list": "LISTING..."
         case "file_search": "SEARCHING..."
         default: "RUNNING..."
         }

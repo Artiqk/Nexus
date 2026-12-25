@@ -115,7 +115,7 @@ Tout est dans `%LOCALAPPDATA%\Nexus` :
 }
 ```
 
-- `apps` : les applications de `launch_app`. Le serveur ne reçoit que `id` et `name`. `path` doit mener à un `.exe` ; les `arguments` sont passés un par un. Sans application, `launch_app` n'est pas annoncée.
+- `apps` : des applications à ajouter à celles du menu Démarrer, que `launch_app` connaît déjà (un programme portable, ou des arguments). Le serveur ne reçoit que `id` et `name`. `path` doit mener à un `.exe` ; les `arguments` sont passés un par un.
 - `shell` : `true` active la commande `shell` (cmd.exe). Faux par défaut, et réglable uniquement ici : quelqu'un qui prendrait le contrôle du serveur ne peut pas l'activer.
 - `phones` : les téléphones approuvés dans la fenêtre de l'agent, clé publique et nom. L'agent refuse toute commande signée par une autre clé. Pour retirer un téléphone, supprimer sa ligne et relancer l'agent.
 
@@ -179,9 +179,10 @@ Ajouter une commande : écrire une classe qui implémente `ICommand` dans `Comma
 | `bsod_status` | `{ "up", "elapsed_s", "screens" }` |
 | `screamer` | `{ "shown": true, "screens", "sound" }` : un visage et un cri sur tous les écrans pendant 2,6 s, son à 60 % puis remis comme avant (`sound` est faux sans sortie audio) ; `face` : `howler` (par défaut) ou `smiler` ; `SESSION_LOCKED`, `SCREAMER_BUSY` ou `SCREAMER_FAILED` |
 | `media_play_pause`, `media_previous`, `media_next` | `{ "pressed": true }` |
-| `launch_app` | `{ "app_id", "name", "pid" }`, `UNKNOWN_APP` ou `LAUNCH_FAILED` |
+| `app_list` | `{ "apps": [{ "id", "name" }] }` : les applications de `config.json` et du menu Démarrer |
+| `launch_app` | `{ "app_id", "name", "pid" }`, `UNKNOWN_APP`, `UNKNOWN_PROGRAM` (`run:calc.exe`, sans dossier ni option), `PROGRAM_BLOCKED` (`logoff.exe`) ou `LAUNCH_FAILED` |
 | `shell` | `{ "exit_code", "stdout", "stderr" }`, arrêtée au bout de 55 s (`TIMEOUT`) |
 
-Les chemins (`path`) sont relatifs au dossier de l'utilisateur (`C:\Users\nom`). L'agent les vérifie lui-même : ni `..`, ni lecteur, ni lien symbolique ou jonction en chemin. Tout ce qui sortirait de ce dossier est refusé avec `OUTSIDE_USER_FOLDER`.
+Les chemins (`path`) sont relatifs au dossier de l'utilisateur (`C:\Users\nom`). L'agent les vérifie lui-même : ni `..`, ni lecteur, ni lien symbolique ou jonction en chemin. Tout ce qui sortirait de ce dossier est refusé avec `OUTSIDE_USER_FOLDER`. Le téléphone ne peut ni déposer ni renommer dans `AppData`, dans les dossiers de profil de PowerShell, ni un nom qui commence par un point (`PROTECTED_FOLDER`).
 
 Une commande que l'agent n'annonce pas est refusée avec `NOT_ALLOWED`, un paramètre invalide avec `INVALID_PARAMETER`, une erreur imprévue avec `AGENT_ERROR`.

@@ -16,6 +16,8 @@ enum Screen {
     /// La console de SHELL.
     case shell(Agent)
     case eavesdrop(Agent)
+    /// Les applications du PC. onPick : le choix d'une étape de routine, rien ne se lance.
+    case launch(Agent, onPick: ((LaunchModel.App) -> Void)? = nil)
     case profiler(Agent, Command)
     /// DISCOVER, SMAP et TRACEROUTE.
     case devices(Agent, Command)
@@ -126,7 +128,8 @@ final class Router {
         close()
     }
 
-    /// Ferme la page de devant et celle du dessous : une routine supprimée depuis son éditeur.
+    /// Ferme la page de devant et celle du dessous : une routine supprimée depuis son éditeur, une
+    /// application choisie comme étape.
     func closeTwo() {
         settle()
         if pages.count > 2 { keep(Array(pages.dropLast(2)) + [pages[pages.count - 1]]) }

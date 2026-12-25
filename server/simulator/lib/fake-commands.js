@@ -195,7 +195,13 @@ function createFakeCommands(agent) {
       const [killed] = processes.splice(index, 1)
       return { simulated: true, name: killed.name, killed: killed.count, remaining: 0 }
     },
-    launch_app: async ({ app_id }) => ({ ...(await simulated()), app_id }),
+    app_list: async () => ({ ...(await simulated()), apps: startMenu }),
+    async launch_app({ app_id }) {
+      await wait(between(400, 900))
+      const program = app_id.startsWith('run:') ? app_id.slice(4) : null
+      if (program && !['calc.exe', 'notepad.exe', 'mspaint.exe'].includes(program.toLowerCase())) throw new CommandError('UNKNOWN_PROGRAM', `${program} was not found on this PC.`)
+      return { simulated: true, app_id, name: program ?? startMenu.find((app) => app.id === app_id)?.name ?? app_id }
+    },
     open_url: async ({ url }) => ({ ...(await simulated()), url }),
 
     async ping({ host }) {
@@ -286,6 +292,13 @@ function createFakeCommands(agent) {
     },
   }
 }
+
+/** Ce que app_list répond : les applications annoncées par fake-agent.js, puis un menu Démarrer plausible. */
+const startMenu = [
+  { id: 'firefox', name: 'Firefox' }, { id: 'vscode', name: 'VS Code' }, { id: 'spotify', name: 'Spotify' },
+  ...['7-Zip File Manager', 'Audacity', 'Calculator', 'Discord', 'File Explorer', 'Google Chrome', 'LibreOffice Calc', 'Notepad', 'OBS Studio', 'Paint', 'Photos', 'Settings', 'Snipping Tool', 'Steam', 'Sticky Notes', 'VLC media player']
+    .map((name, index) => ({ id: `start:${index.toString(16).padStart(16, '0')}`, name })),
+].sort((a, b) => a.name.localeCompare(b.name))
 
 /** Des programmes plausibles, regroupés par nom comme le fait l'agent. */
 function fakeProcesses() {

@@ -1,5 +1,11 @@
 # Changelog — Nexus agent (Windows)
 
+## 1.4.0 — 2026-12-25
+Needs server 1.4.0 for the list of apps.
+- **LAUNCH works without `config.json`.** `app_list` gives the apps of the Start menu, and `launch_app` starts them. The phone only gets a name and a fingerprint, never a path. The apps of `config.json` stay in the list, for portable programs or arguments.
+- `launch_app` also starts a program by its name (`calc.exe`), looked up in the Windows folders and among the programs registered with Windows. No folder, no options. `logoff.exe` is refused: it closes the session at once.
+- **A phone can no longer add or rename files where they would run by themselves** (`PROTECTED_FOLDER`): `AppData` (Start menu, startup), the PowerShell profile folders, and names starting with a dot. Without this, a phone could launch a file it had just sent.
+
 ## 1.3.0 — 2026-12-25
 - **Files up to 1 GB, PC to phone** (needs server 1.2.0). `file_get` only describes the file. When the phone downloads it, the agent sends the raw bytes in small pieces over its own HTTPS connection. The file is never held in memory and there is no base64.
 - A cut download resumes from any byte, unless the file changed on the PC.

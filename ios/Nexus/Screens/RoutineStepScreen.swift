@@ -76,7 +76,7 @@ struct RoutineStepScreen: View {
         return catalogue.categories.compactMap { category in
             let choices = catalogue.commands
                 .filter { $0.category == category.id && $0.routine && !$0.planned && agent.commands.contains($0.id) }
-                .flatMap { def in def.id == CommandIds.launchApp ? agent.apps.map { Choice(def: def, label: $0.name, app: $0.id) } : [Choice(def: def, label: def.tag)] }
+                .flatMap { def in def.id == CommandIds.launchApp && !Card.listsApps(catalogue, agent) ? agent.apps.map { Choice(def: def, label: $0.name, app: $0.id) } : [Choice(def: def, label: def.tag)] }
             return choices.isEmpty ? nil : (category, choices)
         }
     }
@@ -111,6 +111,10 @@ struct RoutineStepScreen: View {
     /// Rendue tout de suite, ou après sa valeur.
     private func pick(_ choice: Choice) {
         if let app = choice.app { return done(choice.def, [choice.def.parameter(.app)?.name ?? "app_id": app], choice.label) }
+        // LAUNCH, sans application déjà choisie : sa liste s'ouvre par-dessus, et le choix ferme les deux pages
+        if let input = choice.def.parameter(.app) {
+            return Router.shared.push(.launch(agent, onPick: { app in done(choice.def, [input.name: app.id], app.name, close: { Router.shared.closeTwo() }) }))
+        }
         // Les commandes d'alimentation partent tout de suite, sans minuterie, dans une routine
         guard let needed = choice.def.parameters.last(where: { $0.required }) else { return done(choice.def, [:], "") }
         level = 30
@@ -195,11 +199,11 @@ struct RoutineStepScreen: View {
         }
     }
 
-    private func done(_ def: Catalogue.Command, _ parameters: [String: String], _ note: String) {
+    private func done(_ def: Catalogue.Command, _ parameters: [String: String], _ note: String, close: () -> Void = { Router.shared.close() }) {
         typing = false
         Sfx.success()
         onAdd(Routine.Step(cmdId: def.id, parameters: parameters, note: note))
-        Router.shared.close()
+        close()
     }
 }
 

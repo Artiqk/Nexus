@@ -41,6 +41,7 @@ internal sealed class DropFileCommand : ICommand
             if (!Directory.Exists(folder)) throw UserFolder.NotFound(relative);
         }
         var path = FreePath(folder, name);
+        if (relative is not null) UserFolder.CheckWritable(path);
         // CreateNew : si un fichier apparaît entre-temps sous ce nom, on échoue plutôt que d'écraser.
         await using (var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
         {

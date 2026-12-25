@@ -161,6 +161,8 @@ final class CommandModel {
     var isShell: Bool { card?.def.id == CommandIds.shell }
     /// SHELL en mode CONSOLE : l'icône ouvre la console au lieu d'envoyer.
     var console: Bool { isShell && shellConsole }
+    /// L'icône ouvre une page (la console, la liste de LAUNCH) : rien ne change sur le PC, un simple toucher suffit.
+    private var opensPage: Bool { console || card?.opensApps == true }
 
     /// La sortie que l'icône choisira : celle touchée, sinon la suivante après l'actuelle.
     var nextOutput: Output? {
@@ -231,6 +233,8 @@ final class CommandModel {
         var what = "tap the icon to run"
         if console {
             what = "tap the icon to open the console\nfolder kept · history"
+        } else if card.opensApps {
+            what = "tap the icon to choose an app"
         } else if toPhone {
             what = "tap the icon to copy the PC clipboard"
         } else if card.sendsClipboard {
@@ -258,7 +262,7 @@ final class CommandModel {
                     : "\(input.hint.lowercased().replacingOccurrences(of: ".", with: ""))\nor type \(label), then tap the icon"
             }
         }
-        if card.def.isHeld, !console { what = what.replacingOccurrences(of: "tap the icon", with: "hold the icon") }
+        if card.def.isHeld, !opensPage { what = what.replacingOccurrences(of: "tap the icon", with: "hold the icon") }
         say(what, color)
     }
 
@@ -372,7 +376,7 @@ final class CommandModel {
         invert(down && !calm)
         if down {
             holdSent = false
-            if let card, card.def.isHeld, !console, !bsodShown, canPress { startHold(card) }
+            if let card, card.def.isHeld, !opensPage, !bsodShown, canPress { startHold(card) }
         } else if holdStart != nil {
             // Lâché trop tôt, ou sorti de l'hexagone : rien ne part
             endHold()
@@ -429,9 +433,9 @@ final class CommandModel {
         if phase == .running || countdown != nil { return }
         if bsodShown { return closeBsod() }
         if console {
-            // Ouvrir une page ne change rien sur le PC : un simple toucher suffit
             return Router.shared.push(.shell(agent))
         }
+        if card.opensApps { return Router.shared.push(.launch(agent)) }
         if card.def.isHeld, !held { return iconGlitch += 1 }
         if toPhone, let id = card.toPhone, let def = Session.shared.catalogue?.command(id) { return send(card, def, [:]) }
 
