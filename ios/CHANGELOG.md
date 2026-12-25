@@ -1,5 +1,8 @@
 # Changelog — Nexus iPhone app
 
+## 1.5.1 — 2026-12-25
+- TRANSFER: DOWNLOADING... is bigger, the loading bar sits lower under the hexagon, and the arrows move in step with the white triangle.
+
 ## 1.5.0 — 2026-12-25
 Update the server to 1.3.0 first: the PRANK tab comes from it. Mockups: `nexus/maquettes-categories/`.
 - **New PRANK tab**: WHISPER, OPEN_URL, BSOD and SCREAMER. A menu you sorted keeps its order; the four commands move to PRANK, except those you had already put in another tab.

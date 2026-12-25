@@ -168,7 +168,7 @@ struct TransferScreen: View {
                 .padding(.horizontal, Self.side)
             }
             .padding(.top, layout.insets.top)
-            foot.padding(.top, c.y + Hex.tile + 12)
+            foot.padding(.top, c.y + Hex.tile + 26)
             // Tout l'écran passe en négatif sous le doigt
             if pressed { Rectangle().fill(Palette.craie).blendMode(.difference).allowsHitTesting(false).transition(.identity) }
         }
@@ -309,7 +309,8 @@ private struct TransferRow: View {
 }
 
 /// Pendant le transfert, à la place des puces : l'icône et DOWNLOADING... sur un bloc de barres
-/// obliques. La flèche du bas fait un pas d'un pixel à droite, et revient.
+/// obliques. La flèche du bas fait un pas d'un pixel à droite, et revient, en même temps que le
+/// triangle du chargeur : un pas pour deux des siens.
 private struct Downloading: View {
     private static let pixel: CGFloat = 2
     /// Une barre tous les 6 pixels, de 2 pixels d'épaisseur.
@@ -320,10 +321,12 @@ private struct Downloading: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            TimelineView(.periodic(from: .now, by: calm ? 3600 : Timing.arrowStep)) { time in
-                arrows(!calm && Int(time.date.timeIntervalSinceReferenceDate / Timing.arrowStep) % 2 == 1)
+            TimelineView(HexLoader.steps) { time in
+                arrows(HexLoader.count(time.date) / 2 % 2 == 1)
             }
             Text("DOWNLOADING...").font(Typeface.pixel(48).font).foregroundStyle(Palette.craie).minimumScaleFactor(20 / 48)
+                // Plus haut que le bloc : sans quoi il rétrécirait pour y tenir
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.leading, 1)
