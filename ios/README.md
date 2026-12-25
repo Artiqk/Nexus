@@ -20,12 +20,12 @@ TRANSFER saves in the Files app, On My iPhone, Nexus. SAVE adds a screenshot to 
 
 ## Build and tests
 
-There is no Mac in the project: `.github/workflows/ios.yml` builds the app on GitHub at each push that touches `ios/`, and runs its unit tests on merges into `testing`. The full tests take about 30 minutes, so they only run by hand: Actions, iOS app, Run workflow (GitHub shows it once the workflow is on `main`).
+There is no Mac in the project: `.github/workflows/ios.yml` builds the app on GitHub and runs its unit tests, only by hand: Actions, iOS app, Run workflow (GitHub shows it once the workflow is on the default branch). Type `all` in the field for the full tests, about 30 minutes.
 
 | Step | What |
 |---|---|
 | Unsigned .ipa | the app for a real iPhone, unsigned |
-| Test | unit tests, then the whole path (pair, unlock, approve, run commands, forget) against `npm run demo`, on a simulated iPhone 13. The images are in `screenshots`, and small ones in the log of the Screenshots step (`SHOT` lines, base64 JPEG) |
+| Test | unit tests; with `all`, also the whole path (pair, unlock, approve, run commands, forget) against `npm run demo`, on a simulated iPhone 13. The images are in `screenshots`, and small ones in the log of the Screenshots step (`SHOT` lines, base64 JPEG) |
 
 With a Mac: open `Nexus.xcodeproj` in Xcode 27.
 
