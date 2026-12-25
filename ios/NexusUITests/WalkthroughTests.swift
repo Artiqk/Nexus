@@ -18,6 +18,41 @@ final class WalkthroughTests: XCTestCase {
         network()
     }
 
+    /// Le tri : dans un onglet, vers un autre, puis l'ordre du catalogue.
+    func testSort() throws {
+        _ = try enter()
+        app.buttons["Sort commands"].tap()
+        sleep(1)
+        shoot("sort-start")
+        let lock = app.buttons["Lock"], first = app.buttons["Shut down"]
+        let corner = first.frame
+        lock.press(forDuration: 0.3, thenDragTo: first)
+        sleep(1)
+        shoot("sort-moved")
+        XCTAssertEqual(lock.frame.minX, corner.minX, accuracy: 2, "Lock did not take the first place")
+        XCTAssertEqual(lock.frame.minY, corner.minY, accuracy: 2, "Lock did not take the first place")
+
+        let hex = app.buttons["Lock"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+        let intel = app.buttons["Tab INTEL"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        hex.press(forDuration: 0.3, thenDragTo: intel, withVelocity: .default, thenHoldForDuration: 1.5)
+        sleep(1)
+        shoot("sort-other-tab")
+        app.buttons["Done sorting"].tap()
+        sleep(1)
+        shoot("sort-done")
+        XCTAssertTrue(app.buttons["Tab INTEL"].isSelected, "holding on a tab did not open it")
+        open("Lock")
+        shoot("sort-page")
+        closePage()
+
+        app.buttons["Sort commands"].tap()
+        app.buttons["Reset All"].tap()
+        app.buttons["Done sorting"].tap()
+        tab("POWER")
+        XCTAssertTrue(app.buttons["Lock"].isHittable, "RESET ALL did not bring Lock back")
+        shoot("sort-reset")
+    }
+
     func testFiles() throws {
         _ = try enter()
         tab("INTEL")

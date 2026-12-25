@@ -7,6 +7,8 @@ Needs server 1.2.0 and agent 1.3.0. With an older one, files stay limited to 100
 - A file that finished while the app was closed is still saved in Files/Nexus.
 - Before each file, the app checks that there is enough space on the iPhone (`no space`).
 - Closing the TRANSFER page, or swiping the app away, still stops the transfer.
+- **Sort the menu**: the hexagon at the end of the title of a command tab. Drag a command where you want it; hold it over another tab to move it there. The check mark ends, `RESET ALL` brings back the normal order. Mockup: `nexus/maquettes-sort/`.
+- The order is kept on this iPhone, the same for every PC. Pages and swiping follow it (`\\INTEL\BSOD`). A command added later goes to the end of its own tab.
 
 ## 1.3.0 — 2026-12-25
 Code review: no screen changes.

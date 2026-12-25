@@ -109,6 +109,8 @@ struct CommandPage: View {
     private var title: some View {
         if let card = model.card, model.agent.isOnline {
             PathTag(category: card.category.label, name: card.tag, p: p, glitch: model.labelGlitch)
+                // Dans le menu, il laisse la place de la touche de tri
+                .padding(.trailing, (1 - p) * HexMenu.sortRoom)
                 .animation(landed ? nil : Trail.whole(p), value: p)
         } else {
             Tag(name: model.agent.isOnline ? "No command" : "Offline", size: 34, wide: true)

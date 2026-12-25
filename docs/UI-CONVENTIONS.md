@@ -95,6 +95,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 - **Hold to run**: the main hex fills red, one triangle at a time. Release early = nothing happens.
 - **Active**: cyan edge as long as the state lasts (Blackout screens off, BSOD up, Eavesdrop listening, timer). Tap the hex again to stop. A command that is active keeps its **menu hex** cyan too, and so does a command left while it runs, with its elapsed time.
 - **Runs at once** (iPhone 1.2.0): Previous, Play / Pause, Next and Mute run with a tap on their menu hex, marked by a brighter edge. White while the PC answers, then the done check. Hold opens the page.
+- **Sorting the menu** (iPhone 1.4.0): the sort hexagon at the end of the menu title, white with a check while sorting. Edges are lighter and nothing runs; the command under the finger is white with a cyan edge, its place a dashed cyan hex. Held half a second over a tab, it moves there. ROUTINES and LOGS take no command.
 - **Left, then finished**: nothing opens by itself. The menu hex keeps a `DONE` mark (cyan) or `FAILED` (red) until it is opened, and its tab a small square of the same colour.
 - **Drain**: countdowns (power timer) empty the cyan edge; the hex shows the time left.
 - Under the hex: status tag, then hint line.

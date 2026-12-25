@@ -94,6 +94,11 @@ struct Catalogue {
     }
 
     func command(_ id: String) -> Command? { commands.first { $0.id == id } }
+    /// La catégorie où cette commande est rangée dans le menu.
+    func category(_ id: String) -> Category? {
+        let place = Prefs.cardOrder.first { $0.value.contains(id) }?.key
+        return categories.first { $0.id == place } ?? categories.first { $0.id == command(id)?.category }
+    }
     func label(_ id: String) -> String { command(id)?.label ?? id }
     func icon(_ id: String) -> String { command(id)?.icon ?? "info_circled" }
 }

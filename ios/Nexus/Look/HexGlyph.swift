@@ -25,6 +25,31 @@ struct CloseHex: View {
     }
 }
 
+/// Au bout du titre du menu : ranger les commandes ; blanc avec une coche tant qu'on range.
+struct SortHex: View {
+    static let size: CGFloat = 42
+
+    let isOn: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(isOn ? "Done sorting" : "Sort commands", action: action)
+            .buttonStyle(Press { _, down in
+                let white = isOn || down
+                Canvas { context, size in
+                    let c = CGPoint(x: size.width / 2, y: size.height / 2), r = size.height / 2 - 1
+                    context.fill(Hex.outline(c, r), with: .color(white ? Palette.craie : Palette.noir))
+                    context.stroke(Hex.outline(c, r), with: .color(Palette.craie), lineWidth: 2)
+                    if isOn { context.stroke(Hex.check(c, r), with: .color(Palette.noir), lineWidth: 4) }
+                }
+                .overlay { if !isOn { PixelIcon(name: "sort", size: 18, onLight: white) } }
+                .frame(width: Self.size, height: Self.size)
+                .contentShape(Rectangle().inset(by: -4))
+            })
+            .accessibilityLabel(isOn ? "Done sorting" : "Sort commands")
+    }
+}
+
 /// La case d'un fichier : cochée, pleine et blanche (noire sur une ligne blanche) avec une coche ;
 /// sinon un contour gris, vide.
 struct HexBox: View {

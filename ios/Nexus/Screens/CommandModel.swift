@@ -128,7 +128,7 @@ final class CommandModel {
 
     init(_ agent: Agent) {
         self.agent = agent
-        cards = Card.build(Session.shared.catalogue, agent)
+        cards = Card.build(Session.shared.catalogue, agent, Prefs.cardOrder)
         // Rien à choisir : la page dit pourquoi
         menuOpen = canBrowse
     }
@@ -784,7 +784,7 @@ final class CommandModel {
         // On ne touche pas à la page pendant un envoi ou un résultat affiché
         guard changed, phase == .idle else { return }
         let open = card?.id
-        cards = Card.build(Session.shared.catalogue, fresh)
+        cards = Card.build(Session.shared.catalogue, fresh, Prefs.cardOrder)
         index = cards.firstIndex { $0.id == open } ?? 0
         show(glitch: true)
         // Rien à choisir : la page dit pourquoi. Commande disparue : au menu, pas sur une autre
@@ -1048,6 +1048,23 @@ extension CommandModel {
 
     func tab(of index: Int) -> Int { tabs.firstIndex { $0.kind == .commands && $0.id == cards[index].category.id } ?? 0 }
     func isMedia(_ tab: Int) -> Bool { tabs[tab].kind == .commands && tabs[tab].id == "media" }
+
+    // Ranger les cases
+
+    /// Range une case dans un onglet, au rang at parmi ses autres cases.
+    func place(_ id: String, _ tab: Int, _ at: Int) {
+        reorder(Prefs.cardOrder.moving(id, to: tabs[tab].id, at: at, in: cards))
+    }
+
+    /// L'ordre du catalogue.
+    func resetOrder() { reorder([:]) }
+
+    private func reorder(_ order: CardOrder) {
+        Prefs.cardOrder = order
+        let open = card?.id
+        cards = Card.build(Session.shared.catalogue, agent, order)
+        index = cards.firstIndex { $0.id == open } ?? 0
+    }
 
     /// Un onglet paraît ; celui de MEDIA relit tout de suite ce qui joue.
     func showTab(_ tab: Int) {
