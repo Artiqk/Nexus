@@ -70,14 +70,9 @@ struct CommandPage: View {
             }
             .allowsHitTesting(false)
             Group {
-                if settings, model.isShell {
-                    RailSwitch(caption: "MODE", labels: ["RUN", "CONSOLE"], choice: Binding { model.console ? 1 : 0 } set: { model.setConsole($0 == 1) })
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(EdgeInsets(top: 12, leading: Self.side, bottom: 0, trailing: Self.side))
-                }
-                if settings, model.card?.def.parameter(.face) != nil {
-                    RailSwitch(caption: "FACE", labels: ["HOWLER", "SMILER"], choice: Binding { model.smiler ? 1 : 0 } set: { model.setSmiler($0 == 1) })
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                if model.hasSettings, !model.modes.isEmpty {
+                    RailSwitch(caption: "MODE", labels: model.modes, choice: Binding { model.mode } set: { model.setMode($0) }, width: layout.size.width - 2 * Self.side)
+                        .id(model.card?.id)
                         .padding(EdgeInsets(top: 12, leading: Self.side, bottom: 0, trailing: Self.side))
                 }
                 if model.onMedia, model.agent.isOnline {
@@ -92,7 +87,7 @@ struct CommandPage: View {
                     room = CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height)
                 }
             Group {
-                if settings, !model.console, let card = model.card { inputs(card) }
+                if model.hasSettings, !model.console, let card = model.card { inputs(card) }
                 feedback
             }
             .modifier(Trail(p: p, part: .page, moving: !landed))
@@ -102,12 +97,9 @@ struct CommandPage: View {
         .frame(width: layout.size.width, height: layout.size.height)
     }
 
-    /// Rien à régler hors ligne, ni pendant qu'un état du PC est affiché.
-    private var settings: Bool { model.agent.isOnline && model.countdown == nil && !model.bsodLive }
-
     @ViewBuilder
     private var title: some View {
-        if let card = model.card, model.agent.isOnline {
+        if let card = model.card, model.agent.isOnline || model.updating {
             PathTag(category: card.category.label, name: card.tag, p: p, glitch: model.labelGlitch)
                 // Dans le menu, il laisse la place de la touche de tri
                 .padding(.trailing, (1 - p) * HexMenu.sortRoom)
@@ -124,10 +116,6 @@ struct CommandPage: View {
 
     @ViewBuilder
     private func inputs(_ card: Card) -> some View {
-        if card.toPhone != nil {
-            RailSwitch(caption: "DIRECTION", labels: ["PHONE > PC", "PC > PHONE"], choice: Binding { model.toPhone ? 1 : 0 } set: { model.setToPhone($0 == 1) }, width: 220)
-                .padding(.top, 12)
-        }
         if let input = card.input, !model.toPhone, !card.sendsClipboard {
             switch input.kind {
             case .percent:
@@ -208,7 +196,7 @@ struct CommandPage: View {
     private var feedback: some View {
         VStack(spacing: 0) {
             StatusLines(lines: lines).padding(.top, 8)
-            if let handle = model.stage.handle, model.stage.notice == nil, model.countdown == nil, !model.bsodLive, bar == nil, keyboard == 0 {
+            if let handle = model.stage.handle, model.stage.notice == nil, model.countdown == nil, !model.jamLive, bar == nil, keyboard == 0 {
                 VStack(spacing: 0) {
                     Text("▲").font(Typeface.text(Typeface.sp(12)).font)
                     Text(handle.title).font(Typeface.pixel(Typeface.sp(16)).font)
@@ -232,8 +220,7 @@ struct CommandPage: View {
     /// Ce que dit la ligne d'état, sauf quand une barre ou une horloge la remplace.
     private var lines: [CommandModel.Line] {
         if let notice = model.stage.notice { return [.init(text: notice, color: Palette.alerteTexte)] }
-        if model.countdown != nil || model.bsodLive || waiting { return [] }
-        if model.onBlackout { return model.blackoutSince == nil ? model.blackoutLines(.now) : [] }
+        if model.countdown != nil || model.jamLive || waiting { return [] }
         if model.inverted { return model.stage.lines.map { .init(text: $0.text, color: Palette.craie) } }
         return model.stage.lines
     }
@@ -246,24 +233,24 @@ struct CommandPage: View {
         if let timer = model.countdown {
             return ("COUNTDOWN", timer.action + " at " + Format.hour(timer.due) + " · hold abort to cancel", timer.due - timer.total, true)
         }
-        if model.bsodLive, let since = model.bsodSince {
-            return ("ON SCREEN", "fake crash · " + (model.bsodScreens > 0 ? Format.plural(model.bsodScreens, "screen") + " · " : "") + "tap to close", since, true)
+        if model.jamLive, let jam = model.jam {
+            return ("JAMMER", (jam.due.map { "stops at " + Format.hour($0) } ?? "until you stop it") + (jam.screens > 0 ? " · " + Format.plural(jam.screens, "screen") : ""), jam.since, true)
         }
-        if model.onBlackout, let since = model.blackoutSince { return ("BLIND", "screens off since " + Format.hour(since), since, true) }
+        if let entry = model.stage.waiting, model.updating { return ("UPDATING...", model.agent.name.uppercased() + " · " + model.updateSpan, entry.started, false) }
         if let entry = model.stage.waiting { return (Waiting.word(entry.def.id), Waiting.legend(entry.def, entry.parameters, entry.phase), entry.started, false) }
         return nil
     }
 
     /// Sous la case principale : la barre, au milieu de la place qui reste, et ce qui change chaque
-    /// seconde (les écrans éteints, l'avancement d'ABORT).
+    /// seconde (ce que montre JAMMER, l'avancement d'ABORT).
     @ViewBuilder
     private func liveLines(_ c: CGPoint) -> some View {
-        let off = model.onBlackout && model.blackoutSince != nil && model.stage.notice == nil
+        let jammed = model.jamLive && model.stage.notice == nil
         let above = c.y + Hex.tile + (model.countdown != nil ? AbortDiamond.height : 0)
         let below = layout.size.height - (keyboard > 0 ? keyboard : layout.insets.bottom)
         Group {
-            if off {
-                TimelineView(.periodic(from: model.blackoutSince ?? .now, by: 1)) { time in StatusLines(lines: model.blackoutLines(time.date)) }
+            if jammed {
+                TimelineView(.periodic(from: model.jam?.since ?? .now, by: 1)) { time in StatusLines(lines: model.jamLines(time.date)) }
                     .frame(width: layout.size.width)
                     .padding(.top, above + 10)
             }
@@ -279,7 +266,7 @@ struct CommandPage: View {
                 TimerBar(title: bar.title, caption: bar.caption, since: bar.since, live: bar.live)
                     .padding(.horizontal, Self.side)
                     .frame(width: layout.size.width)
-                    .position(x: layout.center.x, y: (above + (off ? 54 : 0) + below) / 2)
+                    .position(x: layout.center.x, y: (above + (jammed ? 54 : 0) + below) / 2)
             }
         }
         .modifier(Trail(p: p, part: .page, moving: !landed))
@@ -337,7 +324,7 @@ struct CommandPage: View {
     /// Glisser franchement de côté ou vers le haut. Vrai si le geste a été reconnu.
     private func swipe(_ dx: CGFloat, _ dy: CGFloat, fling: Bool) -> Bool {
         if abs(dx) > abs(dy) * 1.2, fling || abs(dx) >= 48 {
-            model.move(dx < 0 ? 1 : -1)
+            model.swipe(dx < 0 ? 1 : -1)
             return true
         }
         if dy < 0, -dy > abs(dx) * 1.2, fling || -dy >= 48 {
@@ -364,7 +351,7 @@ private struct MainCase: View {
             if let timer = model.countdown { clock(timer) }
             else if stage.center == .loader { HexLoader() }
             else if stage.center == .icon {
-                BigIcon(name: model.card?.def.icon ?? "warning", tint: model.inverted ? Palette.craie : stage.red ? Palette.alerte : nil, glitch: model.iconGlitch)
+                BigIcon(name: model.icon, tint: model.inverted ? Palette.craie : stage.red ? Palette.alerte : nil, glitch: model.iconGlitch)
                     .keyframeAnimator(initialValue: CGFloat.zero, trigger: model.slides) { icon, x in
                         icon.offset(x: x)
                     } keyframes: { _ in
@@ -394,7 +381,7 @@ private struct MainCase: View {
     /// Le bord cyan : ce qui reste d'une minuterie, ou un état en cours du PC.
     private func drain(_ now: Date) -> Double {
         if let timer = model.countdown { return max(0, timer.due.timeIntervalSince(now) / timer.total) }
-        return model.bsodLive || model.onBlackout && model.blackoutSince != nil ? 1 : 0
+        return model.jamLive ? 1 : 0
     }
 
     private func clock(_ timer: CommandModel.Timer) -> some View {
@@ -472,7 +459,7 @@ enum Waiting {
         case "drop_file", "file_get": "TRANSFERRING"
         case "screenshot", "screen_list": "CAPTURING..."
         case "profile", "live_stats", "event_log": "PROFILING..."
-        case "process_list", "file_list": "LISTING..."
+        case "process_list", "file_list", "app_list": "LISTING..."
         case "file_search": "SEARCHING..."
         default: "RUNNING..."
         }

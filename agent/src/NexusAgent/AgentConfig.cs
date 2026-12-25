@@ -20,7 +20,7 @@ internal sealed record AgentConfig(
         AllowTrailingCommas = true, // Retirer la dernière ligne de « phones » laisse une virgule.
     };
 
-    /// <summary>Applications que launch_app peut lancer. Le serveur n'en connaît que l'id et le nom.</summary>
+    /// <summary>Applications que launch_app lance en plus du menu Démarrer. Le serveur n'en connaît que l'id et le nom.</summary>
     [JsonPropertyName("apps")]
     public IReadOnlyList<AppEntry> Apps { get; init; } = [];
 

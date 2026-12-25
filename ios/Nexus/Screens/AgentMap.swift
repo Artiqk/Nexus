@@ -59,14 +59,15 @@ struct AgentMap: View {
     }
 
     private func node(_ agent: Agent, _ p: CGPoint, _ r: CGFloat) -> some View {
-        let busy = Self.busy(agent)
+        let busy = Self.busy(agent), update = !busy && agent.update != nil
         let state = busy ? "\(agent.activeCommands) running"
+            : update ? "update " + (agent.update ?? "")
             : agent.isOnline ? agent.latencyMs.map(Format.latency) ?? "online"
             : "seen " + Format.agoRounded(agent.lastSeen)
         return HexNode(icon: agent.isOnline ? "computer" : "computer_off", name: Format.tagName(agent.name), state: state, r: r,
-                       edge: busy ? Palette.cyan : agent.isOnline ? Palette.trait : Palette.obliques,
-                       ink: busy ? Palette.cyan : agent.isOnline ? Palette.brume : Palette.alerteTexte,
-                       ghost: !agent.isOnline, picked: picked == agent.id) { pick(agent.id) { onAgent(agent) } }
+                       edge: busy ? Palette.cyan : update ? Palette.craie : agent.isOnline ? Palette.trait : Palette.obliques,
+                       ink: busy ? Palette.cyan : update ? Palette.craie : agent.isOnline ? Palette.brume : Palette.alerteTexte,
+                       ghost: !agent.isOnline, badge: agent.update != nil, picked: picked == agent.id) { pick(agent.id) { onAgent(agent) } }
             .accessibilityHint("Opens the unlock screen")
             .position(p)
     }
@@ -139,6 +140,8 @@ private struct HexNode: View {
     let edge: Color
     let ink: Color
     var ghost = false
+    /// Une version de l'agent attend : l'icône d'UPDATE, noire sur un carré blanc.
+    var badge = false
     let picked: Bool
     let action: () -> Void
 
@@ -150,6 +153,12 @@ private struct HexNode: View {
         Button(action: action) { Color.clear.contentShape(HexShape()) }
             .buttonStyle(Node(icon: icon, r: r, edge: edge, ghost: ghost, picked: picked))
             .frame(width: width, height: 2 * r)
+            .overlay {
+                if badge {
+                    PixelIcon(name: "update", size: 16, tint: Palette.noir).frame(width: 24, height: 24).background(Palette.craie)
+                        .position(x: width - 7, y: r / 2 - 7).allowsHitTesting(false)
+                }
+            }
             .overlay(alignment: .topLeading) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(label).font(Self.tag.font).foregroundStyle(Palette.noir).lineLimit(1)

@@ -122,6 +122,51 @@ final class ProtocolTests: XCTestCase {
         XCTAssertTrue(cards[2].def.isHeld)
     }
 
+    /// UPDATE : une case seulement si une version attend, avec cette version ; puis laquelle des deux est revenue.
+    @MainActor
+    func testUpdate() {
+        let catalogue = Catalogue(["categories": [["id": "power", "label": "Power"]], "commands": [
+            ["cmd_id": "agent_update", "category": "power", "label": "Update", "confirm": true, "hidden": true, "parameters": [["name": "version", "type": "string", "required": true]]],
+        ]])
+        func pc(_ version: String, _ since: Int, update: String? = nil, status: String = "online") -> Agent {
+            var json: Json = ["device_id": "pc", "status": status, "agent_version": version, "connected_since": since, "commands": ["agent_update"]]
+            json["update"] = update
+            return Agent(json)
+        }
+        let before = pc("1.5.0", 1, update: "1.6.0")
+        let cards = Card.build(catalogue, before)
+        XCTAssertEqual(cards.first?.preset.text("version"), "1.6.0")
+        XCTAssertNil(cards.first?.input)
+        XCTAssertTrue(Card.build(catalogue, pc("1.6.0", 1)).isEmpty)
+        XCTAssertTrue(Card.build(catalogue, pc("1.5.0", 1, update: "1.6.0", status: "offline")).isEmpty)
+
+        XCTAssertEqual(AgentUpdate.outcome(before, before), .waiting)
+        XCTAssertEqual(AgentUpdate.outcome(before, pc("1.5.0", 1, status: "offline")), .waiting)
+        XCTAssertEqual(AgentUpdate.outcome(before, nil), .waiting)
+        XCTAssertEqual(AgentUpdate.outcome(before, pc("1.6.0", 2)), .updated)
+        XCTAssertEqual(AgentUpdate.outcome(before, pc("1.5.0", 2, update: "1.6.0")), .rolledBack)
+    }
+
+    /// LAUNCH : une seule case si le PC donne sa liste, le filtre, et ce qui passe pour un nom de programme.
+    @MainActor
+    func testLaunch() {
+        let catalogue = Catalogue(["categories": [["id": "intel", "label": "Intel"]], "commands": [
+            ["cmd_id": "app_list", "category": "intel", "hidden": true],
+            ["cmd_id": "launch_app", "category": "intel", "tag": "LAUNCH", "parameters": [["name": "app_id", "type": "app", "required": true]]],
+        ]])
+        let cards = Card.build(catalogue, Agent(["device_id": "pc", "commands": ["app_list", "launch_app"], "apps": [["id": "code", "name": "VS Code"]]]))
+        XCTAssertEqual(cards.map(\.id), ["launch_app"])
+        XCTAssertTrue(cards[0].opensApps)
+        XCTAssertNil(cards[0].input)
+
+        let apps = ["OBS Studio", "Paint", "Steam", "Éditeur"].map { LaunchModel.App(id: $0, name: $0) }
+        XCTAssertEqual(LaunchModel.matches("st", apps).map(\.name), ["Steam", "OBS Studio"])
+        XCTAssertEqual(LaunchModel.matches("edit", apps).map(\.name), ["Éditeur"])
+        XCTAssertEqual(LaunchModel.App.program("calc")?.id, "run:calc.exe")
+        XCTAssertEqual(LaunchModel.App.program("Calc.EXE")?.id, "run:Calc.EXE")
+        for text in ["", "calc.exe /x", "C:\\calc.exe", "../calc", "-calc"] { XCTAssertNil(LaunchModel.App.program(text), text) }
+    }
+
     /// Le tri du menu : dans un onglet, vers un autre, et ce que ce PC n'a pas garde sa place.
     @MainActor
     func testCardOrder() {
@@ -146,6 +191,45 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(ids(desk, order), ["power/lock", "intel/files", "intel/sleep", "intel/bsod", "intel/shell"])
         // Une commande que l'ordre ne connaît pas finit son onglet ; une catégorie disparue ne cache rien
         XCTAssertEqual(ids(desk, ["power": ["lock"], "gone": ["files"]]), ["power/lock", "power/sleep", "power/bsod", "intel/files", "intel/shell"])
+    }
+
+    /// Glisser passe par les modes de la page, puis à la commande suivante.
+    @MainActor
+    func testModes() {
+        let before = Prefs.jamMode
+        defer {
+            Prefs.jamMode = before
+            Session.shared.catalogue = nil
+        }
+        Prefs.jamMode = .blackout
+        let commands: [Json] = [["cmd_id": "jammer", "category": "power", "icon": "jammer", "parameters": [["name": "duration", "type": "minutes"], ["name": "mode", "type": "jam"]]],
+                                ["cmd_id": "lock", "category": "power", "icon": "lock"]]
+        Session.shared.catalogue = Catalogue(["categories": [["id": "power", "label": "Power"]], "commands": commands])
+        let model = CommandModel(Agent(["device_id": "pc", "status": "online", "commands": ["jammer", "lock"]]))
+        XCTAssertEqual(model.card?.input?.name, "duration", "the timer is the only field")
+        XCTAssertEqual(model.modes, ["BLACKOUT", "BSOD", "UPDATE"])
+        var seen = [model.icon]
+        for _ in 0..<3 {
+            model.swipe(1)
+            seen.append(model.icon)
+        }
+        XCTAssertEqual(seen, ["blackout", "bsod", "fake_update", "lock"])
+        XCTAssertEqual(model.modes, [])
+        model.swipe(-1)
+        XCTAssertEqual(model.icon, "fake_update", "the page keeps its mode")
+    }
+
+    /// Ce que le PC dit de JAMMER, avec et sans durée.
+    @MainActor
+    func testJam() throws {
+        let now = Date.now
+        XCTAssertNil(CommandModel.Jam(["up": false]))
+        let free = try XCTUnwrap(CommandModel.Jam(["up": true, "mode": "bsod", "elapsed_s": 60, "screens": 2], now: now))
+        XCTAssertEqual(free.since, now - 60)
+        XCTAssertNil(free.due)
+        let timed = try XCTUnwrap(CommandModel.Jam(["up": true, "mode": "bsod", "elapsed_s": 61, "remaining_s": 240, "screens": 2], now: now))
+        XCTAssertEqual(timed.due, now + 240)
+        XCTAssertFalse(free.isClose(to: timed), "a timer was set")
     }
 
     /// L'onglet PRANK prend ses commandes à un menu déjà trié, sauf celles rangées ailleurs.
@@ -346,5 +430,13 @@ final class ProtocolTests: XCTestCase {
         ShellSession.clear()
         XCTAssertFalse(ShellSession.of(pc) === before)
         ShellSession.clear()
+    }
+
+    /// Le segment d'attente part de la gauche, finit à droite, et n'y revient jamais en arrière.
+    func testSweep() {
+        let steps = (0..<100).map { TimerBar.sweep(Double($0) / 100 * Timing.sweep) }
+        XCTAssertEqual(steps[0].head, 0, accuracy: 0.001)
+        XCTAssertEqual(steps[99].tail, 1, accuracy: 0.001)
+        for (a, b) in zip(steps, steps.dropFirst()) { XCTAssertTrue(a.tail <= b.tail && a.head <= b.head && b.tail <= b.head) }
     }
 }

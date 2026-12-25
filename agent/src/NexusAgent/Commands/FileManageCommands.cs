@@ -81,6 +81,8 @@ internal sealed class FileRenameCommand : ICommand
         var full = FileManage.Existing(relative);
         var target = Path.Combine(Path.GetDirectoryName(full)!, name);
         if (target.Equals(full, StringComparison.Ordinal)) return Task.FromResult<object>(new { path = UserFolder.Relative(full), name });
+        UserFolder.CheckWritable(full);
+        UserFolder.CheckWritable(target);
         // Un simple changement de casse est permis ; sinon, jamais d'écrasement.
         if ((File.Exists(target) || Directory.Exists(target)) && !target.Equals(full, StringComparison.OrdinalIgnoreCase))
             throw new CommandError("ALREADY_EXISTS", $"{name} already exists here.");

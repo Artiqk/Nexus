@@ -11,6 +11,8 @@ const BASE64_PATTERN = /^[A-Za-z0-9+/]*={0,2}$/
 // Un chemin relatif : des noms séparés par « / » ou « \ », sans lecteur, sans « . » ni « .. »,
 // sans les caractères que Windows refuse dans un nom.
 const PATH_FORBIDDEN = /(^|[\\/])\.\.?($|[\\/])|^[\\/]|[:<>"|?*]/
+// Une application du menu Démarrer (app_list), ou un programme par son seul nom : ni dossier, ni option.
+const APP_PATTERN = /^(start:[0-9a-f]{16}|run:[A-Za-z0-9][A-Za-z0-9._+-]{0,58}\.exe)$/i
 /** Les caractères de contrôle (retour à la ligne, nul…) sont sous l'espace. */
 const FIRST_PRINTABLE = 0x20
 /** @param {string} value */
@@ -61,6 +63,9 @@ const RULES = {
   face(value, label) {
     if (value !== 'howler' && value !== 'smiler') throw invalid(`“${label}” must be howler or smiler.`)
   },
+  jam(value, label) {
+    if (!['blackout', 'bsod', 'update', 'off'].includes(value)) throw invalid(`“${label}” must be blackout, bsod, update or off.`)
+  },
   url(value, label) {
     let parsed
     try {
@@ -74,7 +79,7 @@ const RULES = {
     }
   },
   app(value, label, agent) {
-    if (!agent.apps.some((app) => app.id === value)) {
+    if (!APP_PATTERN.test(value) && !agent.apps.some((app) => app.id === value)) {
       throw invalid('This app is not configured on this agent.')
     }
   },

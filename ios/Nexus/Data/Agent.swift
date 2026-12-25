@@ -11,6 +11,10 @@ struct Agent: Identifiable, Equatable {
     /// UNLOCK demande Face ID ou le code ; faux si le verrou de ce PC est coupé.
     var lock: Bool
     let version: String?
+    /// La version plus récente qui attend sur le serveur, ou nil. Seulement en ligne : hors ligne, rien à faire.
+    let update: String?
+    /// Le début de la connexion en cours : il change quand l'agent redémarre.
+    let connectedSince: Int?
     /// Ce que ce PC accepte d'exécuter.
     let commands: Set<String>
     let apps: [App]
@@ -29,6 +33,8 @@ struct Agent: Identifiable, Equatable {
         lastSeen = json.int("last_seen")
         lock = json.bool("lock") ?? true
         version = json.text("agent_version")
+        update = isOnline ? json.text("update") : nil
+        connectedSince = json.int("connected_since")
         commands = Set(json["commands"] as? [String] ?? [])
         apps = json.list("apps").compactMap { app in app.text("id").map { App(id: $0, name: app.text("name") ?? $0) } }
     }

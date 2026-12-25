@@ -120,7 +120,6 @@ private struct WeightBar: View {
     let onDrag: (Int) -> Void
     let onPick: () -> Void
     @State private var width: CGFloat = 1
-    @GestureState private var sliding = false
 
     var body: some View {
         HStack(spacing: 3) {
@@ -129,13 +128,7 @@ private struct WeightBar: View {
         .frame(height: 44)
         .contentShape(Rectangle())
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .gesture(
-            // Un doigt qui part vers le haut ou le bas fait défiler la page, sans toucher la graisse
-            DragGesture(minimumDistance: 10)
-                .updating($sliding) { _, on, _ in on = true }
-                .onChanged { drag(at($0.location.x)) }
-        )
-        .onChange(of: sliding) { if !sliding { onPick() } }
+        .gesture(SideDrag(onChange: { drag(at($0)) }, onEnd: onPick))
         .onTapGesture {
             drag(at($0.x))
             onPick()
@@ -155,6 +148,38 @@ private struct WeightBar: View {
         guard next != weight else { return }
         Haptics.tick()
         onDrag(next)
+    }
+}
+
+/// Un doigt qui glisse de côté. Un geste d'UIKit : il passe avant les pages du rail, et un doigt qui part
+/// vers le haut ou le bas fait défiler la page sans toucher la graisse.
+private struct SideDrag: UIGestureRecognizerRepresentable {
+    let onChange: (CGFloat) -> Void
+    let onEnd: () -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+        switch pan.state {
+        case .began, .changed: onChange(context.converter.localLocation.x)
+        case .ended, .cancelled: onEnd()
+        default: break
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+            guard let speed = (gesture as? UIPanGestureRecognizer)?.velocity(in: gesture.view) else { return false }
+            return abs(speed.x) > abs(speed.y)
+        }
+
+        func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool { other.view is UIScrollView }
     }
 }
 
@@ -193,8 +218,9 @@ struct HoldSettingsScreen: View {
     var body: some View {
         SettingsPage(name: "Hold to run", note: "checked = hold 0.5 s, the hexagon fills\nunchecked = a normal tap") {
             if let catalogue = Session.shared.catalogue {
+                // LAUNCH ouvre une liste, où un toucher suffit : rien à tenir
                 ForEach(catalogue.categories) { category in
-                    let commands = catalogue.commands.filter { $0.category == category.id && !$0.hidden }
+                    let commands = catalogue.commands.filter { $0.category == category.id && !$0.hidden && !($0.id == CommandIds.launchApp && catalogue.command(CommandIds.appList) != nil) }
                     if !commands.isEmpty {
                         Tag(name: category.label).padding(.top, 16)
                         ForEach(commands, id: \.id) { row($0) }

@@ -61,7 +61,13 @@ enum Prefs {
         set { store.set(newValue, forKey: "result_page") }
     }
 
-    /// SCREAMER : le rail FACE sur SMILER.
+    /// JAMMER : le dernier mode choisi, dans l'ordre de JamMode.
+    static var jamMode: JamMode {
+        get { store.string(forKey: "jammer.mode").flatMap { JamMode(rawValue: $0) } ?? .blackout }
+        set { store.set(newValue.rawValue, forKey: "jammer.mode") }
+    }
+
+    /// SCREAMER : le rail MODE sur SMILER.
     static var smiler: Bool {
         get { flag("screamer.smiler", false) }
         set { store.set(newValue, forKey: "screamer.smiler") }
@@ -83,6 +89,12 @@ enum Prefs {
     static func knowsRoutine(_ routine: Routine) -> Bool { store.string(forKey: "routine.\(routine.id)") == routine.fingerprint }
     /// id : celui du serveur, que routine n'a pas encore si elle vient d'être créée.
     static func keepRoutine(_ id: Int, _ routine: Routine) { store.set(routine.fingerprint, forKey: "routine.\(id)") }
+
+    /// LAUNCH : les dernières applications lancées sur ce PC, la plus récente d'abord.
+    static func recentApps(_ agent: String) -> [LaunchModel.App] {
+        (store.array(forKey: "recent_apps." + agent) as? [[String]] ?? []).filter { $0.count == 2 }.map { LaunchModel.App(id: $0[0], name: $0[1]) }
+    }
+    static func setRecentApps(_ agent: String, _ apps: [LaunchModel.App]) { store.set(apps.map { [$0.id, $0.name] }, forKey: "recent_apps." + agent) }
 
     /// SCREENSHOT : les écrans choisis sur ce PC (« 1,2 ») ; vide pour tous.
     static func screens(_ agent: String) -> String { store.string(forKey: "screens." + agent) ?? "" }

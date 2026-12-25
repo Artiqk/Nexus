@@ -84,7 +84,8 @@ struct RootView: View {
                     PictureHost(picture: router.picture)
                     ToastHost(toast: router.toast)
                     Scanlines()
-                    EdgeBack(bottom: layout.insets.bottom)
+                    // Sur la carte, rien où revenir : le bord sert aussi à changer de page
+                    if router.pages.count > 1 || router.panel != nil || router.picture != nil { EdgeBack(bottom: layout.insets.bottom) }
                 }
                 .zIndex(1000)
             }
@@ -169,6 +170,7 @@ private struct PageView: View, Equatable {
         case .shot(let agent, let command): ShotScreen(agent: agent, command: command)
         case .shell(let agent): ShellScreen(agent: agent)
         case .eavesdrop(let agent): EavesdropScreen(agent: agent)
+        case .launch(let agent, let onPick): LaunchScreen(agent: agent, onPick: onPick)
         case .profiler(let agent, let command): ProfilerScreen(agent: agent, command: command)
         case .devices(let agent, let command): DevicesScreen(agent: agent, command: command)
         case .ports(let agent, let command): PortsScreen(agent: agent, command: command)

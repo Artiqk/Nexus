@@ -62,6 +62,45 @@ internal static class UserFolder
         return entry.Exists && IsLink(entry);
     }
 
+    /// <summary>
+    /// Refuse d'ajouter ou de renommer là où un fichier s'exécuterait tout seul : AppData (menu
+    /// Démarrer, démarrage), les profils de PowerShell, et les noms en « . » (.bashrc). Avec
+    /// launch_app, un téléphone pourrait sinon lancer ce qu'il vient de déposer.
+    /// </summary>
+    public static void CheckWritable(string path)
+    {
+        // Le vrai nom du dossier : « APPDAT~1 » désigne aussi AppData.
+        var full = Path.Combine(LongPath(Path.GetDirectoryName(path)!), Path.GetFileName(path));
+        if (File.Exists(path) || Directory.Exists(path)) full = LongPath(path);
+        var inside = full.StartsWith(LongPath(Root), StringComparison.OrdinalIgnoreCase) ? full[LongPath(Root).Length..] : full;
+        if (inside.Split(Path.DirectorySeparatorChar).Any(part => part.StartsWith('.')) || Protected().Any(folder =>
+                full.Equals(folder, StringComparison.OrdinalIgnoreCase) || full.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
+            throw new CommandError("PROTECTED_FOLDER", "Files cannot be added or renamed here: Windows runs programs from this place by itself.");
+    }
+
+    private static IEnumerable<string> Protected()
+    {
+        string[] folders =
+        [
+            Path.Combine(Root, "AppData"),
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            Environment.GetFolderPath(Environment.SpecialFolder.StartMenu),
+            .. new[] { Path.Combine(Root, "Documents"), Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) }
+                .Where(documents => documents.Length > 0)
+                .SelectMany(documents => new[] { Path.Combine(documents, "PowerShell"), Path.Combine(documents, "WindowsPowerShell") }),
+        ];
+        return folders.Where(folder => folder.Length > 0).Select(LongPath);
+    }
+
+    /// <summary>Le chemin avec ses noms longs, ou tel quel s'il n'existe pas.</summary>
+    private static string LongPath(string path)
+    {
+        var buffer = new char[32768];
+        var length = Native.GetLongPathName(path, buffer, buffer.Length);
+        return length > 0 && length < buffer.Length ? new string(buffer, 0, length) : path;
+    }
+
     public static CommandError NotFound(string relative) =>
         new("FILE_NOT_FOUND", $"{(relative.Length == 0 ? "This folder" : relative)} does not exist.");
 

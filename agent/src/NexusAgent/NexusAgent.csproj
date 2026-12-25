@@ -10,12 +10,12 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <!-- Fenêtres du faux écran bleu (bsod), du screamer et de l'approbation d'un téléphone. -->
+    <!-- Fenêtres du jammer, du screamer et de l'approbation d'un téléphone. -->
     <UseWindowsForms>true</UseWindowsForms>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AssemblyName>NexusAgent</AssemblyName>
     <RootNamespace>Nexus.Agent</RootNamespace>
-    <Version>1.3.0</Version>
+    <Version>1.7.0</Version>
     <Product>Nexus Agent</Product>
   </PropertyGroup>
 
@@ -27,7 +27,7 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
 
-  <!-- Pas d'espaces de noms WinForms implicites : seuls BsodCommands.cs, ScreamerCommand.cs et TrustPhoneCommand.cs s'en servent. -->
+  <!-- Pas d'espaces de noms WinForms implicites : seuls JammerCommands.cs, MessageBoxCommand.cs, ScreamerCommand.cs, TrustPhoneCommand.cs et WhisperScene.cs s'en servent. -->
   <ItemGroup>
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />

@@ -36,9 +36,14 @@ function createFakeCommands(agent) {
   let output = outputs[0].id
   /** La minuterie d'alimentation, comme l'agent : une seule, la dernière remplace la précédente. */
   let timer = /** @type {{ action: string, due: number, total: number } | null} */ (null)
-  /** BSOD : l'heure d'affichage du faux écran bleu, ou null. */
-  let bsodSince = /** @type {number | null} */ (null)
-  const bsodState = () => ({ simulated: true, up: bsodSince !== null, elapsed_s: bsodSince === null ? 0 : Math.floor((Date.now() - bsodSince) / 1000), screens: bsodSince === null ? 0 : 2 })
+  /** JAMMER : ce qui couvre les écrans, ou null. */
+  let jam = /** @type {{ mode: string, since: number, total: number | null } | null} */ (null)
+  function describeJammer() {
+    if (jam?.total && jam.since + jam.total * 1000 <= Date.now()) jam = null
+    if (!jam) return { simulated: true, up: false, mode: null }
+    const elapsed = Math.floor((Date.now() - jam.since) / 1000)
+    return { simulated: true, up: true, mode: jam.mode, elapsed_s: elapsed, remaining_s: jam.total && jam.total - elapsed, total_s: jam.total, screens: 2 }
+  }
   async function power(action, parameters) {
     const result = await simulated()
     if (!parameters?.delay) { timer = null; return result }
@@ -48,12 +53,6 @@ function createFakeCommands(agent) {
   }
   function describe({ action, due, total }) {
     return { action, due: new Date(due).toISOString(), remaining_s: Math.ceil((due - Date.now()) / 1000), total_s: total }
-  }
-  /** Blackout : quand les écrans ont été éteints, ou null. */
-  let blackout = /** @type {number | null} */ (null)
-  function describeBlackout() {
-    if (!blackout) return { simulated: true, screens: 'on', woken_s: null }
-    return { simulated: true, screens: 'off', since: new Date(blackout).toISOString(), elapsed_s: Math.floor((Date.now() - blackout) / 1000) }
   }
   async function networkInfo() {
     await wait(between(80, 200))
@@ -86,19 +85,14 @@ function createFakeCommands(agent) {
       return { simulated: true, aborted }
     },
     lock: simulated,
-    bsod: async () => { await wait(between(80, 200)); bsodSince ??= Date.now(); return bsodState() },
-    bsod_close: async () => { await wait(between(80, 200)); const closed = bsodSince !== null; bsodSince = null; return { simulated: true, closed } },
-    bsod_status: async () => { await wait(between(40, 120)); return bsodState() },
-    screamer: async () => { await wait(between(80, 200)); return { simulated: true, shown: true, screens: 2, sound: true } },
-    async blackout() {
+    async jammer(parameters) {
       await wait(between(80, 200))
-      blackout = blackout ? null : Date.now()
-      return describeBlackout()
+      const mode = parameters?.mode ?? (describeJammer().up ? 'off' : 'blackout')
+      jam = mode === 'off' ? null : { mode, since: Date.now(), total: parameters?.duration ? Number(parameters.duration) * 60 : null }
+      return describeJammer()
     },
-    async blackout_status() {
-      await wait(between(40, 120))
-      return describeBlackout()
-    },
+    jammer_status: async () => { await wait(between(40, 120)); return describeJammer() },
+    screamer: async () => { await wait(between(80, 200)); return { simulated: true, shown: true, screens: 2, sound: true } },
     media_previous: async () => { media.position = 0; media.at = Date.now(); return simulated() },
     async media_play_pause() {
       const now = Date.now()
@@ -195,7 +189,13 @@ function createFakeCommands(agent) {
       const [killed] = processes.splice(index, 1)
       return { simulated: true, name: killed.name, killed: killed.count, remaining: 0 }
     },
-    launch_app: async ({ app_id }) => ({ ...(await simulated()), app_id }),
+    app_list: async () => ({ ...(await simulated()), apps: startMenu }),
+    async launch_app({ app_id }) {
+      await wait(between(400, 900))
+      const program = app_id.startsWith('run:') ? app_id.slice(4) : null
+      if (program && !['calc.exe', 'notepad.exe', 'mspaint.exe'].includes(program.toLowerCase())) throw new CommandError('UNKNOWN_PROGRAM', `${program} was not found on this PC.`)
+      return { simulated: true, app_id, name: program ?? startMenu.find((app) => app.id === app_id)?.name ?? app_id }
+    },
     open_url: async ({ url }) => ({ ...(await simulated()), url }),
 
     async ping({ host }) {
@@ -286,6 +286,13 @@ function createFakeCommands(agent) {
     },
   }
 }
+
+/** Ce que app_list répond : les applications annoncées par fake-agent.js, puis un menu Démarrer plausible. */
+const startMenu = [
+  { id: 'firefox', name: 'Firefox' }, { id: 'vscode', name: 'VS Code' }, { id: 'spotify', name: 'Spotify' },
+  ...['7-Zip File Manager', 'Audacity', 'Calculator', 'Discord', 'File Explorer', 'Google Chrome', 'LibreOffice Calc', 'Notepad', 'OBS Studio', 'Paint', 'Photos', 'Settings', 'Snipping Tool', 'Steam', 'Sticky Notes', 'VLC media player']
+    .map((name, index) => ({ id: `start:${index.toString(16).padStart(16, '0')}`, name })),
+].sort((a, b) => a.name.localeCompare(b.name))
 
 /** Des programmes plausibles, regroupés par nom comme le fait l'agent. */
 function fakeProcesses() {

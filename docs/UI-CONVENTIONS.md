@@ -56,13 +56,13 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 | Word | Look |
 |---|---|
 | **Idle** | Grey edge, white icon, cross behind it |
-| **Loader** | One white grid triangle in the main hex, cross on top, after 1 s |
+| **Loader** | One white grid triangle in the main hex, cross on top, after 1 s (UNLOCK: at once, iPhone 1.5.4) |
 | **Done flash** | Cyan fill + black **check**, 0.4 s |
 | **Fail blink** | Red icon blinking |
 | **Down** | Red fill + black X along the cross lines: the agent dropped |
 | **Active** | **Cyan edge** that stays: something you started still runs on the PC |
 | **Drain** | The cyan edge empties as a countdown runs |
-| **Hold fill** | The main hex fills one triangle at a time while you hold: red for hold to run and ABORT. HACK is a tap: it fills white by itself after the fingerprint |
+| **Hold fill** | The main hex fills one triangle at a time while you hold: red for hold to run and ABORT. HACK is a tap: the loader turns after Face ID, then the timer bar after 1 s (iPhone 1.5.4; Android still fills white by itself after the fingerprint) |
 | **Busy** | A diamond shown as an outline while its action runs or while it is held |
 | **Inverted** | The whole screen flips to black on white while the icon is pressed |
 
@@ -82,7 +82,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 |---|---|
 | **Tap** | Short touch: runs or toggles |
 | **Hold** | Touch kept 0.5 s (`Timing.HOLD_MS`), with rising sound and vibration |
-| **Swipe** | Left/right between commands, up/down for the panel |
+| **Swipe** | Left/right between the modes of a command, between commands and between the pages of a rail, up/down for the panel |
 | **Tick** | Light vibration (swipe, rail switch) |
 | **Granted** | ACCESS GRANTED sound + strong vibration |
 
@@ -93,10 +93,12 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 - Always on the **centre tile**; the backdrop is built around it, so it never jumps between pages. The menu has no main hex but keeps the same grid.
 - Inside: plain triangle lines and the cross, always. No fill, no texture.
 - **Hold to run**: the main hex fills red, one triangle at a time. Release early = nothing happens.
-- **Active**: cyan edge as long as the state lasts (Blackout screens off, BSOD up, Eavesdrop listening, timer). Tap the hex again to stop. A command that is active keeps its **menu hex** cyan too, and so does a command left while it runs, with its elapsed time.
+- **Active**: cyan edge as long as the state lasts (Jammer on, Eavesdrop listening, timer). Tap the hex again to stop. A command that is active keeps its **menu hex** cyan too, and so does a command left while it runs, with its elapsed time.
 - **Runs at once** (iPhone 1.2.0): Previous, Play / Pause, Next and Mute run with a tap on their menu hex, marked by a brighter edge. White while the PC answers, then the done check. Hold opens the page.
 - **Sorting the menu** (iPhone 1.4.0): the sort hexagon at the end of the menu title, white with a check while sorting. Edges are lighter and nothing runs; the command under the finger is white with a cyan edge, its place a dashed cyan hex. Held half a second over a tab, it moves there. ROUTINES takes no command.
+- **Opens a list** (iPhone 1.6.0): LAUNCH has no page of its own in the menu, a tap opens its list. There, a tap on a row starts the app at once: white row while the PC answers, then `✓ started` in cyan. Swiping between command pages still shows its main hex, which opens the list.
 - **Left, then finished**: nothing opens by itself. The menu hex keeps a `DONE` mark (cyan) or `FAILED` (red) until it is opened, and its tab a small square of the same colour.
+- **A new agent version waits**: the PC on the Agent map gets a white edge, the UPDATE icon in black on a white square at its top right corner, and `update 1.6.0` in white. UPDATE shows in POWER only then, and that tab gets a white square.
 - **Drain**: countdowns (power timer) empty the cyan edge; the hex shows the time left.
 - Under the hex: status tag, then hint line.
 - A slider under the hex (Volume, power timer) puts its number on the left of the hex's tip and its note or box on the right, so the hex stays on the centre tile.
@@ -134,10 +136,10 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 - Any job longer than 1 s shows the timer bar under the main hex (under the diamond if there is one), centred vertically in the gap between the hex (or diamond) and the rail at the bottom. Never for quick commands.
 - Input fields hide while the timer bar shows (the caption already names the target) and come back with the result.
 - A result screen that loads by itself shows it where the list will be, after 1 s.
-- Unknown length (scan): a cyan segment bounces left and right along the line at constant speed (about 1.6 s there and back).
+- Unknown length (scan): a cyan segment sweeps the line from left to right, never back: its head leaves, it stretches, its tail catches up. One sweep lasts three turns of the hexagon loader (1.44 s). Android still bounces at constant speed.
 - Known progress (trace, ports, transfer): the line fills cyan, % on the right.
 - Steps (routines): fills step by step, the caption names the step.
-- Live states (Eavesdrop, BSOD, Blackout, power timer): elapsed time only, no fill.
+- Live states (Eavesdrop, Jammer, power timer): elapsed time only, no fill.
 
 ## 4. Text, small parts, colours (sheets 4, 4b)
 
@@ -161,12 +163,14 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 ## 5. Rail and the result switch (sheet 5)
 
 - Every two-option switch is a **rail**: two labels, a grey line, a white block under the chosen one; chosen label white, other grey. A grey caption above says what it is about; in the options, the name on the left replaces it. ON / OFF reads OFF | ON.
+- **The modes of a command** (Jammer, Shell, Screamer, Clipboard, Drop / Get file) are a rail at the **top** of its page, right under the title, full width, caption `MODE` (iPhone 1.9.0). A swipe goes through the modes first, then to the next command. A mode may have its own icon in the main hex (Jammer; Shell: `>` for RUN, the terminal for CONSOLE); the menu keeps one icon per command. The rail hides while the command is active.
 - Three options (Opening animation): the same rail in three parts.
 - Switching: the block stretches to the new side, spans both, labels swap halfway, then the tail snaps in (about 160 ms), light tick, no sound.
 - iPhone 1.2.0: where a result opens is one choice for all commands, in SETTINGS: `Show results in` SCREEN | PANEL and `Open the panel by itself` OFF | ON. The command page has no bottom row. On Android, until it is ported:
 - PAGE | DETAILS becomes **`RESULT IN` SCREEN | PANEL**: where a command's result opens. When PANEL is chosen, an **AUTO** check hex shows at the right end of the bottom row, its text on the same line as SCREEN and PANEL (the panel slides up by itself). Commands without a result screen show AUTO PANEL there.
-- Settings live in one place: behind the gear on the Agent map (Android), in its rail MAP | LOGS | SETTINGS (iPhone 1.2.0). The menu's last tab is `\\LOGS` on Android; on iPhone (1.5.0) the logs are only on the Agent map, with a rail ALL | one choice per PC that slides sideways when it is too long.
+- Settings live in one place: behind the gear on the Agent map (Android), in its rail MAP | SETTINGS | LOGS (iPhone 1.7.0). The menu's last tab is `\\LOGS` on Android; on iPhone (1.5.0) the logs are only on the Agent map, with a rail ALL | one choice per PC that slides sideways when it is too long.
 - The command counter (`08/24`) ends the agent line, after the status.
+- A rail that changes the whole page (Agent map, PROFILER) also changes with a swipe (iPhone 1.7.0, `RailPager`): the page and the white block follow the finger, and a tap slides the pages in 0.24 s. Title, backdrop and rail stay still.
 - Same rail for `\\LIVE | \\PROCESSES | \\LOGS` (Profiler; no PROCESSES on Android, where it has its own page) and ↓ PHONE | ↑ PC (Transfer).
 
 ## 6. Feedback
@@ -201,4 +205,4 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 
 - Eavesdrop live: main hex edge cyan, red dot + red "LIVE" as the recording light.
 - REC diamond: filled white "REC" at rest; outline + "STOP" while recording. STOP saves to Downloads\NEXUS.
-- Blackout: tap toggle. BSOD: held.
+- Jammer (replaces Blackout and BSOD): held to start, tap to stop.

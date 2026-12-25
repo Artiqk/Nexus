@@ -78,10 +78,39 @@ L'agent étant une application sans fenêtre, PowerShell n'attend pas sa répons
 | `status` | Appairage, état, démarrage automatique et dernières lignes du journal. |
 | `console` | Lance l'agent dans sa propre fenêtre avec le journal en direct, comme avant 0.8.0 (arrêter d'abord l'agent en arrière-plan avec `stop`). Ctrl+C ou fermer la fenêtre l'arrête. |
 | `pair <serveur> <code>` | Appaire ce PC. |
+| `keygen <fichier>` | Crée la clé qui signe les mises à jour, une seule fois (voir « Mettre à jour »). |
+| `sign <fichier>` | Signe cet exécutable avec cette clé. |
 
 `autostart on` et `autostart off` marchent encore : ce sont `install` et `uninstall`.
 
 ## Mettre à jour
+
+Depuis 1.6.0, l'agent se met à jour depuis le téléphone, si l'exécutable a été compilé avec une clé publique dans `UpdateKey.cs`. Rien ne démarre tout seul : l'app montre qu'une version attend, et UPDATE se maintient. Une version plus ancienne demande une dernière installation à la main.
+
+### Préparer la clé, une seule fois
+
+1. Sur son propre PC, jamais sur le serveur : `NexusAgent.exe keygen E:\nexus-update.pem`, de préférence sur une clé USB. Le dossier de l'utilisateur est refusé, car le téléphone et le serveur peuvent y lire des fichiers.
+2. Coller la clé publique affichée dans `src/NexusAgent/UpdateKey.cs`. Elle n'est pas secrète.
+3. Garder une copie hors ligne du fichier et du mot de passe. Sans eux, chaque PC redemande une installation à la main ; avec eux et le contrôle du serveur, quelqu'un peut installer ce qu'il veut sur tous les PC.
+
+### Publier une version
+
+1. Augmenter `<Version>` dans `NexusAgent.csproj`, puis `dotnet publish -c Release -r win-x64 -o publish`.
+2. Sur le PC qui a la clé : `NexusAgent.exe sign E:\nexus-update.pem`, avec l'exécutable qui vient d'être compilé. Il écrit `NexusAgent.exe.json` à côté.
+3. Copier les deux fichiers dans le dossier `agent/` du serveur, le `.exe` puis le `.json`.
+
+### Ce que fait chaque PC
+
+- Il ne demande rien au serveur avant la commande `agent_update`, signée par le téléphone et portant la version montrée à l'écran.
+- Il refuse une mauvaise signature, un fichier modifié, une autre version que celle demandée, ou une version qui n'est pas plus récente.
+- L'agent redémarre, pas Windows. Une minuterie d'alimentation continue ; un JAMMER ou un WHISPER affiché se ferme.
+- La nouvelle version va dans son propre dossier, `%LOCALAPPDATA%\Nexus\bin\<version>`. L'ancienne n'est ni déplacée ni modifiée.
+- La surveillance met la nouvelle à l'essai. Une connexion tenue 30 s l'adopte, et la clé `Run` pointe alors vers elle. Si elle s'arrête avant, ou n'arrive pas à se connecter alors que le serveur répond (5 contrôles de suite, un par minute), l'ancienne revient. On peut réessayer depuis le téléphone.
+- `config.json` n'est jamais modifié : une mise à jour ne peut pas changer le réglage de `shell`.
+
+Tout est écrit dans `agent.log`. Le mode `console` ne se met pas à jour.
+
+### À la main
 
 Copier les nouveaux fichiers par-dessus l'ancien dossier après `.\NexusAgent.exe stop` (Windows refuse de remplacer un exécutable en cours), puis `.\NexusAgent.exe install`.
 
@@ -93,6 +122,8 @@ Tout est dans `%LOCALAPPDATA%\Nexus` :
 |---|---|
 | `config.json` | Adresse du serveur, identité de l'appareil, applications, shell |
 | `token.bin` | Le jeton, chiffré avec DPAPI : illisible depuis un autre compte Windows ou un autre PC |
+| `bin\` | L'agent installé, et un dossier par version reçue |
+| `update.json` | La dernière mise à jour reçue |
 | `agent.log` | Le journal, remplacé par `agent.log.old` au-delà de 1 Mo |
 
 ## config.json
@@ -115,7 +146,7 @@ Tout est dans `%LOCALAPPDATA%\Nexus` :
 }
 ```
 
-- `apps` : les applications de `launch_app`. Le serveur ne reçoit que `id` et `name`. `path` doit mener à un `.exe` ; les `arguments` sont passés un par un. Sans application, `launch_app` n'est pas annoncée.
+- `apps` : des applications à ajouter à celles du menu Démarrer, que `launch_app` connaît déjà (un programme portable, ou des arguments). Le serveur ne reçoit que `id` et `name`. `path` doit mener à un `.exe` ; les `arguments` sont passés un par un.
 - `shell` : `true` active la commande `shell` (cmd.exe). Faux par défaut, et réglable uniquement ici : quelqu'un qui prendrait le contrôle du serveur ne peut pas l'activer.
 - `phones` : les téléphones approuvés dans la fenêtre de l'agent, clé publique et nom. L'agent refuse toute commande signée par une autre clé. Pour retirer un téléphone, supprimer sa ligne et relancer l'agent.
 
@@ -144,6 +175,8 @@ Tout est dans `%LOCALAPPDATA%\Nexus` :
 | `SessionWatcher.cs` | Événements de session Windows envoyés au serveur |
 | `Autostart.cs` | Démarrage avec la session, par la clé `Run` de l'utilisateur |
 | `Watchdog.cs` | La surveillance : lance l'agent, le relance s'il plante, signal d'arrêt partagé |
+| `Commands/AgentUpdateCommand.cs`, `UpdateFiles.cs` | Mise à jour : télécharge et vérifie ; ses fichiers sur le disque. L'essai et le retour en arrière sont dans `Watchdog.cs` |
+| `UpdateManifest.cs`, `UpdateKey.cs`, `UpdateSigning.cs` | Contrôle de la signature, clé publique, `keygen` et `sign`. Vérifiés par `dotnet run --project tests` |
 | `Setup.cs`, `Embedded.cs` | Installation en un double-clic ; réglages ajoutés par le serveur à la fin de l'exécutable |
 | `Terminal.cs` | Rattache les sous-commandes à la console qui les lance (l'agent n'a pas de fenêtre) |
 
@@ -172,16 +205,16 @@ Ajouter une commande : écrire une classe qui implémente `ICommand` dans `Comma
 | `profile` | `{ "system": { "hostname", "os", "cpu", "cores", "memory_gb", "memory_used_percent" }, "session": { "user", "domain", "locked", "idle_seconds", "uptime_seconds" }, "network": { "interface", "description", "ipv4", "gateway", "dns", "mac", "speed_mbps" } }` ; une partie illisible vaut `null` |
 | `live_stats` | `{ "cpu_percent", "ram_used_mb", "ram_total_mb", "net_rx_kbps", "net_tx_kbps", "cpu_temp_c" }` ; la température vaut `null` si Windows ne l'expose pas (compteur « Thermal Zone Information ») |
 | `network_devices` | `{ "subnet", "scanned", "gateway", "devices": [{ "ip", "mac", "name", "vendor", "self" }], "partial" }` : une requête ARP par adresse du réseau privé de la carte principale, selon son masque, un /22 au plus (`scanned` : la partie balayée) (une vraie carte Ethernet ou Wi-Fi passe avant un VPN ou une carte virtuelle), aucun port sondé ; un thread dédié pour 4 adresses (256 au plus pour un /22), 18 s au plus, `partial` si le temps a manqué ; fabricant d'après la liste IEEE (`Resources/oui.txt.gz`), `NO_NETWORK` hors réseau privé |
-| `message_box` | `{ "shown": true, "text" }`, sans attendre qu'on ferme la fenêtre |
+| `message_box` | `{ "shown": true, "text" }`, sans attendre qu'on le ferme : le message prend tous les écrans jusqu'à une touche ou un clic (Échap à tout moment) ; session verrouillée, il attend le déverrouillage ; plusieurs messages passent l'un après l'autre |
 | `lock` | `{ "locked": true }`, ou `LOCK_FAILED` |
-| `bsod` | `{ "up": true, "elapsed_s", "screens" }` : faux écran bleu sur tous les écrans (une fenêtre de l'agent, rien ne plante), ou `BSOD_FAILED` |
-| `bsod_close` | `{ "closed" }`, `false` s'il n'était pas affiché ; Échap ou Alt+F4 le ferment aussi sur le PC |
-| `bsod_status` | `{ "up", "elapsed_s", "screens" }` |
+| `jammer` | `{ "up", "mode", "elapsed_s", "remaining_s", "total_s", "screens" }` : une fenêtre de l'agent couvre chaque écran (`blackout`, `bsod` ou `update`), rien ne plante ni ne s'installe. Échap et Alt+F4 ne ferment pas : `off` l'arrête, ou la fin de `duration`, ou 2 min sans serveur. `SESSION_LOCKED`, `JAMMER_FAILED` |
+| `jammer_status` | la même description, `{ "up": false }` si rien n'est affiché |
 | `screamer` | `{ "shown": true, "screens", "sound" }` : un visage et un cri sur tous les écrans pendant 2,6 s, son à 60 % puis remis comme avant (`sound` est faux sans sortie audio) ; `face` : `howler` (par défaut) ou `smiler` ; `SESSION_LOCKED`, `SCREAMER_BUSY` ou `SCREAMER_FAILED` |
 | `media_play_pause`, `media_previous`, `media_next` | `{ "pressed": true }` |
-| `launch_app` | `{ "app_id", "name", "pid" }`, `UNKNOWN_APP` ou `LAUNCH_FAILED` |
+| `app_list` | `{ "apps": [{ "id", "name" }] }` : les applications de `config.json` et du menu Démarrer |
+| `launch_app` | `{ "app_id", "name", "pid" }`, `UNKNOWN_APP`, `UNKNOWN_PROGRAM` (`run:calc.exe`, sans dossier ni option), `PROGRAM_BLOCKED` (`logoff.exe`) ou `LAUNCH_FAILED` |
 | `shell` | `{ "exit_code", "stdout", "stderr" }`, arrêtée au bout de 55 s (`TIMEOUT`) |
 
-Les chemins (`path`) sont relatifs au dossier de l'utilisateur (`C:\Users\nom`). L'agent les vérifie lui-même : ni `..`, ni lecteur, ni lien symbolique ou jonction en chemin. Tout ce qui sortirait de ce dossier est refusé avec `OUTSIDE_USER_FOLDER`.
+Les chemins (`path`) sont relatifs au dossier de l'utilisateur (`C:\Users\nom`). L'agent les vérifie lui-même : ni `..`, ni lecteur, ni lien symbolique ou jonction en chemin. Tout ce qui sortirait de ce dossier est refusé avec `OUTSIDE_USER_FOLDER`. Le téléphone ne peut ni déposer ni renommer dans `AppData`, dans les dossiers de profil de PowerShell, ni un nom qui commence par un point (`PROTECTED_FOLDER`).
 
 Une commande que l'agent n'annonce pas est refusée avec `NOT_ALLOWED`, un paramètre invalide avec `INVALID_PARAMETER`, une erreur imprévue avec `AGENT_ERROR`.

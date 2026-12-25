@@ -113,6 +113,15 @@ struct CommandsScreen: View {
         guard trip == nil, picked == nil else { return }
         Haptics.tap()
         picked = index
+        if model.cards[index].opensApps {
+            // LAUNCH n'a pas d'étape entre le menu et sa liste
+            Task {
+                if !calm { try? await Task.sleep(for: .seconds(Timing.menuFlash)) }
+                picked = nil
+                Router.shared.push(.launch(model.agent))
+            }
+            return
+        }
         center = nil
         model.open(index)
         Task {

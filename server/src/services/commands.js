@@ -19,7 +19,8 @@ const HOUR = 60 * 60 * 1000
 const TRUST_PHONE = 'trust_phone'
 /** Ce que l'application relit toute seule : absent de ses LOGS, où ces lignes cachaient les vraies commandes. */
 const AUTOMATIC = new Set([
-  TRUST_PHONE, 'timer_status', 'blackout_status', 'bsod_status', 'now_playing', 'audio_outputs', 'volume_get', 'screen_list', 'live_stats', 'event_log',
+  TRUST_PHONE, 'timer_status', 'jammer_status', 'now_playing', 'audio_outputs', 'volume_get', 'screen_list', 'live_stats', 'event_log',
+  'app_list',
 ])
 /** Renvoyées sans arrêt tant que leur page est ouverte : une seule ligne par visite. */
 const LIVE = new Set(['process_list', 'eavesdrop'])

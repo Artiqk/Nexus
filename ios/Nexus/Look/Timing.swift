@@ -7,6 +7,10 @@ enum Timing {
     static let pollRetry = 0.8
     /// Marge au-delà du délai de la commande avant d'abandonner son suivi.
     static let followGrace = 15.0
+    /// UPDATE : le retour de l'agent. L'essai d'une version qui ne se connecte pas dure 5 à 6 min.
+    static let updatePoll = 2.0
+    /// En millisecondes, comme le délai d'une commande.
+    static let updateTrial = 420_000
     static let agentsRefresh = 3.0
     static let agentRefresh = 4.0
     static let logsRefresh = 5.0
@@ -14,7 +18,7 @@ enum Timing {
     static let nowPlaying = 3.0
     /// Après une commande média, le temps que le PC change de morceau.
     static let nowPlayingAfter = 0.4
-    /// BLACKOUT et BSOD : quelqu'un a pu toucher le PC.
+    /// JAMMER : le PC a pu l'arrêter seul.
     static let stateRefresh = 5.0
     /// SCREENSHOT : le nombre d'écrans n'est pas relu plus souvent.
     static let screenCountFresh = 60.0
@@ -23,7 +27,7 @@ enum Timing {
     /// Sans réponse après ce délai, le chargeur prend la place de l'icône.
     static let loaderAfter = 1.0
     static let doneFlash = 0.4
-    /// La case cyan, puis l'état du PC (minuterie, BSOD, BLACKOUT).
+    /// La case cyan, puis l'état du PC (minuterie, JAMMER).
     static let stateAfter = 0.9
     static let autoDetails = 0.35
     static let afterResultRefresh = 0.3
@@ -61,6 +65,8 @@ enum Timing {
     static let menuPicked = 0.18
     static let pageOpen = 0.3
     static let pageBack = 0.2
+    /// Un rail touché : les deux pages glissent.
+    static let pageSlide = 0.24
     /// Départ et arrivée en douceur.
     static let inOut = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.65, y: 0), endControlPoint: UnitPoint(x: 0.35, y: 1))
     static let inOutLayer = CAMediaTimingFunction(controlPoints: 0.65, 0, 0.35, 1)
@@ -112,8 +118,7 @@ enum Timing {
 
     // UNLOCK
     static let hold = 0.5
-    /// L'hexagone plein se montre avant la coche.
-    static let fullHex = 0.15
+    /// La coche de l'appairage.
     static let grantedCheck = 0.75
     /// La fenêtre d'approbation reste ouverte 2 minutes sur le PC.
     static let approval = 120.0
@@ -121,6 +126,8 @@ enum Timing {
     // Composants
     static let railSwitch = 0.16
     static let loaderStep = 0.08
+    /// Un passage du segment de la barre-minuteur : trois tours de l'hexagone.
+    static let sweep = loaderStep * 18
     static let checkStep = 0.03
     static let glitch = 0.26
     static let iconGlitch = 0.22

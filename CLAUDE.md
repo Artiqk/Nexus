@@ -24,7 +24,7 @@ Antoine's personal project: control Windows PCs from an Android phone or an iPho
 | Folder | What | Version lives in | Check |
 |---|---|---|---|
 | `server/` | Node.js 22, Express, `ws`, built-in SQLite; REST API for the app, WebSocket for agents, local dashboard | `package.json` | `npm run check` (lint, types, tests); `npm run demo` for a simulated network on :3001 |
-| `agent/` | Windows agent, C# .NET 10, windowless, started by the HKCU `Run` key | `src/NexusAgent/NexusAgent.csproj` `<Version>` | `dotnet build -c Release` (also builds on Linux) |
+| `agent/` | Windows agent, C# .NET 10, windowless, started by the HKCU `Run` key | `src/NexusAgent/NexusAgent.csproj` `<Version>` | `dotnet build -c Release` (also builds on Linux), `dotnet run --project tests` (update checks) |
 | `android/` | Android app | `app/build.gradle` `versionName` / `versionCode` | `./gradlew assembleDebug`, see below |
 | `ios/` | iPhone app | `Nexus.xcodeproj` `MARKETING_VERSION` | built and unit-tested by GitHub only when started by hand (`.github/workflows/ios.yml`, Run workflow), once on `testing` after the last PR of a batch, not on each PR; `only: all` adds the UI tests (about 30 min), only before a merge into `main`; no Mac here. `Nexus-ipa` can be downloaded from the run page as soon as it compiles (about 3 min): give Antoine that link without waiting for the tests, and write again only if one fails |
 | `docs/` | UI conventions and their sheets | | |

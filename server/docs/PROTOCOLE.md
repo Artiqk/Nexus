@@ -52,8 +52,10 @@ N'importe quelle machine du réseau peut répondre à sa place. L'application mo
 |---|---|
 | `GET /api/v1/me` | L'appareil connecté (aussi ouverte aux agents) |
 | `DELETE /api/v1/me` | L'appareil révoque son propre jeton, répond `204` (aussi ouverte aux agents) |
+| `GET /api/v1/agent-update` | Agents seulement : la dernière version signée (voir « Mise à jour de l'agent ») |
+| `GET /api/v1/agent-update/file` | Agents seulement : son exécutable |
 | `GET /api/v1/catalogue` | Catégories et commandes : libellés, `tag` (nom court en majuscules, ex. `SMAP`, `DISCOVER`), icônes, paramètres, `confirm`, `planned`, `hidden`, `routine` |
-| `GET /api/v1/agents` | Les agents, leur état, les commandes et applications de chacun |
+| `GET /api/v1/agents` | Les agents, leur état, les commandes et applications de chacun, et `update` : la version plus récente à installer (`agent_update`), ou `null` |
 | `GET /api/v1/agents/:id` | Un agent |
 | `POST /api/v1/unlock/challenge` | Demande un défi pour déverrouiller un PC (voir « Déverrouillage ») |
 | `POST /api/v1/unlock` | Déverrouille un PC avec le défi signé |
@@ -218,7 +220,7 @@ Connexion à `/ws/agent`, avec l'en-tête `Authorization`. En C# : `ClientWebSoc
 }
 ```
 
-`commands` est la liste de ce que **ce PC** accepte. `apps` est la liste des applications lançables, définie dans la configuration locale de l'agent : le serveur ne transmet qu'un identifiant, jamais un chemin.
+`commands` est la liste de ce que **ce PC** accepte. `apps` est la liste des applications lançables, définie dans la configuration locale de l'agent : le serveur ne transmet qu'un identifiant, jamais un chemin. Celles du menu Démarrer se lisent à part, avec `app_list`.
 
 ### Le serveur envoie une commande
 
@@ -255,6 +257,31 @@ Au-delà d’environ 134 Mo par message (un fichier de 100 Mo en base64, plus 1 
 
 `event` : `logon`, `logoff`, `lock`, `unlock`, `remote_connect`, `remote_disconnect`. `user` est facultatif (100 caractères au plus). Le serveur en garde 20 par minute et par agent au plus.
 
+### Mise à jour de l'agent
+
+Rien ne démarre tout seul. Le serveur compare la version de chaque agent à celle de `NexusAgent.exe.json`, posé à côté de l'exécutable, et la donne dans `update` (`GET /api/v1/agents`) si elle est plus récente et que l'agent annonce `agent_update`. Le téléphone envoie alors la commande signée `agent_update`, avec cette version. L'agent demande le manifeste, en HTTP, avec son jeton :
+
+```
+GET /api/v1/agent-update
+→ { "version": "0.20.0", "size": 38797312, "sha256": "9f86d081…", "signature": "MEUCIQ…" }
+
+GET /api/v1/agent-update/file
+→ l'exécutable, en octets
+```
+
+`404` : aucune mise à jour sur ce serveur. `signature` est une signature ECDSA P-256 / SHA-256 (DER, en base64) du texte suivant, en UTF-8, chaque ligne finie par `\n` :
+
+```
+nexus-agent-update-v1
+0.20.0
+38797312
+9f86d081…
+```
+
+Le serveur ne fait que transmettre : il n'a pas la clé. L'agent contrôle la signature avec la clé publique qu'il contient, puis la taille et le SHA-256 du fichier, et refuse une version qui n'est pas plus récente que la sienne. Il répond `done`, puis redémarre dans la nouvelle version. Si elle ne tient pas sa connexion, l'ancienne revient : `agent_version` et `connected_since` disent laquelle est là.
+
+Codes d'échec : `UPDATE_NOT_FOUND` (rien sur le serveur), `UPDATE_CHANGED` (le serveur a maintenant une autre version que celle demandée), `UPDATE_REFUSED` (signature, fichier ou version), `UPDATE_FAILED` (téléchargement), `UPDATE_BUSY` (une mise à jour est déjà en cours).
+
 ### Codes de fermeture
 
 | Code | Raison | Que faire |
@@ -280,6 +307,7 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 |---|---|---|
 | `trust_phone` | `name` facultatif, 60 caractères max : demande l'approbation sur le PC | 130 s |
 | `shutdown`, `restart`, `sleep` | `delay` facultatif : minutes, de 5 à 180 par pas de 5 ; vide, tout de suite | 10 s |
+| `agent_update` | `version` : celle montrée sur le téléphone (voir « Mise à jour de l'agent ») | 600 s |
 | `timer_status` | | 5 s |
 | `timer_abort` | | 10 s |
 | `screenshot` | `screens` facultatif : numéros d'écrans séparés par des virgules (`1,2`) ; vide, tous les écrans | 20 s |
@@ -309,14 +337,13 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 | `message_box` | `text`, 500 caractères max | 10 s |
 | `shell` | `command`, 2000 caractères max ; `cwd` (facultatif, 260) : le dossier de départ, et le résultat porte alors `cwd`, le dossier après la commande (console de l'app). Ni la ligne, ni le dossier, ni la sortie ne sont écrits sur le disque du serveur : la sortie reste 5 minutes en mémoire | 60 s |
 | `lock` | | 10 s |
-| `bsod`, `bsod_close` | | 10 s |
-| `bsod_status` | | 5 s |
 | `screamer` | `face` facultatif : `howler` ou `smiler` ; vide, `howler` | 10 s |
-| `blackout` | | 10 s |
+| `jammer` | `duration` facultatif : minutes, 5 à 180 par pas de 5 ; vide, jusqu'à l'arrêt. `mode` facultatif : `blackout`, `bsod`, `update` ou `off` ; vide, bascule de `blackout` | 10 s |
 | `eavesdrop` | | 10 s |
-| `blackout_status` | | 5 s |
+| `jammer_status` | | 5 s |
 | `media_play_pause`, `media_previous`, `media_next` | | 10 s |
-| `launch_app` | `app_id` | 20 s |
+| `app_list` | | 15 s |
+| `launch_app` | `app_id` : un identifiant de `apps` ou de `app_list`, ou `run:` et un nom de programme (`run:calc.exe`) | 20 s |
 | `open_url` | `url` : un lien `http` ou `https`, 2048 caractères max | 15 s |
 | `live_feed` | pas encore disponible | |
 
@@ -328,7 +355,7 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 
 **Chemins** (type `path`) : toujours relatifs au dossier de l'utilisateur Windows (`C:\Users\antoine`), avec `/` ou `\` : `Documents`, `Downloads/NEXUS/note.txt`. Le serveur refuse un lecteur (`C:`), un chemin qui commence par `/` ou `\`, un `.` ou `..` entre deux séparateurs, et les caractères interdits par Windows. L'agent vérifie à nouveau, sur le chemin complet résolu, et refuse tout ce qui sort du dossier de l'utilisateur, y compris par un raccourci ou une jonction (`OUTSIDE_USER_FOLDER`).
 
-**Gérer les fichiers** (FILES, toujours dans le dossier de l'utilisateur) : `file_search` cherche les noms qui contiennent `query` dans `path` et ses sous-dossiers, les plus proches d'abord, et répond `{ "path", "query", "results": [{ "path": "Documents\\Invoices\\invoice-2026-11.pdf", "name", "kind", "size" }], "truncated", "elapsed_ms" }` (50 résultats, 8 s au plus). `file_rename` répond `{ "path", "name" }` avec le nouveau chemin, ou `ALREADY_EXISTS` ; il ne déplace jamais. `file_delete` envoie à la Corbeille (récupérable, jamais d'effacement définitif) et répond `{ "path", "recycled": true }`. Le dossier de l'utilisateur lui-même ne peut être ni renommé ni supprimé (`OUTSIDE_USER_FOLDER`).
+**Gérer les fichiers** (FILES, toujours dans le dossier de l'utilisateur) : `file_search` cherche les noms qui contiennent `query` dans `path` et ses sous-dossiers, les plus proches d'abord, et répond `{ "path", "query", "results": [{ "path": "Documents\\Invoices\\invoice-2026-11.pdf", "name", "kind", "size" }], "truncated", "elapsed_ms" }` (50 résultats, 8 s au plus). `file_rename` répond `{ "path", "name" }` avec le nouveau chemin, ou `ALREADY_EXISTS` ; il ne déplace jamais. `file_delete` envoie à la Corbeille (récupérable, jamais d'effacement définitif) et répond `{ "path", "recycled": true }`. Le dossier de l'utilisateur lui-même ne peut être ni renommé ni supprimé (`OUTSIDE_USER_FOLDER`). `drop_file` (avec `path`) et `file_rename` refusent les endroits où Windows ou un terminal exécute les fichiers tout seul (`PROTECTED_FOLDER`) : `AppData`, les dossiers `PowerShell` et `WindowsPowerShell` de Documents, et tout nom qui commence par un point.
 
 `file_list` (FILES, et TRANSFER vers le téléphone) répond `{ "path": "Documents", "entries": [{ "name": "notes.txt", "kind": "text", "size": 1234, "modified": 1765890000000, "created": 1765800000000 }, { "name": "Photos", "kind": "folder", "items": 42, "modified": …, "created": … }], "truncated": false }`. `kind` vaut `folder`, `text`, `image` ou `other` ; les dossiers viennent d'abord, puis tout par nom. Les éléments cachés ou système et les liens sont omis, 500 éléments au plus (`truncated`). `items` s'arrête à 1000.
 
@@ -359,11 +386,13 @@ PUT /api/v1/uploads/:transfer_id        → 204 quand tout est passé
 
 **Minuterie d'alimentation** : avec `delay`, `shutdown`, `restart` et `sleep` répondent tout de suite `{ timer: { action, due, remaining_s, total_s } }` (`due` en ISO 8601, les durées en secondes) et agissent plus tard. Une seule minuterie par PC : la dernière remplace la précédente, une action immédiate l'annule. `timer_status` répond la même description `{ action, due, remaining_s, total_s }`, ou `{ action: null }` sans minuterie. `timer_abort` répond `{ aborted }` (l'action annulée), ou l'erreur `NO_TIMER`. L'agent confie l'arrêt et le redémarrage à Windows (`shutdown.exe /t`), qui tient même si l'agent s'arrête ; la mise en veille est comptée par l'agent.
 
-**Blackout** (« Blind » dans l'app) : `blackout` est une bascule. Écrans allumés, elle les met en veille (comme après le délai d'inactivité de Windows) ; éteints par l'agent, elle les rallume. Elle répond l'état, comme `blackout_status` : `{ screens: "off", since, elapsed_s }`, ou `{ screens: "on", woken_s }`. `woken_s` (secondes, ou null) dit depuis quand quelqu'un a rallumé les écrans sur le PC (souris, clavier) après le dernier blackout ; Windows les rallume dès qu'on touche le PC.
+**Jammer** (serveur 1.6.0, agent 1.7.0 ; remplace `blackout` et `bsod`) : `jammer` couvre tous les écrans du PC d'une fenêtre de l'agent, au premier plan, curseur caché. `mode` : `blackout` (noir, et les écrans sont mis en veille une fois), `bsod` (faux écran bleu) ou `update` (fausse mise à jour de Windows) ; un mode remplace celui qui était affiché, et `off` arrête. Rien ne plante ni ne s'installe. Il répond l'état, comme `jammer_status` : `{ up: true, mode, elapsed_s, remaining_s, total_s, screens }` (`remaining_s` et `total_s` : `null` sans `duration`), ou `{ up: false, mode: null }`. Échap et Alt+F4 ne le ferment pas sur le PC ; Ctrl+Alt+Suppr reste à Windows. Il s'arrête aussi à la fin de `duration`, après 2 minutes sans connexion au serveur, ou si l'agent s'arrête. Session verrouillée : `SESSION_LOCKED`.
 
 **Liens** : `open_url` ouvre `url` dans le navigateur par défaut du PC et répond `{ "url" }`. Le serveur puis l'agent n'acceptent que `http` et `https` : un lien ne peut pas lancer un programme ni ouvrir un fichier (`file:`, `ms-settings:`…).
 
 **Programmes** : `process_list` répond `{ "processes": [{ "name": "chrome.exe", "count": 14, "cpu_percent": 12.5, "ram_mb": 1830.4, "path": "C:\\Program Files\\…\\chrome.exe", "killable": true }] }`, regroupés par nom et triés par processeur. `cpu_percent` est mesuré sur une demi-seconde, rapporté à tout le processeur. `killable` vaut `false` pour Windows et ses services (autre session, dossier Windows, ou l'agent lui-même). `process_kill` ferme toutes les copies du programme `name` et répond `{ "name", "killed", "remaining" }` ; `NO_SUCH_PROCESS` s'il n'en reste aucune, `NOT_KILLABLE` si c'est un programme protégé.
+
+**Applications** : `app_list` (cachée) répond `{ "apps": [{ "id": "start:3f0c9a51e27b84d6", "name": "Steam" }] }`, les applications de la configuration de l'agent et celles du menu Démarrer de Windows, par nom. `start:` porte une empreinte, jamais un chemin, stable d'un démarrage à l'autre. `launch_app` répond `{ "app_id", "name", "pid" }` (`pid` vaut `null` quand Windows ne le donne pas), ou `UNKNOWN_APP`, `UNKNOWN_PROGRAM`, `PROGRAM_BLOCKED` ou `LAUNCH_FAILED`. Avec `run:`, le nom est seul, sans dossier ni option : l'agent le cherche dans les dossiers de Windows et parmi les programmes enregistrés auprès de Windows (« App Paths »), jamais dans le PATH. `logoff.exe` est refusé (`PROGRAM_BLOCKED`).
 
 **Média en cours** : `now_playing` (cachée) répond ce que Windows montre dans ses contrôles média : `{ "state": "playing", "app": "Spotify", "title", "artist", "position_s", "duration_s" }`, ou `{ "state": null }` quand rien ne joue ni n'est en pause. `state` vaut `playing` ou `paused` ; les durées sont en secondes, ou `null` quand l'application ne les donne pas.
 
@@ -382,8 +411,6 @@ PUT /api/v1/uploads/:transfer_id        → 204 quand tout est passé
 `traceroute` sans `host` : l'agent prend `sender`, l'adresse IP de l'appareil qui envoie la commande telle que le serveur la voit (derrière Caddy, la vraie adresse du client).
 
 `message_box` doit répondre dès que la fenêtre est affichée, sans attendre que quelqu'un la ferme.
-
-**BSOD** : `bsod` affiche un faux écran bleu sur tous les écrans du PC (une fenêtre de l'agent, au premier plan, curseur caché ; rien ne plante) et répond `{ up: true, elapsed_s, screens }`. Déjà affiché, il répond la même chose sans rien changer. `bsod_status` répond `{ up, elapsed_s, screens }` ; `bsod_close` le ferme et répond `{ closed }` (`false` s'il n'était pas affiché). Échap ou Alt+F4 le ferment aussi sur le PC.
 
 **Screamer** : `screamer` montre un visage et joue un cri sur tous les écrans du PC pendant 2,6 s, puis se ferme seul (Échap ou Alt+F4 avant). Il répond dès l'affichage `{ shown: true, screens, sound }` (`sound` : `false` sans sortie audio). Le son du PC est rétabli et mis à 60 % pendant le cri, puis remis comme avant. `face` choisit le visage (agent 0.17.0). Session verrouillée : `SESSION_LOCKED` ; déjà à l'écran : `SCREAMER_BUSY`. Au plus 3 éclairs par seconde (épilepsie photosensible).
 
