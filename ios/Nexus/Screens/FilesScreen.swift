@@ -96,8 +96,8 @@ struct FilesScreen: View {
 
     // MARK: - L'hexagone et la liste
 
-    /// L'hexagone s'ouvre ou se ferme, et la liste garde la ligne choisie en vue, avec une ligne de
-    /// plus de chaque côté.
+    /// L'hexagone s'ouvre ou se ferme, et la liste met la ligne choisie au milieu. Une case cochée de
+    /// plus reste seulement en vue, avec une ligne de chaque côté : la suivante ne fuit pas le doigt.
     private func move() {
         let place = model.place, opening = model.isOpen && at == 0
         withAnimation(calm ? nil : Timing.out(model.isOpen ? Timing.actionsOpen : Timing.actionsClose)) { at = model.isOpen ? 1 : 0 }
@@ -105,10 +105,10 @@ struct FilesScreen: View {
         if model.isOpen, let row = place.row, let index = model.items.firstIndex(where: { if case .entry(let file, _) = $0 { file.name == row && file.kind != .folder } else { false } }) {
             let rows = FileRows(model.items)
             let top = FileList.top + rows.tops[index], tall = rows.tops[index + 1] - rows.tops[index], room = infoTop - listTop
-            y = min(max(y, top + 2 * tall - room), top - tall)
+            y = opening || row == model.current ? top + (tall - room) / 2 : min(max(y, top + 2 * tall - room), top - tall)
             y = max(0, min(y, FileList.top + rows.height + FileList.bottom - room))
         } else if place.y == nil { return }
-        if opening, place.y == nil, !calm { withAnimation(Timing.out(Timing.actionsOpen)) { position.scrollTo(y: y) } } else { position.scrollTo(y: y) }
+        if place.y == nil, !calm { withAnimation(Timing.out(Timing.actionsOpen)) { position.scrollTo(y: y) } } else { position.scrollTo(y: y) }
     }
 
     private var facts: some View {

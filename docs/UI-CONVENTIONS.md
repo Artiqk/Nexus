@@ -182,7 +182,8 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 - What slides in also slides out (panel, opened picture, short message).
 - A list that changes shows where things go: folders slide left going in and right going up, process rows travel to their new place.
 - On HACK, the full white hex stays `Timing.FULL_HEX_MS` before the cyan check, or its last triangle is never seen.
-- Files: the action hex grows from its centre while the list shrinks and keeps the chosen file in view (`Timing.ACTIONS_OPEN_MS`), and the reverse. A transfer has no ready step: its page opens with the loader already running.
+- A chosen row moves to the middle of its list (Files, Processes), and stays there until a finger scrolls.
+- Files: the action hex grows from its centre while the list shrinks and brings the chosen file to its middle (`Timing.ACTIONS_OPEN_MS`), and the reverse. A transfer has no ready step: its page opens with the loader already running.
 - Live values glide to the next reading, then rest.
 - Durations and easings live in `Timing` only. Everything stops with Android's "remove animations" (`Pixels.calm`).
 
