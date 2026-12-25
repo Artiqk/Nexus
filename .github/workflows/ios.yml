@@ -42,8 +42,8 @@ jobs:
           if-no-files-found: error
 
       # Tests, puis captures des écrans face au réseau simulé du serveur (npm run demo).
-      # À la demande seulement (Run workflow) : ils durent une demi-heure. Un push ne lance que
-      # les tests unitaires, qui se passent du serveur.
+      # À la demande seulement (Run workflow) : ils durent une demi-heure. Une fusion dans
+      # testing ne lance que les tests unitaires, qui se passent du serveur ; un autre push, aucun.
       - uses: actions/setup-node@v7
         if: github.event_name == 'workflow_dispatch'
         with:
@@ -55,12 +55,14 @@ jobs:
           npm ci
           nohup npm run demo > "$RUNNER_TEMP/demo.log" 2>&1 &
       - name: Simulator
+        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/testing'
         run: |
           # Le plus récent iOS que l'iPhone 13 accepte : certaines versions ne servent qu'à un seul modèle
           type=com.apple.CoreSimulator.SimDeviceType.iPhone-13
           runtime=$(xcrun simctl list runtimes -j | jq -r --arg type "$type" '[.runtimes[] | select(.isAvailable and any(.supportedDeviceTypes[]; .identifier == $type))] | last.identifier')
           echo "SIMULATOR=$(xcrun simctl create nexus "$type" "$runtime")" >> "$GITHUB_ENV"
       - name: Test
+        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/testing'
         working-directory: ios
         env:
           ONLY: ${{ github.event_name == 'push' && 'NexusTests/ProtocolTests' || inputs.only }}
