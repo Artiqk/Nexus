@@ -26,7 +26,7 @@ Antoine's personal project: control Windows PCs from an Android phone or an iPho
 | `server/` | Node.js 22, Express, `ws`, built-in SQLite; REST API for the app, WebSocket for agents, local dashboard | `package.json` | `npm run check` (lint, types, tests); `npm run demo` for a simulated network on :3001 |
 | `agent/` | Windows agent, C# .NET 10, windowless, started by the HKCU `Run` key | `src/NexusAgent/NexusAgent.csproj` `<Version>` | `dotnet build -c Release` (also builds on Linux) |
 | `android/` | Android app | `app/build.gradle` `versionName` / `versionCode` | `./gradlew assembleDebug`, see below |
-| `ios/` | iPhone app | `Nexus.xcodeproj` `MARKETING_VERSION` | built by GitHub at each push (`.github/workflows/ios.yml`), unit-tested on merges into `testing`, UI tests only when started by hand (Run workflow, about 30 min), no Mac here |
+| `ios/` | iPhone app | `Nexus.xcodeproj` `MARKETING_VERSION` | built by GitHub at each push (`.github/workflows/ios.yml`), unit-tested on merges into `testing`, UI tests only before a merge into `main`, started by hand (Run workflow, about 30 min), no Mac here. `Nexus-ipa` can be downloaded from the run page as soon as it compiles (about 3 min): give Antoine that link without waiting for the tests, and write again only if one fails |
 | `docs/` | UI conventions and their sheets | | |
 
 - Protocol between the three: `server/docs/PROTOCOLE.md` (a server test checks it matches the catalogue). Architecture: `server/docs/ARCHITECTURE.md`.
