@@ -164,7 +164,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 
 - Every two-option switch is a **rail**: two labels, a grey line, a white block under the chosen one; chosen label white, other grey. A grey caption above says what it is about; in the options, the name on the left replaces it. ON / OFF reads OFF | ON.
 - **The modes of a command** (Jammer, Shell, Screamer, Clipboard, Drop / Get file) are a rail at the **top** of its page, right under the title, full width, caption `MODE` (iPhone 1.9.0). A swipe goes through the modes first, then to the next command. A mode may have its own icon in the main hex (Jammer; Shell: `>` for RUN, the terminal for CONSOLE); the menu keeps one icon per command. The rail hides while the command is active.
-- Three options (Opening animation): the same rail in three parts.
+- Three or four options (Command wave, Opening animation): the same rail in as many parts.
 - Switching: the block stretches to the new side, spans both, labels swap halfway, then the tail snaps in (about 160 ms), light tick, no sound.
 - iPhone 1.2.0: where a result opens is one choice for all commands, in SETTINGS: `Show results in` SCREEN | PANEL and `Open the panel by itself` OFF | ON. The command page has no bottom row. On Android, until it is ported:
 - PAGE | DETAILS becomes **`RESULT IN` SCREEN | PANEL**: where a command's result opens. When PANEL is chosen, an **AUTO** check hex shows at the right end of the bottom row, its text on the same line as SCREEN and PANEL (the panel slides up by itself). Commands without a result screen show AUTO PANEL there.
@@ -181,7 +181,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 
 ## 7. Motion
 
-- **Every page opens with the hex zoom**: the main hex grows past the screen, new page inside it (300 ms). Back: it shrinks to the centre tile, previous page around it (200 ms). It lives in `NexusActivity`, so a new screen gets it for free: never add another page transition. Only HACK to the menu has its own opening: IRIS or WAVE, straight away (iPhone 1.2.0: no typed lines).
+- **Every page opens with the hex zoom**: the main hex grows past the screen, new page inside it (300 ms). Back: it shrinks to the centre tile, previous page around it (200 ms). It lives in `NexusActivity`, so a new screen gets it for free: never add another page transition. Only HACK to the menu has its own opening: IRIS, WAVE or TRIANGLES (iPhone 1.9.2), straight away (iPhone 1.2.0: no typed lines). On iPhone, WAVE and TRIANGLES also play when you open a PC that is still unlocked, and after a session that expired under a page.
 - Menu to command page: the menu hex grows into the main hex, and returns to its cell on back. The backdrop never moves.
 - What slides in also slides out (panel, opened picture, short message).
 - A list that changes shows where things go: folders slide left going in and right going up, process rows travel to their new place.

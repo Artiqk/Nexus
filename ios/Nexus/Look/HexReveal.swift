@@ -1,5 +1,13 @@
 import SwiftUI
 
+/// Une ouverture en onde, à la place de l'hexagone ; la valeur est celle du réglage.
+enum OpeningWave: Int {
+    /// Un disque s'ouvre dans le noir ; les cases qu'il passe s'allument, puis pâlissent.
+    case tiles = 2
+    /// Les triangles du pavage, du centre vers les bords : blancs, cyan, puis la nouvelle page.
+    case triangles
+}
+
 /// Un hexagone qui s'ouvre ou se referme sur une page. Core Animation le joue hors du fil principal :
 /// une page lourde à construire ne fait plus sauter d'images.
 struct HexRun {
@@ -15,6 +23,8 @@ struct HexRun {
     /// La page se voit hors de l'hexagone, qui y perce un trou.
     var inverse = false
     var line = Hex.mainLine
+    /// L'onde joue à la place de l'hexagone.
+    var wave: OpeningWave?
     let onEnd: () -> Void
 
     static let glow: CGFloat = 16
@@ -40,6 +50,8 @@ final class HexRevealController<Content: View>: UIViewController {
     private let edge = CAShapeLayer()
     private var run: HexRun?
     private var waiting = false
+    /// Les lumières de l'onde, le temps du passage.
+    private var lights: CALayer?
 
     init(_ content: Content) {
         host = UIHostingController(rootView: content)
@@ -88,6 +100,7 @@ final class HexRevealController<Content: View>: UIViewController {
     private func start() {
         guard waiting, let run, view.window != nil else { return }
         waiting = false
+        if let wave = run.wave { return light(run, wave) }
         let content = host.view.layer, from = path(run, run.from), to = path(run, run.to)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -120,9 +133,116 @@ final class HexRevealController<Content: View>: UIViewController {
         CATransaction.commit()
     }
 
+    // MARK: - L'onde
+
+    private func light(_ run: HexRun, _ wave: OpeningWave) {
+        let next = CALayer()
+        next.frame = view.bounds
+        lights = next
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        CATransaction.setCompletionBlock(run.onEnd)
+        view.layer.addSublayer(next)
+        switch wave {
+        case .tiles: tiles(run, in: next)
+        case .triangles: triangles(run, in: next)
+        }
+        CATransaction.commit()
+    }
+
+    private func tiles(_ run: HexRun, in lights: CALayer) {
+        let c = run.center, reach = hypot(c.x, c.y) + Hex.tile
+        // Une page qui s'en va disparaît d'un coup sous le noir
+        host.view.layer.opacity = run.to > run.from ? 1 : 0
+        let cover = shape(around(circle(c, reach)), in: lights), open = CABasicAnimation(keyPath: "path")
+        cover.fillRule = .evenOdd
+        cover.fillColor = UIColor(Palette.noir).cgColor
+        open.fromValue = around(circle(c, 1))
+        open.duration = run.length
+        cover.add(open, forKey: "path")
+        // Vitesse constante : ralentie à la fin, l'onde traversait l'écran trop vite pour être vue
+        let life = run.length * Double(Hex.tile / reach)
+        HexBackdrop.forEachCell(origin: c, size: view.bounds.size) { _, _, at in
+            flash(Hex.outline(at, Hex.tile), at: run.length * Double(hypot(at.x - c.x, at.y - c.y) / reach), life, [(0, Palette.cyan.opacity(26 / 255)), (1, Palette.cyan.opacity(0))], run, lights)
+        }
+        // L'hexagone qui part du centre avec l'onde
+        let pulse = flash(Hex.outline(c, 140), at: 0, 0.16, [], run, lights), grow = CABasicAnimation(keyPath: "path")
+        pulse.lineWidth = 3
+        grow.fromValue = Hex.outline(c, 20).cgPath
+        grow.duration = 0.16
+        pulse.add(grow, forKey: "path")
+    }
+
+    private func triangles(_ run: HexRun, in lights: CALayer) {
+        let c = run.center, opening = run.to > run.from, life = 0.26, white = 0.05
+        let far = SendWave.Wave.radius(c) + 20
+        var parts: [(path: Path, at: Double)] = []
+        HexBackdrop.forEachCell(origin: c, size: view.bounds.size) { row, col, at in
+            for k in 0..<6 {
+                let a = Hex.vertex(at, Hex.tile, k), b = Hex.vertex(at, Hex.tile, k + 1)
+                let away = SendWave.Wave.radius(CGPoint(x: (a.x + b.x + at.x) / 3 - c.x, y: (a.y + b.y + at.y) / 3 - c.y))
+                // Un peu de hasard, toujours le même, pour que le front ne soit pas une ligne nette
+                let order = 0.88 * Double(min(1, away / far)) + 0.12 * Double(HexBackdrop.roll(row, col, k)) / 100
+                parts.append((Hex.slice(at, Hex.tile, k), order * (run.length - life)))
+            }
+        }
+        // La nouvelle page se voit dans les triangles passés : le masque en gagne à chaque image
+        let steps = Int(run.length * 60), change = CAKeyframeAnimation(keyPath: "path")
+        let shown = (0..<steps).map { step in
+            var passed = Path()
+            for part in parts where part.at + white <= Double(step) / 60 { passed.addPath(part.path) }
+            return opening ? passed.cgPath : around(passed)
+        }
+        change.values = shown
+        change.calculationMode = .discrete
+        change.duration = run.length
+        mask.fillRule = opening ? .nonZero : .evenOdd
+        mask.path = shown.last
+        mask.add(change, forKey: "hex")
+        host.view.layer.mask = mask
+        let cyan = Palette.cyan
+        for part in parts {
+            flash(part.path, at: part.at, life, [(0, Palette.craie), (white / life, Palette.craie), (white / life, cyan.opacity(0.55)), (0.6, cyan.opacity(0.14)), (1, cyan.opacity(0))], run, lights)
+        }
+    }
+
+    /// Une forme qui s'allume à un instant du passage, puis s'éteint : son contour, et son fond par étapes.
+    @discardableResult
+    private func flash(_ path: Path, at start: Double, _ life: Double, _ fills: [(time: Double, color: Color)], _ run: HexRun, _ lights: CALayer) -> CAShapeLayer {
+        let face = shape(path.cgPath, in: lights), fill = CAKeyframeAnimation(keyPath: "fillColor"), line = CABasicAnimation(keyPath: "strokeColor")
+        face.fillColor = nil
+        face.lineWidth = Hex.line
+        fill.values = fills.map { UIColor($0.color).cgColor }
+        fill.keyTimes = fills.map { NSNumber(value: $0.time) }
+        line.fromValue = UIColor(Palette.cyan).cgColor
+        line.toValue = UIColor(Palette.cyan.opacity(0)).cgColor
+        for part in [fill, line] as [CAAnimation] {
+            part.beginTime = start
+            part.duration = life
+        }
+        let both = CAAnimationGroup()
+        both.animations = fills.isEmpty ? [line] : [fill, line]
+        both.duration = run.length
+        face.add(both, forKey: "flash")
+        return face
+    }
+
+    private func shape(_ path: CGPath, in lights: CALayer) -> CAShapeLayer {
+        let shape = CAShapeLayer()
+        shape.frame = lights.bounds
+        shape.contentsScale = traitCollection.displayScale
+        shape.path = path
+        lights.addSublayer(shape)
+        return shape
+    }
+
+    private func circle(_ c: CGPoint, _ r: CGFloat) -> Path { Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)) }
+
     private func clear() {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        lights?.removeFromSuperlayer()
+        lights = nil
         for layer in [mask, glow, edge] {
             layer.removeAllAnimations()
             layer.isHidden = layer !== mask
@@ -135,11 +255,14 @@ final class HexRevealController<Content: View>: UIViewController {
 
     private func path(_ run: HexRun, _ r: CGFloat) -> CGPath {
         let hex = Hex.outline(run.center, r)
-        guard run.inverse else { return hex.cgPath }
-        // Plus grand que tout écran : le trou y grandit
-        return Path { path in
+        return run.inverse ? around(hex) : hex.cgPath
+    }
+
+    /// Tout sauf cette forme. Plus grand que tout écran : le trou y grandit.
+    private func around(_ hole: Path) -> CGPath {
+        Path { path in
             path.addRect(CGRect(x: -4000, y: -4000, width: 8000, height: 8000))
-            path.addPath(hex)
+            path.addPath(hole)
         }.cgPath
     }
 }

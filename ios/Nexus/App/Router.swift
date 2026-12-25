@@ -56,7 +56,9 @@ final class Router {
     struct Zoom {
         let id = UUID()
         let opening: Bool
-        var length: Double { opening ? Timing.pageOpen : Timing.pageBack }
+        /// L'onde d'ouverture, à la place de l'hexagone.
+        let wave: OpeningWave?
+        var length: Double { wave != nil ? Timing.openingWave : opening ? Timing.pageOpen : Timing.pageBack }
     }
 
     private(set) var pages = [Page(screen: .boot)]
@@ -99,10 +101,10 @@ final class Router {
     var front: Page.ID { zoom?.opening == false ? pages[pages.count - 2].id : pages[pages.count - 1].id }
 
     /// Ouvre une page par-dessus.
-    func push(_ screen: Screen) {
+    func push(_ screen: Screen, wave: OpeningWave? = nil) {
         settle()
         pages.append(Page(screen: screen))
-        play(opening: true) {}
+        play(opening: true, wave: wave) {}
     }
 
     /// Ouvre une page et oublie toutes les autres.
@@ -114,10 +116,12 @@ final class Router {
         play(opening: true) { self.keep([self.pages[self.pages.count - 1]]) }
     }
 
-    /// Remplace la page de devant, sans passage : HACK laisse sa place au menu.
-    func replace(with screen: Screen) {
+    /// Remplace la page de devant, par une onde ou sans passage : HACK laisse sa place au menu.
+    func replace(with screen: Screen, wave: OpeningWave?) {
         settle()
-        keep(Array(pages.dropLast()) + [Page(screen: screen)])
+        let old = pages[pages.count - 1].id, replaced = { self.keep(self.pages.filter { $0.id != old }) }
+        pages.append(Page(screen: screen))
+        if wave == nil { replaced() } else { play(opening: true, wave: wave, then: replaced) }
     }
 
     /// Retour à la carte, d'où que l'on soit.
@@ -161,15 +165,16 @@ final class Router {
     }
 
     /// Ferme la page de devant, sans lui demander.
-    func close() {
+    func close(wave: OpeningWave? = nil) {
         guard zoom == nil, pages.count > 1 else { return }
-        play(opening: false) { self.keep(Array(self.pages.dropLast())) }
+        play(opening: false, wave: wave) { self.keep(Array(self.pages.dropLast())) }
     }
 
-    private func play(opening: Bool, then: @escaping () -> Void) {
+    private func play(opening: Bool, wave: OpeningWave? = nil, then: @escaping () -> Void) {
         if calm { return then() }
+        if wave != nil { Haptics.tick() }
         ending = then
-        let run = Zoom(opening: opening)
+        let run = Zoom(opening: opening, wave: wave)
         zoom = run
         Task {
             // iOS dit quand le passage est fini ; s'il ne le disait pas, l'app ne doit pas rester bloquée
@@ -182,7 +187,7 @@ final class Router {
     func ended(_ id: UUID) { if zoom?.id == id { settle() } }
 
     /// Finit tout de suite le passage en cours.
-    private func settle() {
+    func settle() {
         zoom = nil
         ending?()
         ending = nil

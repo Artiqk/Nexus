@@ -86,6 +86,12 @@ struct RootView: View {
                     Scanlines()
                     // Sur la carte, rien où revenir : le bord sert aussi à changer de page
                     if router.pages.count > 1 || router.panel != nil || router.picture != nil { EdgeBack(bottom: layout.insets.bottom) }
+                    if router.zoom?.wave != nil {
+                        Color.clear
+                            .contentShape(Rectangle())
+                            .onTapGesture { router.settle() }
+                            .accessibilityLabel("Opening animation, tap to skip")
+                    }
                 }
                 .zIndex(1000)
             }
@@ -103,7 +109,7 @@ struct RootView: View {
     private func run(_ zoom: Router.Zoom, _ layout: ScreenLayout) -> HexRun {
         let cover = (hypot(layout.center.x, layout.center.y) + HexRun.glow) / Hex.halfWidth
         return HexRun(id: zoom.id, center: layout.center, from: zoom.opening ? Hex.tile : cover, to: zoom.opening ? cover : Hex.tile,
-                      length: zoom.length, curve: Timing.inOutLayer, fades: true) { router.ended(zoom.id) }
+                      length: zoom.length, curve: Timing.inOutLayer, fades: true, wave: zoom.wave) { router.ended(zoom.id) }
     }
 
     private func depth(_ id: Router.Page.ID) -> Double { Double(router.pages.firstIndex { $0.id == id } ?? 0) }

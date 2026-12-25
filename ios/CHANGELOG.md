@@ -1,5 +1,11 @@
 # Changelog — Nexus iPhone app
 
+## 1.9.2 — 2026-12-25
+Mockup: `opening-wave-v1.mp4` (`nexus/maquettes-opening-wave/`), choice C added next to WAVE.
+- **New opening animation: TRIANGLES.** The triangles of the background flash white, then cyan, from the center out, and the menu shows behind them. SETTINGS › Opening animation is now IRIS | WAVE | TRIANGLES | OFF.
+- WAVE is slower: 1.1 s at a steady speed instead of 0.66 s, most of it over in the first 0.3 s.
+- Fixed: with WAVE chosen, opening a PC that was still unlocked, or unlocking after the session expired under a page, showed a growing or shrinking hexagon that looked like IRIS. The chosen wave now plays there too. A tap still skips it.
+
 ## 1.9.0 — 2026-12-25
 Needs server 1.6.0 and agent 1.7.0. With an older agent, a PC has neither BLIND nor BSOD. Mockups: `6-jammer-v5.png` and `7-modes-v2.png` (`nexus/maquettes-jammer/`).
 - **JAMMER, in POWER.** It covers every screen of the PC with one of three modes: BLACKOUT (all black), BSOD (a fake crash) or UPDATE (a fake Windows update that never ends). It replaces BLIND and BSOD. The app remembers the last mode.

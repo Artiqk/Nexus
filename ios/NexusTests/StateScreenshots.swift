@@ -66,6 +66,20 @@ final class StateScreenshots: XCTestCase {
         }
     }
 
+    /// L'ouverture en onde, dans ses deux styles : une page qui paraît, puis une page qui s'en va.
+    func testOpeningWave() async throws {
+        let size = UIScreen.main.bounds.size, c = CGPoint(x: size.width / 2, y: size.height / 2)
+        for (wave, name) in [(OpeningWave.tiles, "opening-wave"), (.triangles, "opening-triangles")] {
+            for (opening, moment) in [(true, 0.1), (true, 0.5), (true, 0.8), (false, 0.5)] {
+                let run = HexRun(id: UUID(), center: c, from: opening ? 0 : 1, to: opening ? 1 : 0, length: Timing.openingWave, curve: Timing.inOutLayer, wave: wave) {}
+                try await shoot("\(name)-\(opening ? "in" : "out")-\(Int(moment * 1000))", ZStack {
+                    HexBackdrop(origin: c)
+                    HexReveal(run: run) { Palette.alerte }
+                }, frozenAt: moment)
+            }
+        }
+    }
+
     /// Les six onglets, la page PROCESSES du PROFILER et le rail des logs.
     func testCategories() async throws {
         defer {

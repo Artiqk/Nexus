@@ -51,7 +51,7 @@ struct HomeScreen: View {
 
     private var map: some View {
         AgentMap(agents: agents, reachable: downSince == nil, serverLine: downSince != nil ? "no answer" : serverMs.map { "\($0) ms" } ?? "running",
-                 onAgent: { Router.shared.push(Session.shared.isOpen($0) ? .commands($0) : .hack($0)) }, onServer: showPhone)
+                 onAgent: { if Session.shared.isOpen($0) { Router.shared.push(.commands($0), wave: Prefs.openingWave) } else { Router.shared.push(.hack($0)) } }, onServer: showPhone)
             .overlay {
                 if let downSince {
                     GeometryReader { geo in

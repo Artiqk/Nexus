@@ -68,7 +68,7 @@ final class WalkthroughTests: XCTestCase {
         XCTAssertTrue(pc.waitForExistence(timeout: 20))
         sleep(1)
         settings()
-        // L'ouverture WAVE, choisie dans les réglages ; l'app relancée redemande Face ID
+        // L'ouverture TRIANGLES, choisie dans les réglages ; l'app relancée redemande Face ID
         continueAfterFailure = false
         app.terminate()
         app.launch()
@@ -263,7 +263,7 @@ final class WalkthroughTests: XCTestCase {
         rail("View", 0.5)
         sleep(1)
         shoot("settings")
-        rail("Opening animation", 0.5)
+        rail("Opening animation", 0.625)
         app.swipeUp()
         sleep(4)
         rail("Title font", 0.6)
