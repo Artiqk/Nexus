@@ -87,10 +87,17 @@ enum Format {
     /// « Mon 09:12 ».
     static func weekday(_ date: Date) -> String { formatted(date, "EEE HH:mm") }
 
+    /// Un par format : en créer un coûte cher, et chaque ligne des journaux en demande.
+    private static let formatters = NSCache<NSString, DateFormatter>()
+
     private static func formatted(_ date: Date, _ format: String) -> String {
+        if let known = formatters.object(forKey: format as NSString) { return known.string(from: date) }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
+        // Gardé : il suit un changement de fuseau
+        formatter.timeZone = .autoupdatingCurrent
         formatter.dateFormat = format
+        formatters.setObject(formatter, forKey: format as NSString)
         return formatter.string(from: date)
     }
 

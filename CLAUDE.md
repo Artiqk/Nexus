@@ -26,7 +26,7 @@ Antoine's personal project: control Windows PCs from an Android phone or an iPho
 | `server/` | Node.js 22, Express, `ws`, built-in SQLite; REST API for the app, WebSocket for agents, local dashboard | `package.json` | `npm run check` (lint, types, tests); `npm run demo` for a simulated network on :3001 |
 | `agent/` | Windows agent, C# .NET 10, windowless, started by the HKCU `Run` key | `src/NexusAgent/NexusAgent.csproj` `<Version>` | `dotnet build -c Release` (also builds on Linux) |
 | `android/` | Android app | `app/build.gradle` `versionName` / `versionCode` | `./gradlew assembleDebug`, see below |
-| `ios/` | iPhone app | `Nexus.xcodeproj` `MARKETING_VERSION` | built by GitHub at each push (`.github/workflows/ios.yml`), tests only when started by hand (Run workflow, about 30 min), no Mac here |
+| `ios/` | iPhone app | `Nexus.xcodeproj` `MARKETING_VERSION` | built and unit-tested by GitHub at each push (`.github/workflows/ios.yml`), UI tests only when started by hand (Run workflow, about 30 min), no Mac here |
 | `docs/` | UI conventions and their sheets | | |
 
 - Protocol between the three: `server/docs/PROTOCOLE.md` (a server test checks it matches the catalogue). Architecture: `server/docs/ARCHITECTURE.md`.

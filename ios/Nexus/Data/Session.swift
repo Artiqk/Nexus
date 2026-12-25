@@ -58,6 +58,7 @@ final class Session {
         UnlockKey.delete()
         CommandKey.delete()
         Runs.shared.clear()
+        ShellSession.clear()
         openings = [:]
         pairing = nil
         api = nil
