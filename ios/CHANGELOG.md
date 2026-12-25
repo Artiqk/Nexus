@@ -1,5 +1,14 @@
 # Changelog — Nexus iPhone app
 
+## 1.3.0 — 2026-12-25
+Code review: no screen changes.
+- Fixed: lock the phone during a long command, and the app could say it failed although the PC had finished. The time the app is suspended no longer counts, and it asks once more before giving up.
+- Fixed: on a slow server, a late answer could replace a newer state of the PC (BSOD, BLACKOUT, timer, what is playing, online or not). One read at a time, and an outdated answer is dropped.
+- Fixed: after EAVESDROP, the music of another app can resume.
+- Fixed: the console history is erased with the pairing, not only when the app quits.
+- Smoother: screenshots and text files are read outside the app's main thread, and the rows of FILES are measured once per folder instead of on every frame. The logs reuse their date formats.
+- Every push now runs the unit tests in the simulator, after building the app.
+
 ## 1.2.0 — 2026-12-25
 UX review. Mockups in the Nexus project files: `nexus/maquettes-review/`.
 - UNLOCK, PAIR, SAVE, ADD and EDIT change and vibrate as soon as your finger lands. They still run when it lifts: slide off to cancel.

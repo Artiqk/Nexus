@@ -9,6 +9,7 @@ struct CommandPanel: View {
     @State private var terminal = TerminalText()
     /// La commande finie, avec son résultat.
     @State private var finished: Command?
+    @State private var shot: Shot?
     @State private var problem: String?
 
     /// Ouvre le volet sur une commande déjà envoyée, et la suit si elle n'est pas finie.
@@ -22,7 +23,7 @@ struct CommandPanel: View {
         VStack(alignment: .leading, spacing: 14) {
             Terminal(text: terminal)
             if let problem { Text(problem).font(Typeface.text(Typeface.sp(15)).font).foregroundStyle(Palette.alerteTexte) }
-            if let finished, !finished.isFailed { ResultView(command: finished) }
+            if let finished, !finished.isFailed { ResultView(command: finished, shot: shot) }
         }
         .task { await follow() }
     }
@@ -36,16 +37,17 @@ struct CommandPanel: View {
         // Le résultat se construit une fois le volet monté : une longue liste retarderait l'animation
         if !calm { try? await Task.sleep(for: .seconds(Timing.slide + 0.02)) }
         // Une liste de commandes ne donne pas les résultats : on relit celle-ci
-        if command.isFinished, command.isFailed || !command.order.isEmpty { return end(command) }
+        if command.isFinished, command.isFailed || !command.order.isEmpty { return await end(command) }
         guard let api = Session.shared.api else { return }
         let timeout = Session.shared.catalogue?.command(command.cmdId)?.timeout ?? Catalogue.Command.defaultTimeout
-        let deadline = Date.now + Double(timeout) / 1000 + Timing.followGrace
+        var patience = Patience(timeout)
         while !Task.isCancelled {
             var pause = Timing.poll
+            let late = patience.isOver()
             do {
                 let now = try await api.command(command.requestId)
-                if now.isFinished { return end(now) }
-                if Date.now > deadline {
+                if now.isFinished { return await end(now) }
+                if late {
                     problem = "The server has not concluded yet. Check Logs in a moment."
                     return say("  no final answer yet · " + now.status)
                 }
@@ -53,7 +55,7 @@ struct CommandPanel: View {
                 say("  \(now.requestId.prefix(8)) · \(now.status) · " + Format.tenths(elapsed))
             } catch let error as ApiError {
                 if Router.shared.handleRevoked(error) { return }
-                if Date.now > deadline || error.isLocked || error.code == "COMMAND_NOT_FOUND" {
+                if late || error.isLocked || error.code == "COMMAND_NOT_FOUND" {
                     problem = error.message
                     return say("  lost · " + error.code, Palette.alerteTexte)
                 }
@@ -64,8 +66,9 @@ struct CommandPanel: View {
         }
     }
 
-    private func end(_ command: Command) {
+    private func end(_ command: Command) async {
         summary(command)
+        if let json = command.object { shot = await Shot.read(json) }
         problem = command.isFailed ? command.errorMessage : nil
         finished = command
     }
@@ -95,6 +98,8 @@ struct CommandPanel: View {
 /// leur donne un nom lisible.
 struct ResultView: View {
     let command: Command
+    /// L'image du résultat, déjà lue.
+    let shot: Shot?
 
     private static let labels = [
         "reply": "Reply", "host": "Host", "sent": "Sent", "received": "Received", "average_ms": "Average (ms)", "hops": "Hops", "hop": "#",
@@ -130,7 +135,6 @@ struct ResultView: View {
         let keys = command.keys(json).filter { !["simulated", "mime", "data"].contains($0) }
         let lists = keys.filter { json[$0] is [Json] }
         let values = keys.filter { !lists.contains($0) }
-        let shot = Shot(json)
         if let shot {
             ShotThumbnail(shot: shot).padding(.bottom, 12)
         }

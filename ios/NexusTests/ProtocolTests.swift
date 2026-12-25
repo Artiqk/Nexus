@@ -251,4 +251,64 @@ final class ProtocolTests: XCTestCase {
     func testTextLines() {
         XCTAssertEqual(FilesModel.lines("a\r\nb\rc\n\td").map { String($0) }, ["a", "b", "c", "    d"])
     }
+
+    /// Le délai d'une commande court tant que l'app tourne, pas pendant que le téléphone est verrouillé.
+    func testPatience() {
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        var patience = Patience(10_000, now: start)
+        XCTAssertFalse(patience.isOver(now: start + 10))
+        XCTAssertFalse(patience.isOver(now: start + 600), "the app was suspended")
+        XCTAssertFalse(patience.isOver(now: start + 610))
+        XCTAssertTrue(patience.isOver(now: start + 620))
+    }
+
+    /// Une lecture à la fois, et une réponse dépassée ne compte plus.
+    func testReads() {
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        var reads = Reads()
+        XCTAssertTrue(reads.isDue("bsod", every: 5, now: start))
+        let first = reads.begin("bsod", now: start)
+        XCTAssertFalse(reads.isDue("bsod", every: 5, now: start + 60), "still waiting for the answer")
+        let second = reads.begin("bsod", now: start + 60)
+        reads.end("bsod", first)
+        XCTAssertFalse(reads.isLatest("bsod", first))
+        XCTAssertFalse(reads.isDue("bsod", every: 5, now: start + 90), "an old answer does not end the new read")
+        reads.end("bsod", second)
+        XCTAssertFalse(reads.isDue("bsod", every: 5, now: start + 64))
+        XCTAssertTrue(reads.isDue("bsod", every: 5, now: start + 65))
+        let third = reads.begin("bsod")
+        reads.outdate("bsod")
+        XCTAssertFalse(reads.isLatest("bsod", third), "the state changed from here")
+        XCTAssertFalse(reads.isDue("bsod", every: 5))
+        XCTAssertTrue(reads.isDue("bsod", every: 5, now: .now + 6))
+    }
+
+    func testDates() throws {
+        let date = try XCTUnwrap(Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 12, day: 5, hour: 9, minute: 7)))
+        for _ in 0..<2 {
+            XCTAssertEqual(Format.hour(date), "09:07")
+            XCTAssertEqual(Format.day(date), "5 Dec")
+            XCTAssertEqual(Format.weekday(date), "Sat 09:07")
+        }
+    }
+
+    @MainActor
+    func testScreenshot() async throws {
+        let png = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 2)).pngData { $0.fill(CGRect(x: 0, y: 0, width: 4, height: 2)) }
+        let shot = await Shot.read(["mime": "image/png", "data": png.base64EncodedString(), "screens": "1"])
+        XCTAssertEqual(try XCTUnwrap(shot).data, png)
+        XCTAssertEqual(shot?.screens, "1")
+        let broken = await Shot.read(["mime": "image/png", "data": "AAAA"])
+        XCTAssertNil(broken)
+    }
+
+    @MainActor
+    func testConsoleIsForgotten() {
+        let pc = Agent(["device_id": "pc", "name": "Desktop PC"])
+        let before = ShellSession.of(pc)
+        XCTAssertTrue(ShellSession.of(pc) === before)
+        ShellSession.clear()
+        XCTAssertFalse(ShellSession.of(pc) === before)
+        ShellSession.clear()
+    }
 }

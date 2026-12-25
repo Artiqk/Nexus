@@ -293,11 +293,13 @@ private struct FileList: View {
     @Environment(\.layout) private var layout
 
     var body: some View {
+        // Mesurées une fois, pas à chaque image du passage
+        let sizes = FileRows(model.items), before = model.passage.map { FileRows($0.items) }
         TimelineView(.animation(paused: model.passage == nil)) { time in
             let q = part(model.passage, time.date), shift = model.passage?.up == true ? -Self.shift : Self.shift
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    rows(model.items, CGFloat(notch) * Self.step)
+                    rows(model.items, sizes, CGFloat(notch) * Self.step)
                     if !model.note.text.isEmpty {
                         Text(verbatim: model.note.text)
                             .font(Typeface.mono(Typeface.sp(12)).font)
@@ -317,8 +319,8 @@ private struct FileList: View {
                 if next != notch { notch = next }
             }
             .overlay(alignment: .topLeading) {
-                if let passage = model.passage {
-                    rows(passage.items, passage.offset)
+                if let passage = model.passage, let before {
+                    rows(passage.items, before, passage.offset)
                         .padding(EdgeInsets(top: Self.top, leading: Self.side, bottom: 0, trailing: Self.side))
                         .offset(x: -shift * q, y: -passage.offset)
                         .opacity(max(0, 1 - 2 * q))
@@ -337,8 +339,7 @@ private struct FileList: View {
     }
 
     /// Seulement les lignes autour de l'écran, chacune à sa place.
-    private func rows(_ items: [FilesModel.Item], _ from: CGFloat) -> some View {
-        let rows = FileRows(items)
+    private func rows(_ items: [FilesModel.Item], _ rows: FileRows, _ from: CGFloat) -> some View {
         let seen = items.indices.filter { rows.tops[$0 + 1] > from - Self.step && rows.tops[$0] < from + layout.size.height + Self.step }
         return ZStack(alignment: .topLeading) {
             Color.clear

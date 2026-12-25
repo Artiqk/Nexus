@@ -1,5 +1,29 @@
 import Foundation
 
+/// Combien de temps suivre une commande : son délai, plus une marge. À demander avant chaque lecture :
+/// c'est une lecture partie après la fin du délai qui fait renoncer, pas une ancienne revenue en retard.
+struct Patience {
+    /// Entre deux lectures, même sans réponse du serveur, il passe moins de temps. Au-delà, iOS avait
+    /// suspendu l'app (téléphone verrouillé) : ce temps ne compte pas.
+    private static let suspended = 20.0
+
+    private var left: Double
+    private var last: Date
+
+    /// timeout : celui de la commande, en millisecondes.
+    init(_ timeout: Int, now: Date = .now) {
+        left = Double(timeout) / 1000 + Timing.followGrace
+        last = now
+    }
+
+    mutating func isOver(now: Date = .now) -> Bool {
+        let gap = now.timeIntervalSince(last)
+        if gap < Self.suspended { left -= gap }
+        last = now
+        return left < 0
+    }
+}
+
 /// Envoie une commande et attend sa fin (protocole : POST puis lecture toutes les 400 ms).
 enum Runner {
 
@@ -12,16 +36,17 @@ enum Runner {
         let start = Date.now
         let sent = Command(try await api.command(agentId: agentId, cmdId: cmdId, parameters: parameters))
         Session.shared.used(agentId, at: start)
-        let deadline = Date.now + Double(timeout) / 1000 + Timing.followGrace
+        var patience = Patience(timeout)
         while true {
             var pause = Timing.poll
+            let late = patience.isOver()
             do {
                 let command = try await api.command(sent.requestId)
                 if command.isFinished { return command }
-                if Date.now > deadline { throw ApiError(code: "NO_ANSWER", message: "No final answer yet. See Logs later.") }
+                if late { throw ApiError(code: "NO_ANSWER", message: "No final answer yet. See Logs later.") }
                 onPhase(command.status)
             } catch let error as ApiError {
-                if error.isUnauthorized || error.isLocked || Date.now > deadline { throw error }
+                if error.isUnauthorized || error.isLocked || late { throw error }
                 pause = Timing.pollRetry
                 onPhase("connection lost, retrying")
             }
