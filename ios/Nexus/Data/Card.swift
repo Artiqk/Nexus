@@ -1,7 +1,7 @@
 /// Une commande prête à envoyer. Chaque application déclarée par le PC devient sa propre carte
 /// (launch_app avec son app_id déjà rempli).
 struct Card: Identifiable {
-    /// Identifie la carte : brouillons, AUTO PANEL, lancements.
+    /// Identifie la carte : brouillons, lancements.
     let id: String
     let def: Catalogue.Command
     let label: String

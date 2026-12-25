@@ -275,11 +275,8 @@ struct ProcessesScreen: View {
         HStack(spacing: 10) {
             HexCheck(label: "USER PROGRAMS ONLY", isOn: model.userOnly) { model.toggleUserOnly() }
             Spacer(minLength: 0)
-            Button { model.toggleFrozen() } label: {
-                Text(verbatim: model.frozen ? "\\\\RESUME" : "\\\\FREEZE").modifier(TagStyle(size: 14)).contentShape(Rectangle().inset(by: -10))
-            }
-            .buttonStyle(Still())
-            .accessibilityLabel(model.frozen ? "Resume live refresh" : "Freeze the list")
+            ToolTag(name: model.frozen ? "RESUME" : "FREEZE", wide: false) { model.toggleFrozen() }
+                .accessibilityLabel(model.frozen ? "Resume live refresh" : "Freeze the list")
             Text(model.frozen ? "■ FROZEN" : model.stale ? "■ STALE" : "● LIVE")
                 .font(Typeface.mono(Typeface.sp(11)).font)
                 .foregroundStyle(model.frozen ? Palette.brume : model.stale ? Palette.alerteTexte : Palette.cyan)

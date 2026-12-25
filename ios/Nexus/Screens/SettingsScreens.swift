@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Les options de ce téléphone, dans le volet « This phone » : ouvert même quand tous les PC sont
+/// Les options de ce téléphone, sous le rail de la carte : à portée même quand tous les PC sont
 /// éteints (ui/Options.java sur Android).
 struct OptionsPanel: View {
     /// Les styles de l'ouverture, dans l'ordre du rail : IRIS, WAVE, OFF.
@@ -9,6 +9,8 @@ struct OptionsPanel: View {
     @State private var sounds = Prefs.sounds
     @State private var opening = openings.firstIndex(of: Prefs.openingStyle) ?? 0
     @State private var wave = Prefs.commandWave
+    @State private var result = Prefs.openPage ? 0 : 1
+    @State private var autoPanel = Prefs.autoPanel
     @State private var style = TitleStyle.shared
     /// La graisse sous le doigt, avant qu'il ne se lève.
     @State private var dragged: Int?
@@ -17,6 +19,11 @@ struct OptionsPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             OptionToggle(name: "Sounds", description: "Cues on success, failure and hold", isOn: $sounds).onChange(of: sounds) { Prefs.sounds = sounds }
+            OptionRow(name: "Show results in", description: "For every command with a result page") {
+                RailSwitch(caption: "Show results in", labels: ["SCREEN", "PANEL"], choice: $result, width: 140, showsCaption: false)
+            }
+            .onChange(of: result) { Prefs.openPage = result == 0 }
+            OptionToggle(name: "Open the panel by itself", description: "When a command ends", isOn: $autoPanel).onChange(of: autoPanel) { Prefs.autoPanel = autoPanel }
             OptionRow(name: "Opening animation", description: "From UNLOCK to the menu") {
                 RailSwitch(caption: "Opening animation", labels: ["IRIS", "WAVE", "OFF"], choice: $opening, width: 150, showsCaption: false)
             }
@@ -114,7 +121,7 @@ private struct WeightBar: View {
         .contentShape(Rectangle())
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .gesture(
-            // Un doigt qui part vers le haut ou le bas fait défiler le volet, sans toucher la graisse
+            // Un doigt qui part vers le haut ou le bas fait défiler la page, sans toucher la graisse
             DragGesture(minimumDistance: 10)
                 .updating($sliding) { _, on, _ in on = true }
                 .onChanged { drag(at($0.location.x)) }
@@ -196,7 +203,7 @@ struct HoldSettingsScreen: View {
         let always = command.id == CommandIds.processKill
         return HStack(spacing: 2) {
             PixelIcon(name: command.icon, size: 20)
-            HexCheck(label: command.label, isOn: held.contains(command.id)) {
+            HexCheck(label: command.label, isOn: held.contains(command.id), plain: true) {
                 let on = !held.contains(command.id)
                 if on { held.insert(command.id) } else { held.remove(command.id) }
                 Prefs.setHoldToRun(command, on)

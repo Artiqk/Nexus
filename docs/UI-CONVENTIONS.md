@@ -41,13 +41,14 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 | **Main hex** | The big hexagon of a command page or of HACK: thick grey edge, plain triangle lines inside (no fill, no texture), and the **cross** | HexBackdrop |
 | **Cross** | The thick grey ±30° cross inside the main hex. **Always there**, in every state (under the icon, the loader, the fills). Only the done check and the agent-down X replace it | HexBackdrop |
 | **Menu hex** | A small hexagon in the menu, one per command | HexMenuView |
-| **Check hex** | A small main hex used as an option box (thick edge + cross) | HexCheck |
+| **Check hex** | A small hexagon used as an option box: check mark when on, empty when off (iPhone 1.2.0; Android still has the cross) | HexCheck |
+| **Tool button** | Outlined black button, white edge and word (light red for DELETE). Fills under the finger, with a tap vibration. A white label is a title, never a button (iPhone 1.2.0) | ToolTag |
 | **Diamond** | Two grid triangles under the bottom tip of the main hex: the one extra action of a screen | DiamondButton |
 | **Action hex** | A hexagon as big as the main hex, cut in up to four actions, icons only: open on top, rename on the left, delete in red on the right, transfer at the bottom. Files only, shown while a file is selected | ActionHex, FileZone |
 | **Rail** | The switch between two options (or three): a line, a white block under the chosen one | RailSwitch |
 | **Timer bar** | Big thin word + caption + line + elapsed time, for any job over 1 s | TimerBar |
 | **Slash block** | A still block of dark grey pixel slashes behind the arrows and DOWNLOADING... Transfer only, while files arrive | TransferActivity.slashes |
-| **Close hex** | Small red filled hexagon with a thin black cross (was the close square, 0.27) | HexGlyph.close |
+| **Close hex** | Small black hexagon, grey edge, white cross (iPhone 1.2.0; Android still has the red one) | HexGlyph.close |
 | **Tab bar** | Bottom nav bar; the active tab is cyan | TabBar |
 | **Hex zoom** | The main hex, edge in cyan, that grows past the screen with the new page inside when you open a page, and shrinks back to the centre tile when you go back | HexZoom |
 
@@ -93,6 +94,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 - Inside: plain triangle lines and the cross, always. No fill, no texture.
 - **Hold to run**: the main hex fills red, one triangle at a time. Release early = nothing happens.
 - **Active**: cyan edge as long as the state lasts (Blackout screens off, BSOD up, Eavesdrop listening, timer). Tap the hex again to stop. A command that is active keeps its **menu hex** cyan too, and so does a command left while it runs, with its elapsed time.
+- **Runs at once** (iPhone 1.2.0): Previous, Play / Pause, Next and Mute run with a tap on their menu hex, marked by a brighter edge. White while the PC answers, then the done check. Hold opens the page.
 - **Left, then finished**: nothing opens by itself. The menu hex keeps a `DONE` mark (cyan) or `FAILED` (red) until it is opened, and its tab a small square of the same colour.
 - **Drain**: countdowns (power timer) empty the cyan edge; the hex shows the time left.
 - Under the hex: status tag, then hint line.
@@ -106,6 +108,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 - Only UNLOCK has the **edge**: a V inside, along the two bottom sides, in the color of the word (`DiamondButton.showEdge()`).
 - **Held or busy**: outline only. Holding fills the **main hex**, never the diamond.
 - Dangerous diamonds are always held. Sliding off cancels, like letting go; coming back does not resume.
+- **Under the finger**: outline at once, with a tap vibration; it runs when the finger lifts (iPhone 1.2.0).
 - Label: one short verb in caps. A diamond can change label while busy (REC → STOP, text only, no dot).
 
 ### Action hex (Files)
@@ -146,19 +149,21 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 - Hint line in lowercase; status after `·`.
 - Close: Android back everywhere, close hex only on tool screens (at the right of the path tag) and on an opened file or picture.
 - Tab bar: active tab cyan (icon + bar). No page number on category pages.
-- Check hex: a small main hex; on = filled white, cross turns black.
+- Check hex: on = filled white with a black check mark, off = empty.
+- Smallest text: 11 pt captions, 17 pt check hex labels, 18 pt rail labels (iPhone 1.2.0). On a white label, the category is `#5B646A`.
 - **Colours** (from `Palette` only):
   - black, grey, white: everything by default. The backdrop stays dim so the interface reads first.
   - **cyan = good or still running**: access granted, done check, active edge, drain, timer bar, active tab, active menu hex. Never danger.
-  - **red = danger or failure**: failure, agent down, danger diamond, hold-to-run fill, close hex, the LIVE recording light. Never success.
+  - **red = danger or failure**: failure, agent down, danger diamond, hold-to-run fill, the LIVE recording light. Never success.
 
 ## 5. Rail and the result switch (sheet 5)
 
 - Every two-option switch is a **rail**: two labels, a grey line, a white block under the chosen one; chosen label white, other grey. A grey caption above says what it is about; in the options, the name on the left replaces it. ON / OFF reads OFF | ON.
 - Three options (Opening animation): the same rail in three parts.
 - Switching: the block stretches to the new side, spans both, labels swap halfway, then the tail snaps in (about 160 ms), light tick, no sound.
+- iPhone 1.2.0: where a result opens is one choice for all commands, in SETTINGS: `Show results in` SCREEN | PANEL and `Open the panel by itself` OFF | ON. The command page has no bottom row. On Android, until it is ported:
 - PAGE | DETAILS becomes **`RESULT IN` SCREEN | PANEL**: where a command's result opens. When PANEL is chosen, an **AUTO** check hex shows at the right end of the bottom row, its text on the same line as SCREEN and PANEL (the panel slides up by itself). Commands without a result screen show AUTO PANEL there.
-- Settings live in one place, behind the gear on the Agent map. The menu's last tab is `\\LOGS`.
+- Settings live in one place: behind the gear on the Agent map (Android), in its rail MAP | LOGS | SETTINGS (iPhone 1.2.0). The menu's last tab is `\\LOGS`.
 - The command counter (`08/24`) ends the agent line, after the status.
 - Same rail for `\\LIVE | \\LOGS` (Profiler) and ↓ PHONE | ↑ PC (Transfer).
 
@@ -170,7 +175,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 
 ## 7. Motion
 
-- **Every page opens with the hex zoom**: the main hex grows past the screen, new page inside it (300 ms). Back: it shrinks to the centre tile, previous page around it (200 ms). It lives in `NexusActivity`, so a new screen gets it for free: never add another page transition. Only HACK to the menu has its own opening.
+- **Every page opens with the hex zoom**: the main hex grows past the screen, new page inside it (300 ms). Back: it shrinks to the centre tile, previous page around it (200 ms). It lives in `NexusActivity`, so a new screen gets it for free: never add another page transition. Only HACK to the menu has its own opening: IRIS or WAVE, straight away (iPhone 1.2.0: no typed lines).
 - Menu to command page: the menu hex grows into the main hex, and returns to its cell on back. The backdrop never moves.
 - What slides in also slides out (panel, opened picture, short message).
 - A list that changes shows where things go: folders slide left going in and right going up, process rows travel to their new place.

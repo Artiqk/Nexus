@@ -24,19 +24,21 @@ struct DiamondButton: View {
     let action: () -> Void
 
     var body: some View {
-        let ink = busy ? Palette.craie : ready ? Palette.noir : Palette.brume
-        Button(action: action) {
-            ZStack {
-                Diamond().fill(busy ? Palette.noir : ready ? Palette.craie : Palette.acier)
-                if busy { Diamond().stroke(Palette.craie, lineWidth: Hex.line).padding(1) }
-                Text(label).font(Typeface.pixel(50).font).foregroundStyle(ink)
-                if edge { Edge().stroke(ink, lineWidth: 2.5) }
-            }
-            .contentShape(Diamond())
-        }
-        .buttonStyle(Still())
-        .disabled(!ready || busy)
-        .frame(width: Hex.tile * Hex.halfWidth * 2, height: Self.height)
+        Button(action: action) { Text(label) }
+            .buttonStyle(Press { word, down in
+                // Sous le doigt comme pendant l'action : plus que tracé
+                let line = busy || down
+                let ink = line ? Palette.craie : ready ? Palette.noir : Palette.brume
+                ZStack {
+                    Diamond().fill(line ? Palette.noir : ready ? Palette.craie : Palette.acier)
+                    if line { Diamond().stroke(Palette.craie, lineWidth: Hex.line).padding(1) }
+                    word.font(Typeface.pixel(50).font).foregroundStyle(ink)
+                    if edge { Edge().stroke(ink, lineWidth: 2.5) }
+                }
+                .frame(width: Hex.tile * Hex.halfWidth * 2, height: Self.height)
+                .contentShape(Diamond())
+            })
+            .disabled(!ready || busy)
     }
 
     private struct Edge: Shape {
@@ -83,4 +85,14 @@ struct HoldDiamond: View {
 /// Sans l'effet d'iOS sous le doigt ni la pâleur d'un bouton inactif : chaque composant dessine ses états.
 struct Still: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { configuration.label }
+}
+
+/// Un bouton qui change et vibre dès que le doigt se pose, sans attendre qu'il se lève.
+struct Press<Look: View>: ButtonStyle {
+    @ViewBuilder let look: (_ label: ButtonStyleConfiguration.Label, _ down: Bool) -> Look
+
+    func makeBody(configuration: Configuration) -> some View {
+        look(configuration.label, configuration.isPressed)
+            .onChange(of: configuration.isPressed) { if configuration.isPressed { Haptics.tap() } }
+    }
 }

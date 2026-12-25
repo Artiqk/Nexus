@@ -67,7 +67,7 @@ struct CommandsScreen: View {
                     // Au-dessus du menu, qui reste en vie dessous et garderait les touchers
                     .zIndex(1)
             }
-            HexMenu(model: model, tab: $tab, places: places, p: p, traveling: trip != nil, picked: picked, shown: shown, decipher: decipher, onPick: pick)
+            HexMenu(model: model, tab: $tab, places: places, p: p, traveling: trip != nil, picked: picked, shown: shown, decipher: decipher, onPick: pick, onShoot: shoot)
                 .opacity(model.menuOpen ? 1 : 0)
                 .allowsHitTesting(model.menuOpen && trip == nil)
                 .accessibilityHidden(!model.menuOpen)
@@ -79,7 +79,7 @@ struct CommandsScreen: View {
                 .zIndex(3)
             }
             if covered {
-                IntroOverlay(name: model.agent.name, onReveal: reveal) { covered = false }.zIndex(4)
+                IntroOverlay(onReveal: reveal) { covered = false }.zIndex(4)
             }
         }
         .frame(width: layout.size.width, height: layout.size.height)
@@ -101,6 +101,13 @@ struct CommandsScreen: View {
     }
 
     // MARK: - Du menu à la page, et retour
+
+    /// Une case de MEDIA touchée part tout de suite ; tenue, elle ouvre sa page.
+    private func shoot(_ index: Int) {
+        guard trip == nil, picked == nil else { return }
+        Haptics.tap()
+        model.shoot(model.cards[index])
+    }
 
     private func pick(_ index: Int) {
         guard trip == nil, picked == nil else { return }

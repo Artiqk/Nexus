@@ -39,6 +39,8 @@ enum CommandIds {
 
     /// Les pages qui montrent ce qui joue sur le PC.
     static let media: Set = ["media_previous", "media_play_pause", "media_next", "mute", volumeSet]
+    /// Celles qui partent d'un toucher dans le menu.
+    static let instant: Set = ["media_previous", "media_play_pause", "media_next", "mute"]
     /// Celles qu'une minuterie peut retarder.
     static let power: Set = ["shutdown", "restart", "sleep"]
 }

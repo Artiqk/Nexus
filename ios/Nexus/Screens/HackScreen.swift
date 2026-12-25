@@ -1,3 +1,4 @@
+import LocalAuthentication
 import SwiftUI
 
 /// L'écran HACK, entre la carte et les commandes. Le PC est verrouillé : le serveur refuse toute
@@ -33,10 +34,11 @@ struct HackScreen: View {
         ZStack(alignment: .top) {
             HexBackdrop(origin: c).equatable()
             TimelineView(.animation(paused: model.fillStart == nil)) { time in
-                let fill = model.fill(time.date)
+                let late = model.isLate(time.date), fill = late ? 0 : model.fill(time.date)
                 ZStack(alignment: .top) {
                     MainHex(fill: fill, mark: model.mark).position(c)
-                    status(fill).padding(.top, below + (model.showsButton ? DiamondButton.height : 0) + 14)
+                    if late { HexLoader().position(c) }
+                    status(fill, late).padding(.top, below + (model.showsButton ? DiamondButton.height : 0) + 14)
                 }
             }
             if model.asking != nil { HexLoader().position(c) }
@@ -69,11 +71,11 @@ struct HackScreen: View {
         .onClose { model.stop() }
     }
 
-    private func status(_ fill: Double) -> some View {
+    private func status(_ fill: Double, _ late: Bool) -> some View {
         TimelineView(.periodic(from: .now, by: model.asking == nil ? 3600 : Timing.clockTick)) { time in
-            let line = model.line(fill, time.date)
+            let line = model.line(fill, late, time.date)
             VStack(spacing: 6) {
-                Text(line.status).font(Typeface.pixel(Typeface.sp(22)).font).foregroundStyle(line.color)
+                Text(line.status).font(Typeface.pixel(Typeface.sp(22)).font).foregroundStyle(line.color).lineLimit(1).minimumScaleFactor(0.6)
                 Text(line.hint).font(Typeface.mono(Typeface.sp(12)).font).foregroundStyle(Palette.craie).multilineTextAlignment(.center)
             }
         }
@@ -140,15 +142,21 @@ final class HackModel {
 
     func fill(_ now: Date) -> Double { fillStart.map { min(1, max(0, now.timeIntervalSince($0) / Timing.hold)) } ?? 0 }
 
-    func line(_ fill: Double, _ now: Date) -> (status: String, hint: String, color: Color) {
+    /// L'hexagone est plein depuis un moment et le PC n'a pas répondu : le chargeur prend sa place.
+    func isLate(_ now: Date) -> Bool { granted == nil && fillStart.map { now.timeIntervalSince($0) > Timing.loaderAfter } ?? false }
+
+    func line(_ fill: Double, _ late: Bool, _ now: Date) -> (status: String, hint: String, color: Color) {
         if let granted { return ("\\\\" + granted, "", Palette.cyan) }
         if let asking {
             let left = Int(max(0, asking.timeIntervalSince(now)))
             return ("\\\\WAITING FOR THE PC", String(format: "same code on the PC? approve it there · %d:%02d", left / 60, left % 60), Palette.craie)
         }
+        if late { return ("> WAITING FOR " + agent.name.uppercased(), "", Palette.craie) }
         if fillStart != nil { return ("> BREACHING · \(Int((fill * 100).rounded())) %", "", Palette.craie) }
+        // iOS montre sa fenêtre par-dessus
+        if busy && agent.lock { return ("\\\\FACE ID", "", Palette.craie) }
         if !busy && unreachable { return ("\\\\UNREACHABLE", "retrying", Palette.alerteTexte) }
-        if !up { return ("\\\\OFFLINE", "unlocks when it comes back", Palette.alerteTexte) }
+        if !up { return ("\\\\OFFLINE", "UNLOCK shows when it is back", Palette.alerteTexte) }
         if !able { return ("\\\\LOCKED", "set a passcode in iPhone settings", Palette.alerteTexte) }
         return ("\\\\" + (agent.lock || denied ? restStatus : "SECURITY DISABLED"), busy ? "" : restHint, denied ? Palette.alerteTexte : Palette.categorie)
     }
@@ -173,14 +181,22 @@ final class HackModel {
     func press() {
         guard !busy else { return }
         busy = true
-        Haptics.tap()
         work = Task {
             do { try await unlock() }
             catch let error as ApiError { refused(error) }
             catch is UnlockKey.Missing { Router.shared.pairAgain() }
-            // Page fermée : personne à prévenir. Sinon Face ID refusé ou annulé, ou une clé qui n'a pas répondu
+            catch let error as LAError where [.userCancel, .appCancel, .systemCancel].contains(error.code) { rest() }
+            // Page fermée : personne à prévenir. Sinon Face ID refusé, ou une clé qui n'a pas répondu
             catch { if !Task.isCancelled { deny("tap to try again") } }
         }
+    }
+
+    /// Face ID annulé : ce n'est pas un refus, l'écran revient comme avant.
+    private func rest() {
+        busy = false
+        denied = false
+        restStatus = expired ? "SESSION EXPIRED" : "LOCKED"
+        restHint = "tap to unlock"
     }
 
     /// La page se ferme : rien ne continue derrière.
@@ -318,6 +334,12 @@ extension HackModel {
         let model = HackModel(agent)
         model.busy = true
         model.fillStart = .now - Timing.hold * part
+        return model
+    }
+
+    static func faceId(_ agent: Agent) -> HackModel {
+        let model = HackModel(agent)
+        model.busy = true
         return model
     }
 }

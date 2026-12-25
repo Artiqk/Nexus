@@ -1,18 +1,21 @@
 import SwiftUI
 
-/// Une petite case à cocher en hexagone. Cochée, elle est blanche avec la croix du chargeur ; un
-/// toucher la remplit part après part.
+/// Une petite case à cocher en hexagone. Cochée, elle est blanche avec une coche ; vide, elle n'a
+/// que son contour. Un toucher la remplit part après part.
 struct HexCheck: View {
     let label: String
     let isOn: Bool
+    /// Un nom de commande s'écrit dans la police du texte, pas en capitales pixel.
+    var plain = false
     let action: () -> Void
 
     /// Parts visibles, de 0 à 6.
     @State private var parts: Int
 
-    init(label: String, isOn: Bool, action: @escaping () -> Void) {
+    init(label: String, isOn: Bool, plain: Bool = false, action: @escaping () -> Void) {
         self.label = label
         self.isOn = isOn
+        self.plain = plain
         self.action = action
         _parts = State(initialValue: isOn ? 6 : 0)
     }
@@ -25,13 +28,13 @@ struct HexCheck: View {
         } label: {
             HStack(spacing: 8) {
                 Canvas { context, size in
-                    let c = CGPoint(x: size.width / 2, y: size.height / 2), r: CGFloat = 7
+                    let c = CGPoint(x: size.width / 2, y: size.height / 2), r: CGFloat = 9
                     for k in 0..<parts { context.fill(Hex.slice(c, r, k), with: .color(Palette.craie)) }
                     context.stroke(Hex.outline(c, r), with: .color(ink), lineWidth: 1.5)
-                    if parts == 6 { context.stroke(Hex.cross(c, r * 0.5 / Hex.crossRatio), with: .color(Palette.noir), lineWidth: 2) }
+                    if parts == 6 { context.stroke(Hex.check(c, r * 1.4), with: .color(Palette.noir), lineWidth: 2) }
                 }
-                .frame(width: 18, height: 18)
-                Text(label).font(Typeface.pixel(13).font).foregroundStyle(ink)
+                .frame(width: 22, height: 22)
+                Text(label).font((plain ? Typeface.bold(Typeface.sp(17)) : Typeface.pixel(Typeface.sp(17))).font).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.7)
             }
             .padding(.horizontal, 10)
             .frame(height: 44)

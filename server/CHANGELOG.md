@@ -1,5 +1,8 @@
 # Changelog — Nexus server
 
+## 1.1.1 — 2026-12-25
+- The logs of the app only show what you asked for. The reads the app does by itself (what is playing, timers, screens, live stats, sound outputs) are left out of `GET /api/v1/commands`: they filled most of the 50 lines. Processes and Eavesdrop, asked again every few seconds while their page is open, count once per visit. Both apps get it with this server update.
+
 ## 1.1.0 — 2026-12-23
 Mockup in the Nexus project files: `signed-v1.png` (`nexus/maquettes-signed/`). Update the server, the agents (1.2.0) and the app (1.4.0) together.
 - **The server can no longer send a command by itself.** Each command is signed by the phone and checked by the agent; the server only passes it on. A hacked server cannot create, change or replay one. It still sees parameters and results.

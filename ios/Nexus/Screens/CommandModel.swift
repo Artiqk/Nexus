@@ -94,8 +94,6 @@ final class CommandModel {
     private var reversed: Set<String> = []
     private(set) var smiler = Prefs.smiler
     private var shellConsole = Prefs.shellConsole
-    private(set) var autoDetails = false
-    private(set) var openPage = true
     private(set) var screenCount = 0
     private(set) var screens = ""
 
@@ -125,6 +123,8 @@ final class CommandModel {
     private var stageGeneration = 0
     private var asked: [String: Date] = [:]
     private var closed = false
+    /// La ligne rouge réclame une saisie.
+    private var missing = false
 
     init(_ agent: Agent) {
         self.agent = agent
@@ -158,8 +158,6 @@ final class CommandModel {
     var bsodLive: Bool { bsodShown && phase != .result }
     var onBlackout: Bool { card?.def.id == CommandIds.blackout && phase == .idle && agent.isOnline }
     var onMedia: Bool { card.map { CommandIds.media.contains($0.def.id) } ?? false }
-    /// La commande a sa propre page de résultat.
-    var hasPage: Bool { card.map { ResultPages.has($0.def.id) } ?? false }
     var isShell: Bool { card?.def.id == CommandIds.shell }
     /// SHELL en mode CONSOLE : l'icône ouvre la console au lieu d'envoyer.
     var console: Bool { isShell && shellConsole }
@@ -177,6 +175,8 @@ final class CommandModel {
     func setDraft(_ text: String) {
         guard let card, let input = card.input else { return }
         drafts[card.id] = String(text.prefix(input.max > 0 ? input.max : 2000))
+        // « type … first » n'est plus vrai
+        if missing, !text.isEmpty { hint() }
     }
 
     // MARK: - Une carte, au repos
@@ -184,6 +184,7 @@ final class CommandModel {
     private func reset() {
         stageGeneration += 1
         stage = Stage()
+        missing = false
         invert(false)
         endHold()
     }
@@ -207,8 +208,6 @@ final class CommandModel {
             iconGlitch += 1
             return say("this PC accepts none of\nthe catalogue commands")
         }
-        autoDetails = Prefs.autoDetails(card.id)
-        openPage = Prefs.openPage(card.def.id)
         hint()
         showLastRun(card)
         if glitch {
@@ -225,6 +224,7 @@ final class CommandModel {
 
     /// Ce qu'il faut faire, sous l'icône.
     private func hint() {
+        missing = false
         guard let card else { return }
         let input = card.input
         var color = Palette.brume
@@ -319,18 +319,6 @@ final class CommandModel {
         guard let card else { return }
         timerOn.formSymmetricDifference([card.id])
         hint()
-    }
-
-    func toggleAutoDetails() {
-        guard let card else { return }
-        autoDetails.toggle()
-        Prefs.setAutoDetails(card.id, autoDetails)
-    }
-
-    func setOpenPage(_ on: Bool) {
-        guard let card else { return }
-        openPage = on
-        Prefs.setOpenPage(card.def.id, on)
     }
 
     func setSmiler(_ on: Bool) {
@@ -464,6 +452,7 @@ final class CommandModel {
                 if card.sendsClipboard, input.max > 0, text.count > input.max { return notice("too long: \(input.max) characters at most") }
                 if text.isEmpty, input.required {
                     say("type \(input.label.lowercased()) first", Palette.alerteTexte)
+                    missing = true
                     iconGlitch += 1
                     focusRequest += 1
                     return
@@ -600,7 +589,7 @@ final class CommandModel {
             later(Timing.stateAfter) { self.readOutputs(card) }
         }
         if CommandIds.media.contains(command.cmdId) { later(Timing.nowPlayingAfter) { self.readTrack() } }
-        if ResultPages.has(command.cmdId), Prefs.openPage(command.cmdId) { ResultPages.open(command, agent) } else { autoOpen(command) }
+        if ResultPages.has(command.cmdId), Prefs.openPage { ResultPages.open(command, agent) } else { autoOpen(command) }
         later(Timing.afterResultRefresh) { self.refresh() }
     }
 
@@ -624,9 +613,9 @@ final class CommandModel {
         CommandPanel.show(command, agent)
     }
 
-    /// AUTO PANEL : le résultat complet s'ouvre tout seul, un instant après la fin.
+    /// Le réglage « Open the panel by itself » : le résultat complet s'ouvre tout seul, un instant après la fin.
     private func autoOpen(_ command: Command) {
-        guard let card, Prefs.autoDetails(card.id) else { return }
+        guard Prefs.autoPanel else { return }
         later(Timing.autoDetails) { CommandPanel.show(command, self.agent) }
     }
 
@@ -658,6 +647,40 @@ final class CommandModel {
     }
 
     // MARK: - Le menu
+
+    /// Ce qu'une case du menu lancée sur place montre : blanche en attendant, puis la coche.
+    enum Shot { case sent, done }
+    private(set) var shots: [String: Shot] = [:]
+
+    /// MEDIA : la case part d'un toucher, sans ouvrir sa page. Pas si la commande se tient.
+    func isInstant(_ card: Card) -> Bool { CommandIds.instant.contains(card.def.id) && !card.def.isHeld }
+
+    /// Lance une case sur place. Chaque toucher compte, même avant la réponse du précédent.
+    func shoot(_ card: Card) {
+        Sfx.send()
+        shots[card.id] = .sent
+        Task {
+            do {
+                let command = try await Runner.run(agentId: agent.id, cmdId: card.def.id, parameters: card.preset)
+                lastRuns[card.id] = command
+                if command.isFailed { return missed(card, command.errorCode) }
+                shots[card.id] = .done
+                try await Task.sleep(for: .seconds(Timing.doneFlash))
+                shots[card.id] = nil
+                if !closed { readTrack() }
+            } catch let error as ApiError {
+                shots[card.id] = nil
+                if closed || Router.shared.handle(error, agent) { return }
+                missed(card, error.code)
+            } catch { shots[card.id] = nil }
+        }
+    }
+
+    private func missed(_ card: Card, _ code: String?) {
+        shots[card.id] = nil
+        Sfx.failure()
+        Router.shared.notify([card.tag + " failed", code].compactMap { $0 }.joined(separator: " · "))
+    }
 
     /// Une case du menu touchée.
     func open(_ position: Int) {
@@ -959,7 +982,7 @@ final class CommandModel {
 }
 
 /// Les commandes qui montrent leur résultat dans leur propre page. Ajouter ici le cmd_id et sa page
-/// suffit pour que le rail RESULT IN paraisse et que le résultat l'ouvre.
+/// suffit pour que le résultat l'ouvre.
 @MainActor
 enum ResultPages {
     /// La page d'un résultat, ou nil si la commande n'en a pas.
