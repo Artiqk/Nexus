@@ -15,7 +15,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AssemblyName>NexusAgent</AssemblyName>
     <RootNamespace>Nexus.Agent</RootNamespace>
-    <Version>1.4.0</Version>
+    <Version>1.5.0</Version>
     <Product>Nexus Agent</Product>
   </PropertyGroup>
 
@@ -27,7 +27,7 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
 
-  <!-- Pas d'espaces de noms WinForms implicites : seuls BsodCommands.cs, ScreamerCommand.cs et TrustPhoneCommand.cs s'en servent. -->
+  <!-- Pas d'espaces de noms WinForms implicites : seuls BsodCommands.cs, MessageBoxCommand.cs, ScreamerCommand.cs, TrustPhoneCommand.cs et WhisperScene.cs s'en servent. -->
   <ItemGroup>
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />

@@ -1,5 +1,12 @@
 # Changelog — Nexus agent (Windows)
 
+## 1.5.0 — 2026-12-25
+Mockup in the Nexus project files: `2-takeover.mp4` (`nexus/maquettes-whisper/`), without the label and the sender.
+- **WHISPER takes over every screen** instead of opening a small box. The screen tears, the Nexus triangles cover it, and the message lands in big blocks, one per sentence, the last one in red. Nothing says where it comes from.
+- It stays until someone presses a key or clicks, once the whole message is shown. Escape closes it at any time. The screen then comes back as it was.
+- The text gets smaller to fit, up to 500 characters. It is shown in capitals. Alphabets missing from the pixel font use Segoe UI.
+- On a locked PC the message waits for the unlock. Several messages show one after the other.
+
 ## 1.4.0 — 2026-12-25
 Needs server 1.4.0 for the list of apps.
 - **LAUNCH works without `config.json`.** `app_list` gives the apps of the Start menu, and `launch_app` starts them. The phone only gets a name and a fingerprint, never a path. The apps of `config.json` stay in the list, for portable programs or arguments.

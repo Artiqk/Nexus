@@ -148,7 +148,6 @@ internal static partial class Native
 
     public const uint MbOk = 0x0;
     public const uint MbIconInformation = 0x40;
-    public const uint MbSystemModal = 0x1000;
     public const uint MbSetForeground = 0x10000;
 
     [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
