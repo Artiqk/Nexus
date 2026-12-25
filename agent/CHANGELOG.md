@@ -1,5 +1,12 @@
 # Changelog — Nexus agent (Windows)
 
+## 1.6.0 — 2026-12-25
+Needs server 1.5.0. Install it by hand one last time on each PC. Mockup: `nexus/maquettes-update/`.
+- **Update from the phone.** `agent_update` downloads the version shown on the phone, checks it, and restarts the agent. The agent never asks for an update by itself, and Windows does not restart.
+- The new version must be signed with the owner's key (`keygen`, `sign`), which never goes on the server. A wrong signature, a changed file, another version than the one approved, or an older one is refused.
+- The new version is on trial until it holds its connection for 30 s. If it crashes or cannot connect while the server answers, the old one comes back.
+- Without a public key in `UpdateKey.cs`, updates stay off and the phone shows nothing.
+
 ## 1.5.0 — 2026-12-25
 Mockup in the Nexus project files: `2-takeover.mp4` (`nexus/maquettes-whisper/`), without the label and the sender.
 - **WHISPER takes over every screen** instead of opening a small box. The screen tears, the Nexus triangles cover it, and the message lands in big blocks, one per sentence, the last one in red. Nothing says where it comes from.

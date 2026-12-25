@@ -2,6 +2,7 @@
 /// que l'app les connaisse.
 enum CommandIds {
     static let trustPhone = "trust_phone"
+    static let agentUpdate = "agent_update"
     static let appList = "app_list"
     static let launchApp = "launch_app"
     static let volumeSet = "volume_set"

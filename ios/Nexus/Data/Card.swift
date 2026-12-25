@@ -19,10 +19,12 @@ struct Card: Identifiable {
         let cards = catalogue.categories.flatMap { category in
             catalogue.commands
                 // PROCESSES est une page du PROFILER ; si les résultats s'ouvrent dans le volet, il garde sa case
-                .filter { $0.category == category.id && !$0.hidden && !$0.planned && ($0.id != CommandIds.processList || !Prefs.openPage) && agent.commands.contains($0.id) }
+                .filter { $0.category == category.id && (!$0.hidden || $0.id == CommandIds.agentUpdate && agent.update != nil) && !$0.planned && ($0.id != CommandIds.processList || !Prefs.openPage) && agent.commands.contains($0.id) }
                 .flatMap { def -> [Card] in
                     guard def.id == CommandIds.launchApp, !listsApps(catalogue, agent) else {
-                        return [Card(id: def.id, def: def, label: def.label, tag: def.tag, category: category, preset: [:], toPhone: reverse(def.id, agent))]
+                        // UPDATE part avec la version montrée : le PC refuse s'il en trouve une autre
+                        let preset: Json = def.id == CommandIds.agentUpdate ? ["version": agent.update ?? ""] : [:]
+                        return [Card(id: def.id, def: def, label: def.label, tag: def.tag, category: category, preset: preset, toPhone: reverse(def.id, agent))]
                     }
                     let name = def.parameter(.app)?.name ?? "app_id"
                     return agent.apps.map {

@@ -98,6 +98,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 - **Sorting the menu** (iPhone 1.4.0): the sort hexagon at the end of the menu title, white with a check while sorting. Edges are lighter and nothing runs; the command under the finger is white with a cyan edge, its place a dashed cyan hex. Held half a second over a tab, it moves there. ROUTINES takes no command.
 - **Opens a list** (iPhone 1.6.0): LAUNCH has no page of its own in the menu, a tap opens its list. There, a tap on a row starts the app at once: white row while the PC answers, then `✓ started` in cyan. Swiping between command pages still shows its main hex, which opens the list.
 - **Left, then finished**: nothing opens by itself. The menu hex keeps a `DONE` mark (cyan) or `FAILED` (red) until it is opened, and its tab a small square of the same colour.
+- **A new agent version waits**: the PC on the Agent map gets a white edge, the UPDATE icon in black on a white square at its top right corner, and `update 1.6.0` in white. UPDATE shows in POWER only then, and that tab gets a white square.
 - **Drain**: countdowns (power timer) empty the cyan edge; the hex shows the time left.
 - Under the hex: status tag, then hint line.
 - A slider under the hex (Volume, power timer) puts its number on the left of the hex's tip and its note or box on the right, so the hex stays on the centre tile.

@@ -1,5 +1,12 @@
 # Changelog — Nexus iPhone app
 
+## 1.8.0 — 2026-12-25
+Needs server 1.5.0 and agent 1.6.0. With an older one, nothing changes. Mockup: `nexus/maquettes-update/`, icon 1.
+- **UPDATE: you choose when an agent updates.** When the server has a newer agent than a PC, the Agent map marks that PC with a white edge, a small crowned skull and `update 1.6.0`. A white square marks the POWER tab.
+- UPDATE shows in POWER only while an update waits. Hold it: the PC downloads the version shown, checks its signature and restarts the agent. Windows does not restart.
+- The page says which version came back: `UPDATED`, or `UPDATE FAILED` when the PC went back to the old one. Hold again to retry.
+- Not a notification on the lock screen: the mark shows when you open the app.
+
 ## 1.7.0 — 2026-12-25
 Mockup: `nexus/maquettes-views/`, choice A.
 - **Agent map and PROFILER: swipe left or right to change page.** The page follows the finger, and so does the white block of the rail. Let go before half way and it comes back.

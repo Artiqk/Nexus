@@ -52,8 +52,10 @@ N'importe quelle machine du réseau peut répondre à sa place. L'application mo
 |---|---|
 | `GET /api/v1/me` | L'appareil connecté (aussi ouverte aux agents) |
 | `DELETE /api/v1/me` | L'appareil révoque son propre jeton, répond `204` (aussi ouverte aux agents) |
+| `GET /api/v1/agent-update` | Agents seulement : la dernière version signée (voir « Mise à jour de l'agent ») |
+| `GET /api/v1/agent-update/file` | Agents seulement : son exécutable |
 | `GET /api/v1/catalogue` | Catégories et commandes : libellés, `tag` (nom court en majuscules, ex. `SMAP`, `DISCOVER`), icônes, paramètres, `confirm`, `planned`, `hidden`, `routine` |
-| `GET /api/v1/agents` | Les agents, leur état, les commandes et applications de chacun |
+| `GET /api/v1/agents` | Les agents, leur état, les commandes et applications de chacun, et `update` : la version plus récente à installer (`agent_update`), ou `null` |
 | `GET /api/v1/agents/:id` | Un agent |
 | `POST /api/v1/unlock/challenge` | Demande un défi pour déverrouiller un PC (voir « Déverrouillage ») |
 | `POST /api/v1/unlock` | Déverrouille un PC avec le défi signé |
@@ -255,6 +257,31 @@ Au-delà d’environ 134 Mo par message (un fichier de 100 Mo en base64, plus 1 
 
 `event` : `logon`, `logoff`, `lock`, `unlock`, `remote_connect`, `remote_disconnect`. `user` est facultatif (100 caractères au plus). Le serveur en garde 20 par minute et par agent au plus.
 
+### Mise à jour de l'agent
+
+Rien ne démarre tout seul. Le serveur compare la version de chaque agent à celle de `NexusAgent.exe.json`, posé à côté de l'exécutable, et la donne dans `update` (`GET /api/v1/agents`) si elle est plus récente et que l'agent annonce `agent_update`. Le téléphone envoie alors la commande signée `agent_update`, avec cette version. L'agent demande le manifeste, en HTTP, avec son jeton :
+
+```
+GET /api/v1/agent-update
+→ { "version": "0.20.0", "size": 38797312, "sha256": "9f86d081…", "signature": "MEUCIQ…" }
+
+GET /api/v1/agent-update/file
+→ l'exécutable, en octets
+```
+
+`404` : aucune mise à jour sur ce serveur. `signature` est une signature ECDSA P-256 / SHA-256 (DER, en base64) du texte suivant, en UTF-8, chaque ligne finie par `\n` :
+
+```
+nexus-agent-update-v1
+0.20.0
+38797312
+9f86d081…
+```
+
+Le serveur ne fait que transmettre : il n'a pas la clé. L'agent contrôle la signature avec la clé publique qu'il contient, puis la taille et le SHA-256 du fichier, et refuse une version qui n'est pas plus récente que la sienne. Il répond `done`, puis redémarre dans la nouvelle version. Si elle ne tient pas sa connexion, l'ancienne revient : `agent_version` et `connected_since` disent laquelle est là.
+
+Codes d'échec : `UPDATE_NOT_FOUND` (rien sur le serveur), `UPDATE_CHANGED` (le serveur a maintenant une autre version que celle demandée), `UPDATE_REFUSED` (signature, fichier ou version), `UPDATE_FAILED` (téléchargement), `UPDATE_BUSY` (une mise à jour est déjà en cours).
+
 ### Codes de fermeture
 
 | Code | Raison | Que faire |
@@ -280,6 +307,7 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 |---|---|---|
 | `trust_phone` | `name` facultatif, 60 caractères max : demande l'approbation sur le PC | 130 s |
 | `shutdown`, `restart`, `sleep` | `delay` facultatif : minutes, de 5 à 180 par pas de 5 ; vide, tout de suite | 10 s |
+| `agent_update` | `version` : celle montrée sur le téléphone (voir « Mise à jour de l'agent ») | 600 s |
 | `timer_status` | | 5 s |
 | `timer_abort` | | 10 s |
 | `screenshot` | `screens` facultatif : numéros d'écrans séparés par des virgules (`1,2`) ; vide, tous les écrans | 20 s |

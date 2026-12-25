@@ -5,6 +5,7 @@ internal static class CommandIds
 {
     public const string TrustPhone = "trust_phone";
 
+    public const string AgentUpdate = "agent_update";
     public const string Shutdown = "shutdown";
     public const string Restart = "restart";
     public const string Sleep = "sleep";

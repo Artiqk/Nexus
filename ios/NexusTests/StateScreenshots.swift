@@ -40,6 +40,20 @@ final class StateScreenshots: XCTestCase {
         XCTAssertFalse(model.inverted)
     }
 
+    /// Une version de l'agent attend : la marque sur la carte, la case et l'onglet, puis la page.
+    func testUpdateStates() async throws {
+        defer { Session.shared.catalogue = nil }
+        Session.shared.catalogue = Catalogue(["categories": [["id": "power", "label": "Power", "icon": "standby"]],
+                                              "commands": [["cmd_id": "agent_update", "category": "power", "label": "Update", "icon": "update", "confirm": true, "hidden": true,
+                                                            "parameters": [["name": "version", "type": "string"]]]]])
+        let late = Agent(["device_id": "pc", "name": "Desktop PC", "status": "online", "latency_ms": 1, "agent_version": "1.5.0", "update": "1.6.0", "commands": ["agent_update"]])
+        try await shoot("update-map", AgentMap(agents: [late, desktop], reachable: true, serverLine: "18 ms", onAgent: { _ in }, onServer: {}))
+        let model = CommandModel(late)
+        try await shoot("update-menu", CommandsScreen(model: model))
+        model.menuOpen = false
+        try await shoot("update-page", CommandsScreen(model: model))
+    }
+
     /// La vague d'envoi, au départ puis plus loin, dans ses deux styles.
     func testSendWave() async throws {
         defer { UserDefaults.standard.removeObject(forKey: "wave_style") }

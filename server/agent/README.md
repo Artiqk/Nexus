@@ -13,3 +13,7 @@ dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true 
 ```
 
 Un autre emplacement se règle avec `AGENT_EXE` dans `.env`.
+
+## Proposer la mise à jour sur le téléphone
+
+Déposer aussi `NexusAgent.exe.json`, écrit par `NexusAgent.exe sign` (voir « Mettre à jour » dans le README de l'agent). Copier l'exécutable d'abord, puis ce fichier. Sans lui, le téléchargement marche toujours mais le téléphone ne propose rien. La clé de signature ne va jamais sur le serveur.

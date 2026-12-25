@@ -7,6 +7,10 @@ enum Timing {
     static let pollRetry = 0.8
     /// Marge au-delà du délai de la commande avant d'abandonner son suivi.
     static let followGrace = 15.0
+    /// UPDATE : le retour de l'agent. L'essai d'une version qui ne se connecte pas dure 5 à 6 min.
+    static let updatePoll = 2.0
+    /// En millisecondes, comme le délai d'une commande.
+    static let updateTrial = 420_000
     static let agentsRefresh = 3.0
     static let agentRefresh = 4.0
     static let logsRefresh = 5.0

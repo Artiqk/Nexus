@@ -45,6 +45,13 @@ const commands = [
   { cmd_id: 'blackout', category: 'power', label: 'Blind', icon: 'blackout' },
   { cmd_id: 'blackout_status', category: 'power', label: 'Screens state', icon: 'blackout', timeout: 5 * SECOND, volatile: true, hidden: true },
 
+  // Remplace l'agent par la version signée déposée sur le serveur. Cachée : l'application ne la montre
+  // que si le PC a une version de retard (« update » dans /agents). La version est celle vue sur le téléphone.
+  {
+    cmd_id: 'agent_update', category: 'power', label: 'Update', icon: 'update', confirm: true, timeout: 600 * SECOND, hidden: true,
+    parameters: [{ name: 'version', type: 'string', label: 'Version', required: true, max: 20 }],
+  },
+
   // Les écrans du PC, pour choisir lesquels capturer. Cachée : plus de catégorie Screen.
   { cmd_id: 'screen_list', category: 'intel', label: 'Screens', icon: 'screen', timeout: 5 * SECOND, hidden: true },
   // Pas encore disponible : cachée tant qu'elle n'existe pas.

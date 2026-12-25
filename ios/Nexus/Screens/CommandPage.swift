@@ -107,7 +107,7 @@ struct CommandPage: View {
 
     @ViewBuilder
     private var title: some View {
-        if let card = model.card, model.agent.isOnline {
+        if let card = model.card, model.agent.isOnline || model.updating {
             PathTag(category: card.category.label, name: card.tag, p: p, glitch: model.labelGlitch)
                 // Dans le menu, il laisse la place de la touche de tri
                 .padding(.trailing, (1 - p) * HexMenu.sortRoom)
@@ -250,6 +250,7 @@ struct CommandPage: View {
             return ("ON SCREEN", "fake crash · " + (model.bsodScreens > 0 ? Format.plural(model.bsodScreens, "screen") + " · " : "") + "tap to close", since, true)
         }
         if model.onBlackout, let since = model.blackoutSince { return ("BLIND", "screens off since " + Format.hour(since), since, true) }
+        if let entry = model.stage.waiting, model.updating { return ("UPDATING...", model.agent.name.uppercased() + " · " + model.updateSpan, entry.started, false) }
         if let entry = model.stage.waiting { return (Waiting.word(entry.def.id), Waiting.legend(entry.def, entry.parameters, entry.phase), entry.started, false) }
         return nil
     }

@@ -13,6 +13,8 @@ using Nexus.Agent.Commands;
 //   NexusAgent.exe start | stop | status    démarrer, arrêter, voir l'état
 //   NexusAgent.exe console                  lance l'agent dans une fenêtre avec le journal en direct
 //   NexusAgent.exe pair <serveur> <code>    appaire ce PC avec le serveur
+//   NexusAgent.exe keygen <fichier>         crée la clé qui signe les mises à jour (une seule fois)
+//   NexusAgent.exe sign <fichier>           signe cet exécutable avec cette clé
 //
 // Interne : « --logon » (clé Run) et « worker » (l'agent lui-même, lancé par la surveillance).
 
@@ -39,12 +41,14 @@ switch (args)
 
 // Sous-commandes : la sortie va dans la console qui les a lancées (Terminal.cs) ;
 // le mode console ouvre toujours sa propre fenêtre.
-Terminal.Open(ownWindow: args is ["console"] or ["setup"]);
+Terminal.Open(ownWindow: args is ["console"] or ["setup"] or ["keygen", _] or ["sign", _]);
 return Terminal.Close(args switch
 {
     ["console"] => await RunAgent(reportLogon: false, console: true),
     ["pair", var server, var code] => await Pairing.RunAsync(server, code) ? 0 : 1,
     ["setup"] => await Setup.RunAsync(),
+    ["keygen", var file] => UpdateSigning.CreateKey(file),
+    ["sign", var file] => UpdateSigning.Sign(file),
     ["install"] => Install(),
     ["uninstall"] => Uninstall(),
     ["start"] => Start(),
@@ -68,6 +72,8 @@ static int Usage()
           NexusAgent.exe stop                    stop the agent
           NexusAgent.exe status                  show whether the agent is running
           NexusAgent.exe console                 run the agent in this window, with the live log
+          NexusAgent.exe keygen <key file>       create the key that signs agent updates (once)
+          NexusAgent.exe sign <key file>         sign this executable as an update
         """);
     return 2;
 }
@@ -221,7 +227,9 @@ static async Task<int> RunAgent(bool reportLogon, bool console)
     var stopWait = ThreadPool.RegisterWaitForSingleObject(stopSignal, (_, _) => stop.Cancel(), null, Timeout.Infinite, executeOnlyOnce: true);
 
     Log.Info($"Nexus agent {Watchdog.AgentVersion()} ({config.DeviceId}) started{(console ? "" : " in the background")}. Logs: {AgentPaths.Log}");
-    var connection = new AgentConnection(config, token, CommandRegistry.Create(config));
+    // En mode console il n'y a pas de surveillance pour lancer la nouvelle version.
+    var update = console || !UpdateKey.IsSet ? null : new AgentUpdateCommand(config, token, stop);
+    var connection = new AgentConnection(config, token, CommandRegistry.Create(config, update));
     PowerTimer.Resume();
     // Lancé par la clé Run, l'agent arrive après l'ouverture de session et ne la voit pas passer :
     // son démarrage en tient lieu. Une relance après plantage ou un « start » ne compte pas.
@@ -229,6 +237,11 @@ static async Task<int> RunAgent(bool reportLogon, bool console)
     SessionWatcher.Start(connection.ReportSession);
     await connection.RunAsync(stop.Token);
     stopWait.Unregister(null);
+    if (update is { Ready: true })
+    {
+        Log.Info("Nexus agent stopped to update.");
+        return Watchdog.ExitUpdate;
+    }
     Log.Info("Nexus agent stopped.");
     return Watchdog.ExitStopped;
 }

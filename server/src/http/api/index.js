@@ -3,6 +3,7 @@
 const express = require('express')
 const { authenticate, requireApplication } = require('../middleware/authenticate')
 const { errorHandler, notFound } = require('../middleware/errors')
+const { agentUpdateRoutes } = require('./routes/agent-update')
 const { agentRoutes } = require('./routes/agents')
 const { alertRoutes } = require('./routes/alerts')
 const { catalogueRoutes } = require('./routes/catalogue')
@@ -26,9 +27,10 @@ const REQUEST_MAX = 5 * 60_000
  *   routines: import('../../services/routines').Routines,
  *   unlocks: import('../../services/unlocks').Unlocks,
  *   transfers: import('../../services/transfers').Transfers,
+ *   agentExe: string,
  * }} deps
  */
-function createApi({ devices, pairing, commands, views, alerts, routines, unlocks, transfers }) {
+function createApi({ devices, pairing, commands, views, alerts, routines, unlocks, transfers, agentExe }) {
   const app = express()
   app.disable('x-powered-by')
   app.set('trust proxy', 'loopback') // vraie adresse IP du client derrière Caddy
@@ -52,6 +54,7 @@ function createApi({ devices, pairing, commands, views, alerts, routines, unlock
   v1.use(authenticate(devices))
   v1.use('/me', meRoutes({ devices }))
   v1.use('/uploads', uploadRoutes({ transfers })) // réservée aux agents
+  v1.use('/agent-update', agentUpdateRoutes({ agentExe })) // réservée aux agents
   v1.use(requireApplication)
   v1.use('/catalogue', catalogueRoutes())
   v1.use('/agents', agentRoutes({ devices, views, unlocks }))

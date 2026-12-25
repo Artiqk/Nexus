@@ -38,6 +38,8 @@ internal sealed class AgentConnection(AgentConfig config, string token, CommandR
     private readonly Lock _eventsLock = new();
     private readonly Queue<object> _pendingEvents = new();
     private ClientWebSocket? _ready;
+    /// <summary>Une connexion qui tient ce temps-là a passé « hello » : la version à l'essai marche.</summary>
+    private static readonly TimeSpan HealthyAfter = TimeSpan.FromSeconds(30);
     private static readonly int SessionId = System.Diagnostics.Process.GetCurrentProcess().SessionId;
 
     /// <summary>
@@ -145,6 +147,7 @@ internal sealed class AgentConnection(AgentConfig config, string token, CommandR
                 _ready = socket;
             }
             foreach (var message in pending) await SendAsync(socket, message);
+            _ = ConfirmAsync(socket);
             await ReceiveLoopAsync(socket, stop);
         }
         catch (OperationCanceledException)
@@ -162,6 +165,13 @@ internal sealed class AgentConnection(AgentConfig config, string token, CommandR
         }
 
         return HandleClose(socket.CloseStatus, socket.CloseStatusDescription);
+    }
+
+    private async Task ConfirmAsync(ClientWebSocket socket)
+    {
+        await Task.Delay(HealthyAfter);
+        lock (_eventsLock) if (_ready != socket) return;
+        Watchdog.EndTrial();
     }
 
     private static Outcome HandleClose(WebSocketCloseStatus? status, string? reason)

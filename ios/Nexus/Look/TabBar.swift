@@ -15,6 +15,8 @@ struct TabBar: View {
         let icon: String
         /// Une commande finie y attend : vrai si elle a échoué.
         var failed: Bool?
+        /// UPDATE y attend : un carré blanc, même sur l'onglet choisi.
+        var waiting = false
     }
 
     let items: [Item]
@@ -44,6 +46,8 @@ struct TabBar: View {
                             .overlay(alignment: .topTrailing) {
                                 if !on, let failed = item.failed {
                                     Rectangle().fill(failed ? Palette.alerte : Palette.cyan).frame(width: 8, height: 8).offset(x: 9, y: -1)
+                                } else if item.waiting {
+                                    Rectangle().fill(Palette.craie).frame(width: 8, height: 8).offset(x: 9, y: -1)
                                 }
                             }
                             .padding(.top, 9)
@@ -61,6 +65,7 @@ struct TabBar: View {
                 }
                 .buttonStyle(Still())
                 .accessibilityLabel("Tab " + item.label)
+                .accessibilityValue(item.waiting ? "update waiting" : "")
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }

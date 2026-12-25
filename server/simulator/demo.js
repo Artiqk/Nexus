@@ -14,7 +14,10 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)]
 
 async function main() {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-demo-'))
-  const nexus = createNexus({ dbPath: path.join(folder, 'demo.db'), heartbeatInterval: 3000 })
+  // Un agent plus récent attend sur le serveur : le PC de bureau a une version de retard.
+  const agentExe = path.join(folder, 'NexusAgent.exe')
+  fs.writeFileSync(`${agentExe}.json`, JSON.stringify({ version: '1.6.0' }))
+  const nexus = createNexus({ dbPath: path.join(folder, 'demo.db'), heartbeatInterval: 3000, agentExe })
   const { apiUrl, adminUrl } = await nexus.start()
 
   const request = async (url, body, headers = {}) => {
@@ -29,9 +32,9 @@ async function main() {
   }
 
   const agents = []
-  for (const [name, ip] of [['Desktop PC', '192.168.1.24'], ['Laptop', '192.168.1.31'], ['Living Room PC', '192.168.1.40']]) {
+  for (const [name, ip, version] of [['Desktop PC', '192.168.1.24', '1.5.0'], ['Laptop', '192.168.1.31'], ['Living Room PC', '192.168.1.40']]) {
     const device = await pair('agent', name)
-    agents.push({ ...device, link: startFakeAgent({ url: apiUrl, token: device.token, hostname: name.toUpperCase().replaceAll(' ', '-'), ip }) })
+    agents.push({ ...device, link: startFakeAgent({ url: apiUrl, token: device.token, hostname: name.toUpperCase().replaceAll(' ', '-'), ip, version }) })
   }
   const apps = [await pair('application', 'Phone'), await pair('application', 'Tablet')]
   // shortcut: déverrouillés une fois ; un PC laissé 5 min sans commande par une app le resterait. Les tirages ci-dessous l'évitent presque toujours.

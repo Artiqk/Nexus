@@ -122,6 +122,31 @@ final class ProtocolTests: XCTestCase {
         XCTAssertTrue(cards[2].def.isHeld)
     }
 
+    /// UPDATE : une case seulement si une version attend, avec cette version ; puis laquelle des deux est revenue.
+    @MainActor
+    func testUpdate() {
+        let catalogue = Catalogue(["categories": [["id": "power", "label": "Power"]], "commands": [
+            ["cmd_id": "agent_update", "category": "power", "label": "Update", "confirm": true, "hidden": true, "parameters": [["name": "version", "type": "string", "required": true]]],
+        ]])
+        func pc(_ version: String, _ since: Int, update: String? = nil, status: String = "online") -> Agent {
+            var json: Json = ["device_id": "pc", "status": status, "agent_version": version, "connected_since": since, "commands": ["agent_update"]]
+            json["update"] = update
+            return Agent(json)
+        }
+        let before = pc("1.5.0", 1, update: "1.6.0")
+        let cards = Card.build(catalogue, before)
+        XCTAssertEqual(cards.first?.preset.text("version"), "1.6.0")
+        XCTAssertNil(cards.first?.input)
+        XCTAssertTrue(Card.build(catalogue, pc("1.6.0", 1)).isEmpty)
+        XCTAssertTrue(Card.build(catalogue, pc("1.5.0", 1, update: "1.6.0", status: "offline")).isEmpty)
+
+        XCTAssertEqual(AgentUpdate.outcome(before, before), .waiting)
+        XCTAssertEqual(AgentUpdate.outcome(before, pc("1.5.0", 1, status: "offline")), .waiting)
+        XCTAssertEqual(AgentUpdate.outcome(before, nil), .waiting)
+        XCTAssertEqual(AgentUpdate.outcome(before, pc("1.6.0", 2)), .updated)
+        XCTAssertEqual(AgentUpdate.outcome(before, pc("1.5.0", 2, update: "1.6.0")), .rolledBack)
+    }
+
     /// LAUNCH : une seule case si le PC donne sa liste, le filtre, et ce qui passe pour un nom de programme.
     @MainActor
     func testLaunch() {

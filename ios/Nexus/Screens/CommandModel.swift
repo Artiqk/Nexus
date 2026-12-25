@@ -123,6 +123,8 @@ final class CommandModel {
     private var stageGeneration = 0
     private var reads = Reads()
     private var closed = false
+    /// Le PC a changé pendant un envoi ou un résultat : les cartes attendent d'être refaites.
+    private var stale = false
     /// La ligne rouge réclame une saisie.
     private var missing = false
 
@@ -158,6 +160,11 @@ final class CommandModel {
     var bsodLive: Bool { bsodShown && phase != .result }
     var onBlackout: Bool { card?.def.id == CommandIds.blackout && phase == .idle && agent.isOnline }
     var onMedia: Bool { card.map { CommandIds.media.contains($0.def.id) } ?? false }
+    private var isUpdate: Bool { card?.def.id == CommandIds.agentUpdate }
+    /// UPDATE tourne sur cette page : le PC part puis revient, son titre reste.
+    var updating: Bool { isUpdate && phase == .running }
+    /// « 1.5.0 TO 1.6.0 », depuis la version d'avant même si la nouvelle est déjà là.
+    var updateSpan: String { "\((current?.before ?? agent).version ?? "?") TO \(card?.preset.text("version") ?? "?")" }
     var isShell: Bool { card?.def.id == CommandIds.shell }
     /// SHELL en mode CONSOLE : l'icône ouvre la console au lieu d'envoyer.
     var console: Bool { isShell && shellConsole }
@@ -211,7 +218,8 @@ final class CommandModel {
             return say("this PC accepts none of\nthe catalogue commands")
         }
         hint()
-        showLastRun(card)
+        // Son dernier lancement dit « done » même si l'ancienne version est revenue
+        if !isUpdate { showLastRun(card) }
         if glitch {
             iconGlitch += 1
             labelGlitch += 1
@@ -228,6 +236,10 @@ final class CommandModel {
     private func hint() {
         missing = false
         guard let card else { return }
+        if isUpdate {
+            stage.lines = [Line(text: "\\\\" + updateSpan, color: Palette.craie), Line(text: card.def.isHeld ? "hold to update" : "tap to update", color: Palette.brume)]
+            return
+        }
         let input = card.input
         var color = Palette.brume
         var what = "tap the icon to run"
@@ -369,7 +381,8 @@ final class CommandModel {
 
     // MARK: - Les gestes
 
-    var canPress: Bool { phase != .running && card != nil && agent.isOnline && countdown == nil }
+    /// Une fois à jour, UPDATE reste affichée mais n'a plus rien à envoyer.
+    var canPress: Bool { phase != .running && card != nil && agent.isOnline && countdown == nil && (!isUpdate || agent.update != nil) }
 
     /// Le doigt se pose sur l'icône, ou la quitte.
     func press(_ down: Bool) {
@@ -429,7 +442,7 @@ final class CommandModel {
     }
 
     func tap(held: Bool = false) {
-        guard agent.isOnline, let card, !menuOpen else { return iconGlitch += 1 }
+        guard agent.isOnline, let card, !menuOpen, !isUpdate || agent.update != nil else { return iconGlitch += 1 }
         if phase == .running || countdown != nil { return }
         if bsodShown { return closeBsod() }
         if console {
@@ -476,7 +489,7 @@ final class CommandModel {
         phase = .running
         generation += 1
         lastCommand = nil
-        let entry = Runs.Entry(agentId: agent.id, card: card, def: def, parameters: parameters)
+        let entry = Runs.Entry(agent: agent, card: card, def: def, parameters: parameters)
         current = entry
         showSending(entry, after: Timing.loaderAfter)
         if Prefs.waveStyle > 0, !calm { waveStart = .now }
@@ -492,7 +505,7 @@ final class CommandModel {
         later(delay) {
             guard self.phase == .running, entry === self.current else { return }
             self.stage.ghost = false
-            self.stage.center = .loader
+            self.stage.center = self.isUpdate ? .icon : .loader
             self.stage.waiting = entry
         }
     }
@@ -544,6 +557,11 @@ final class CommandModel {
         if let error = entry.error, Router.shared.handle(error, agent) { return }
         Sfx.failure()
         reset()
+        if entry.error?.code == AgentUpdate.failed {
+            stage.lines = [Line(text: "\\\\UPDATE FAILED", color: Palette.alerteTexte),
+                           Line(text: (entry.before.version ?? "the old version") + " is back · " + (entry.def.isHeld ? "hold" : "tap") + " to retry", color: Palette.brume)]
+            return refresh()
+        }
         stage.red = true
         if let command = entry.command {
             remember(command)
@@ -583,6 +601,11 @@ final class CommandModel {
         stage.center = .done
         laterOnStage(Timing.doneFlash) { self.stage.center = .icon }
 
+        if isUpdate {
+            stage.handle = nil
+            stage.lines = [Line(text: "\\\\UPDATED · " + (card?.preset.text("version") ?? ""), color: Palette.cyan), Line(text: "the agent is back", color: Palette.brume)]
+            return refresh()
+        }
         read(command)
         if command.cmdId == CommandIds.bsod || command.cmdId == CommandIds.blackout || result?.object("timer") != nil {
             // Après la case cyan, la page montre le nouvel état du PC
@@ -783,10 +806,11 @@ final class CommandModel {
     }
 
     private func update(_ fresh: Agent) {
-        let changed = fresh.isOnline != agent.isOnline || fresh.commands != agent.commands || fresh.apps != agent.apps
+        if fresh.isOnline != agent.isOnline || fresh.commands != agent.commands || fresh.apps != agent.apps || fresh.update != agent.update { stale = true }
         agent = fresh
         // On ne touche pas à la page pendant un envoi ou un résultat affiché
-        guard changed, phase == .idle else { return }
+        guard stale, phase == .idle || menuOpen else { return }
+        stale = false
         let open = card?.id
         cards = Card.build(Session.shared.catalogue, fresh, Prefs.cardOrder)
         index = cards.firstIndex { $0.id == open } ?? 0

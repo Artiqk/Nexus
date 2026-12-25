@@ -11,7 +11,7 @@ internal sealed class CommandRegistry
     public CommandRegistry(IEnumerable<ICommand> commands) =>
         _commands = commands.ToDictionary(command => command.Id, StringComparer.Ordinal);
 
-    public static CommandRegistry Create(AgentConfig config)
+    public static CommandRegistry Create(AgentConfig config, AgentUpdateCommand? update)
     {
         List<ICommand> commands =
         [
@@ -62,6 +62,9 @@ internal sealed class CommandRegistry
             new AppListCommand(config.Apps),
             new LaunchAppCommand(config.Apps),
         ];
+
+        // Absente sans clé de signature : le téléphone ne propose alors pas de mise à jour.
+        if (update is not null) commands.Add(update);
 
         // Seulement si activé à la main dans config.json, jamais à distance.
         if (config.Shell) commands.Add(new ShellCommand());
