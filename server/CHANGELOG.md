@@ -17,7 +17,7 @@ Update the server first, then the agents (1.6.0) by hand one last time, then the
 Update the server first, then the agents (1.4.0), then the iPhone app (1.6.0). Older agents and apps keep working. No migration.
 - New hidden command `app_list`: the apps a PC can launch. The names are never written to disk, and it stays out of the logs of the app.
 - `launch_app` also takes an app of the Start menu, or a program by its name alone (`run:calc.exe`): no folder, no options.
-- Dashboard icons redrawn like the iPhone app: `media_launch`, `profiler`, `microphone`, `cmd`, `screenshot`, `popup`, `open_url`, `bsod`.
+- Dashboard icons redrawn like the iPhone app: `media_launch`, `profiler`, `microphone`, `cmd`, `screenshot`, `popup`, `open_url`, `bsod`, `blackout`, `audio_mute`.
 
 ## 1.3.0 — 2026-12-25
 Agents and older apps keep working. No migration.

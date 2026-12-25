@@ -35,6 +35,8 @@ enum Timing {
     static let failureBlinkFirst = 0.12
     static let failureBlink = 0.11
     static let notice = 1.5
+    /// PC hors ligne, case touchée : au moins ce temps avant la réponse, pour voir la vérification.
+    static let offlineCheck = 0.5
     /// Au moins ce temps en négatif : un toucher très court se voit quand même.
     static let inverted = 0.12
     /// La vague d'envoi : sa durée, celle de son trajet, et le fondu qui la termine.

@@ -138,17 +138,14 @@ struct MainHex: View {
             case .done:
                 context.fill(hex, with: .color(Palette.cyan))
                 context.stroke(Hex.check(c, r), with: .color(Palette.noir), style: thick)
-            case .down:
-                context.fill(hex, with: .color(Palette.alerte))
-                context.stroke(Hex.cross(c, r), with: .color(Palette.noir), style: thick)
-            case .none:
+            case .down, .none:
                 context.fill(hex, with: .color(Palette.noir))
                 context.stroke(Hex.diagonals(c, r), with: .color(Palette.pavage), lineWidth: Hex.line)
                 // Chaque triangle paraît au début de son tour : le dernier se voit avant la fin
                 for k in 0..<Int(ceil(fill * 6)) { context.fill(Hex.slice(c, r, k), with: .color(fillColor)) }
                 if let ghost { context.fill(Hex.slice(c, r, ghost), with: .color(.white.opacity(34 / 255))) }
                 context.stroke(hex, with: .color(Palette.trait), lineWidth: Hex.mainLine)
-                context.stroke(Hex.cross(c, r), with: .color(Palette.trait), lineWidth: Hex.mainLine)
+                if mark == .none { context.stroke(Hex.cross(c, r), with: .color(Palette.trait), lineWidth: Hex.mainLine) }
                 if drain > 0 {
                     // Une part entière garde son angle du haut
                     let left = drain >= 1 ? hex : hex.trimmedPath(from: 0, to: drain)
@@ -158,6 +155,35 @@ struct MainHex: View {
         }
         .frame(width: Self.side, height: Self.side)
         .accessibilityHidden(true)
+    }
+}
+
+/// Le PC ne répond pas : l'éclair rouge dans la case vide. La toucher redemande au serveur.
+struct OfflineHex: View {
+    /// La demande est partie : le triangle pâle tourne.
+    var checking = false
+    var glitch = 0
+    /// Change quand le PC ne répond toujours pas : l'éclair clignote une fois.
+    var misses = 0
+
+    var body: some View {
+        ZStack {
+            if checking {
+                TimelineView(HexLoader.steps) { time in MainHex(mark: .down, ghost: HexLoader.step(time.date)) }
+            } else {
+                MainHex(mark: .down)
+            }
+            BigIcon(name: "power", tint: Palette.alerte, glitch: glitch)
+                .keyframeAnimator(initialValue: 1.0, trigger: misses) { icon, ink in
+                    icon.opacity(ink)
+                } keyframes: { _ in
+                    KeyframeTrack {
+                        MoveKeyframe(0.0)
+                        LinearKeyframe(0.0, duration: Timing.failureBlink)
+                        MoveKeyframe(1.0)
+                    }
+                }
+        }
     }
 }
 

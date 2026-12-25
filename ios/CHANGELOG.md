@@ -28,7 +28,8 @@ Needs server 1.4.0 and agent 1.4.0. With an older one, LAUNCH stays one hexagon 
 - Type a program name, like `calc.exe`, to run it even if it is not in the list. Only a name: no folder, no options.
 - Routines: the LAUNCH step opens the same list.
 - LAUNCH left the Hold to run settings: a tap starts the app.
-- New icons, solid and meaner: NETWORK and MEDIA tabs, PROFILER, EAVESDROP, SHELL, SCREENSHOT, LAUNCH, WHISPER, OPEN_URL and BSOD. Mockups: `nexus/maquettes-dedsec/`.
+- New icons, solid and meaner: NETWORK and MEDIA tabs, PROFILER, EAVESDROP, SHELL, SCREENSHOT, LAUNCH, WHISPER, OPEN_URL, BSOD, BLIND and MUTE (drawn by Antoine). Mockups: `nexus/maquettes-dedsec/`.
+- PC offline: the main hexagon is clear, with the SHUT_DOWN lightning in red instead of a black cross on red. Tap it to check again right away: the icon glitches, then the page comes back, or you hear the failure sound and read STILL OFFLINE. Same thing on the unlock page and on a command page.
 
 ## 1.5.4 — 2026-12-25
 - UNLOCK is a tap, so the hexagon no longer fills. After Face ID, the white triangle turns while the PC answers, as for a command. After 1 s, the loading bar shows under UNLOCK.
