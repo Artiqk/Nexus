@@ -1,5 +1,8 @@
 # Changelog — Nexus iPhone app
 
+## 1.4.1 — 2026-12-25
+- FILES: the list and the heights of its rows always come from the same folder. Drawn from two different ones, the app could have closed. Never seen, found while reading the code.
+
 ## 1.4.0 — 2026-12-25
 Needs server 1.2.0 and agent 1.3.0. With an older one, files stay limited to 100 MB.
 - **TRANSFER: files up to 1 GB**, instead of 100 MB.
