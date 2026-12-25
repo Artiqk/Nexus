@@ -69,7 +69,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 ### Text
 | Word | What it is | Example |
 |---|---|---|
-| **Tag** | Black on white label, pixel font, `\\NAME` | `\\INTEL`, `\\NET_SCAN` |
+| **Tag** | Black on white label, pixel font, `\\NAME`, two grey bars on the left and a cut corner at the bottom right (iPhone 1.9.4, `Slab`: 17 pt of bars and a 10 pt corner on a page title, 8 and 5 on a smaller tag) | `\\INTEL`, `\\NET_SCAN` |
 | **Path tag** | Page title, category grey | `\\NETWORK\SMAP` |
 | **Status tag** | Line under the main hex: cyan when active, grey when idle, red if the PC changed it | `\\SCREENS OFF · 2:14` |
 | **Hint line** | Lowercase, says what the next tap does | `hold to run` |

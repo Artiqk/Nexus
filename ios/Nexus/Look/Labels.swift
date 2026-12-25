@@ -22,15 +22,55 @@ struct TagStyle: ViewModifier {
     var glitch: AnyHashable = 0
 
     func body(content: Content) -> some View {
+        // Les titres d'écran commencent à 22
+        let small = size <= 20
         content
             .font(Typeface.pixel(Typeface.sp(size)).font)
             .foregroundStyle(Palette.noir)
             .lineLimit(1)
             .modifier(Glitch(trigger: glitch, atStart: false))
-            .padding(.horizontal, 6)
+            .padding(.leading, 6)
+            // Un texte long s'arrête avant le coin coupé
+            .padding(.trailing, small ? 7 : 12)
             .padding(.vertical, 2)
             .frame(maxWidth: wide ? .infinity : nil, alignment: .leading)
-            .background(Palette.craie)
+            .modifier(Slab(small: small))
+    }
+}
+
+/// Le fond d'une étiquette, comme « LINE CUT. » du chat : deux barres grises à gauche, puis un bloc
+/// blanc au coin du bas à droite coupé. En petit pour une section ou le nom sous un hexagone.
+struct Slab: ViewModifier {
+    /// La largeur des petites barres et de leurs espaces.
+    static let smallBars: CGFloat = 8
+    let small: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .background { CutCorner(cut: small ? 5 : 10).fill(Palette.craie) }
+            .padding(.leading, small ? Self.smallBars : 17)
+            .background(alignment: .leading) {
+                HStack(spacing: small ? 2 : 5) {
+                    Rectangle().frame(width: small ? 1 : 2)
+                    Rectangle().frame(width: small ? 3 : 5)
+                }
+                .foregroundStyle(Palette.trait)
+            }
+    }
+}
+
+/// Un rectangle au coin du bas à droite coupé.
+private struct CutCorner: Shape {
+    let cut: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        Path {
+            $0.addLines([
+                CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.maxY - cut),
+                CGPoint(x: rect.maxX - cut, y: rect.maxY), CGPoint(x: rect.minX, y: rect.maxY),
+            ])
+            $0.closeSubpath()
+        }
     }
 }
 

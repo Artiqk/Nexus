@@ -162,10 +162,11 @@ private struct HexNode: View {
             .overlay(alignment: .topLeading) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(label).font(Self.tag.font).foregroundStyle(Palette.noir).lineLimit(1)
-                        .padding(.horizontal, 4)
+                        .padding(.leading, 4)
+                        .padding(.trailing, 6)
                         .padding(.vertical, 2)
-                        .frame(width: max(width, min(Self.tag.width(label) + 8, width + 8)), alignment: .leading)
-                        .background(Palette.craie)
+                        .frame(width: max(width, min(Self.tag.width(label) + 10 + Slab.smallBars, width + 16)) - Slab.smallBars, alignment: .leading)
+                        .modifier(Slab(small: true))
                     Text(state).font(Typeface.mono(12).font).foregroundStyle(ink).fixedSize().frame(width: width)
                 }
                 .offset(y: 2 * r + 8)
