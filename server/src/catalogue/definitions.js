@@ -21,6 +21,7 @@ const categories = [
   { id: 'network', label: 'Network', icon: 'router' },
   { id: 'intel', label: 'Intel', icon: 'spider' },
   { id: 'media', label: 'Media', icon: 'play' },
+  { id: 'prank', label: 'Prank', icon: 'prank' },
 ]
 
 /**
@@ -43,17 +44,6 @@ const commands = [
   // (cachée) donne l'état, que l'application montre sur la page.
   { cmd_id: 'blackout', category: 'power', label: 'Blind', icon: 'blackout' },
   { cmd_id: 'blackout_status', category: 'power', label: 'Screens state', icon: 'blackout', timeout: 5 * SECOND, volatile: true, hidden: true },
-  // Faux écran bleu : une fenêtre de l'agent par-dessus tout, rien ne plante. Tenue pour lancer ;
-  // bsod_close la ferme (Échap ou Alt+F4 aussi, sur le PC), bsod_status dit si elle est affichée.
-  { cmd_id: 'bsod', category: 'power', label: 'BSOD', icon: 'bsod', confirm: true },
-  { cmd_id: 'bsod_close', category: 'power', label: 'Close the BSOD', icon: 'bsod', hidden: true },
-  { cmd_id: 'bsod_status', category: 'power', label: 'BSOD status', icon: 'bsod', timeout: 5 * SECOND, volatile: true, hidden: true },
-
-  // Un visage et un cri sur tous les écrans, 2,6 s : se ferme seul, rien à suivre.
-  {
-    cmd_id: 'screamer', category: 'power', label: 'Screamer', icon: 'screamer', confirm: true,
-    parameters: [{ name: 'face', type: 'face', label: 'Face', required: false, hint: 'Empty: howler.' }],
-  },
 
   // Les écrans du PC, pour choisir lesquels capturer. Cachée : plus de catégorie Screen.
   { cmd_id: 'screen_list', category: 'intel', label: 'Screens', icon: 'screen', timeout: 5 * SECOND, hidden: true },
@@ -110,11 +100,6 @@ const commands = [
   // du serveur. L'agent affiche lui-même un avis sur le PC au début de l'écoute.
   {
     cmd_id: 'eavesdrop', category: 'intel', label: 'Eavesdrop', icon: 'microphone', timeout: 10 * SECOND, volatile: true,
-  },
-
-  {
-    cmd_id: 'message_box', routine: true, category: 'intel', label: 'Whisper', icon: 'popup',
-    parameters: [{ name: 'text', type: 'string', label: 'Message', required: true, max: 500 }],
   },
 
   // Le presse-papiers, dans les deux sens. Le texte n'est jamais gardé : seule sa longueur
@@ -202,9 +187,27 @@ const commands = [
     cmd_id: 'launch_app', routine: true, category: 'intel', label: 'Launch an app', tag: 'LAUNCH', icon: 'media_launch', timeout: 20 * SECOND,
     parameters: [{ name: 'app_id', type: 'app', label: 'Application', required: true }],
   },
+
+  // PRANK, depuis 1.3.0 : ce qui se montre à la personne devant le PC. Un menu trié
+  // sur l'iPhone les y range aussi (CardOrder.adoptPrank).
   {
-    cmd_id: 'open_url', routine: true, category: 'intel', label: 'Open a link', tag: 'OPEN_URL', icon: 'open_url', timeout: 15 * SECOND,
+    cmd_id: 'message_box', routine: true, category: 'prank', label: 'Whisper', icon: 'popup',
+    parameters: [{ name: 'text', type: 'string', label: 'Message', required: true, max: 500 }],
+  },
+  {
+    cmd_id: 'open_url', routine: true, category: 'prank', label: 'Open a link', tag: 'OPEN_URL', icon: 'open_url', timeout: 15 * SECOND,
     parameters: [{ name: 'url', type: 'url', label: 'Link', required: true, placeholder: 'https://…', max: 2048 }],
+  },
+  // Faux écran bleu : une fenêtre de l'agent par-dessus tout, rien ne plante. Tenue pour lancer ;
+  // bsod_close la ferme (Échap ou Alt+F4 aussi, sur le PC), bsod_status dit si elle est affichée.
+  { cmd_id: 'bsod', category: 'prank', label: 'BSOD', icon: 'bsod', confirm: true },
+  { cmd_id: 'bsod_close', category: 'prank', label: 'Close the BSOD', icon: 'bsod', hidden: true },
+  { cmd_id: 'bsod_status', category: 'prank', label: 'BSOD status', icon: 'bsod', timeout: 5 * SECOND, volatile: true, hidden: true },
+
+  // Un visage et un cri sur tous les écrans, 2,6 s : se ferme seul, rien à suivre.
+  {
+    cmd_id: 'screamer', category: 'prank', label: 'Screamer', icon: 'screamer', confirm: true,
+    parameters: [{ name: 'face', type: 'face', label: 'Face', required: false, hint: 'Empty: howler.' }],
   },
 ]
 

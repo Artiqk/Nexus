@@ -15,7 +15,6 @@ enum Screen {
     case shot(Agent, Command)
     /// La console de SHELL.
     case shell(Agent)
-    case processes(Agent, Command)
     case eavesdrop(Agent)
     case profiler(Agent, Command)
     /// DISCOVER, SMAP et TRACEROUTE.

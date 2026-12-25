@@ -216,4 +216,6 @@ test('LOGS : ni les relectures automatiques, ni les répétitions d’une page e
   for (const id of ['ping', 'ping', 'process_list', 'process_list', 'live_stats', 'process_list', 'ping']) assert.equal((await command(id)).status, 202)
   const { body } = await api('/commands', { token: app.token })
   assert.deepEqual(body.commands.map((c) => c.cmd_id), ['ping', 'process_list', 'ping', 'ping'])
+  const of = async (id) => (await api(`/commands?agent_id=${id}`, { token: app.token })).body.commands.length
+  assert.deepEqual([await of(agentDevice.device_id), await of('nope')], [4, 0])
 })

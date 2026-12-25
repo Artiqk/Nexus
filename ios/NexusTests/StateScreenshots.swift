@@ -52,6 +52,33 @@ final class StateScreenshots: XCTestCase {
         }
     }
 
+    /// Les six onglets, la page PROCESSES du PROFILER et le rail des logs.
+    func testCategories() async throws {
+        defer {
+            Session.shared.catalogue = nil
+            Session.shared.agents = []
+        }
+        let tabs = [["power", "standby"], ["network", "router"], ["intel", "spider"], ["media", "play"], ["prank", "prank"]].map { ["id": $0[0], "label": $0[0].capitalized, "icon": $0[1]] }
+        let pranks = [["message_box", "Whisper", "popup"], ["open_url", "Open_url", "open_url"], ["bsod", "BSOD", "bsod"], ["screamer", "Screamer", "screamer"]]
+        // PRANK en tête : le menu s'ouvre sur son premier onglet
+        Session.shared.catalogue = Catalogue(["categories": [tabs[4]] + tabs[0..<4], "commands": pranks.map { ["cmd_id": $0[0], "category": "prank", "label": $0[1], "icon": $0[2]] }])
+        try await shoot("menu-prank", CommandsScreen(model: CommandModel(Agent(["device_id": "pc", "name": "Desktop PC", "status": "online", "commands": pranks.map { $0[0] }]))))
+
+        let model = ProcessesModel(Agent(["device_id": "pc", "name": "Desktop PC", "status": "online", "commands": ["process_list", "process_kill"]]))
+        model.show(["processes": (0..<20).map { ["name": "program\($0).exe", "count": 2, "cpu_percent": Double(20 - $0), "ram_mb": 300, "path": "C:\\Apps\\program.exe", "killable": true] as Json }])
+        try await shoot("processes-list", processes(model))
+        model.choose(model.rows[7])
+        try await shoot("processes-chosen", processes(model))
+        model.startHold()
+        try await shoot("processes-hold", processes(model), after: 0.1)
+        model.endHold()
+
+        Session.shared.agents = ["Desktop PC", "Laptop", "Living room", "Office", "Garage"].map { Agent(["device_id": $0, "name": $0, "status": "online"]) }
+        try await shoot("logs-rail", AllLogs().padding(.vertical, 100))
+    }
+
+    private func processes(_ model: ProcessesModel) -> some View { ProcessesPage(model: model).padding(.top, 170).background(Palette.noir) }
+
     func testServerUnreachable() async throws {
         defer {
             Session.shared.forget()

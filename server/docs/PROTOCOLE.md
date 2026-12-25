@@ -61,7 +61,7 @@ N'importe quelle machine du réseau peut répondre à sa place. L'application mo
 | `POST /api/v1/commands` | Envoie une commande, répond `202` tout de suite |
 | `GET /api/v1/commands/:request_id` | Son état, et son résultat une fois finie |
 | `GET /api/v1/commands/:request_id/file` | Le fichier rendu par `file_get` ou `file_preview`, en octets (voir « Fichiers ») |
-| `GET /api/v1/commands` | Les 50 dernières commandes de cette application (LOGS), sans ses relectures automatiques (`now_playing`, `timer_status`, `live_stats`…). `process_list` et `eavesdrop`, relancées en continu par leur page, ne comptent qu'une fois par visite |
+| `GET /api/v1/commands[?agent_id=…]` | Les 50 dernières commandes de cette application (LOGS), vers tous les PC ou vers celui-là, sans ses relectures automatiques (`now_playing`, `timer_status`, `live_stats`…). `process_list` et `eavesdrop`, relancées en continu par leur page, ne comptent qu'une fois par visite |
 | `GET /api/v1/commands?agent_id=…&cmd_id=…[&limit=1..10]` | Les derniers lancements de cette commande sur ce PC par cette application, résultats compris (LAST RUN) |
 | `GET /api/v1/alerts` | Alertes : PC en ligne ou hors ligne, sessions Windows (voir plus bas) |
 | `GET /api/v1/routines?agent_id=…` | Les routines d'un PC (voir plus bas) |

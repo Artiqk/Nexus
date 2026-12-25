@@ -224,6 +224,14 @@ final class WalkthroughTests: XCTestCase {
         rail("View", 0.5)
         sleep(4)
         shoot("map-logs")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS ':'")).firstMatch.tap()
+        sleep(2)
+        shoot("log-panel")
+        back()
+        sleep(1)
+        rail("PC", 0.35)
+        sleep(2)
+        shoot("map-logs-one-pc")
         rail("View", 0.85)
         sleep(1)
         shoot("settings")
@@ -404,14 +412,6 @@ final class WalkthroughTests: XCTestCase {
         shoot("shutdown-aborted")
         closePage()
 
-        open("BSOD")
-        hex("BSOD").press(forDuration: 1)
-        sleep(4)
-        shoot("bsod-live")
-        tapHex("BSOD")
-        sleep(2)
-        closePage()
-
         tab("MEDIA")
         shoot("menu-media")
         // Un toucher lance sur place ; tenue, la case ouvre sa page
@@ -440,8 +440,15 @@ final class WalkthroughTests: XCTestCase {
         shoot("output")
         closePage()
 
-        tab("INTEL")
-        shoot("menu-intel")
+        tab("PRANK")
+        shoot("menu-prank")
+        open("BSOD")
+        hex("BSOD").press(forDuration: 1)
+        sleep(4)
+        shoot("bsod-live")
+        tapHex("BSOD")
+        sleep(2)
+        closePage()
         open("Whisper")
         shoot("whisper")
         // Rien de tapé : le clavier s'ouvre
@@ -455,6 +462,9 @@ final class WalkthroughTests: XCTestCase {
         sleep(1)
         shoot("whisper-done")
         closePage()
+
+        tab("INTEL")
+        shoot("menu-intel")
         open("Clipboard")
         shoot("clipboard")
         closePage()
@@ -474,14 +484,6 @@ final class WalkthroughTests: XCTestCase {
 
         tab("ROUTINES")
         shoot("menu-routines")
-        tab("LOGS")
-        sleep(1)
-        shoot("menu-logs")
-        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Whisper' AND label CONTAINS ':'")).firstMatch.tap()
-        sleep(2)
-        shoot("log-panel")
-        back()
-        sleep(1)
     }
 
     /// Un dossier, un texte, deux fichiers transférés, une recherche, une image, RENAME et DELETE.
@@ -581,8 +583,10 @@ final class WalkthroughTests: XCTestCase {
     }
 
     private func processes() {
-        open("Processes")
-        tapHex("Processes")
+        open("Profiler")
+        tapHex("Profiler")
+        sleep(3)
+        rail("Page", 0.5)
         let program = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'chrome.exe'")).firstMatch
         expect(program, "chrome.exe")
         shoot("processes")

@@ -1,5 +1,12 @@
 # Changelog — Nexus server
 
+## 1.3.0 — 2026-12-25
+Agents and older apps keep working. No migration.
+- New category PRANK: Whisper, Open a link, BSOD and Screamer. The Android app shows it as a seventh tab, with a generic icon until its next version.
+- `GET /api/v1/commands?agent_id=…`: the last 50 commands sent to one PC, for the logs of the iPhone app 1.5.0.
+- `blackout` is now called Blind in the apps. The command id does not change: agents, routines and the saved menu order keep working.
+- Dashboard icons redrawn like the iPhone app: `standby`, `blackout`, `spying`, `devices`, `ping`. New icon `prank`.
+
 ## 1.2.0 — 2026-12-25
 Update the server first, then the agents (1.3.0). Older agents and apps keep working. No migration.
 - **Files up to 1 GB, PC to phone.** The server no longer holds the file: when the phone asks for it, the PC sends raw bytes over its own HTTPS connection (`PUT /api/v1/uploads/:transfer_id`) and the server passes them on. No base64. The memory used no longer depends on the size of the file.
@@ -7,8 +14,6 @@ Update the server first, then the agents (1.3.0). Older agents and apps keep wor
 - No limit on the total time. It stops after 60 s without a byte, or if the phone or the PC is revoked.
 - While a file is on its way, the PC stays unlocked for that phone.
 - An agent older than 1.3.0 still sends base64, 100 MB at most, kept 5 minutes in memory.
-- `blackout` is now called Blind in the apps. The command id does not change: agents, routines and the saved menu order keep working.
-- Dashboard icons redrawn like the iPhone app: `standby`, `blackout`, `spying`, `devices`, `ping`. New icon `prank`.
 
 ## 1.1.1 — 2026-12-25
 - The logs of the app only show what you asked for. The reads the app does by itself (what is playing, timers, screens, live stats, sound outputs) are left out of `GET /api/v1/commands`: they filled most of the 50 lines. Processes and Eavesdrop, asked again every few seconds while their page is open, count once per visit. Both apps get it with this server update.

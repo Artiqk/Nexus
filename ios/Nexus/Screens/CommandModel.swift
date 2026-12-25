@@ -1006,7 +1006,6 @@ enum ResultPages {
     private static let pages: [String: (Command, Agent) -> Screen] = [
         CommandIds.fileList: { .files($1, $0) },
         CommandIds.screenshot: { .shot($1, $0) },
-        CommandIds.processList: { .processes($1, $0) },
         CommandIds.eavesdrop: { .eavesdrop($1) },
         CommandIds.profile: { .profiler($1, $0) },
         CommandIds.networkDevices: { .devices($1, $0) },
@@ -1025,7 +1024,7 @@ enum ResultPages {
 
 extension CommandModel {
     struct Tab {
-        enum Kind { case commands, routines, logs }
+        enum Kind { case commands, routines }
 
         let kind: Kind
         /// L'identifiant de la catégorie, ou le nom de l'onglet.
@@ -1034,10 +1033,10 @@ extension CommandModel {
         let icon: String
     }
 
-    /// Les catégories du catalogue, même vides sur ce PC, puis ROUTINES et LOGS.
+    /// Les catégories du catalogue, même vides sur ce PC, puis ROUTINES.
     var tabs: [Tab] {
         (Session.shared.catalogue?.categories ?? []).map { Tab(kind: .commands, id: $0.id, label: $0.label, icon: $0.icon) }
-            + [Tab(kind: .routines, id: "routines", label: "Routines", icon: "routine"), Tab(kind: .logs, id: "logs", label: "Logs", icon: "logs")]
+            + [Tab(kind: .routines, id: "routines", label: "Routines", icon: "routine")]
     }
 
     /// Le rang des cartes d'un onglet.

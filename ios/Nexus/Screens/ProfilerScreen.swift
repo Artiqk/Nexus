@@ -58,12 +58,15 @@ final class ProfilerModel {
 }
 
 /// PROFILER (ui/ProfileActivity.java sur Android) : \\LIVE, les jauges puis tout le profil du PC en trois
-/// blocs ; \\LOGS, la chronologie des 7 derniers jours.
+/// blocs ; \\PROCESSES, les programmes ouverts ; \\LOGS, la chronologie des 7 derniers jours.
 struct ProfilerScreen: View {
+    private enum Page: String { case live, processes, logs }
+
     private let sections: [Profile.Section]
     @State private var model: ProfilerModel
     @State private var log: EventLogModel
-    @State private var page = 0
+    @State private var processes: ProcessesModel
+    @State private var page = Page.live
     @Environment(\.layout) private var layout
     @Environment(\.front) private var front
 
@@ -74,28 +77,52 @@ struct ProfilerScreen: View {
         sections = Profile.sections(agent, profile)
         _model = State(initialValue: ProfilerModel(agent, profile))
         _log = State(initialValue: EventLogModel(agent))
+        _processes = State(initialValue: ProcessesModel(agent))
+    }
+
+    private var pages: [Page] { model.agent.commands.contains(CommandIds.processList) ? [.live, .processes, .logs] : [.live, .logs] }
+
+    private var info: String? {
+        switch page {
+        case .live: nil
+        case .processes: processes.running.map { "\($0) running" }
+        case .logs: "last 7 days"
+        }
     }
 
     var body: some View {
         ZStack(alignment: .top) {
             HexBackdrop(origin: layout.center).equatable()
             VStack(spacing: 0) {
-                PageHead(agent: model.agent, cmdId: CommandIds.profile, info: page == 1 ? "last 7 days" : nil)
-                RailSwitch(caption: "Page", labels: ["\\\\LIVE", "\\\\LOGS"], choice: $page, width: layout.size.width - 2 * Self.side, showsCaption: false)
-                ScrollView {
-                    Group { if page == 0 { live } else { EventLogView(model: log) } }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(EdgeInsets(top: 4, leading: Self.side, bottom: 32 + layout.insets.bottom, trailing: Self.side))
+                PageHead(agent: model.agent, cmdId: CommandIds.profile, info: info)
+                RailSwitch(caption: "Page", labels: pages.map { "\\\\" + $0.rawValue.uppercased() },
+                           choice: Binding(get: { pages.firstIndex(of: page) ?? 0 }, set: { page = pages[$0] }), width: layout.size.width - 2 * Self.side, showsCaption: false)
+                if page == .processes {
+                    ProcessesPage(model: processes)
+                } else {
+                    ScrollView {
+                        Group { if page == .live { live } else { EventLogView(model: log) } }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(EdgeInsets(top: 4, leading: Self.side, bottom: 32 + layout.insets.bottom, trailing: Self.side))
+                    }
+                    // Chaque page commence en haut
+                    .id(page)
                 }
-                // Chaque page commence en haut
-                .id(page)
             }
             .padding(.top, layout.insets.top)
             .frame(width: layout.size.width, height: layout.size.height)
         }
-        .task(id: front) { if front { await model.live() } }
+        // Une seule page interroge le PC à la fois
+        .task(id: front ? page : nil) {
+            guard front else { return }
+            if page == .processes { await processes.live() } else { await model.live() }
+        }
+        .onClose { processes.close() }
         // \\LOGS se lit à sa première ouverture
-        .onChange(of: page) { if page == 1 { log.load() } }
+        .onChange(of: page) {
+            processes.close()
+            if page == .logs { log.load() }
+        }
     }
 
     private var live: some View {

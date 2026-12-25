@@ -18,7 +18,8 @@ struct Card: Identifiable {
         guard let catalogue else { return [] }
         let cards = catalogue.categories.flatMap { category in
             catalogue.commands
-                .filter { $0.category == category.id && !$0.hidden && !$0.planned && agent.commands.contains($0.id) }
+                // PROCESSES est une page du PROFILER ; si les résultats s'ouvrent dans le volet, il garde sa case
+                .filter { $0.category == category.id && !$0.hidden && !$0.planned && ($0.id != CommandIds.processList || !Prefs.openPage) && agent.commands.contains($0.id) }
                 .flatMap { def -> [Card] in
                     guard def.id == CommandIds.launchApp else {
                         return [Card(id: def.id, def: def, label: def.label, tag: def.tag, category: category, preset: [:], toPhone: reverse(def.id, agent))]

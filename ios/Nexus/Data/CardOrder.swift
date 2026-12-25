@@ -23,6 +23,13 @@ extension CardOrder {
         }
     }
 
+    /// Un menu trié avant l'onglet PRANK a noté ses commandes dans leur ancien onglet : elles le
+    /// quittent, sauf celles qu'on avait déjà rangées ailleurs.
+    func adoptingPrank() -> CardOrder {
+        let left = ["power": ["bsod", "screamer"], "intel": ["message_box", "open_url"]]
+        return reduce(into: [:]) { order, tab in order[tab.key] = tab.value.filter { !(left[tab.key] ?? []).contains($0) } }
+    }
+
     /// Range une case dans une catégorie, au rang at parmi celles qui s'y voient (cards, déjà triées).
     func moving(_ id: String, to category: String, at: Int, in cards: [Card]) -> CardOrder {
         var order = mapValues { $0.filter { $0 != id } }
