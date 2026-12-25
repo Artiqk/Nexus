@@ -17,6 +17,11 @@ UX review. Mockups in the Nexus project files: `nexus/maquettes-review/`.
 - Fixed: an offline PC said "unlocks when it comes back". It never unlocks by itself: UNLOCK shows when it is back.
 - LOGS only shows what you asked for, with server 1.1.1.
 
+## 1.1.0 — 2026-12-25
+- New command wave: a short light runs through the hexagon background when a command starts, behind the text, and is gone after 0.7 s. It replaces the squares.
+- Settings, Command wave: LINES (the lines light up), TRIANGLES (the lines, and a faint light in the triangles) or OFF. TRIANGLES is the default; if the wave was off, it stays off.
+- The wave is played by Core Animation, outside the app's main thread.
+
 ## 1.0.1 — 2026-12-25
 - Smoother animations: the page transition, the trip of a menu cell to its page, the opening IRIS and the packets of the maps are now played by Core Animation, outside the app's main thread. A page that takes time to build no longer makes them stutter.
 - The hexagon background is painted once and shared by the pages, instead of once per page.

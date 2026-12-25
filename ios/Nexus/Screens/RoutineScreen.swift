@@ -148,7 +148,7 @@ final class RoutineModel {
         step = 0
         startedAt = .now
         center = .icon
-        if Prefs.commandWave, !calm { waveStart = .now }
+        if Prefs.waveStyle > 0, !calm { waveStart = .now }
         later(Timing.loaderAfter, mine) { if self.running { self.center = .loader } }
         run = Task { await play() }
     }
@@ -246,6 +246,7 @@ struct RoutineScreen: View {
         let c = layout.center
         ZStack(alignment: .topLeading) {
             HexBackdrop(origin: c).equatable()
+            SendWave(origin: c, start: model.waveStart).allowsHitTesting(false)
             hex.position(c)
             VStack(spacing: 0) {
                 AgentLine(title: model.agent.name, info: Format.status(model.agent), trouble: !model.agent.isOnline)
@@ -255,7 +256,6 @@ struct RoutineScreen: View {
             .padding(.top, layout.insets.top)
             .frame(height: c.y - Hex.tile)
             if model.running { bar(c) } else { under.padding(.top, c.y + Hex.tile) }
-            SendWave(origin: c, start: model.waveStart)
             // Tout l'écran passe en négatif sous le doigt
             if model.inverted { Rectangle().fill(Palette.craie).blendMode(.difference).allowsHitTesting(false).transition(.identity) }
         }

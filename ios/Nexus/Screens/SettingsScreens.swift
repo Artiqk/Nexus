@@ -5,10 +5,12 @@ import SwiftUI
 struct OptionsPanel: View {
     /// Les styles de l'ouverture, dans l'ordre du rail : IRIS, WAVE, OFF.
     private static let openings = [1, 2, 0]
+    /// Ceux de la vague : LINES, TRIANGLES, OFF.
+    private static let waves = [1, 2, 0]
 
     @State private var sounds = Prefs.sounds
     @State private var opening = openings.firstIndex(of: Prefs.openingStyle) ?? 0
-    @State private var wave = Prefs.commandWave
+    @State private var wave = waves.firstIndex(of: Prefs.waveStyle) ?? 0
     @State private var result = Prefs.openPage ? 0 : 1
     @State private var autoPanel = Prefs.autoPanel
     @State private var style = TitleStyle.shared
@@ -28,7 +30,10 @@ struct OptionsPanel: View {
                 RailSwitch(caption: "Opening animation", labels: ["IRIS", "WAVE", "OFF"], choice: $opening, width: 150, showsCaption: false)
             }
             .onChange(of: opening) { Prefs.openingStyle = Self.openings[opening] }
-            OptionToggle(name: "Command wave", description: "Squares spread while a command runs", isOn: $wave).onChange(of: wave) { Prefs.commandWave = wave }
+            OptionRow(name: "Command wave", description: "Light on the hexagons") {
+                RailSwitch(caption: "Command wave", labels: ["LINES", "TRIANGLES", "OFF"], choice: $wave, width: 225, showsCaption: false)
+            }
+            .onChange(of: wave) { Prefs.waveStyle = Self.waves[wave] }
             OptionRow(name: "Title font", description: "Titles, tags and buttons") {}
             RailSwitch(caption: "Title font", labels: ["PIXEL", "PLEX", "INTER", "ALBERT"], choice: Binding { style.font.rawValue } set: { style.font = TitleFont(rawValue: $0) ?? .pixel },
                        width: layout.size.width - 40, showsCaption: false)

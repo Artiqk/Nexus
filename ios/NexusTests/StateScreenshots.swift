@@ -40,6 +40,16 @@ final class StateScreenshots: XCTestCase {
         XCTAssertFalse(model.inverted)
     }
 
+    /// La vague d'envoi, arrêtée 0,2 s après son départ, dans ses deux styles.
+    func testSendWave() async throws {
+        defer { UserDefaults.standard.removeObject(forKey: "wave_style") }
+        let c = CGPoint(x: UIScreen.main.bounds.midX, y: UIScreen.main.bounds.midY)
+        for (style, name) in [(1, "wave-lines"), (2, "wave-triangles")] {
+            Prefs.waveStyle = style
+            try await shoot(name, ZStack { HexBackdrop(origin: c); SendWave(origin: c, start: .now); MainHex().position(c) }, frozenAt: 0.2)
+        }
+    }
+
     func testServerUnreachable() async throws {
         defer {
             Session.shared.forget()
@@ -51,14 +61,20 @@ final class StateScreenshots: XCTestCase {
         try await shoot("map-unreachable", HomeScreen().environment(\.front, true), after: 5)
     }
 
-    private func shoot(_ name: String, _ view: some View, after delay: Double = 0.3) async throws {
+    private func shoot(_ name: String, _ view: some View, after delay: Double = 0.3, frozenAt moment: Double? = nil) async throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         let window = UIWindow(windowScene: scene)
         let insets = scene.windows.first?.safeAreaInsets ?? .zero
         let layout = ScreenLayout(size: scene.screen.bounds.size, insets: EdgeInsets(top: insets.top, leading: 0, bottom: insets.bottom, trailing: 0))
         window.rootViewController = UIHostingController(rootView: ZStack { view; Scanlines() }.environment(\.layout, layout).ignoresSafeArea())
+        // À l'arrêt, les animations partent mais n'avancent qu'avec timeOffset
+        if moment != nil {
+            window.layer.speed = 0
+            window.layer.timeOffset = 1
+        }
         window.makeKeyAndVisible()
         try await Task.sleep(for: .seconds(0.05 + delay))
+        if let moment { window.layer.timeOffset += moment }
         let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
         window.isHidden = true
         let shot = XCTAttachment(image: image)

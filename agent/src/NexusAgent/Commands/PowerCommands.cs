@@ -37,7 +37,9 @@ internal sealed class PowerCommand(string id) : ICommand
         switch (action)
         {
             case CommandIds.Shutdown: RunShutdownExe("/s", "/t", seconds.ToString(System.Globalization.CultureInfo.InvariantCulture)); break;
-            case CommandIds.Restart: RunShutdownExe("/r", "/t", seconds.ToString(System.Globalization.CultureInfo.InvariantCulture)); break;
+            // /g et non /r : Windows rouvre la session puis la verrouille, sinon l'agent ne revient qu'à
+            // la prochaine ouverture de session. Si Windows ne le permet pas, c'est un redémarrage ordinaire.
+            case CommandIds.Restart: RunShutdownExe("/g", "/t", seconds.ToString(System.Globalization.CultureInfo.InvariantCulture)); break;
             // SetSuspendState(false, …) : veille, et non hibernation.
             case CommandIds.Sleep:
                 if (!Native.SetSuspendState(hibernate: false, forceCritical: false, disableWakeEvent: false))

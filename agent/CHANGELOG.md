@@ -1,5 +1,9 @@
 # Changelog — Nexus agent (Windows)
 
+## 1.2.2 — 2026-12-25
+- `restart` (now or with a timer) uses `shutdown.exe /g` instead of `/r`: Windows signs the last user back in and locks the PC, so the agent comes back by itself. It also reopens the apps that support it.
+- This needs Windows' automatic restart sign-on, which some PCs turn off. Without it, someone still has to sign in, as before. It does not apply if the user had signed out.
+
 ## 1.2.1 — 2026-12-23
 - An agent downloaded **with a code** now pairs the PC with that server, even if the PC was already paired. It used to keep the old pairing and ignore the code. Apps, shell and approved phones are kept. If the code is refused, the old pairing stays and the update goes on.
 - Downloaded without a code, it is still a plain update: the pairing is kept.

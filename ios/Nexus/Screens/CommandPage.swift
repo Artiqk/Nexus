@@ -29,12 +29,12 @@ struct CommandPage: View {
     var body: some View {
         let c = center
         ZStack(alignment: .topLeading) {
+            SendWave(origin: c, start: model.waveStart).allowsHitTesting(false)
             if landed { MainCase(model: model).position(c) }
             touch(c)
             column
             if model.countdown != nil, landed { AbortDiamond(model: model).position(x: c.x, y: c.y + Hex.tile + AbortDiamond.height / 2) }
             liveLines(c)
-            SendWave(origin: c, start: model.waveStart)
             // Tout l'écran passe en négatif sous le doigt
             if model.inverted { Rectangle().fill(Palette.craie).blendMode(.difference).allowsHitTesting(false).transition(.identity) }
         }
