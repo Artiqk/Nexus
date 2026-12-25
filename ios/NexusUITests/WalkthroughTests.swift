@@ -78,11 +78,27 @@ final class WalkthroughTests: XCTestCase {
         shoot("menu-inter")
     }
 
+    /// L'app garde l'appairage d'un parcours à l'autre : on l'oublie d'abord.
+    private func unpaired(_ server: XCUIElement) throws {
+        let node = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'SERVER'")).firstMatch
+        for _ in 0..<40 where !server.exists && !node.exists { sleep(1) }
+        if !server.exists {
+            node.tap()
+            XCTAssertTrue(app.buttons["Forget this pairing"].waitForExistence(timeout: 20), "the server panel did not open")
+            sleep(1)
+            app.buttons["Forget this pairing"].tap()
+            XCTAssertTrue(app.buttons["Forget"].waitForExistence(timeout: 20))
+            sleep(1)
+            app.buttons["Forget"].tap()
+        }
+        XCTAssertTrue(server.waitForExistence(timeout: 45), "the pairing screen did not show")
+    }
+
     /// Appaire l'app et ouvre le menu du PC de bureau.
     private func enter() throws -> XCUIElement {
         app.launch()
         let server = app.textFields["server"]
-        XCTAssertTrue(server.waitForExistence(timeout: 20))
+        try unpaired(server)
         sleep(1)
         server.tap()
         server.typeText("127.0.0.1:3000\n")
@@ -244,7 +260,7 @@ final class WalkthroughTests: XCTestCase {
         app.launch()
         shoot("boot")
         let server = app.textFields["server"]
-        XCTAssertTrue(server.waitForExistence(timeout: 20))
+        try unpaired(server)
         sleep(1)
         shoot("pairing-empty")
 
@@ -321,7 +337,7 @@ final class WalkthroughTests: XCTestCase {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         // La première fois, iOS demande d'autoriser Face ID
         let allow = springboard.alerts.buttons.element(boundBy: 1)
-        if name == "first", allow.waitForExistence(timeout: 5) {
+        if name == "first", allow.waitForExistence(timeout: 10) {
             shoot("face-id-permission")
             allow.tap()
         }
@@ -499,6 +515,8 @@ final class WalkthroughTests: XCTestCase {
 
         // La photo est dans Pictures : la recherche part du dossier de l'utilisateur
         back()
+        // Sur un Mac lent, un geste se perd pendant le passage de la page d'avant
+        if !app.buttons["Pictures"].waitForExistence(timeout: 15) { back() }
         waitFor("Pictures")
         sleep(1)
         app.buttons["Search"].tap()
@@ -554,7 +572,7 @@ final class WalkthroughTests: XCTestCase {
         app.buttons["Save"].tap()
         // La première fois, iOS demande d'autoriser l'ajout aux photos
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons.element(boundBy: 1)
-        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        if allow.waitForExistence(timeout: 30) { allow.tap() }
         XCTAssertTrue(app.staticTexts["saved · Photos"].waitForExistence(timeout: 45), "the screenshot was not saved")
         shoot("shot-saved")
         back()
