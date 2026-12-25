@@ -356,10 +356,14 @@ private struct MainCase: View {
         let stage = model.stage
         let red = model.inverted ? Palette.alerteInversee : Palette.alerte
         ZStack {
-            // Redessinée seulement pendant qu'elle bouge ; une horloge, chaque seconde
-            TimelineView(.animation(minimumInterval: moving ? nil : 1, paused: !moving && model.countdown == nil)) { time in
-                MainHex(fill: fill(time.date), fillColor: red, mark: stage.center == .done ? .done : stage.center == .down ? .down : .none,
-                        ghost: stage.ghost ? HexLoader.step(time.date) : nil, drain: drain(time.date), drainColor: model.inverted ? Palette.cyanInverse : Palette.cyan)
+            if stage.center == .down {
+                OfflineHex(checking: model.checking, glitch: model.iconGlitch, misses: model.misses)
+            } else {
+                // Redessinée seulement pendant qu'elle bouge ; une horloge, chaque seconde
+                TimelineView(.animation(minimumInterval: moving ? nil : 1, paused: !moving && model.countdown == nil)) { time in
+                    MainHex(fill: fill(time.date), fillColor: red, mark: stage.center == .done ? .done : .none,
+                            ghost: stage.ghost ? HexLoader.step(time.date) : nil, drain: drain(time.date), drainColor: model.inverted ? Palette.cyanInverse : Palette.cyan)
+                }
             }
             if let timer = model.countdown { clock(timer) }
             else if stage.center == .loader { HexLoader() }
@@ -377,7 +381,7 @@ private struct MainCase: View {
         }
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(model.card.map { "Run " + $0.label } ?? "No command")
+        .accessibilityLabel(stage.center == .down ? "Check again" : model.card.map { "Run " + $0.label } ?? "No command")
         .accessibilityValue(stage.center == .done ? "done" : stage.center == .loader || stage.ghost ? "running" : stage.red ? "failed" : "")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { model.tap(held: true) }

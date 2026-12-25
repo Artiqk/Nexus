@@ -39,7 +39,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 | **Tile** | One hexagon of the backdrop | – |
 | **Centre tile** | The tile at the screen centre. The main hex always sits on it | HexBackdrop.setMain |
 | **Main hex** | The big hexagon of a command page or of HACK: thick grey edge, plain triangle lines inside (no fill, no texture), and the **cross** | HexBackdrop |
-| **Cross** | The thick grey ±30° cross inside the main hex. **Always there**, in every state (under the icon, the loader, the fills). Only the done check and the agent-down X replace it | HexBackdrop |
+| **Cross** | The thick grey ±30° cross inside the main hex. **Always there**, in every state (under the icon, the loader, the fills). Only the done check and the offline lightning replace it (Android still has the agent-down X) | HexBackdrop |
 | **Menu hex** | A small hexagon in the menu, one per command | HexMenuView |
 | **Check hex** | A small hexagon used as an option box: check mark when on, empty when off (iPhone 1.2.0; Android still has the cross) | HexCheck |
 | **Tool button** | Outlined black button, white edge and word (light red for DELETE). Fills under the finger, with a tap vibration. A white label is a title, never a button (iPhone 1.2.0) | ToolTag |
@@ -59,7 +59,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 | **Loader** | One white grid triangle in the main hex, cross on top, after 1 s (UNLOCK: at once, iPhone 1.5.4) |
 | **Done flash** | Cyan fill + black **check**, 0.4 s |
 | **Fail blink** | Red icon blinking |
-| **Down** | Red fill + black X along the cross lines: the agent dropped |
+| **Down** | The PC is offline or the server unreachable: clear hex, grey edge, the SHUT_DOWN lightning in red. A tap glitches it and checks again: pale triangle and `> CHECKING`, then one blink, the failure sound and `STILL OFFLINE` (iPhone 1.6.0; Android still has the red fill + black X) |
 | **Active** | **Cyan edge** that stays: something you started still runs on the PC |
 | **Drain** | The cyan edge empties as a countdown runs |
 | **Hold fill** | The main hex fills one triangle at a time while you hold: red for hold to run and ABORT. HACK is a tap: the loader turns after Face ID, then the timer bar after 1 s (iPhone 1.5.4; Android still fills white by itself after the fingerprint) |

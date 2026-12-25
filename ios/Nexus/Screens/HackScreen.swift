@@ -35,7 +35,14 @@ struct HackScreen: View {
         let below = c.y + Hex.tile
         ZStack(alignment: .top) {
             HexBackdrop(origin: c).equatable()
-            MainHex(mark: model.mark).position(c)
+            if model.mark == .down {
+                Button { model.check() } label: { OfflineHex(checking: model.checking, glitch: model.glitch, misses: model.misses) }
+                    .buttonStyle(Still())
+                    .accessibilityLabel("Check again")
+                    .position(c)
+            } else {
+                MainHex(mark: model.mark).position(c)
+            }
             if model.waiting { HexLoader().position(c) }
             Group {
                 if late, let sent = model.sentAt { bar(sent) } else { status }
@@ -122,6 +129,11 @@ final class HackModel {
     /// Le serveur ne répond plus : on ne sait rien du PC.
     private var unreachable = false
     private var secure = true
+    /// Hors ligne, case touchée : le serveur est redemandé tout de suite.
+    private(set) var checking = false
+    private(set) var glitch = 0
+    private(set) var misses = 0
+    private var stillOff = false
     /// Ce que disent les deux lignes d'état au repos.
     private var restStatus = "LOCKED"
     private var restHint = "tap to unlock"
@@ -164,8 +176,8 @@ final class HackModel {
         if sentAt != nil { return ("> BREACHING", "", Palette.craie) }
         // iOS montre sa fenêtre par-dessus
         if busy && agent.lock { return ("\\\\FACE ID", "", Palette.craie) }
-        if !busy && unreachable { return ("\\\\UNREACHABLE", "retrying", Palette.alerteTexte) }
-        if !up { return ("\\\\OFFLINE", "UNLOCK shows when it is back", Palette.alerteTexte) }
+        if !up && checking { return ("> CHECKING", "", Palette.craie) }
+        if !up { return ("\\\\" + (unreachable ? "UNREACHABLE" : stillOff ? "STILL OFFLINE" : "OFFLINE"), "tap to check again", Palette.alerteTexte) }
         if !able { return ("\\\\LOCKED", "set a passcode in iPhone settings", Palette.alerteTexte) }
         return ("\\\\" + (agent.lock || denied ? restStatus : "SECURITY DISABLED"), busy ? "" : restHint, denied ? Palette.alerteTexte : Palette.categorie)
     }
@@ -179,10 +191,28 @@ final class HackModel {
             // Le PC touché change de verrou ou d'état : pas pendant un déverrouillage en cours
             if !busy, let now = list.first(where: { $0.id == agent.id }) { agent = now }
             unreachable = false
+            if agent.isOnline { stillOff = false }
         } catch let error as ApiError {
             if Router.shared.handleRevoked(error) { return }
             if error.isUnreachable { unreachable = true }
         } catch {}
+    }
+
+    /// La case touchée hors ligne.
+    func check() {
+        guard !up, !checking else { return }
+        checking = true
+        glitch += 1
+        Haptics.tap()
+        let start = Date.now
+        work = Task {
+            defer { checking = false }
+            await refresh()
+            guard (try? await Task.sleep(for: .seconds(max(0, Timing.offlineCheck + start.timeIntervalSinceNow)))) != nil, !up else { return }
+            stillOff = true
+            misses += 1
+            Sfx.failure()
+        }
     }
 
     // MARK: - UNLOCK

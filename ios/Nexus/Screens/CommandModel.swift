@@ -58,6 +58,9 @@ final class CommandModel {
     // MARK: - L'état
 
     private(set) var agent: Agent
+    /// Hors ligne, case touchée : la demande est partie. Puis le nombre de fois où le PC n'était toujours pas là.
+    private(set) var checking = false
+    private(set) var misses = 0
     private(set) var cards: [Card] = []
     private(set) var index = 0
     private(set) var phase = Phase.idle
@@ -152,9 +155,9 @@ final class CommandModel {
     var hasTimer: Bool { card.map { timerOn.contains($0.id) } ?? false }
 
     /// La minuterie du PC est celle de cette carte : l'hexagone devient son horloge.
-    var countdown: Timer? { phase == .idle && timer?.action == card?.def.id ? timer : nil }
+    var countdown: Timer? { phase == .idle && agent.isOnline && timer?.action == card?.def.id ? timer : nil }
     /// Le BSOD de cette page est affiché sur le PC.
-    var bsodShown: Bool { bsodSince != nil && card?.def.id == CommandIds.bsod }
+    var bsodShown: Bool { bsodSince != nil && agent.isOnline && card?.def.id == CommandIds.bsod }
     var bsodLive: Bool { bsodShown && phase != .result }
     var onBlackout: Bool { card?.def.id == CommandIds.blackout && phase == .idle && agent.isOnline }
     var onMedia: Bool { card.map { CommandIds.media.contains($0.def.id) } ?? false }
@@ -204,7 +207,7 @@ final class CommandModel {
         reset()
         guard agent.isOnline else {
             stage.center = .down
-            return say("commands come back when\nthe agent reconnects")
+            return say("tap to check again")
         }
         guard let card else {
             iconGlitch += 1
@@ -429,6 +432,7 @@ final class CommandModel {
     }
 
     func tap(held: Bool = false) {
+        if !agent.isOnline, phase != .running { return check() }
         guard agent.isOnline, let card, !menuOpen else { return iconGlitch += 1 }
         if phase == .running || countdown != nil { return }
         if bsodShown { return closeBsod() }
@@ -760,10 +764,32 @@ final class CommandModel {
         if Runs.shared.screen === self { Runs.shared.screen = nil }
     }
 
-    private func refresh() {
-        guard let api = Session.shared.api else { return }
-        let ticket = reads.begin("agents")
+    /// Hors ligne, case touchée : on redemande au serveur tout de suite.
+    private func check() {
+        guard !checking else { return }
+        // Le PC est tombé pendant un résultat affiché
+        if phase != .idle { show() }
+        checking = true
+        iconGlitch += 1
+        Haptics.tap()
+        say("> checking", Palette.craie)
+        let start = Date.now, asked = refresh()
         Task {
+            await asked?.value
+            try? await Task.sleep(for: .seconds(max(0, Timing.offlineCheck + start.timeIntervalSinceNow)))
+            checking = false
+            guard !closed, !agent.isOnline else { return }
+            misses += 1
+            say("still offline\ntap to check again", Palette.alerteTexte)
+            Sfx.failure()
+        }
+    }
+
+    @discardableResult
+    private func refresh() -> Task<Void, Never>? {
+        guard let api = Session.shared.api else { return nil }
+        let ticket = reads.begin("agents")
+        return Task {
             defer { reads.end("agents", ticket) }
             do {
                 let list = Agent.list(try await api.get("/api/v1/agents"))
