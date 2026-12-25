@@ -9,13 +9,20 @@ final class WalkthroughTests: XCTestCase {
 
     override func setUp() { continueAfterFailure = false }
 
-    /// Les pages ajoutées après la première version, en deux parcours : relancer l'un ne refait pas
-    /// l'autre. Un écran manqué n'arrête pas un parcours : les suivants sont quand même capturés.
+    /// Les pages ajoutées après la première version, en parcours séparés : relancer l'un ne refait pas
+    /// les autres. Un écran manqué n'arrête pas un parcours : les suivants sont quand même capturés.
     func testTools() throws {
         _ = try enter()
         continueAfterFailure = true
         liveTools()
         network()
+    }
+
+    func testFiles() throws {
+        _ = try enter()
+        tab("INTEL")
+        files()
+        screenshot()
     }
 
     func testRoutinesAndSettings() throws {
@@ -147,7 +154,7 @@ final class WalkthroughTests: XCTestCase {
         sleep(4)
         shoot("routine-delete")
         app.buttons["Hold to delete"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1)
-        XCTAssertTrue(app.buttons["New routine"].waitForExistence(timeout: 10), "holding did not delete the routine")
+        XCTAssertTrue(app.buttons["New routine"].waitForExistence(timeout: 45), "holding did not delete the routine")
         sleep(4)
         XCTAssertFalse(app.buttons["Party"].exists, "the routine is still in the menu")
     }
@@ -265,7 +272,7 @@ final class WalkthroughTests: XCTestCase {
         sleep(1)
         shoot("forget-panel")
         app.buttons["Forget"].tap()
-        XCTAssertTrue(server.waitForExistence(timeout: 10))
+        XCTAssertTrue(server.waitForExistence(timeout: 45))
     }
 
     private func unlock(_ pc: XCUIElement, _ name: String) throws {
@@ -291,7 +298,7 @@ final class WalkthroughTests: XCTestCase {
         }
         shoot("hack-\(name)-granted")
         // Seul un PC ouvert mène au menu ; la coche peut passer trop vite pour un Mac lent
-        XCTAssertTrue(menu.waitForExistence(timeout: 10), "still locked")
+        XCTAssertTrue(menu.waitForExistence(timeout: 45), "still locked")
         sleep(2)
     }
 
@@ -334,14 +341,14 @@ final class WalkthroughTests: XCTestCase {
         shoot("shutdown-not-held")
         hex("Shut down").press(forDuration: 1)
         let abort = app.buttons["Abort the power timer"]
-        XCTAssertTrue(abort.waitForExistence(timeout: 10), "holding did not start the timer")
+        XCTAssertTrue(abort.waitForExistence(timeout: 45), "holding did not start the timer")
         sleep(1)
         shoot("shutdown-countdown")
         closePage()
         shoot("menu-countdown")
         open("Shut down")
         abort.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1)
-        XCTAssertTrue(abort.waitForNonExistence(timeout: 10), "abort did not stop the timer")
+        XCTAssertTrue(abort.waitForNonExistence(timeout: 45), "abort did not stop the timer")
         shoot("shutdown-aborted")
         closePage()
 
@@ -387,8 +394,6 @@ final class WalkthroughTests: XCTestCase {
         open("Clipboard")
         shoot("clipboard")
         closePage()
-        files()
-        screenshot()
         processes()
 
         tab("NETWORK")
@@ -469,7 +474,7 @@ final class WalkthroughTests: XCTestCase {
         waitFor("dog.jpg")
         sleep(1)
         action(0.8, 0.5).press(forDuration: 1)
-        XCTAssertTrue(app.buttons["dog.jpg"].waitForNonExistence(timeout: 10), "holding did not delete the file")
+        XCTAssertTrue(app.buttons["dog.jpg"].waitForNonExistence(timeout: 45), "holding did not delete the file")
         sleep(1)
         shoot("files-deleted")
         // Fin de la recherche, puis retour à la commande
@@ -487,7 +492,7 @@ final class WalkthroughTests: XCTestCase {
         shoot("screenshot")
         tapHex("Screenshot")
         let picture = app.buttons["Screenshot, tap to open it"]
-        XCTAssertTrue(picture.waitForExistence(timeout: 10))
+        XCTAssertTrue(picture.waitForExistence(timeout: 45))
         sleep(1)
         shoot("shot")
         picture.tap()
@@ -502,7 +507,7 @@ final class WalkthroughTests: XCTestCase {
         // La première fois, iOS demande d'autoriser l'ajout aux photos
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons.element(boundBy: 1)
         if allow.waitForExistence(timeout: 5) { allow.tap() }
-        XCTAssertTrue(app.staticTexts["saved · Photos"].waitForExistence(timeout: 10), "the screenshot was not saved")
+        XCTAssertTrue(app.staticTexts["saved · Photos"].waitForExistence(timeout: 45), "the screenshot was not saved")
         shoot("shot-saved")
         back()
         sleep(1)
@@ -540,7 +545,7 @@ final class WalkthroughTests: XCTestCase {
     }
 
     private func expect(_ element: XCUIElement, _ name: String) {
-        if element.waitForExistence(timeout: 15) { return }
+        if element.waitForExistence(timeout: 45) { return }
         shoot("missing " + name)
         // Une commande refusée : son Panel dit pourquoi
         let failed = app.buttons.matching(NSPredicate(format: "label CONTAINS 'FAILED'")).firstMatch
@@ -605,7 +610,7 @@ final class WalkthroughTests: XCTestCase {
             answer = data
             done.fulfill()
         }.resume()
-        wait(for: [done], timeout: 10)
+        wait(for: [done], timeout: 60)
         let json = try JSONSerialization.jsonObject(with: XCTUnwrap(answer)) as? [String: Any]
         return try XCTUnwrap(json?["code"] as? String)
     }

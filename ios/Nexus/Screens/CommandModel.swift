@@ -135,6 +135,7 @@ final class CommandModel {
 
     /// La page paraît. À part : SwiftUI recrée la vue, donc un modèle de trop, à chaque passage.
     func start() {
+        guard Runs.shared.screen !== self else { return }
         Runs.shared.screen = self
         if !menuOpen { show() }
     }

@@ -63,11 +63,10 @@ struct CommandPage: View {
     // MARK: - La page, de haut en bas
 
     private var column: some View {
-        let rest: (Double) -> Double = { max(0, 2 * $0 - 1) }
-        return VStack(spacing: 0) {
+        VStack(spacing: 0) {
             Group {
                 AgentLine(title: model.agent.name, info: model.info + (model.card == nil || !model.agent.isOnline ? "" : model.counter), trouble: model.trouble)
-                    .modifier(Along(p: p, opacity: { $0 }))
+                    .modifier(Trail(p: p, part: .whole, moving: !landed))
                 title.padding(.horizontal, Self.side)
             }
             .allowsHitTesting(false)
@@ -86,7 +85,7 @@ struct CommandPage: View {
                     NowPlaying(track: model.track).padding(EdgeInsets(top: 10, leading: Self.side, bottom: 0, trailing: Self.side)).allowsHitTesting(false)
                 }
             }
-            .modifier(Along(p: p, opacity: rest))
+            .modifier(Trail(p: p, part: .page, moving: !landed))
             Color.clear
                 .allowsHitTesting(false)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: CommandsScreen.space) } action: { frame in
@@ -98,7 +97,7 @@ struct CommandPage: View {
                 feedback
                 if keyboard == 0 { bottom }
             }
-            .modifier(Along(p: p, opacity: rest))
+            .modifier(Trail(p: p, part: .page, moving: !landed))
         }
         .padding(.top, layout.insets.top)
         .padding(.bottom, keyboard > 0 ? keyboard : layout.insets.bottom)
@@ -112,6 +111,7 @@ struct CommandPage: View {
     private var title: some View {
         if let card = model.card, model.agent.isOnline {
             PathTag(category: card.category.label, name: card.tag, p: p, glitch: model.labelGlitch)
+                .animation(landed ? nil : Trail.whole(p), value: p)
         } else {
             Tag(name: model.agent.isOnline ? "No command" : "Offline", size: 34, wide: true)
         }
@@ -301,7 +301,7 @@ struct CommandPage: View {
                     .position(x: layout.center.x, y: (above + (off ? 54 : 0) + below) / 2)
             }
         }
-        .modifier(Along(p: p, opacity: { max(0, 2 * $0 - 1) }))
+        .modifier(Trail(p: p, part: .page, moving: !landed))
         .allowsHitTesting(false)
     }
 

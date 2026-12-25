@@ -84,7 +84,7 @@ struct EavesdropScreen: View {
                 .position(x: c.x, y: (c.y + Hex.tile + layout.size.height) / 2)
         }
         .task(id: front) { if front { await listen() } }
-        .onDisappear { speaker.stop() }
+        .onClose { speaker.stop() }
     }
 
     /// Un extrait, puis le suivant peu après : le PC garde le micro ouvert tant qu'on l'interroge.

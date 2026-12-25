@@ -6,6 +6,7 @@ struct BootScreen: View {
     private enum Offer { case none, retry, pair }
 
     @Environment(\.layout) private var layout
+    @Environment(\.displayScale) private var scale
     @State private var terminal = TerminalText()
     @State private var offer = Offer.none
     /// Chaque essai relance la liaison ; le premier tape aussi l'en-tête.
@@ -16,7 +17,7 @@ struct BootScreen: View {
 
     var body: some View {
         ZStack {
-            HexBackdrop(origin: layout.center).equatable()
+            Palette.noir
             VStack(alignment: .leading, spacing: 0) {
                 GlitchText(text: Typeface.brand, size: 88)
                 Text("remote control uplink // mobile").font(Typeface.mono(Typeface.sp(13)).font).foregroundStyle(Palette.brume)
@@ -30,6 +31,8 @@ struct BootScreen: View {
             }
             .padding(24)
         }
+        // Le pavage des pages suivantes se peint pendant que rien ne bouge
+        .onAppear { HexBackdrop.image(layout.center, layout.size, scale) }
         .task(id: attempt) {
             offer = .none
             do { try await start() }

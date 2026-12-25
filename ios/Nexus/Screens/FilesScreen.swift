@@ -74,11 +74,9 @@ struct FilesScreen: View {
             if let text = model.text { TextPage(file: text) { model.text = nil } }
         }
         .frame(width: layout.size.width, height: layout.size.height)
-        .onAppear {
-            model.start(listed)
-            Router.shared.onBack { model.back() }
-        }
-        .onDisappear { model.close() }
+        .onAppear { model.start(listed) }
+        .onBack { model.back() }
+        .onClose { model.close() }
         .onChange(of: model.place) { move() }
         .onChange(of: model.searching) {
             focus = model.searching ? .search : nil

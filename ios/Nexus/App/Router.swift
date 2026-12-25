@@ -55,15 +55,7 @@ final class Router {
     struct Zoom {
         let id = UUID()
         let opening: Bool
-        /// nil : la page se construit encore, le passage attend sur sa première image.
-        var start: Date?
         var length: Double { opening ? Timing.pageOpen : Timing.pageBack }
-
-        /// 0 : sur la case du centre ; 1 : l'écran est couvert.
-        func at(_ date: Date) -> Double {
-            let t = start.map { Timing.inOut.value(at: min(1, max(0, date.timeIntervalSince($0) / length))) } ?? 0
-            return opening ? t : 1 - t
-        }
     }
 
     private(set) var pages = [Page(screen: .boot)]
@@ -77,6 +69,7 @@ final class Router {
     var pictureOpen = false
     private var ending: (() -> Void)?
     private var backs: [Page.ID: () -> Bool] = [:]
+    private var closes: [Page.ID: () -> Void] = [:]
 
     /// Le message qui passe en bas de l'écran.
     struct Toast: Equatable {
@@ -94,9 +87,12 @@ final class Router {
         }
     }
 
-    /// La page de devant traite elle-même le retour : vrai si elle s'en est chargée (une commande
-    /// revient au menu). À appeler quand la page paraît.
-    func onBack(_ action: @escaping () -> Bool) { backs[pages[pages.count - 1].id] = action }
+    /// Ce qu'une page fait au retour et à sa fermeture (View.onBack, View.onClose).
+    func hook(_ page: Page.ID, back: (() -> Bool)?, close: (() -> Void)?) {
+        guard pages.contains(where: { $0.id == page }) else { return }
+        if let back { backs[page] = back }
+        if let close { closes[page] = close }
+    }
 
     /// La seule page active : au retour, déjà celle du dessous.
     var front: Page.ID { zoom?.opening == false ? pages[pages.count - 2].id : pages[pages.count - 1].id }
@@ -141,6 +137,9 @@ final class Router {
     private func keep(_ kept: [Page]) {
         pages = kept
         backs = backs.filter { id, _ in kept.contains { $0.id == id } }
+        let gone = closes.filter { id, _ in !kept.contains { $0.id == id } }
+        gone.keys.forEach { closes[$0] = nil }
+        gone.values.forEach { $0() }
         if let panelPage, !kept.contains(where: { $0.id == panelPage }) { panel = nil }
     }
 
@@ -171,14 +170,14 @@ final class Router {
         let run = Zoom(opening: opening)
         zoom = run
         Task {
-            // La page se construit et se dessine avant que son horloge ne parte
-            try? await Task.sleep(for: .milliseconds(20))
-            guard zoom?.id == run.id else { return }
-            zoom?.start = .now
-            try? await Task.sleep(for: .seconds(run.length))
-            if zoom?.id == run.id { settle() }
+            // iOS dit quand le passage est fini ; s'il ne le disait pas, l'app ne doit pas rester bloquée
+            try? await Task.sleep(for: .seconds(run.length + 1))
+            ended(run.id)
         }
     }
+
+    /// Le passage est arrivé au bout.
+    func ended(_ id: UUID) { if zoom?.id == id { settle() } }
 
     /// Finit tout de suite le passage en cours.
     private func settle() {

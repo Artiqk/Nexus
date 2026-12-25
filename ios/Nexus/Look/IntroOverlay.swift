@@ -12,49 +12,69 @@ struct IntroOverlay: View {
     /// nil tant que le menu se construit dessous.
     @State private var start: Date?
     @State private var revealed = false
+    @State private var iris: HexRun?
+    @Environment(\.layout) private var layout
 
     /// Une ligne commence toutes les 110 ms et se tape en 70 ms.
     private static let line = 0.11
     private static let type = 0.07
     /// Les lignes, plus un temps sur « > ready ».
     private static let log = 0.48
-    private static let iris = 0.34
+    private static let irisLength = 0.34
     private static let wave = 0.66
     /// L'hexagone qui part du centre avec l'onde.
     private static let pulse = 0.1
 
     private let isWave = Prefs.openingStyle == 2
-    private var length: Double { isWave ? Self.wave : Self.iris }
+    private var length: Double { isWave ? Self.wave : Self.irisLength }
 
     var body: some View {
-        TimelineView(.animation) { time in
-            Canvas { context, size in
-                let t = start.map { max(0, time.date.timeIntervalSince($0)) } ?? 0
-                if t < Self.log { return drawLog(context, size, t) }
-                let p = min(1, (t - Self.log) / length)
-                if isWave { return drawWave(context, size, p, t - Self.log) }
-                let c = CGPoint(x: size.width / 2, y: size.height / 2)
-                // Un hexagone couvre l'écran quand son apothème dépasse la demi-diagonale
-                let cover = hypot(c.x, c.y) / Hex.halfWidth
-                let hole = Hex.outline(c, 30 + (cover - 30) * p * p * p)
-                context.drawLayer { layer in
-                    layer.clip(to: hole, options: .inverse)
-                    drawLog(layer, size, Self.log)
+        Group {
+            if isWave {
+                TimelineView(.animation) { time in
+                    Canvas { context, size in
+                        let t = start.map { max(0, time.date.timeIntervalSince($0)) } ?? 0
+                        if t < Self.log { return drawLog(context, size, t) }
+                        drawWave(context, size, min(1, (t - Self.log) / length), t - Self.log)
+                    }
                 }
-                context.stroke(hole, with: .color(Palette.cyan.opacity(0.3)), lineWidth: 16)
-                context.stroke(hole, with: .color(Palette.cyan), lineWidth: 3)
+                .modifier(Skip(finish: finish))
+            } else {
+                HexReveal(run: iris) {
+                    TimelineView(.animation(paused: revealed)) { time in
+                        Canvas { context, size in drawLog(context, size, revealed ? Self.log : start.map { max(0, time.date.timeIntervalSince($0)) } ?? 0) }
+                    }
+                    .modifier(Skip(finish: finish))
+                }
             }
         }
-        .contentShape(Rectangle())
-        .onTapGesture { finish() }
-        .accessibilityLabel("Opening animation, tap to skip")
         .task {
             start = .now
             Haptics.tick()
             guard (try? await Task.sleep(for: .seconds(Self.log))) != nil else { return }
             reveal()
-            guard (try? await Task.sleep(for: .seconds(length))) != nil else { return }
+            if !isWave { iris = opening }
+            // IRIS finit quand iOS le dit ; cette attente ne sert qu'à ne jamais rester sur le noir
+            guard (try? await Task.sleep(for: .seconds(isWave ? length : length + 1))) != nil else { return }
             finish()
+        }
+    }
+
+    /// Un hexagone couvre l'écran quand son apothème dépasse la demi-diagonale. Il part doucement : p³.
+    private var opening: HexRun {
+        HexRun(id: UUID(), center: layout.center, from: 30, to: hypot(layout.center.x, layout.center.y) / Hex.halfWidth, length: length,
+               curve: CAMediaTimingFunction(controlPoints: 1 / 3, 0, 2 / 3, 0), inverse: true, line: 3, onEnd: finish)
+    }
+
+    /// Un toucher, n'importe où, passe au menu.
+    private struct Skip: ViewModifier {
+        let finish: () -> Void
+
+        func body(content: Content) -> some View {
+            content
+                .contentShape(Rectangle())
+                .onTapGesture { finish() }
+                .accessibilityLabel("Opening animation, tap to skip")
         }
     }
 

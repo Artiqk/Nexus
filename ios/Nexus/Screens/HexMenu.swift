@@ -20,7 +20,7 @@ struct HexMenu: View {
     }
 
     /// Les mesures de la grille, pour un écran de cette largeur.
-    struct Grid {
+    struct Grid: Equatable {
         let column: CGFloat
         let radius: CGFloat
         let left: CGFloat
@@ -87,9 +87,9 @@ struct HexMenu: View {
     }
 
     var body: some View {
-        let fade: (Double) -> Double = { 1 - min(1, $0 * 2.2) }
+        let bar = TabBar.height + TabBar.under(layout.insets.bottom)
         VStack(spacing: 0) {
-            AgentLine(title: model.agent.name, info: model.info, trouble: model.trouble).modifier(Along(p: p, opacity: fade))
+            AgentLine(title: model.agent.name, info: model.info, trouble: model.trouble).modifier(Trail(p: p, part: .menu, moving: traveling))
             heading
                 .padding(.horizontal, 20)
                 // La page de la commande dessine l'étiquette pendant le trajet
@@ -99,15 +99,14 @@ struct HexMenu: View {
                     places.title = $0
                 }
             if model.isMedia(tab) {
-                NowPlaying(track: model.track).padding(EdgeInsets(top: 10, leading: 20, bottom: 0, trailing: 20)).modifier(Along(p: p, opacity: fade))
+                NowPlaying(track: model.track).padding(EdgeInsets(top: 10, leading: 20, bottom: 0, trailing: 20)).modifier(Trail(p: p, part: .menu, moving: traveling))
             }
-            pager.padding(.top, Self.top).modifier(Along(p: p, opacity: fade)).opacity(shown)
-            TabBar(items: items, selected: tab, width: layout.size.width) { show($0) }
-                .modifier(Along(p: p, drop: { TabBar.height * min(1, $0 * 2.2) }))
-                .offset(y: TabBar.height * (1 - shown))
+            pager.padding(.top, Self.top).modifier(Trail(p: p, part: .menu, moving: traveling)).opacity(shown)
+            TabBar(items: items, selected: tab, width: layout.size.width, inset: layout.insets.bottom) { show($0) }
+                .modifier(Trail(p: p, part: .menu, moving: traveling, drop: bar))
+                .offset(y: bar * (1 - shown))
         }
         .padding(.top, layout.insets.top)
-        .padding(.bottom, layout.insets.bottom)
         .onChange(of: tab, initial: true) { model.showTab(tab) }
         .onChange(of: model.menuOpen) { model.showTab(tab) }
     }
@@ -194,9 +193,10 @@ struct HexMenu: View {
             rows(positions) { index, links in
                 let card = model.cards[index]
                 TimelineView(.periodic(from: .now, by: model.hasAccents ? 0.5 : 3600)) { time in
-                    MenuCell(name: card.tag, spoken: card.label, icon: card.def.icon, grid: Grid(layout.size.width), links: links,
+                    MenuCell(face: .init(name: card.tag, spoken: card.label, icon: card.def.icon, grid: Grid(layout.size.width), links: links,
                              accent: model.accent(index, time.date), failed: model.outcome(card), filled: picked == index && !traveling,
-                             away: traveling && (picked ?? model.index) == index) { onPick(index) }
+                             away: traveling && (picked ?? model.index) == index, opens: "\(index)")) { onPick(index) }
+                        .equatable()
                 }
             }
         }
@@ -206,8 +206,8 @@ struct HexMenu: View {
     private var routines: some View {
         rows(Array(0...model.routines.count)) { at, links in
             let routine = at < model.routines.count ? model.routines[at] : nil
-            MenuCell(name: Format.tagName(routine?.name ?? "New"), spoken: routine?.name ?? "New routine", icon: routine == nil ? "plus_circled" : "routine",
-                     grid: Grid(layout.size.width), links: links, held: routine?.isHeld == true) {
+            MenuCell(face: .init(name: Format.tagName(routine?.name ?? "New"), spoken: routine?.name ?? "New routine", icon: routine == nil ? "plus_circled" : "routine",
+                     grid: Grid(layout.size.width), links: links, held: routine?.isHeld == true, opens: routine.map { "\($0.id) \($0.fingerprint)" } ?? "")) {
                 Haptics.tap()
                 Router.shared.push(routine.map { .routine(model.agent, $0) } ?? .routineEdit(model.agent, Routine(agentId: model.agent.id), onDone: { _ in }))
             }
@@ -239,44 +239,53 @@ struct HexMenu: View {
 }
 
 /// Une case du menu : l'hexagone et son icône, des traits courts vers ses voisines, le nom dessous.
-private struct MenuCell: View {
-    let name: String
-    let spoken: String
-    let icon: String
-    let grid: HexMenu.Grid
-    let links: Set<HorizontalEdge>
-    /// Un état en cours : le bord cyan, et le temps à la place du nom.
-    var accent: String?
-    /// Une fin pas encore vue : vrai si elle a échoué.
-    var failed: Bool?
-    var held = false
-    var filled = false
-    /// En voyage : la place reste vide.
-    var away = false
+private struct MenuCell: View, Equatable {
+    /// Tout ce qui se voit. Le PC est relu toutes les 4 s : seules les cases qui changent se redessinent.
+    struct Face: Equatable {
+        let name: String
+        let spoken: String
+        let icon: String
+        let grid: HexMenu.Grid
+        let links: Set<HorizontalEdge>
+        /// Un état en cours : le bord cyan, et le temps à la place du nom.
+        var accent: String?
+        /// Une fin pas encore vue : vrai si elle a échoué.
+        var failed: Bool?
+        var held = false
+        var filled = false
+        /// En voyage : la place reste vide.
+        var away = false
+        /// Ce que l'action ouvre : == ne peut pas comparer l'action elle-même.
+        var opens = ""
+    }
+
+    let face: Face
     let action: () -> Void
 
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.face == b.face }
+
     var body: some View {
-        let r = grid.radius, half = r * Hex.halfWidth
+        let r = face.grid.radius, half = r * Hex.halfWidth
         let type = Typeface.pixel(15)
-        let text = "\\\\" + (accent ?? name)
-        let width = max(2 * half, min(type.width(text) + 8, grid.column - 6))
+        let text = "\\\\" + (face.accent ?? face.name)
+        let width = max(2 * half, min(type.width(text) + 8, face.grid.column - 6))
         Button(action: action) {
             ZStack(alignment: .topLeading) {
                 Canvas { context, size in
                     // Le trait du bord sort de la case d'un point
                     let c = CGPoint(x: size.width / 2, y: size.height / 2)
                     let hex = Hex.outline(c, r)
-                    if filled { context.fill(hex, with: .color(Palette.craie)) }
-                    if !away { context.stroke(hex, with: .color(accent != nil && !filled ? Palette.cyan : Palette.acier), lineWidth: Hex.line) }
+                    if face.filled { context.fill(hex, with: .color(Palette.craie)) }
+                    if !face.away { context.stroke(hex, with: .color(face.accent != nil && !face.filled ? Palette.cyan : Palette.acier), lineWidth: Hex.line) }
                     var lines = Path()
-                    if links.contains(.trailing) { lines.addLines([CGPoint(x: c.x + half + 3, y: c.y), CGPoint(x: size.width - 3, y: c.y)]) }
-                    if links.contains(.leading) { lines.addLines([CGPoint(x: 3, y: c.y), CGPoint(x: c.x - half - 3, y: c.y)]) }
+                    if face.links.contains(.trailing) { lines.addLines([CGPoint(x: c.x + half + 3, y: c.y), CGPoint(x: size.width - 3, y: c.y)]) }
+                    if face.links.contains(.leading) { lines.addLines([CGPoint(x: 3, y: c.y), CGPoint(x: c.x - half - 3, y: c.y)]) }
                     context.stroke(lines, with: .color(Palette.acier), lineWidth: Hex.line)
                 }
-                .frame(width: grid.column, height: 2 * r + 4)
+                .frame(width: face.grid.column, height: 2 * r + 4)
                 .offset(y: -2)
-                if !away {
-                    PixelIcon(name: icon, size: grid.icon, onLight: filled).position(x: grid.column / 2, y: r)
+                if !face.away {
+                    PixelIcon(name: face.icon, size: face.grid.icon, onLight: face.filled).position(x: face.grid.column / 2, y: r)
                     badge.offset(x: half)
                 }
                 Text(verbatim: text)
@@ -286,15 +295,15 @@ private struct MenuCell: View {
                     .padding(.horizontal, 4)
                     .frame(width: width, height: 19, alignment: .leading)
                     .background(Palette.craie)
-                    .offset(x: grid.column / 2 - half, y: 2 * r + 8)
+                    .offset(x: face.grid.column / 2 - half, y: 2 * r + 8)
             }
-            .frame(width: grid.column, height: grid.row, alignment: .topLeading)
+            .frame(width: face.grid.column, height: face.grid.row, alignment: .topLeading)
             .contentShape(Rectangle())
         }
         .buttonStyle(Still())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spoken)
-        .accessibilityValue(failed.map { $0 ? "failed" : "done" } ?? accent ?? (held ? "hold" : ""))
+        .accessibilityLabel(face.spoken)
+        .accessibilityValue(face.failed.map { $0 ? "failed" : "done" } ?? face.accent ?? (face.held ? "hold" : ""))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(.default, action)
     }
@@ -302,8 +311,8 @@ private struct MenuCell: View {
     /// Posée sur la pointe du haut, à droite.
     @ViewBuilder
     private var badge: some View {
-        if let failed { label(failed ? "FAILED" : "DONE", 13, failed ? Palette.alerte : Palette.cyan, failed ? Palette.craie : Palette.noir) }
-        else if held { label("HOLD", 10, Palette.craie, Palette.noir) }
+        if let failed = face.failed { label(failed ? "FAILED" : "DONE", 13, failed ? Palette.alerte : Palette.cyan, failed ? Palette.craie : Palette.noir) }
+        else if face.held { label("HOLD", 10, Palette.craie, Palette.noir) }
     }
 
     private func label(_ text: String, _ size: CGFloat, _ color: Color, _ ink: Color) -> some View {
@@ -314,6 +323,6 @@ private struct MenuCell: View {
             .frame(height: size + 4)
             .background(color)
             .offset(y: -(size + 4) / 2)
-            .frame(width: grid.column / 2, alignment: .trailing)
+            .frame(width: face.grid.column / 2, alignment: .trailing)
     }
 }

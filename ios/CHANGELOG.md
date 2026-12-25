@@ -1,5 +1,12 @@
 # Changelog — Nexus iPhone app
 
+## 1.0.1 — 2026-12-25
+- Smoother animations: the page transition, the trip of a menu cell to its page, the opening IRIS and the packets of the maps are now played by Core Animation, outside the app's main thread. A page that takes time to build no longer makes them stutter.
+- The hexagon background is painted once and shared by the pages, instead of once per page.
+- The menu only redraws the cells that changed when the PC is read again, every 4 s.
+- Launch screen: plain black, no more black block on the hexagons.
+- Bottom bar of the menu: black, and down to the bottom of the screen.
+
 ## 1.0.0 — 2026-12-24
 The iPhone app has the screens of Android 1.7.0. Same code as 0.8.0.
 - Left out on purpose: alerts, the Battery settings link, the Screens page, the choice of app icon, sending a file from the phone to the PC, and searching for the server on the local network.

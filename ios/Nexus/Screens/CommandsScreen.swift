@@ -10,12 +10,26 @@ struct CommandsScreen: View {
     struct Trip {
         let cell: HexMenu.Cell
         let opening: Bool
+        let scale: CGFloat
+        let icon: CGImage?
+        /// L'icône en noir, sur la case encore blanche.
+        let iconOnWhite: CGImage?
+
+        @MainActor
+        init(_ cell: HexMenu.Cell, opening: Bool, scale: CGFloat) {
+            self.cell = cell
+            self.opening = opening
+            self.scale = scale
+            icon = PixelIcon.image(cell.name).cgImage
+            // À sa taille d'origine : un point de l'icône, un pixel
+            iconOnWhite = opening ? ImageRenderer(content: PixelIcon(name: cell.name, size: 16, onLight: true)).cgImage : nil
+        }
     }
 
     @State private var model: CommandModel
     @State private var tab = 0
     @State private var trip: Trip?
-    /// 0 : le menu ; 1 : la page posée.
+    /// 0 : le menu ; 1 : la page. Rien entre les deux : chaque partie s'anime de l'un à l'autre.
     @State private var p: Double
     /// La case touchée, blanche un instant.
     @State private var picked: Int?
@@ -29,6 +43,7 @@ struct CommandsScreen: View {
 
     @Environment(\.layout) private var layout
     @Environment(\.front) private var front
+    @Environment(\.displayScale) private var scale
 
     init(agent: Agent, intro: Bool = false) {
         self.init(model: CommandModel(agent), intro: intro && !calm && Prefs.openingStyle != 0)
@@ -58,7 +73,10 @@ struct CommandsScreen: View {
                 .accessibilityHidden(!model.menuOpen)
                 .zIndex(model.menuOpen && trip == nil ? 2 : 0)
             if let trip {
-                HexTravel(cell: trip.cell, target: center ?? layout.center, filled: trip.opening, p: p).zIndex(3)
+                HexTravel(trip: trip, target: center ?? layout.center, gone: p == (trip.opening ? 1 : 0)) {
+                    if trip.opening { land() } else { self.trip = nil }
+                }
+                .zIndex(3)
             }
             if covered {
                 IntroOverlay(name: model.agent.name, onReveal: reveal) { covered = false }.zIndex(4)
@@ -67,11 +85,9 @@ struct CommandsScreen: View {
         .frame(width: layout.size.width, height: layout.size.height)
         .coordinateSpace(Self.space)
         .task(id: front) { if front { await model.live() } }
-        .onAppear {
-            model.start()
-            Router.shared.onBack(back)
-        }
-        .onDisappear { model.close() }
+        .onAppear { model.start() }
+        .onBack(back)
+        .onClose { model.close() }
         .onChange(of: model.menuOpen) {
             // Le PC a changé d'état tout seul : pas de trajet
             if trip == nil { p = model.menuOpen ? 0 : 1 }
@@ -96,7 +112,7 @@ struct CommandsScreen: View {
             // La case remplie se voit un instant, puis elle rejoint la page
             if !calm { try? await Task.sleep(for: .seconds(Timing.menuFlash)) }
             guard !calm, let cell = places.cell(model, index, tab, layout) else { return land() }
-            travel(Trip(cell: cell, opening: true))
+            travel(Trip(cell, opening: true, scale: scale))
         }
     }
 
@@ -109,7 +125,7 @@ struct CommandsScreen: View {
             p = 0
             return true
         }
-        travel(Trip(cell: cell, opening: false))
+        travel(Trip(cell, opening: false, scale: scale))
         return true
     }
 
@@ -118,11 +134,7 @@ struct CommandsScreen: View {
         Task {
             // L'état de départ se dessine et la page se mesure avant que la case ne parte
             try? await Task.sleep(for: .milliseconds(20))
-            withAnimation(Timing.inOut(next.opening ? Timing.menuGrow : Timing.menuBack)) {
-                p = next.opening ? 1 : 0
-            } completion: {
-                if next.opening { land() } else { trip = nil }
-            }
+            p = next.opening ? 1 : 0
         }
     }
 
@@ -134,7 +146,7 @@ struct CommandsScreen: View {
     }
 }
 
-/// Suit le trajet d'une case : l'opacité et le décalage d'une vue selon p.
+/// L'opacité et le décalage d'une vue selon p.
 struct Along: ViewModifier, Animatable {
     var p: Double
     var opacity: (Double) -> Double = { _ in 1 }
@@ -148,44 +160,161 @@ struct Along: ViewModifier, Animatable {
     func body(content: Content) -> some View { content.opacity(opacity(p)).offset(y: drop(p)) }
 }
 
-/// La case du menu qui voyage : de sa place dans la grille à la case principale, et retour.
-private struct HexTravel: View, Animatable {
-    let cell: HexMenu.Cell
-    let target: CGPoint
-    /// La case part blanche : elle vient d'être touchée.
-    let filled: Bool
-    var p: Double
-    @Environment(\.displayScale) private var scale
+/// Ce que devient une partie du menu ou de la page pendant le trajet d'une case. p saute de 0 à 1 :
+/// iOS joue le fondu tout seul, sans rien recalculer à chaque image.
+struct Trail: ViewModifier {
+    /// menu : s'efface avant la moitié du trajet ; page : paraît après ; whole : tout du long.
+    enum Part { case whole, menu, page }
 
-    var animatableData: Double {
-        get { p }
-        set { p = newValue }
+    let p: Double
+    let part: Part
+    let moving: Bool
+    /// Au lieu de pâlir, descend d'autant : la barre du bas.
+    var drop: CGFloat = 0
+
+    private static func length(_ p: Double) -> Double { p == 1 ? Timing.menuGrow : Timing.menuBack }
+    static func whole(_ p: Double) -> Animation { Timing.inOut(length(p)) }
+
+    private var animation: Animation? {
+        guard moving else { return nil }
+        let half = Self.length(p) / 2
+        switch part {
+        case .whole: return Self.whole(p)
+        case .menu: return p == 1 ? .easeIn(duration: half) : .easeOut(duration: half).delay(half)
+        case .page: return p == 1 ? .easeOut(duration: half).delay(half) : .easeIn(duration: half)
+        }
     }
 
-    var body: some View {
-        Canvas { context, _ in
-            func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * p }
-            let c = CGPoint(x: mix(cell.center.x, target.x), y: mix(cell.center.y, target.y))
-            let r = mix(cell.radius, Hex.tile)
-            let hex = Hex.outline(c, r)
-            context.fill(hex, with: .color(Palette.noir))
-            // Le blanc s'efface un peu avant l'arrivée
-            if filled { context.fill(hex, with: .color(Palette.craie.opacity(max(0, 1 - 1.6 * p)))) }
-            context.stroke(Hex.diagonals(c, r), with: .color(Palette.pavage.opacity(p)), lineWidth: Hex.line)
-            context.stroke(Hex.cross(c, r), with: .color(Palette.trait.opacity(p)), lineWidth: Hex.mainLine)
-            context.stroke(hex, with: .color(cell.accent ? Palette.cyan : Palette.trait), lineWidth: mix(Hex.line, Hex.mainLine))
-            // Des multiples entiers seulement : l'icône reste nette pendant tout le trajet
-            let from = max(1, (cell.icon * scale / 16).rounded()), to = (BigIcon.size * scale / 16).rounded(.down)
-            let side = mix(from, to).rounded() * 16 / scale
-            let box = CGRect(x: ((c.x - side / 2) * scale).rounded() / scale, y: ((c.y - side / 2) * scale).rounded() / scale, width: side, height: side)
-            context.drawLayer { layer in
-                if filled, p < 0.45 {
-                    layer.addFilter(.hueRotation(.degrees(180)))
-                    layer.addFilter(.colorInvert())
-                }
-                layer.draw(Image(uiImage: PixelIcon.image(cell.name)).interpolation(.none), in: box)
+    func body(content: Content) -> some View {
+        content.animation(animation) { $0.opacity(drop > 0 ? 1 : part == .menu ? 1 - p : p).offset(y: drop * p) }
+    }
+}
+
+/// La case du menu qui voyage : de sa place dans la grille à la case principale, et retour.
+private struct HexTravel: UIViewRepresentable {
+    let trip: CommandsScreen.Trip
+    let target: CGPoint
+    /// Faux : la case attend à son départ que la page se mesure.
+    let gone: Bool
+    let onEnd: () -> Void
+
+    func makeUIView(context: Context) -> TravelView { TravelView(trip) }
+    func updateUIView(_ view: TravelView, context: Context) { if gone { view.go(target, onEnd) } else { view.wait(target) } }
+}
+
+/// Les traits de la case, un calque chacun : Core Animation les mène d'un bout à l'autre du trajet.
+private final class TravelView: UIView {
+    private struct Pose {
+        let center: CGPoint
+        let radius: CGFloat
+        let edge: CGFloat
+        let icon: CGFloat
+        /// Les traits du pavage et la croix ne se voient qu'une fois sur la page.
+        let ink: Float
+    }
+
+    private let trip: CommandsScreen.Trip
+    private let black = CAShapeLayer(), white = CAShapeLayer(), diagonals = CAShapeLayer(), cross = CAShapeLayer(), edge = CAShapeLayer()
+    private let icon = CALayer()
+    private var started = false
+
+    private var shapes: [(CAShapeLayer, (CGPoint, CGFloat) -> Path)] {
+        [(black, Hex.outline), (white, Hex.outline), (diagonals, Hex.diagonals), (cross, Hex.cross), (edge, Hex.outline)]
+    }
+
+    init(_ trip: CommandsScreen.Trip) {
+        self.trip = trip
+        super.init(frame: .zero)
+        for (shape, _) in shapes {
+            shape.fillColor = nil
+            shape.contentsScale = trip.scale
+            layer.addSublayer(shape)
+        }
+        black.fillColor = UIColor(Palette.noir).cgColor
+        white.fillColor = UIColor(Palette.craie).cgColor
+        white.isHidden = !trip.opening
+        diagonals.strokeColor = UIColor(Palette.pavage).cgColor
+        diagonals.lineWidth = Hex.line
+        cross.strokeColor = UIColor(Palette.trait).cgColor
+        cross.lineWidth = Hex.mainLine
+        edge.strokeColor = UIColor(trip.cell.accent ? Palette.cyan : Palette.trait).cgColor
+        // Des carrés nets, comme partout
+        icon.magnificationFilter = .nearest
+        icon.contents = trip.icon
+        layer.addSublayer(icon)
+        isAccessibilityElement = false
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    private func pose(_ onPage: Bool, _ target: CGPoint) -> Pose {
+        func side(_ size: CGFloat, _ rule: FloatingPointRoundingRule) -> CGFloat { max(1, (size * trip.scale / 16).rounded(rule)) * 16 / trip.scale }
+        return onPage ? Pose(center: target, radius: Hex.tile, edge: Hex.mainLine, icon: side(BigIcon.size, .down), ink: 1)
+            : Pose(center: trip.cell.center, radius: trip.cell.radius, edge: Hex.line, icon: side(trip.cell.icon, .toNearestOrAwayFromZero), ink: 0)
+    }
+
+    private func set(_ pose: Pose) {
+        for (shape, path) in shapes { shape.path = path(pose.center, pose.radius).cgPath }
+        edge.lineWidth = pose.edge
+        diagonals.opacity = pose.ink
+        cross.opacity = pose.ink
+        icon.position = pose.center
+        icon.bounds = CGRect(x: 0, y: 0, width: pose.icon, height: pose.icon)
+    }
+
+    func wait(_ target: CGPoint) {
+        guard !started else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        set(pose(!trip.opening, target))
+        if trip.opening { icon.contents = trip.iconOnWhite ?? trip.icon }
+        CATransaction.commit()
+    }
+
+    func go(_ target: CGPoint, _ onEnd: @escaping () -> Void) {
+        guard !started else { return }
+        started = true
+        let from = pose(!trip.opening, target), to = pose(trip.opening, target)
+        let length = trip.opening ? Timing.menuGrow : Timing.menuBack
+        func move(_ layer: CALayer, _ key: String, _ a: Any, _ b: Any) {
+            let move = CABasicAnimation(keyPath: key)
+            move.fromValue = a
+            move.toValue = b
+            move.duration = length
+            move.timingFunction = Timing.inOutLayer
+            layer.add(move, forKey: key)
+        }
+        /// Le moment où la part donnée du trajet est faite.
+        func when(_ part: Double) -> NSNumber { NSNumber(value: Timing.inOut.inverse.value(at: part)) }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        CATransaction.setCompletionBlock(onEnd)
+        set(to)
+        for (shape, path) in shapes { move(shape, "path", path(from.center, from.radius).cgPath, path(to.center, to.radius).cgPath) }
+        move(edge, "lineWidth", from.edge, to.edge)
+        move(diagonals, "opacity", from.ink, to.ink)
+        move(cross, "opacity", from.ink, to.ink)
+        move(icon, "position", from.center, to.center)
+        move(icon, "bounds.size", CGSize(width: from.icon, height: from.icon), CGSize(width: to.icon, height: to.icon))
+        icon.contents = trip.icon
+        if trip.opening {
+            // Le blanc s'efface un peu avant l'arrivée ; l'icône change d'encre en route
+            white.opacity = 0
+            let fade = CAKeyframeAnimation(keyPath: "opacity")
+            fade.values = [1, 0, 0]
+            fade.keyTimes = [0, when(1 / 1.6), 1]
+            fade.duration = length
+            white.add(fade, forKey: "fade")
+            if let light = trip.iconOnWhite, let icon = trip.icon {
+                let ink = CAKeyframeAnimation(keyPath: "contents")
+                ink.values = [light, icon]
+                ink.keyTimes = [0, when(0.45), 1]
+                ink.calculationMode = .discrete
+                ink.duration = length
+                self.icon.add(ink, forKey: "ink")
             }
         }
-        .accessibilityHidden(true)
+        CATransaction.commit()
     }
 }

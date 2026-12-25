@@ -8,37 +8,70 @@ struct HexBackdrop: View, Equatable {
     nonisolated static func == (a: Self, b: Self) -> Bool { a.origin == b.origin }
 
     @Environment(\.displayScale) private var scale
+    @Environment(\.layout) private var layout
 
     var body: some View {
-        Canvas(opaque: true) { context, size in
-            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Palette.noir))
-            var dim = Path(), light = Path(), hatched = Path(), lines = Path()
-            Self.forEachCell(origin: origin, size: size) { row, col, c in
-                for k in 0..<6 {
-                    let v = Self.roll(row, col, k)
-                    if v >= 91 { hatched.addPath(Hex.slice(c, Hex.tile, k)) }
-                    else if v >= 80 { light.addPath(Hex.slice(c, Hex.tile, k)) }
-                    else if v >= 55 { dim.addPath(Hex.slice(c, Hex.tile, k)) }
-                }
-                lines.addPath(Hex.outline(c, Hex.tile))
-                lines.addPath(Hex.diagonals(c, Hex.tile))
-            }
-            context.fill(dim, with: .color(.white.opacity(5 / 255)))
-            context.fill(light, with: .color(.white.opacity(10 / 255)))
-            context.drawLayer { layer in
-                // Hachures : des traits fins tous les 4 points, inclinés comme les côtés des cases
-                layer.clip(to: hatched)
-                layer.fill(hatched, with: .color(Color(hex: 0x050606)))
-                layer.rotate(by: .degrees(30))
-                let reach = hypot(size.width, size.height)
-                var stripes = Path()
-                for x in stride(from: -reach, to: reach, by: 4) { stripes.addRect(CGRect(x: x, y: -reach, width: 4 / 3, height: 2 * reach)) }
-                layer.fill(stripes, with: .color(Color(hex: 0x16181B)))
-            }
-            context.fill(scanlines(size, scale), with: .color(.white.opacity(7 / 255)))
-            context.stroke(lines, with: .color(Palette.pavage), lineWidth: Hex.line)
+        Image(uiImage: Self.image(origin, layout.size, scale)).accessibilityHidden(true)
+    }
+
+    /// Les derniers pavages : peint une fois, le même sert à toutes les pages.
+    private static let kept: NSCache<NSString, UIImage> = {
+        let kept = NSCache<NSString, UIImage>()
+        kept.countLimit = 3
+        return kept
+    }()
+
+    @discardableResult
+    static func image(_ origin: CGPoint, _ size: CGSize, _ scale: CGFloat) -> UIImage {
+        let key = "\(origin) \(size) \(scale)" as NSString
+        if let image = kept.object(forKey: key) { return image }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = scale
+        format.opaque = true
+        format.preferredRange = .standard
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { paint($0.cgContext, origin, size, scale) }
+        kept.setObject(image, forKey: key)
+        return image
+    }
+
+    private static func paint(_ context: CGContext, _ origin: CGPoint, _ size: CGSize, _ scale: CGFloat) {
+        func fill(_ path: Path, _ color: Color) {
+            context.setFillColor(UIColor(color).cgColor)
+            context.addPath(path.cgPath)
+            context.fillPath()
         }
-        .accessibilityHidden(true)
+        fill(Path(CGRect(origin: .zero, size: size)), Palette.noir)
+        var dim = Path(), light = Path(), hatched = Path(), lines = Path()
+        forEachCell(origin: origin, size: size) { row, col, c in
+            for k in 0..<6 {
+                let v = roll(row, col, k)
+                if v >= 91 { hatched.addPath(Hex.slice(c, Hex.tile, k)) }
+                else if v >= 80 { light.addPath(Hex.slice(c, Hex.tile, k)) }
+                else if v >= 55 { dim.addPath(Hex.slice(c, Hex.tile, k)) }
+            }
+            lines.addPath(Hex.outline(c, Hex.tile))
+            lines.addPath(Hex.diagonals(c, Hex.tile))
+        }
+        fill(dim, .white.opacity(5 / 255))
+        fill(light, .white.opacity(10 / 255))
+        if !hatched.isEmpty {
+            // Hachures : des traits fins tous les 4 points, inclinés comme les côtés des cases
+            context.saveGState()
+            context.addPath(hatched.cgPath)
+            context.clip()
+            fill(hatched, Color(hex: 0x050606))
+            context.rotate(by: .pi / 6)
+            let reach = hypot(size.width, size.height)
+            fill(Path { path in
+                for x in stride(from: -reach, to: reach, by: 4) { path.addRect(CGRect(x: x, y: -reach, width: 4 / 3, height: 2 * reach)) }
+            }, Color(hex: 0x16181B))
+            context.restoreGState()
+        }
+        fill(scanlines(size, scale), .white.opacity(7 / 255))
+        context.setStrokeColor(UIColor(Palette.pavage).cgColor)
+        context.setLineWidth(Hex.line)
+        context.addPath(lines.cgPath)
+        context.strokePath()
     }
 
     static func forEachCell(origin: CGPoint, size: CGSize, _ body: (Int, Int, CGPoint) -> Void) {

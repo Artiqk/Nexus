@@ -74,8 +74,8 @@ struct RoutineEditScreen: View {
             .padding(.bottom, layout.insets.bottom)
             .frame(width: layout.size.width, height: layout.size.height)
         }
-        .onAppear { Router.shared.onBack { stays() } }
-        .onDisappear { stopSound?() }
+        .onBack { stays() }
+        .onClose { stopSound?() }
     }
 
     // MARK: - Le nom, les étapes, les options
