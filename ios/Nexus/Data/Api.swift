@@ -64,8 +64,8 @@ final class Api: Sendable {
         try await post("/api/v1/commands", CommandKey.body(agentId: agentId, cmdId: cmdId, parameters: parameters))
     }
 
-    /// Les octets d'un fichier que le PC vient de lire, dans un fichier temporaire : à l'appelant de
-    /// le ranger ou de l'effacer. onProgress : reçus et total, -1 si le total n'est pas connu.
+    /// Les octets d'une image ouverte dans FILES, dans un fichier temporaire : à l'appelant de
+    /// l'effacer. onProgress : reçus et total, -1 si le total n'est pas connu.
     func download(_ requestId: String, onProgress: @escaping @MainActor (Int, Int) -> Void) async throws -> URL {
         let receiver = Receiver(onProgress)
         let session = URLSession(configuration: Self.config, delegate: receiver, delegateQueue: nil)
@@ -82,6 +82,18 @@ final class Api: Sendable {
         if (200..<300).contains(status) { return file }
         defer { try? FileManager.default.removeItem(at: file) }
         throw problem((try? Data(contentsOf: file)).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? Json, status)
+    }
+
+    /// Un fichier de TRANSFER, rangé sous ce nom dans le dossier Nexus. L'arrivée survit à l'app (Arrivals).
+    /// Une CocoaError dit que l'iPhone n'a pas pu l'enregistrer.
+    func save(_ requestId: String, as name: String, onProgress: @escaping @MainActor (Int, Int) -> Void) async throws {
+        do {
+            _ = try await Arrivals.shared.fetch(authorized("GET", "/api/v1/commands/\(requestId)/file", Self.fileTimeout), as: name, onProgress: onProgress)
+        } catch let refused as Arrivals.Refused {
+            throw problem((try? JSONSerialization.jsonObject(with: refused.body)) as? Json, refused.status)
+        } catch let error as URLError {
+            throw ApiError(code: ApiError.network, message: "Download cut: " + error.localizedDescription)
+        }
     }
 
     /// Une requête vers le serveur, jeton compris ; jamais en clair hors du réseau local.
@@ -141,16 +153,22 @@ final class Api: Sendable {
         private static let every = 0.05
 
         private let onProgress: @MainActor (Int, Int) -> Void
+        private let lock = NSLock()
         private var waiting: CheckedContinuation<URL, Error>?
+        /// Annulé avant que run n'attende : la fin lui est gardée.
+        private var ended: Result<URL, Error>?
         private var result: Result<URL, Error> = .failure(URLError(.badServerResponse))
         private var told = Date.distantPast
 
         init(_ onProgress: @escaping @MainActor (Int, Int) -> Void) { self.onProgress = onProgress }
 
         func run(_ task: URLSessionDownloadTask) async throws -> URL {
-            try await withCheckedThrowingContinuation {
-                waiting = $0
-                task.resume()
+            try await withCheckedThrowingContinuation { finish in
+                let ended = lock.withLock {
+                    if self.ended == nil { waiting = finish }
+                    return self.ended
+                }
+                if let ended { finish.resume(with: ended) } else { task.resume() }
             }
         }
 
@@ -171,8 +189,12 @@ final class Api: Sendable {
         }
 
         func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-            waiting?.resume(with: error.map { .failure($0) } ?? result)
-            waiting = nil
+            let end = error.map { .failure($0) } ?? result
+            let finish = lock.withLock {
+                ended = end
+                return waiting
+            }
+            finish?.resume(with: end)
         }
     }
 

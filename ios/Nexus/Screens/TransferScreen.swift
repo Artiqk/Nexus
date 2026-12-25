@@ -25,7 +25,8 @@ final class TransferModel {
     /// Le fichier que la liste garde en vue.
     private(set) var shown = 0
     private var work: Task<Void, Never>?
-    /// Le temps qu'iOS laisse à un transfert quand on quitte l'app.
+    /// Le temps qu'iOS laisse pour demander le fichier suivant quand on a quitté l'app. Les octets,
+    /// eux, arrivent sans elle (Arrivals).
     private var extra = UIBackgroundTaskIdentifier.invalid
 
     init(_ agent: Agent, _ folder: String, _ files: [RemoteFile], _ onSaved: @escaping () -> Void) {
@@ -64,9 +65,8 @@ final class TransferModel {
     func close() { work?.cancel() }
 
     private func transfer() async {
-        // Écran allumé, et encore un peu de temps si on quitte l'app : iOS couperait le transfert
+        // Écran allumé : app à l'écran, les fichiers s'enchaînent sans attendre iOS
         UIApplication.shared.isIdleTimerDisabled = true
-        extra = UIApplication.shared.beginBackgroundTask(withName: "transfer") { [weak self] in self?.endExtra() }
         defer {
             UIApplication.shared.isIdleTimerDisabled = false
             endExtra()
@@ -92,20 +92,29 @@ final class TransferModel {
         shown = items.firstIndex { $0.state == .failed } ?? 0
     }
 
+    private func beginExtra() {
+        endExtra()
+        extra = UIApplication.shared.beginBackgroundTask(withName: "transfer") { [weak self] in self?.endExtra() }
+    }
+
     private func endExtra() {
+        guard extra != .invalid else { return }
         UIApplication.shared.endBackgroundTask(extra)
         extra = .invalid
     }
 
     private func receive(_ i: Int) async throws {
         let file = items[i].file
+        guard Downloads.hasRoom(file.size) else { throw Runner.Refusal(code: "NO_SPACE", why: "Not enough space on this iPhone.") }
+        beginExtra()
         let (requestId, json) = try await Runner.result(agent, CommandIds.fileGet, PcPath.parameter(CommandIds.fileGet, PcPath.join(folder, file.name)))
-        let received = try await Runner.file(agent, requestId) { [weak self] got, all in
-            let whole = all > 0 ? all : file.size
-            if whole > 0 { self?.items[i].part = min(1, Double(got) / Double(whole)) }
-        }
-        do { try Downloads.keep(received, as: json.text("name") ?? file.name) } catch {
-            try? FileManager.default.removeItem(at: received)
+        do {
+            try await Runner.save(agent, requestId, as: json.text("name") ?? file.name) { [weak self] got, all in
+                let whole = all > 0 ? all : file.size
+                if whole > 0 { self?.items[i].part = min(1, Double(got) / Double(whole)) }
+                self?.endExtra()
+            }
+        } catch let error as CocoaError {
             throw Runner.Refusal(code: "CANNOT_SAVE", why: error.localizedDescription)
         }
     }

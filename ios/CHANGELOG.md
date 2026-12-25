@@ -1,5 +1,13 @@
 # Changelog — Nexus iPhone app
 
+## 1.2.0 — 2026-12-25
+Needs server 1.2.0 and agent 1.3.0. With an older one, files stay limited to 100 MB.
+- **TRANSFER: files up to 1 GB**, instead of 100 MB.
+- iOS now downloads the file by itself: it keeps coming when you leave the app or lock the iPhone, and resumes after a network cut. The next file of the list is asked for when iOS wakes the app up, which can take a moment; with the app open it is immediate.
+- A file that finished while the app was closed is still saved in Files/Nexus.
+- Before each file, the app checks that there is enough space on the iPhone (`no space`).
+- Closing the TRANSFER page, or swiping the app away, still stops the transfer.
+
 ## 1.1.0 — 2026-12-25
 - New command wave: a short light runs through the hexagon background when a command starts, behind the text, and is gone after 0.7 s. It replaces the squares.
 - Settings, Command wave: LINES (the lines light up), TRIANGLES (the lines, and a faint light in the triangles) or OFF. TRIANGLES is the default; if the wave was off, it stays off.

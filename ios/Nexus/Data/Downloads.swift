@@ -13,6 +13,13 @@ enum Downloads {
     /// Côté le plus long d'une image ouverte : au-delà, elle est réduite à la lecture.
     private static let imageMaxSide = 2048
 
+    /// Vrai s'il reste assez de place sur l'iPhone. Vrai aussi si iOS ne le dit pas.
+    static func hasRoom(_ size: Int) -> Bool {
+        let free = try? URL.documentsDirectory.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage
+        guard let free, free > 0 else { return true }
+        return free > Int64(size)
+    }
+
     /// Range un fichier reçu, sans jamais en écraser un autre.
     @discardableResult
     static func keep(_ file: URL, as name: String, in folder: URL = .documentsDirectory) throws -> URL {
