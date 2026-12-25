@@ -217,8 +217,11 @@ final class HackModel {
         } else {
             startFill()
         }
-        _ = try await api.post("/api/v1/unlock", body)
+        let start = Date.now
+        let idle = try await api.post("/api/v1/unlock", body).int("idle_ms")
         try await trust()
+        // Le PC a dit oui
+        if granted != nil, let idle { Session.shared.opened(agent.id, at: start, idle: Double(idle) / 1000) }
     }
 
     /// Le serveur a ouvert le PC, mais le PC n'obéit qu'aux téléphones approuvés sur place.

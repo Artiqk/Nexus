@@ -33,8 +33,12 @@ final class WalkthroughTests: XCTestCase {
         XCTAssertTrue(pc.waitForExistence(timeout: 20))
         sleep(1)
         settings()
-        // L'ouverture WAVE, choisie dans les réglages
+        // L'ouverture WAVE, choisie dans les réglages ; l'app relancée redemande Face ID
         continueAfterFailure = false
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(pc.waitForExistence(timeout: 20))
+        sleep(1)
         try unlock(pc, "second")
         shoot("menu-inter")
     }
@@ -240,8 +244,10 @@ final class WalkthroughTests: XCTestCase {
         back()
         XCTAssertTrue(pc.waitForExistence(timeout: 20))
         sleep(1)
-        // Déjà approuvé : ACCESS GRANTED sans repasser par le code
-        try unlock(pc, "second")
+        // Ouvert il y a moins de 5 min : le menu tout de suite, sans HACK
+        pc.tap()
+        XCTAssertTrue(app.buttons["Tab POWER"].waitForExistence(timeout: 20), "the open PC asked for Face ID again")
+        XCTAssertFalse(app.buttons["Unlock Desktop PC"].exists)
 
         // L'appairage survit à un redémarrage de l'app
         app.terminate()

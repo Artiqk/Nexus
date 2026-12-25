@@ -191,6 +191,7 @@ final class Router {
     /// Une réponse du serveur à une page d'un PC. Reverrouillé : l'écran HACK s'ouvre par-dessus,
     /// et la page dit quand même ce qui a échoué. Vrai si l'appairage est perdu, plus rien à montrer.
     func handle(_ error: ApiError, _ agent: Agent) -> Bool {
+        if error.isLocked { Session.shared.locked(agent.id) }
         if error.isLocked, case .hack = pages[pages.count - 1].screen { return false }
         if error.isLocked {
             panel = nil

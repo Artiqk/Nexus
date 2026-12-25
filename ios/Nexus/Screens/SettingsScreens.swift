@@ -247,6 +247,7 @@ struct LockSettingsScreen: View {
                     body["signature"] = try UnlockKey.sign(.lockOff, deviceId: deviceId, agentId: agent.id, challenge: challenge, owner: owner)
                 }
                 _ = try await api.put("/api/v1/unlock/lock", body)
+                if on { Session.shared.locked(agent.id) }
                 if let i = Session.shared.agents.firstIndex(where: { $0.id == agent.id }) { Session.shared.agents[i].lock = on }
             } catch {
                 show(agent.id, !on)

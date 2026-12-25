@@ -2,7 +2,7 @@ import SwiftUI
 
 /// La carte des PC : en-tête, étiquette, la carte posée sur le pavage (le serveur au centre, un
 /// PC par case voisine), et en bas le rail MAP | LOGS | SETTINGS. Toucher un PC ouvre l'écran HACK,
-/// toucher le serveur la fiche de cet iPhone.
+/// ou son menu s'il est encore ouvert ; toucher le serveur, la fiche de cet iPhone.
 struct HomeScreen: View {
     /// Le rail et sa marge du bas.
     private static let railHeight: CGFloat = 62
@@ -25,7 +25,7 @@ struct HomeScreen: View {
                 Tag(name: ["Agents", "Logs", "Settings"][tab], size: 34, wide: true).padding(.horizontal, 20)
                 if tab == 0 {
                     AgentMap(agents: agents, reachable: downSince == nil, serverLine: downSince != nil ? "no answer" : serverMs.map { "\($0) ms" } ?? "running",
-                             onAgent: { Router.shared.push(.hack($0)) }, onServer: showPhone)
+                             onAgent: { Router.shared.push(Session.shared.isOpen($0) ? .commands($0) : .hack($0)) }, onServer: showPhone)
                 } else if tab == 1 {
                     AllLogs()
                 } else {

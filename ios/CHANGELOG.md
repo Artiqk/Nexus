@@ -4,6 +4,7 @@
 UX review. Mockups in the Nexus project files: `nexus/maquettes-review/`.
 - UNLOCK, PAIR, SAVE, ADD and EDIT change and vibrate as soon as your finger lands. They still run when it lifts: slide off to cancel.
 - Unlock: cancelling Face ID quietly goes back to LOCKED, without the red text and the failure sound. The status says FACE ID while iOS asks. After 1 s without an answer from the PC, the loader and "waiting for" take the place of "breaching · 100 %".
+- A PC you used less than 5 min ago opens straight on its menu from the Agent map, without Face ID. The server keeps the same 5 min limit as before. Closing the app forgets it, and a PC set to lock again asks at once.
 - Opening animation: IRIS or WAVE starts straight away. The typed lines are gone.
 - Media: Previous, Play / Pause, Next and Mute run with one tap in the menu, then show a check. Their edge is brighter. Hold one to open its page. If the command is set to Hold to run, a tap opens its page as before.
 - Agent map: SETTINGS is now in the rail, next to MAP and LOGS. A tap on the server only shows this phone and Forget this pairing.

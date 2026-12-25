@@ -9,7 +9,9 @@ enum Runner {
         // Gardé pour toute la commande : l'appairage peut être oublié entre deux lectures
         guard let api = Session.shared.api else { throw CancellationError() }
         let timeout = Session.shared.catalogue?.command(cmdId)?.timeout ?? Catalogue.Command.defaultTimeout
+        let start = Date.now
         let sent = Command(try await api.command(agentId: agentId, cmdId: cmdId, parameters: parameters))
+        Session.shared.used(agentId, at: start)
         let deadline = Date.now + Double(timeout) / 1000 + Timing.followGrace
         while true {
             var pause = Timing.poll

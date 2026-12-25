@@ -19,7 +19,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 ### Screens
 | Word | What it is | Code |
 |---|---|---|
-| **HACK screen** | The lock of a PC: bullet info, the UNLOCK diamond, then the phone's fingerprint or PIN (unless the lock is off for that PC). First unlock of a PC: the code of the phone replaces the bullet info until the PC approves it | TargetActivity, BulletInfo |
+| **HACK screen** | The lock of a PC: bullet info, the UNLOCK diamond, then the phone's fingerprint or PIN (unless the lock is off for that PC). First unlock of a PC: the code of the phone replaces the bullet info until the PC approves it. Skipped when the PC was used less than 5 min ago (iPhone 1.2.0) | TargetActivity, BulletInfo |
 | **Pairing screen** | Server (found on the local network, or typed), code, the PAIR diamond | PairingActivity |
 | **Menu** | Category pages with the small hexagons | SimpleMenu, HexMenuView |
 | **Command page** | One command at a time, swipe left/right to the next | SimpleActivity, CommandStage |
