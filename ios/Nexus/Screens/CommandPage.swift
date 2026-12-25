@@ -29,8 +29,8 @@ struct CommandPage: View {
     var body: some View {
         let c = center
         ZStack(alignment: .topLeading) {
-            SendWave(origin: c, start: model.waveStart).allowsHitTesting(false)
             if landed { MainCase(model: model).position(c) }
+            SendWave(origin: c, start: model.waveStart, inverted: model.inverted).allowsHitTesting(false)
             touch(c)
             column
             if model.countdown != nil, landed { AbortDiamond(model: model).position(x: c.x, y: c.y + Hex.tile + AbortDiamond.height / 2) }

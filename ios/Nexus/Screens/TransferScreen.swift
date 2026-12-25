@@ -149,8 +149,8 @@ struct TransferScreen: View {
         let c = layout.center
         ZStack(alignment: .topLeading) {
             HexBackdrop(origin: c).equatable()
-            SendWave(origin: c, start: waveStart).allowsHitTesting(false)
             hex.position(c)
+            SendWave(origin: c, start: waveStart, inverted: pressed).allowsHitTesting(false)
             VStack(spacing: 0) {
                 AgentLine(title: model.agent.name)
                 VStack(alignment: .leading, spacing: 0) {
