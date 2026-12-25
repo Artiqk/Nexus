@@ -1,8 +1,8 @@
 name: CI
 
-# À la main seulement (Run workflow), une fois sur la dernière PR fusionnée.
 on:
-  workflow_dispatch:
+  push:
+  pull_request:
 
 permissions:
   contents: read
