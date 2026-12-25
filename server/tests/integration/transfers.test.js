@@ -28,11 +28,14 @@ async function offered(t, overrides, content = CONTENT) {
     req.write(content.subarray(ask.offset, ask.offset + bytes))
     return req
   }
-  return { ...s, id, done, download, asked, upload, start }
+  // Refusé, un envoi est coupé sans lire son corps : sous Windows, l'agent peut perdre la réponse.
+  // Sans corps, elle arrive toujours, et le droit d'envoyer est vérifié avant la taille.
+  const refused = async (ask, token) => (await upload(ask, Buffer.alloc(0), token)).status
+  return { ...s, id, done, download, asked, upload, refused, start }
 }
 
 test('gros fichier : décrit en JSON, servi en octets, et l’agent sait quand tout est passé', async (t) => {
-  const { done, id, download, asked, upload } = await offered(t)
+  const { done, id, download, asked, upload, refused } = await offered(t)
   assert.deepEqual(done.result, { name: 'film.mkv', size: CONTENT.length, mime: 'video/x-matroska', download: true })
   const waiting = download()
   const ask = await asked()
@@ -44,7 +47,7 @@ test('gros fichier : décrit en JSON, servi en octets, et l’agent sait quand t
   assert.equal(response.headers.get('accept-ranges'), 'bytes')
   assert.ok(Buffer.from(await response.arrayBuffer()).equals(CONTENT))
   assert.equal((await sent).status, 204)
-  assert.equal((await upload(ask)).status, 404) // une demande ne sert qu'une fois
+  assert.equal(await refused(ask), 404) // une demande ne sert qu'une fois
 })
 
 test('gros fichier : reprend où il en était, sauf si le téléphone parle d’un autre fichier', async (t) => {
@@ -125,11 +128,11 @@ test('gros fichier : un PC qui se reconnecte est redemandé', async (t) => {
 })
 
 test('gros fichier : ni un autre PC, ni un téléphone ne peuvent l’envoyer, ni un autre téléphone le lire', async (t) => {
-  const { app, pair, download, asked, upload } = await offered(t)
+  const { app, pair, download, asked, upload, refused } = await offered(t)
   const waiting = download()
   const ask = await asked()
-  assert.equal((await upload(ask, CONTENT, (await pair('agent', 'Autre')).token)).status, 404)
-  assert.equal((await upload(ask, CONTENT, app.token)).status, 403)
+  assert.equal(await refused(ask, (await pair('agent', 'Autre')).token), 404)
+  assert.equal(await refused(ask, app.token), 403)
   assert.equal((await download({}, (await pair('application', 'Autre')).token)).status, 404)
   const sent = upload(ask)
   assert.equal((await (await waiting).arrayBuffer()).byteLength, CONTENT.length)
