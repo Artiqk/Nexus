@@ -503,7 +503,7 @@ private struct MenuCell: View, Equatable {
         let r = face.grid.radius, half = r * Hex.halfWidth
         let type = Typeface.pixel(15)
         let text = "\\\\" + (face.accent ?? face.name)
-        let width = max(2 * half, min(type.width(text) + 8, face.grid.column - 6))
+        let width = max(2 * half, min(type.width(text) + 10 + Slab.smallBars, face.grid.column - 6))
         let white = face.filled || face.shot == .sent, done = face.shot == .done
         Button {
             // Le doigt qui a ouvert la page se lève : ce n'est pas un toucher
@@ -539,9 +539,10 @@ private struct MenuCell: View, Equatable {
                     .font(type.font)
                     .foregroundStyle(Palette.noir)
                     .lineLimit(1)
-                    .padding(.horizontal, 4)
-                    .frame(width: width, height: 19, alignment: .leading)
-                    .background(Palette.craie)
+                    .padding(.leading, 4)
+                    .padding(.trailing, 6)
+                    .frame(width: width - Slab.smallBars, height: 19, alignment: .leading)
+                    .modifier(Slab(small: true))
                     .offset(x: face.grid.column / 2 - half, y: 2 * r + 8)
                     .opacity(face.sort == .hole ? 0 : 1)
             }

@@ -295,9 +295,10 @@ private struct DeviceMap: View {
                 Text(verbatim: "\\\\" + Format.tagName(name))
                     .font(Typeface.pixel(16).font)
                     .foregroundStyle(Palette.noir)
-                    .padding(.horizontal, 4)
+                    .padding(.leading, 4)
+                    .padding(.trailing, 6)
                     .padding(.vertical, 1)
-                    .background(Palette.craie)
+                    .modifier(Slab(small: true))
                     .frame(maxWidth: max(0, widest))
             }
             Text(verbatim: line).font(Typeface.mono(11).font).foregroundStyle(color).fixedSize().padding(.horizontal, 3).background(Palette.noir)

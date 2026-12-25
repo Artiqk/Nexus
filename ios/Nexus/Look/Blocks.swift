@@ -66,7 +66,7 @@ struct BlockTag<Side: View>: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Tag(name: name, size: 20).frame(maxWidth: .infinity, alignment: .leading).background(Palette.craie)
+            Tag(name: name, size: 20, wide: true).frame(maxWidth: .infinity)
             HStack(spacing: 0) { side }.frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.top, 22)
