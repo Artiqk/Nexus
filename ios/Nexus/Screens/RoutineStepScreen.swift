@@ -199,7 +199,7 @@ struct RoutineStepScreen: View {
         }
     }
 
-    private func done(_ def: Catalogue.Command, _ parameters: [String: String], _ note: String, close: () -> Void = { Router.shared.close() }) {
+    private func done(_ def: Catalogue.Command, _ parameters: [String: String], _ note: String, close: @MainActor () -> Void = { Router.shared.close() }) {
         typing = false
         Sfx.success()
         onAdd(Routine.Step(cmdId: def.id, parameters: parameters, note: note))
