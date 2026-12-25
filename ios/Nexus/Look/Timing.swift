@@ -121,6 +121,8 @@ enum Timing {
     // Composants
     static let railSwitch = 0.16
     static let loaderStep = 0.08
+    /// Un passage du segment de la barre-minuteur : trois tours de l'hexagone.
+    static let sweep = loaderStep * 18
     static let checkStep = 0.03
     static let glitch = 0.26
     static let iconGlitch = 0.22

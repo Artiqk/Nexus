@@ -1,5 +1,8 @@
 # Changelog — Nexus iPhone app
 
+## 1.5.3 — 2026-12-25
+- Loading bar when the end is not known (DISCOVER, PROCESSES, FILES, RETRYING...): it no longer bounces back and forth. It leaves from the left, stretches, and its tail catches up at the right, once every three turns of the hexagon.
+
 ## 1.5.2 — 2026-12-25
 - PROCESSES and FILES: the row you choose moves to the middle of the list. In PROCESSES it stays there when its rank changes, until you scroll. Ticking more files does not move the list more than needed.
 - PROCESSES: FREEZE / RESUME no longer moves.

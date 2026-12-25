@@ -347,4 +347,12 @@ final class ProtocolTests: XCTestCase {
         XCTAssertFalse(ShellSession.of(pc) === before)
         ShellSession.clear()
     }
+
+    /// Le segment d'attente part de la gauche, finit à droite, et n'y revient jamais en arrière.
+    func testSweep() {
+        let steps = (0..<100).map { TimerBar.sweep(Double($0) / 100 * Timing.sweep) }
+        XCTAssertEqual(steps[0].head, 0, accuracy: 0.001)
+        XCTAssertEqual(steps[99].tail, 1, accuracy: 0.001)
+        for (a, b) in zip(steps, steps.dropFirst()) { XCTAssertTrue(a.tail <= b.tail && a.head <= b.head && b.tail <= b.head) }
+    }
 }

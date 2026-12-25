@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Un mot, une légende, un trait et le temps écoulé. Pendant une attente, dont la fin n'est pas
-/// connue, un segment cyan glisse sur le trait ; un transfert remplit le trait et dit son % ; un état
+/// connue, un segment cyan balaie le trait ; un transfert remplit le trait et dit son % ; un état
 /// en direct n'a que le trait et les secondes.
 struct TimerBar: View {
     /// Sans mot, la barre perd sa première ligne.
@@ -25,10 +25,8 @@ struct TimerBar: View {
                     context.fill(Path(CGRect(x: 0, y: 1.25, width: size.width, height: 1.5)), with: .color(Palette.craie))
                     if live { return }
                     if let progress { return context.fill(Path(CGRect(x: 0, y: 0, width: size.width * min(1, progress), height: 4)), with: .color(color)) }
-                    // Un aller-retour par seconde, à vitesse constante
-                    let t = calm ? 0 : time.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1) * 2
-                    let part = size.width * 0.2
-                    context.fill(Path(CGRect(x: (size.width - part) * (t < 1 ? t : 2 - t), y: 0, width: part, height: 4)), with: .color(Palette.cyan))
+                    let (tail, head) = calm ? (0, 0.2) : Self.sweep(time.date.timeIntervalSinceReferenceDate)
+                    context.fill(Path(CGRect(x: size.width * tail, y: 0, width: size.width * (head - tail), height: 4)), with: .color(Palette.cyan))
                 }
             }
             .frame(height: 4)
@@ -46,6 +44,17 @@ struct TimerBar: View {
         }
         .lineLimit(1)
         .accessibilityElement(children: .combine)
+    }
+
+    /// L'attente, toujours de gauche à droite : la tête part, le segment s'étire, la queue la rattrape.
+    /// Même horloge que HexLoader : un passage repart avec le tour de l'hexagone.
+    static func sweep(_ time: TimeInterval) -> (tail: Double, head: Double) {
+        let t = time.truncatingRemainder(dividingBy: Timing.sweep) / Timing.sweep
+        func ease(_ value: Double) -> Double {
+            let v = min(1, max(0, value))
+            return v < 0.5 ? 4 * v * v * v : 1 - pow(2 - 2 * v, 3) / 2
+        }
+        return (ease((t - 0.28) / 0.72), ease(t / 0.72))
     }
 }
 
