@@ -4,7 +4,8 @@
 - The close hexagon is red again.
 - SETTINGS and LOGS scroll inside the same frame as SHELL.
 - Agent map: the rail sits lower, clear of the block above it.
-- New icons: POWER tab (thinner), BLACKOUT, SMAP, DISCOVER and PING. Mockup: `nexus/maquettes-icones/icons-v2/`.
+- BLACKOUT is now called BLIND (needs server 1.3.0; an older one still shows BLACKOUT in the menu).
+- New icons: POWER tab (thinner), BLIND, SMAP, DISCOVER, PING and the PRANK tab. Mockup: `nexus/maquettes-icones/icons-v2/`.
 
 ## 1.4.0 — 2026-12-25
 Needs server 1.2.0 and agent 1.3.0. With an older one, files stay limited to 100 MB.
