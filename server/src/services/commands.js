@@ -17,6 +17,12 @@ const { NexusError } = require('../shared/errors')
 const HOUR = 60 * 60 * 1000
 /** Un agent qui ne l'annonce pas ne vérifie pas les signatures : il exécuterait n'importe quoi. */
 const TRUST_PHONE = 'trust_phone'
+/** Ce que l'application relit toute seule : absent de ses LOGS, où ces lignes cachaient les vraies commandes. */
+const AUTOMATIC = new Set([
+  TRUST_PHONE, 'timer_status', 'blackout_status', 'bsod_status', 'now_playing', 'audio_outputs', 'volume_get', 'screen_list', 'live_stats', 'event_log',
+])
+/** Renvoyées sans arrêt tant que leur page est ouverte : une seule ligne par visite. */
+const LIVE = new Set(['process_list', 'eavesdrop'])
 
 /** @param {string} code @param {string} message @returns {Outcome} */
 const failure = (code, message) => ({ status: 'failed', error: { code, message } })
@@ -258,8 +264,17 @@ function createCommands({ table, devices, hub, journal, changes, volatileTtl, vo
     },
 
     list: (limit = 200) => table.list(limit),
-    /** @param {string} deviceId */
-    listBy: (deviceId, limit = 50) => table.listByIssuer(deviceId, limit),
+    /** Ce que l'application a demandé pour son utilisateur, sans ses relectures automatiques. @param {string} deviceId */
+    listBy(deviceId, limit = 50) {
+      /** @type {Command[]} */
+      const chosen = []
+      for (const command of table.eachByIssuer(deviceId)) {
+        const last = chosen.at(-1)
+        const repeated = LIVE.has(command.cmd_id) && last?.cmd_id === command.cmd_id && last.agent_id === command.agent_id
+        if (!AUTOMATIC.has(command.cmd_id) && !repeated && chosen.push(command) === limit) break
+      }
+      return chosen
+    },
     /**
      * Les derniers lancements d'une commande sur un PC par cet appareil, résultat compris
      * (comme GET /commands/:id) : l'application montre le dernier en LAST RUN.

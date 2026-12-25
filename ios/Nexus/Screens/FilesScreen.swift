@@ -149,8 +149,8 @@ struct FilesScreen: View {
                 CloseHex()
             }
             HStack(spacing: 6) {
-                if model.canSearch { tool("SEARCH", "search") { model.openSearch(); focus = .search } }
-                tool("REFRESH", "reboot") { model.refresh() }
+                if model.canSearch { ToolTag(name: "SEARCH", icon: "search") { model.openSearch(); focus = .search } }
+                ToolTag(name: "REFRESH", icon: "reboot") { model.refresh() }
             }
             .padding(.top, 8)
             if model.searching {
@@ -165,20 +165,6 @@ struct FilesScreen: View {
             }
         }
         .padding(.horizontal, Self.side)
-    }
-
-    /// Une étiquette-bouton : l'icône puis le mot.
-    private func tool(_ name: String, _ icon: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 4) {
-                PixelIcon(name: icon, size: 17, tint: Palette.noir)
-                Text(name)
-            }
-            .modifier(TagStyle(size: 17, wide: true))
-            .contentShape(Rectangle().inset(by: -4))
-        }
-        .buttonStyle(Still())
-        .accessibilityLabel(name.capitalized)
     }
 
     // MARK: - RENAME
@@ -250,7 +236,7 @@ private struct FolderTag: View {
                     if let target = crumb.target {
                         if i > 0 { Text(verbatim: PcPath.separator) }
                         Button { onOpen(target) } label: {
-                            Text(verbatim: crumb.label).underline().foregroundStyle(Palette.categorie).contentShape(Rectangle().inset(by: -8))
+                            Text(verbatim: crumb.label).underline().foregroundStyle(Palette.categorieSurBlanc).contentShape(Rectangle().inset(by: -8))
                         }
                         .buttonStyle(Still())
                         .accessibilityLabel(target.isEmpty ? "User folder" : crumb.label)

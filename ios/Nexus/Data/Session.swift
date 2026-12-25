@@ -25,6 +25,16 @@ final class Session {
     var catalogue: Catalogue?
     var agents: [Agent] = []
 
+    /// Jusqu'à quand le serveur laisse chaque PC ouvert, au moins. En mémoire seulement : relancée,
+    /// l'app redemande Face ID. Le serveur reste seul juge ; s'il a refermé, HACK revient.
+    @ObservationIgnored private var openings: [String: (until: Date, idle: Double)] = [:]
+
+    func opened(_ agentId: String, at start: Date, idle: Double) { openings[agentId] = (start + idle, idle) }
+    /// Le serveur a accepté une commande envoyée à start : son délai repart.
+    func used(_ agentId: String, at start: Date) { if let idle = openings[agentId]?.idle { opened(agentId, at: start, idle: idle) } }
+    func locked(_ agentId: String) { openings[agentId] = nil }
+    func isOpen(_ agent: Agent) -> Bool { agent.isOnline && openings[agent.id].map { $0.until > .now } ?? false }
+
     /// L'adresse du dernier appairage, même oublié : elle remplit le champ du suivant.
     var lastServer: String { UserDefaults.standard.string(forKey: Self.lastServerKey) ?? "" }
 
@@ -48,6 +58,7 @@ final class Session {
         UnlockKey.delete()
         CommandKey.delete()
         Runs.shared.clear()
+        openings = [:]
         pairing = nil
         api = nil
         catalogue = nil

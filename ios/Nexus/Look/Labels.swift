@@ -52,7 +52,7 @@ struct PathTag: View, Animatable {
         let tail = "\\" + name
         // Le nom est écrit un peu avant l'arrivée, et la catégorie passe au gris une fois commencé
         let typed = String(tail.prefix(Int((Double(tail.count) * min(1, p * 1.4)).rounded())))
-        let head = Text(verbatim: "\\\\" + Format.tagName(category)).foregroundStyle(p > 0.3 ? Palette.categorie : Palette.noir)
+        let head = Text(verbatim: "\\\\" + Format.tagName(category)).foregroundStyle(p > 0.3 ? Palette.categorieSurBlanc : Palette.noir)
         Text("\(head)\(Text(verbatim: typed))")
             .modifier(TagStyle(size: size, wide: true, glitch: glitch))
             .accessibilityElement(children: .ignore)

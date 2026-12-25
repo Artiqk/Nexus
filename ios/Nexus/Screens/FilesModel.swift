@@ -363,6 +363,8 @@ final class FilesModel {
         case .rename:
             renaming = single
             isOpen = false
+            // Le champ prend la place de l'hexagone
+            place = Place(id: place.id + 1, y: nil, row: place.row)
         case .transfer:
             Router.shared.push(.transfer(agent, folder: path, files: group) { [weak self] in self?.transferred() })
         case .delete: break

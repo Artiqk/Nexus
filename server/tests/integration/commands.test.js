@@ -208,3 +208,12 @@ test('shell : ni la ligne ni la sortie ne sont écrites en base', async (t) => {
   assert.ok(written.includes(sent.request_id))
   for (const secret of ['MOT-DE-PASSE', 'DOSSIER-PRIVE', 'SORTIE-PRIVEE']) assert.ok(!written.includes(secret), secret)
 })
+
+test('LOGS : ni les relectures automatiques, ni les répétitions d’une page en direct', async (t) => {
+  const { api, app, command, connect, agentDevice, status } = await scene(t)
+  await connect(agentDevice.token, { hello: { commands: ['trust_phone', 'ping', 'now_playing', 'live_stats', 'process_list'] } })
+  await until(async () => (await status()) === 'online' && (await command('now_playing')).status === 202)
+  for (const id of ['ping', 'ping', 'process_list', 'process_list', 'live_stats', 'process_list', 'ping']) assert.equal((await command(id)).status, 202)
+  const { body } = await api('/commands', { token: app.token })
+  assert.deepEqual(body.commands.map((c) => c.cmd_id), ['ping', 'process_list', 'ping', 'ping'])
+})

@@ -1,10 +1,9 @@
 import SwiftUI
 
-/// L'animation d'ouverture, de HACK au menu : quatre lignes de connexion se tapent sur le noir, puis
-/// un hexagone cyan s'ouvre au centre et dévoile le menu (IRIS), ou une onde part du centre (WAVE).
+/// L'animation d'ouverture, de HACK au menu : du noir, un hexagone cyan s'ouvre au centre et
+/// dévoile le menu (IRIS), ou une onde part du centre (WAVE).
 /// Un toucher passe directement au menu.
 struct IntroOverlay: View {
-    let name: String
     /// Le menu commence à paraître.
     let onReveal: () -> Void
     let onDone: () -> Void
@@ -15,11 +14,6 @@ struct IntroOverlay: View {
     @State private var iris: HexRun?
     @Environment(\.layout) private var layout
 
-    /// Une ligne commence toutes les 110 ms et se tape en 70 ms.
-    private static let line = 0.11
-    private static let type = 0.07
-    /// Les lignes, plus un temps sur « > ready ».
-    private static let log = 0.48
     private static let irisLength = 0.34
     private static let wave = 0.66
     /// L'hexagone qui part du centre avec l'onde.
@@ -34,24 +28,16 @@ struct IntroOverlay: View {
                 TimelineView(.animation) { time in
                     Canvas { context, size in
                         let t = start.map { max(0, time.date.timeIntervalSince($0)) } ?? 0
-                        if t < Self.log { return drawLog(context, size, t) }
-                        drawWave(context, size, min(1, (t - Self.log) / length), t - Self.log)
+                        drawWave(context, size, min(1, t / length), t)
                     }
                 }
                 .modifier(Skip(finish: finish))
             } else {
-                HexReveal(run: iris) {
-                    TimelineView(.animation(paused: revealed)) { time in
-                        Canvas { context, size in drawLog(context, size, revealed ? Self.log : start.map { max(0, time.date.timeIntervalSince($0)) } ?? 0) }
-                    }
-                    .modifier(Skip(finish: finish))
-                }
+                HexReveal(run: iris) { Palette.noir.modifier(Skip(finish: finish)) }
             }
         }
         .task {
             start = .now
-            Haptics.tick()
-            guard (try? await Task.sleep(for: .seconds(Self.log))) != nil else { return }
             reveal()
             if !isWave { iris = opening }
             // IRIS finit quand iOS le dit ; cette attente ne sert qu'à ne jamais rester sur le noir
@@ -95,7 +81,7 @@ struct IntroOverlay: View {
         let r = (hypot(c.x, c.y) + Hex.tile) * (1 - pow(1 - p, 3))
         context.drawLayer { layer in
             layer.clip(to: Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)), options: .inverse)
-            drawLog(layer, size, Self.log)
+            layer.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Palette.noir))
         }
         HexBackdrop.forEachCell(origin: c, size: size) { _, _, at in
             let behind = r - hypot(at.x - c.x, at.y - c.y)
@@ -105,22 +91,5 @@ struct IntroOverlay: View {
             context.stroke(cell, with: .color(Palette.cyan.opacity(glow)), lineWidth: Hex.line)
         }
         if t < Self.pulse { context.stroke(Hex.outline(c, 20 + 120 * t / Self.pulse), with: .color(Palette.cyan.opacity(1 - t / Self.pulse)), lineWidth: 3) }
-    }
-
-    /// Les lignes l'une après l'autre ; un curseur clignote après la dernière lettre.
-    private func drawLog(_ context: GraphicsContext, _ size: CGSize, _ t: Double) {
-        context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Palette.noir))
-        let lines = ["> handshake " + name.lowercased(), "> session key ...... ok", "> commands mounted", "> ready"]
-        let mono = Typeface.mono(Typeface.sp(12))
-        var end = CGPoint(x: 24, y: 0)
-        for (i, line) in lines.enumerated() {
-            let since = t - Double(i) * Self.line
-            guard since >= 0 else { break }
-            let typed = String(line.prefix(Int(since * Double(line.count) / Self.type)))
-            let y = size.height * 0.42 + CGFloat(i) * 22
-            context.draw(Text(verbatim: typed).font(mono.font).foregroundStyle(i == lines.count - 1 ? Palette.cyan : Palette.brume), at: CGPoint(x: 24, y: y), anchor: .bottomLeading)
-            end = CGPoint(x: 24 + mono.width(typed), y: y)
-        }
-        if Int(t / 0.08) % 2 == 0 { context.fill(Path(CGRect(x: end.x + 1, y: end.y - 14, width: 7, height: 13)), with: .color(Palette.craie)) }
     }
 }

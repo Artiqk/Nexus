@@ -17,21 +17,18 @@ final class Arrivals: NSObject, URLSessionDownloadDelegate, @unchecked Sendable 
         let body: Data
     }
 
-    /// Celui qui attend un fichier.
+    /// Celui qui attend un fichier. Protégé par lock.
     private final class Wait: @unchecked Sendable {
-        let moved: Flag
         let onProgress: @MainActor (Int, Int) -> Void
         var finish: CheckedContinuation<URL, Error>?
         /// Finie avant que quelqu'un n'attende : une page fermée aussitôt ouverte.
         var ended: Result<URL, Error>?
         var result: Result<URL, Error> = .failure(URLError(.badServerResponse))
+        /// Les octets annoncés par iOS pendant cet essai ; 0 tant que rien n'est arrivé.
         var got = 0
         var told = Date.distantPast
 
-        init(_ moved: Flag, _ onProgress: @escaping @MainActor (Int, Int) -> Void) {
-            self.moved = moved
-            self.onProgress = onProgress
-        }
+        init(_ onProgress: @escaping @MainActor (Int, Int) -> Void) { self.onProgress = onProgress }
     }
 
     /// Comme le serveur : 60 s sans un octet, puis on coupe et on reprend.
@@ -65,7 +62,7 @@ final class Arrivals: NSObject, URLSessionDownloadDelegate, @unchecked Sendable 
         while true {
             let session = lock.withLock { self.session }
             // Avant de pouvoir être annulée : sa fin trouve toujours où se dire
-            let moved = Flag(), wait = Wait(moved, onProgress)
+            let wait = Wait(onProgress)
             let task = resume.map { session.downloadTask(withResumeData: $0) } ?? session.downloadTask(with: request)
             // Relu si l'app a été fermée entre-temps
             task.taskDescription = name
@@ -74,7 +71,7 @@ final class Arrivals: NSObject, URLSessionDownloadDelegate, @unchecked Sendable 
                 return try await withTaskCancellationHandler { try await follow(task, wait) } onCancel: { task.cancel() }
             } catch let cut as URLError {
                 try Task.checkCancellation()
-                tries = lock.withLock({ moved.on }) ? 0 : tries + 1
+                tries = lock.withLock({ wait.got > 0 }) ? 0 : tries + 1
                 guard tries < Self.maxTries else { throw cut }
                 resume = cut.downloadTaskResumeData
                 try await Task.sleep(for: .seconds(1 << tries))
@@ -90,9 +87,6 @@ final class Arrivals: NSObject, URLSessionDownloadDelegate, @unchecked Sendable 
             try? await Task.sleep(for: .milliseconds(200))
         }
     }
-
-    /// Cet essai a reçu quelque chose. Protégé par lock.
-    private final class Flag: @unchecked Sendable { var on = false }
 
     private func follow(_ task: URLSessionDownloadTask, _ wait: Wait) async throws -> URL {
         // Compté en réveils, pas en heures : app suspendue, le temps ne prouve rien
@@ -123,7 +117,6 @@ final class Arrivals: NSObject, URLSessionDownloadDelegate, @unchecked Sendable 
         let tell: (@MainActor (Int, Int) -> Void)? = lock.withLock {
             guard let wait = waits[downloadTask.taskIdentifier] else { return nil }
             wait.got = Int(totalBytesWritten)
-            wait.moved.on = true
             guard wait.told.timeIntervalSinceNow < -Self.every else { return nil }
             wait.told = .now
             return wait.onProgress

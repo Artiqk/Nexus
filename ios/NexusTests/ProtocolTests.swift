@@ -10,6 +10,21 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(CommandKey.codeOf(key), "DMB7 7YSE X4BL AFRU")
     }
 
+    /// Rouvrir un PC sans Face ID : seulement en ligne, dans le délai du serveur, et tant qu'il n'est pas reverrouillé.
+    @MainActor
+    func testReopenWithoutFaceId() {
+        let session = Session.shared, pc = Agent(["device_id": "reopen", "status": "online"])
+        session.used(pc.id, at: .now)
+        XCTAssertFalse(session.isOpen(pc))
+        session.opened(pc.id, at: .now - 301, idle: 300)
+        XCTAssertFalse(session.isOpen(pc))
+        session.used(pc.id, at: .now)
+        XCTAssertTrue(session.isOpen(pc))
+        XCTAssertFalse(session.isOpen(Agent(["device_id": "reopen", "status": "offline"])))
+        session.locked(pc.id)
+        XCTAssertFalse(session.isOpen(pc))
+    }
+
     func testUnlockText() {
         XCTAssertEqual(UnlockKey.signedText(deviceId: "phone", agentId: "pc", challenge: "abc"), "nexus-unlock:1:phone:pc:abc")
         XCTAssertEqual(UnlockKey.signedText(.lockOff, deviceId: "phone", agentId: "pc", challenge: "abc"), "nexus-lock-off:1:phone:pc:abc")

@@ -14,6 +14,8 @@ enum Palette {
     static let obliques = Color(hex: 0x3A4046)
     static let trait = Color(hex: 0x4C5257)
     static let categorie = Color(hex: 0x8A9298)
+    /// Le même gris sur une étiquette blanche, plus foncé pour se lire.
+    static let categorieSurBlanc = Color(hex: 0x5B646A)
     static let brume = Color(hex: 0xA3ACB2)
     static let craie = Color(hex: 0xF1F3F4)
     static let craieEnfoncee = Color(hex: 0xCFD5D8)

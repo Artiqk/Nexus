@@ -71,6 +71,8 @@ struct HexMenu: View {
     let shown: Double
     let decipher: Date?
     let onPick: (Int) -> Void
+    /// Lance la case sur place.
+    let onShoot: (Int) -> Void
 
     @State private var title: CGFloat = 0
     /// Un onglet touché : sa page arrive de ce côté.
@@ -191,13 +193,20 @@ struct HexMenu: View {
             Text("nothing here on this PC").font(Typeface.mono(13).font).foregroundStyle(Palette.brume).padding(.top, 48)
         } else {
             rows(positions) { index, links in
-                let card = model.cards[index]
+                let card = model.cards[index], instant = model.isInstant(card)
                 TimelineView(.periodic(from: .now, by: model.hasAccents ? 0.5 : 3600)) { time in
                     MenuCell(face: .init(name: card.tag, spoken: card.label, icon: card.def.icon, grid: Grid(layout.size.width), links: links,
-                             accent: model.accent(index, time.date), failed: model.outcome(card), filled: picked == index && !traveling,
-                             away: traveling && (picked ?? model.index) == index, opens: "\(index)")) { onPick(index) }
+                             accent: model.accent(index, time.date), failed: model.outcome(card), instant: instant, shot: model.shots[card.id], filled: picked == index && !traveling,
+                             away: traveling && (picked ?? model.index) == index, opens: "\(index)"), onHold: instant ? { onPick(index) } : nil) { if instant { onShoot(index) } else { onPick(index) } }
                         .equatable()
                 }
+            }
+            if positions.contains(where: { model.isInstant(model.cards[$0]) }) {
+                Text("bright edge: runs at once\nhold: opens its page")
+                    .font(Typeface.mono(Typeface.sp(12)).font)
+                    .foregroundStyle(Palette.brume)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 8)
             }
         }
     }
@@ -252,6 +261,9 @@ private struct MenuCell: View, Equatable {
         /// Une fin pas encore vue : vrai si elle a échoué.
         var failed: Bool?
         var held = false
+        /// Part d'un toucher : le bord clair, et où en est le lancement.
+        var instant = false
+        var shot: CommandModel.Shot?
         var filled = false
         /// En voyage : la place reste vide.
         var away = false
@@ -260,7 +272,11 @@ private struct MenuCell: View, Equatable {
     }
 
     let face: Face
+    /// Tenue 0,5 s.
+    var onHold: (() -> Void)?
     let action: () -> Void
+    @State private var holding: Task<Void, Never>?
+    @State private var held = false
 
     nonisolated static func == (a: Self, b: Self) -> Bool { a.face == b.face }
 
@@ -269,14 +285,22 @@ private struct MenuCell: View, Equatable {
         let type = Typeface.pixel(15)
         let text = "\\\\" + (face.accent ?? face.name)
         let width = max(2 * half, min(type.width(text) + 8, face.grid.column - 6))
-        Button(action: action) {
+        let white = face.filled || face.shot == .sent, done = face.shot == .done
+        Button {
+            // Le doigt qui a ouvert la page se lève : ce n'est pas un toucher
+            if !held { action() }
+        } label: {
             ZStack(alignment: .topLeading) {
                 Canvas { context, size in
                     // Le trait du bord sort de la case d'un point
                     let c = CGPoint(x: size.width / 2, y: size.height / 2)
                     let hex = Hex.outline(c, r)
-                    if face.filled { context.fill(hex, with: .color(Palette.craie)) }
-                    if !face.away { context.stroke(hex, with: .color(face.accent != nil && !face.filled ? Palette.cyan : Palette.acier), lineWidth: Hex.line) }
+                    if white || done { context.fill(hex, with: .color(done ? Palette.cyan : Palette.craie)) }
+                    if done { context.stroke(Hex.check(c, r), with: .color(Palette.noir), style: StrokeStyle(lineWidth: r * Hex.markLine / Hex.tile, lineCap: .square, lineJoin: .miter)) }
+                    if !face.away {
+                        let edge = done || face.accent != nil && !white ? Palette.cyan : face.instant ? Palette.brume : Palette.acier
+                        context.stroke(hex, with: .color(edge), lineWidth: face.instant ? 3 : Hex.line)
+                    }
                     var lines = Path()
                     if face.links.contains(.trailing) { lines.addLines([CGPoint(x: c.x + half + 3, y: c.y), CGPoint(x: size.width - 3, y: c.y)]) }
                     if face.links.contains(.leading) { lines.addLines([CGPoint(x: 3, y: c.y), CGPoint(x: c.x - half - 3, y: c.y)]) }
@@ -285,7 +309,7 @@ private struct MenuCell: View, Equatable {
                 .frame(width: face.grid.column, height: 2 * r + 4)
                 .offset(y: -2)
                 if !face.away {
-                    PixelIcon(name: face.icon, size: face.grid.icon, onLight: face.filled).position(x: face.grid.column / 2, y: r)
+                    PixelIcon(name: face.icon, size: face.grid.icon, onLight: white).opacity(done ? 0 : 1).position(x: face.grid.column / 2, y: r)
                     badge.offset(x: half)
                 }
                 Text(verbatim: text)
@@ -300,12 +324,34 @@ private struct MenuCell: View, Equatable {
             .frame(width: face.grid.column, height: face.grid.row, alignment: .topLeading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(Still())
+        .buttonStyle(Watched(onChange: touch))
+        // La page s'est ouverte ou refermée : le prochain toucher compte
+        .onChange(of: face.away) { if !face.away { held = false } }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(face.spoken)
         .accessibilityValue(face.failed.map { $0 ? "failed" : "done" } ?? face.accent ?? (face.held ? "hold" : ""))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(.default, action)
+    }
+
+    /// Le maintien se compte sur l'appui du bouton : un défilement le coupe, sans geste de plus.
+    private func touch(_ down: Bool) {
+        holding?.cancel()
+        guard down, let onHold else { return }
+        held = false
+        holding = Task {
+            guard (try? await Task.sleep(for: .seconds(Timing.hold))) != nil else { return }
+            held = true
+            onHold()
+        }
+    }
+
+    private struct Watched: ButtonStyle {
+        let onChange: (Bool) -> Void
+
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label.onChange(of: configuration.isPressed) { onChange(configuration.isPressed) }
+        }
     }
 
     /// Posée sur la pointe du haut, à droite.

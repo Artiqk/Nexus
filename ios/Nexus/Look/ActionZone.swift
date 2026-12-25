@@ -40,23 +40,30 @@ struct ActionZone<Control: View>: View {
     }
 }
 
-/// Une étiquette-bouton sur toute sa place : l'icône puis le mot.
+/// Un petit bouton tracé : l'icône puis le mot. Une étiquette blanche est un titre, elle ne se touche
+/// pas. Sous le doigt, il se remplit.
 struct ToolTag: View {
     let name: String
     var icon: String?
-    var color = Palette.noir
+    var color = Palette.craie
+    /// Sur toute sa place, ou de la largeur de son mot.
+    var wide = true
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 4) {
-                if let icon { PixelIcon(name: icon, size: 17, tint: color) }
-                Text(name).foregroundStyle(color)
-            }
-            .modifier(TagStyle(size: 17, wide: true))
-            .contentShape(Rectangle().inset(by: -4))
-        }
-        .buttonStyle(Still())
-        .accessibilityLabel(name.filter { $0.isLetter || $0 == " " }.capitalized)
+        Button(action: action) { Text(verbatim: name) }
+            .buttonStyle(Press { word, down in
+                let ink = down ? Palette.noir : color
+                HStack(spacing: 6) {
+                    if let icon { PixelIcon(name: icon, size: 17, tint: ink) }
+                    word.font(Typeface.pixel(Typeface.sp(17)).font).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.7)
+                }
+                .padding(.horizontal, 9)
+                .frame(maxWidth: wide ? .infinity : nil, minHeight: 32)
+                .background(down ? color : Palette.noir)
+                .overlay { Rectangle().strokeBorder(color, lineWidth: 2) }
+                .contentShape(Rectangle().inset(by: -6))
+            })
+            .accessibilityLabel(name.filter { $0.isLetter || $0 == " " }.capitalized.trimmingCharacters(in: .whitespaces))
     }
 }

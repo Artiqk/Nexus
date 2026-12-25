@@ -13,7 +13,6 @@ struct CommandPage: View {
     let onCenter: (CGPoint) -> Void
 
     private static let feedback: CGFloat = 96
-    private static let bottomRow: CGFloat = 52
     private static let side: CGFloat = 20
 
     /// La place libre pour la case principale, entre l'en-tête et les réglages.
@@ -95,7 +94,6 @@ struct CommandPage: View {
             Group {
                 if settings, !model.console, let card = model.card { inputs(card) }
                 feedback
-                if keyboard == 0 { bottom }
             }
             .modifier(Trail(p: p, part: .page, moving: !landed))
         }
@@ -115,25 +113,6 @@ struct CommandPage: View {
         } else {
             Tag(name: model.agent.isOnline ? "No command" : "Offline", size: 34, wide: true)
         }
-    }
-
-    private var bottom: some View {
-        HStack(spacing: 10) {
-            if let card = model.card, model.agent.isOnline, !model.console {
-                if model.hasPage {
-                    RailSwitch(caption: "RESULT IN", labels: ["SCREEN", "PANEL"], choice: Binding { model.openPage ? 0 : 1 } set: { model.setOpenPage($0 == 0) })
-                }
-                Spacer(minLength: 0)
-                if !model.hasPage || !model.openPage {
-                    HexCheck(label: model.hasPage ? "AUTO" : "AUTO PANEL", isOn: model.autoDetails) { model.toggleAutoDetails() }.id(card.id)
-                }
-            }
-        }
-        .padding(.leading, Self.side)
-        .padding(.trailing, Self.side - 10)
-        .padding(.bottom, 6)
-        .frame(maxWidth: .infinity)
-        .frame(height: Self.bottomRow)
     }
 
     // MARK: - Les réglages
@@ -195,7 +174,7 @@ struct CommandPage: View {
                 .overlay(alignment: .bottom) { Rectangle().fill(focused ? Palette.craie : Palette.brume).frame(height: 2) }
                 .accessibilityIdentifier("parameter")
             if input.kind == .url {
-                Button { model.pasteDraft() } label: { Text(verbatim: "\\\\PASTE").modifier(TagStyle(size: 13)) }.buttonStyle(Still()).accessibilityLabel("Paste")
+                ToolTag(name: "PASTE", wide: false) { model.pasteDraft() }
             }
         }
         .padding(EdgeInsets(top: 12, leading: Self.side, bottom: 0, trailing: Self.side))
@@ -279,7 +258,7 @@ struct CommandPage: View {
     private func liveLines(_ c: CGPoint) -> some View {
         let off = model.onBlackout && model.blackoutSince != nil && model.stage.notice == nil
         let above = c.y + Hex.tile + (model.countdown != nil ? AbortDiamond.height : 0)
-        let below = layout.size.height - (keyboard > 0 ? keyboard : layout.insets.bottom + Self.bottomRow)
+        let below = layout.size.height - (keyboard > 0 ? keyboard : layout.insets.bottom)
         Group {
             if off {
                 TimelineView(.periodic(from: model.blackoutSince ?? .now, by: 1)) { time in StatusLines(lines: model.blackoutLines(time.date)) }
