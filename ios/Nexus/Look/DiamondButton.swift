@@ -57,6 +57,8 @@ struct HoldDiamond: View {
     let onStart: () -> Void
     let onEnd: () -> Void
     @GestureState private var touching = false
+    /// Ce toucher a déjà lancé le maintien : en sortir puis revenir ne reprend pas.
+    @State private var began = false
 
     var body: some View {
         let size = CGSize(width: Hex.tile * Hex.halfWidth * 2, height: DiamondButton.height)
@@ -71,11 +73,17 @@ struct HoldDiamond: View {
             DragGesture(minimumDistance: 0)
                 .updating($touching) { _, on, _ in on = true }
                 .onChanged { drag in
+                    // iOS peut livrer le premier contact déjà un peu déplacé : il compte aussi
                     if !Diamond().path(in: CGRect(origin: .zero, size: size)).contains(drag.location) { onEnd() }
-                    else if drag.translation == .zero { onStart() }
+                    else if !began { onStart() }
+                    began = true
                 }
         )
-        .onChange(of: touching) { if !touching { onEnd() } }
+        .onChange(of: touching) {
+            guard !touching else { return }
+            began = false
+            onEnd()
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { onStart() }

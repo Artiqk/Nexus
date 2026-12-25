@@ -1,5 +1,10 @@
 # Changelog — Nexus iPhone app
 
+## 1.5.2 — 2026-12-25
+- PROCESSES and FILES: the row you choose moves to the middle of the list. In PROCESSES it stays there when its rank changes, until you scroll. Ticking more files does not move the list more than needed.
+- PROCESSES: FREEZE / RESUME no longer moves.
+- KILL (and ABORT) react as soon as the finger lands: a touch that iOS reported slightly moved was ignored, and KILL redrew the whole process list first.
+
 ## 1.5.1 — 2026-12-25
 - TRANSFER: DOWNLOADING... is bigger, the loading bar sits lower under the hexagon, and the arrows move in step with the white triangle.
 - PROCESSES: KILL fills two triangles of the hexagon background, at the bottom of the screen. Its hint moved above it, under the facts.

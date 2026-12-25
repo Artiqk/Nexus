@@ -230,6 +230,7 @@ final class ProcessesModel {
 
 struct ProcessesPage: View {
     let model: ProcessesModel
+    @State private var follows = true
     @Environment(\.layout) private var layout
 
     private static let side: CGFloat = 20
@@ -251,32 +252,25 @@ struct ProcessesPage: View {
             list
             if let since = model.loadingSince { LoadBar(cmdId: CommandIds.processList, target: model.agent.name, since: since).padding(EdgeInsets(top: 8, leading: Self.side, bottom: 8, trailing: Self.side)) }
             if let program = model.chosen {
-                // Pendant un KILL, la barre prend la place de la fiche
-                facts(program)
-                    .opacity(model.barSince == nil ? 1 : 0)
-                    .overlay { if let since = model.barSince { bar(program, since) } }
+                ChosenFacts(model: model, program: program)
                 KillZone(model: model)
             }
         }
         .padding(.bottom, model.chosen == nil ? layout.insets.bottom : layout.size.height - tip)
     }
 
-    private func bar(_ program: ProcessesModel.Program, _ since: Date) -> some View {
-        TimelineView(.animation(paused: model.holdStart == nil)) { time in
-            TimerBar(caption: "hold to kill · " + program.label, since: since,
-                     progress: model.holdStart.map { min(1, max(0, time.date.timeIntervalSince($0) / Timing.hold)) } ?? 1, color: Palette.alerte)
-        }
-        .padding(.horizontal, Self.side)
-    }
-
     /// USER PROGRAMS ONLY à gauche ; à droite FREEZE et le témoin LIVE.
     private var filter: some View {
-        HStack(spacing: 10) {
+        let word = Typeface.pixel(Typeface.sp(17))
+        return HStack(spacing: 10) {
             HexCheck(label: "USER PROGRAMS ONLY", isOn: model.userOnly) { model.toggleUserOnly() }
             Spacer(minLength: 0)
-            ToolTag(name: model.frozen ? "RESUME" : "FREEZE", wide: false) { model.toggleFrozen() }
+            // La largeur du plus long mot, ici et pour le témoin : rien ne bouge en changeant
+            ToolTag(name: model.frozen ? "RESUME" : "FREEZE") { model.toggleFrozen() }
+                .frame(width: 20 + max(word.width("RESUME"), word.width("FREEZE")))
                 .accessibilityLabel(model.frozen ? "Resume live refresh" : "Freeze the list")
-            Text(model.frozen ? "■ FROZEN" : model.stale ? "■ STALE" : "● LIVE")
+            Text("■ FROZEN").hidden()
+                .overlay(alignment: .leading) { Text(model.frozen ? "■ FROZEN" : model.stale ? "■ STALE" : "● LIVE") }
                 .font(Typeface.mono(Typeface.sp(11)).font)
                 .foregroundStyle(model.frozen ? Palette.brume : model.stale ? Palette.alerteTexte : Palette.cyan)
         }
@@ -310,14 +304,23 @@ struct ProcessesPage: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
+    /// La ligne choisie reste au milieu, même quand son rang change, jusqu'à ce qu'un doigt défile.
     private var list: some View {
         ScrollViewReader { scroll in
-            rows.onChange(of: model.selected) {
-                // La fiche et KILL raccourcissent la liste : la ligne choisie reste en vue
-                guard let name = model.selected else { return }
-                Task { scroll.scrollTo(name) }
-            }
+            rows
+                .onScrollPhaseChange { _, phase in if phase == .interacting { follows = false } }
+                .onChange(of: model.selected) {
+                    follows = true
+                    center(scroll)
+                }
+                .onChange(of: model.rows.map(\.name)) { if follows { center(scroll) } }
         }
+    }
+
+    private func center(_ scroll: ScrollViewProxy) {
+        guard let name = model.selected else { return }
+        // La fiche et KILL raccourcissent d'abord la liste
+        Task { withAnimation(calm ? nil : Timing.inOut(Timing.rowMove)) { scroll.scrollTo(name, anchor: .center) } }
     }
 
     private var rows: some View {
@@ -347,17 +350,6 @@ struct ProcessesPage: View {
         }
         .frame(maxHeight: .infinity)
     }
-
-    private func facts(_ program: ProcessesModel.Program) -> some View {
-        FactsBlock(facts: [
-            .init(key: "NAME", value: program.name),
-            .init(key: "COPIES", value: "\(program.count)"),
-            .init(key: "CPU", value: String(format: "%.1f %%", program.cpu)),
-            .init(key: "RAM", value: program.memory),
-            .init(key: "PATH", value: program.path.isEmpty ? "unknown" : program.path, isPath: true),
-        ])
-        .padding(EdgeInsets(top: 8, leading: Self.side, bottom: 0, trailing: Self.side))
-    }
 }
 
 /// Une ligne : le nom et ses copies, le processeur, la mémoire. Choisie, elle s'inverse.
@@ -386,6 +378,33 @@ private struct ProgramRow: View {
             Rule()
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// La fiche du programme choisi ; pendant un KILL, la barre prend sa place. À part : au toucher, seuls
+/// elle et le losange se redessinent, pas toute la liste.
+private struct ChosenFacts: View {
+    let model: ProcessesModel
+    let program: ProcessesModel.Program
+
+    var body: some View {
+        FactsBlock(facts: [
+            .init(key: "NAME", value: program.name),
+            .init(key: "COPIES", value: "\(program.count)"),
+            .init(key: "CPU", value: String(format: "%.1f %%", program.cpu)),
+            .init(key: "RAM", value: program.memory),
+            .init(key: "PATH", value: program.path.isEmpty ? "unknown" : program.path, isPath: true),
+        ])
+        .opacity(model.barSince == nil ? 1 : 0)
+        .overlay {
+            if let since = model.barSince {
+                TimelineView(.animation(paused: model.holdStart == nil)) { time in
+                    TimerBar(caption: "hold to kill · " + program.label, since: since,
+                             progress: model.holdStart.map { min(1, max(0, time.date.timeIntervalSince($0) / Timing.hold)) } ?? 1, color: Palette.alerte)
+                }
+            }
+        }
+        .padding(EdgeInsets(top: 8, leading: 20, bottom: 0, trailing: 20))
     }
 }
 
