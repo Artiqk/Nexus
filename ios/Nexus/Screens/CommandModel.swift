@@ -486,7 +486,7 @@ final class CommandModel {
         let entry = Runs.Entry(agentId: agent.id, card: card, def: def, parameters: parameters)
         current = entry
         showSending(entry, after: Timing.loaderAfter)
-        if Prefs.commandWave, !calm { waveStart = .now }
+        if Prefs.waveStyle > 0, !calm { waveStart = .now }
         Runs.shared.start(entry)
     }
 

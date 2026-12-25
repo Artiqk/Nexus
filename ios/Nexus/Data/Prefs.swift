@@ -10,10 +10,11 @@ enum Prefs {
         get { flag("sounds", true) }
         set { store.set(newValue, forKey: "sounds") }
     }
-    /// La vague de carrés à l'envoi.
-    static var commandWave: Bool {
-        get { flag("command_wave", true) }
-        set { store.set(newValue, forKey: "command_wave") }
+    /// La vague à l'envoi : 0, aucune ; 1, les lignes ; 2, les lignes et les triangles.
+    /// Qui l'avait coupée avant le choix (command_wave à false) la garde coupée.
+    static var waveStyle: Int {
+        get { store.object(forKey: "wave_style") as? Int ?? (flag("command_wave", true) ? 2 : 0) }
+        set { store.set(newValue, forKey: "wave_style") }
     }
     /// L'animation de HACK au menu : 0, aucune ; 1, iris ; 2, onde.
     static var openingStyle: Int {

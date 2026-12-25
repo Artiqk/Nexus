@@ -140,6 +140,7 @@ struct TransferScreen: View {
         let c = layout.center
         ZStack(alignment: .topLeading) {
             HexBackdrop(origin: c).equatable()
+            SendWave(origin: c, start: waveStart).allowsHitTesting(false)
             hex.position(c)
             VStack(spacing: 0) {
                 AgentLine(title: model.agent.name)
@@ -159,7 +160,6 @@ struct TransferScreen: View {
             }
             .padding(.top, layout.insets.top)
             foot.padding(.top, c.y + Hex.tile + 12)
-            SendWave(origin: c, start: waveStart)
             // Tout l'écran passe en négatif sous le doigt
             if pressed { Rectangle().fill(Palette.craie).blendMode(.difference).allowsHitTesting(false).transition(.identity) }
         }
@@ -176,7 +176,7 @@ struct TransferScreen: View {
     private func start() {
         following = true
         model.start()
-        if Prefs.commandWave, !calm { waveStart = .now }
+        if Prefs.waveStyle > 0, !calm { waveStart = .now }
     }
 
     // MARK: - La case du centre

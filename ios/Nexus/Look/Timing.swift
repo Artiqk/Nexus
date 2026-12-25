@@ -33,8 +33,10 @@ enum Timing {
     static let notice = 1.5
     /// Au moins ce temps en négatif : un toucher très court se voit quand même.
     static let inverted = 0.12
-    static let wave = 0.75
-    static let waveTrail = 0.5
+    /// La vague d'envoi : sa durée, celle de son trajet, et le fondu qui la termine.
+    static let wave = 0.74
+    static let waveTravel = 0.65
+    static let waveFade = 0.35
 
     // Le menu
     /// La case touchée se montre blanche, puis part vers la case principale.
