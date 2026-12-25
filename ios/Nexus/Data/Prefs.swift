@@ -26,6 +26,12 @@ enum Prefs {
         get { store.dictionary(forKey: "card_order") as? CardOrder ?? [:] }
         set { store.set(newValue, forKey: "card_order") }
     }
+    /// Une seule fois, dès que le serveur a l'onglet PRANK : ensuite, le tri est de nouveau libre.
+    static func adoptPrank(_ catalogue: Catalogue) {
+        guard !flag("prank_adopted", false), catalogue.categories.contains(where: { $0.id == "prank" }) else { return }
+        cardOrder = cardOrder.adoptingPrank()
+        store.set(true, forKey: "prank_adopted")
+    }
     static var titleFont: TitleFont {
         get { TitleFont(rawValue: store.integer(forKey: "title_font")) ?? .pixel }
         set { store.set(newValue.rawValue, forKey: "title_font") }

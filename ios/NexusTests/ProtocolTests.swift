@@ -148,6 +148,13 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(ids(desk, ["power": ["lock"], "gone": ["files"]]), ["power/lock", "power/sleep", "power/bsod", "intel/files", "intel/shell"])
     }
 
+    /// L'onglet PRANK prend ses commandes à un menu déjà trié, sauf celles rangées ailleurs.
+    func testPrankOrder() {
+        let order: CardOrder = ["power": ["lock", "bsod", "screamer", "sleep"], "intel": ["message_box", "files", "open_url"]]
+        XCTAssertEqual(order.adoptingPrank(), ["power": ["lock", "sleep"], "intel": ["files"]])
+        XCTAssertEqual((["intel": ["bsod"], "media": ["open_url", "mute"]] as CardOrder).adoptingPrank(), ["intel": ["bsod"], "media": ["open_url", "mute"]])
+    }
+
     /// La première ligne du menu tombe sur une rangée du pavage, ou garde sa place si elle est trop loin.
     func testMenuRow() {
         XCTAssertEqual(HexMenu.rowShift(200, 422, 130), 27, accuracy: 0.01)
@@ -212,7 +219,7 @@ final class ProtocolTests: XCTestCase {
     func testPrograms() {
         let model = ProcessesModel(Agent([:]))
         func program(_ name: String, _ cpu: Double, _ ram: Double, _ killable: Bool) -> Json { ["name": name, "count": 2, "cpu_percent": cpu, "ram_mb": ram, "killable": killable] }
-        model.start(Command(["result": ["processes": [program("a", 1, 2048, true), program("b", 5, 10, true), program("System", 9, 1, false)]]]))
+        model.show(["processes": [program("a", 1, 2048, true), program("b", 5, 10, true), program("System", 9, 1, false)]])
         XCTAssertEqual(model.running, 6)
         if model.userOnly { model.toggleUserOnly() }
         XCTAssertEqual(model.rows.map(\.name), ["System", "b", "a"])
@@ -223,6 +230,9 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(model.rows[0].memory, "2.0 GB")
         model.toggleUserOnly()
         XCTAssertEqual(model.rows.map(\.name), ["a", "b"])
+        // Quitter la page efface le choix
+        model.close()
+        XCTAssertNil(model.chosen)
     }
 
     @MainActor

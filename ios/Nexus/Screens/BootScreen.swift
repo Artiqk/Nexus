@@ -64,6 +64,7 @@ struct BootScreen: View {
         try await terminal.type("> identity ..... \(identity.text("name") ?? "") [\(identity.text("device_id") ?? "")]", Palette.craie)
         let catalogue = Catalogue(try await listed)
         session.catalogue = catalogue
+        Prefs.adoptPrank(catalogue)
         async let found = api.get("/api/v1/agents")
         try await terminal.type("> catalogue .... \(catalogue.commands.count) commands", Palette.craie)
         let agents = Agent.list(try await found)

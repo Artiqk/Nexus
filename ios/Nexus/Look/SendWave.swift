@@ -1,14 +1,17 @@
 import SwiftUI
 
-/// L'envoi d'une commande : une lumière part de la case principale et court sur les lignes du
-/// pavage, derrière les textes. Vite d'abord, puis elle ralentit et pâlit.
+/// L'envoi d'une commande : le bord de la case principale s'allume, puis la lumière en part et court
+/// sur les lignes du pavage, derrière les textes. Vite d'abord, puis elle ralentit et pâlit.
+/// À poser au-dessus de la case principale, dont le trait épais cacherait le départ.
 struct SendWave: UIViewRepresentable {
     let origin: CGPoint
     let start: Date?
+    /// L'écran est en négatif : la vague attend, son départ s'y perdrait.
+    var inverted = false
 
     func makeUIView(context: Context) -> Wave { Wave() }
 
-    func updateUIView(_ view: Wave, context: Context) { view.play(origin, start) }
+    func updateUIView(_ view: Wave, context: Context) { view.play(origin, start, inverted) }
 
     /// Core Animation la joue : l'app ne redessine rien, et il n'en reste rien ensuite.
     final class Wave: UIView {
@@ -20,6 +23,7 @@ struct SendWave: UIViewRepresentable {
         private var origin = CGPoint.zero
         private var start: Date?
         private var waiting = false
+        private var inverted = false
         private var wave: CALayer?
 
         override init(frame: CGRect) {
@@ -30,8 +34,10 @@ struct SendWave: UIViewRepresentable {
         @available(*, unavailable)
         required init?(coder: NSCoder) { fatalError() }
 
-        func play(_ origin: CGPoint, _ start: Date?) {
+        func play(_ origin: CGPoint, _ start: Date?, _ inverted: Bool) {
             self.origin = origin
+            self.inverted = inverted
+            if waiting { setNeedsLayout() }
             guard start != self.start else { return }
             self.start = start
             // Une page rouverte garde sa date : une vague finie ne repart pas
@@ -41,7 +47,7 @@ struct SendWave: UIViewRepresentable {
 
         override func layoutSubviews() {
             super.layoutSubviews()
-            guard waiting, !bounds.isEmpty else { return }
+            guard waiting, !inverted, !bounds.isEmpty else { return }
             waiting = false
             wave?.removeFromSuperlayer()
             let next = CALayer()
@@ -82,6 +88,12 @@ struct SendWave: UIViewRepresentable {
                     return 0.2 * sin(.pi * d / 190) * Self.near(h) * Self.end(t)
                 }
             }
+            let edge = shape(Hex.outline(origin, r), in: wave)
+            edge.fillColor = nil
+            edge.strokeColor = UIColor(Palette.craie).cgColor
+            edge.lineWidth = Hex.mainLine
+            edge.opacity = 0
+            animate(edge, "opacity") { t in CGFloat(max(0, min(1, (Timing.waveEdge - t) / Timing.waveEdgeFade))) }
             for (k, path) in lines.enumerated() where !path.isEmpty {
                 let edges = shape(path, in: wave)
                 edges.fillColor = nil
@@ -129,7 +141,7 @@ struct SendWave: UIViewRepresentable {
         }
 
         private static func front(_ t: Double) -> CGFloat {
-            let left = 1 - CGFloat(min(1, t / Timing.waveTravel))
+            let left = 1 - CGFloat(min(1, max(0, t - Timing.waveHold) / Timing.waveTravel))
             return reach - (reach - Hex.tile) * pow(left, 2.2)
         }
         private static func near(_ h: CGFloat) -> CGFloat { max(0, 1 - 0.7 * (h - Hex.tile) / (reach - Hex.tile)) }

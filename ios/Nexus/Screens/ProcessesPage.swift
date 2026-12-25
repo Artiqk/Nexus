@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// PROCESSES : les programmes ouverts sur le PC, regroupés par nom, triés par processeur ou par
+/// \\PROCESSES, une page du PROFILER : les programmes ouverts sur le PC, regroupés par nom, triés par processeur ou par
 /// mémoire (ui/ProcessesActivity.java sur Android). La liste se relit toute seule, sauf sur FREEZE.
 @MainActor @Observable
 final class ProcessesModel {
@@ -61,7 +61,6 @@ final class ProcessesModel {
     private(set) var hint = ""
 
     private var listing = false
-    private var started = false
     private var stopSound: (() -> Void)?
     private var moves = 0
 
@@ -70,22 +69,18 @@ final class ProcessesModel {
     var chosen: Program? { selected.flatMap { name in rows.first { $0.name == name } } }
     var canKill: Bool { agent.commands.contains(CommandIds.processKill) }
 
-    /// La page paraît, sur ce que la commande a déjà lu.
-    func start(_ listed: Command) {
-        guard !started else { return }
-        started = true
-        if let result = listed.object { show(result) }
-    }
-
+    /// La page n'est plus à l'écran : un maintien s'arrête, le choix s'efface.
     func close() {
-        holdStart = nil
-        stopSound?()
+        endHold()
+        selected = nil
+        offer()
     }
 
     // MARK: - La liste
 
-    /// Relue tant que la page est devant, sans bruit, et jamais pendant un KILL.
+    /// Lue à la première ouverture, puis relue tant que la page est devant, sans bruit, et jamais pendant un KILL.
     func live() async {
+        if running == nil { await load(quiet: false) }
         while !Task.isCancelled {
             guard (try? await Task.sleep(for: .seconds(Timing.programs))) != nil else { return }
             if !frozen, !killing, holdStart == nil { await load(quiet: true) }
@@ -117,7 +112,7 @@ final class ProcessesModel {
         } catch {}
     }
 
-    private func show(_ json: Json) {
+    func show(_ json: Json) {
         programs = json.list("processes").map(Program.init)
         running = programs.reduce(0) { $0 + $1.count }
         note = (programs.isEmpty ? "> nothing is running" : "", false)
@@ -233,41 +228,38 @@ final class ProcessesModel {
     }
 }
 
-struct ProcessesScreen: View {
-    let listed: Command
-    @State private var model: ProcessesModel
+struct ProcessesPage: View {
+    let model: ProcessesModel
     @Environment(\.layout) private var layout
-    @Environment(\.front) private var front
 
     private static let side: CGFloat = 20
 
-    init(agent: Agent, listed: Command) {
-        self.listed = listed
-        _model = State(initialValue: ProcessesModel(agent))
-    }
-
     var body: some View {
-        ZStack(alignment: .top) {
-            HexBackdrop(origin: layout.center).equatable()
-            VStack(spacing: 0) {
-                PageHead(agent: model.agent, cmdId: CommandIds.processList, info: model.running.map { "\($0) running" }, closes: true)
-                Group {
-                    filter
-                    head
-                }
-                .padding(.horizontal, Self.side)
-                list
-                if let since = model.loadingSince { LoadBar(cmdId: CommandIds.processList, target: model.agent.name, since: since).padding(EdgeInsets(top: 8, leading: Self.side, bottom: 0, trailing: Self.side)) }
-                if let program = model.chosen { facts(program) }
+        VStack(spacing: 0) {
+            Group {
+                filter
+                head
+            }
+            .padding(.horizontal, Self.side)
+            list
+            if let since = model.loadingSince { LoadBar(cmdId: CommandIds.processList, target: model.agent.name, since: since).padding(EdgeInsets(top: 8, leading: Self.side, bottom: 8, trailing: Self.side)) }
+            if let program = model.chosen {
+                // Pendant un KILL, la barre prend la place de la fiche
+                facts(program)
+                    .opacity(model.barSince == nil ? 1 : 0)
+                    .overlay { if let since = model.barSince { bar(program, since) } }
                 KillZone(model: model)
             }
-            .padding(.top, layout.insets.top)
-            .padding(.bottom, layout.insets.bottom)
-            .frame(width: layout.size.width, height: layout.size.height)
         }
-        .onAppear { model.start(listed) }
-        .onClose { model.close() }
-        .task(id: front) { if front { await model.live() } }
+        .padding(.bottom, layout.insets.bottom)
+    }
+
+    private func bar(_ program: ProcessesModel.Program, _ since: Date) -> some View {
+        TimelineView(.animation(paused: model.holdStart == nil)) { time in
+            TimerBar(caption: "hold to kill · " + program.label, since: since,
+                     progress: model.holdStart.map { min(1, max(0, time.date.timeIntervalSince($0) / Timing.hold)) } ?? 1, color: Palette.alerte)
+        }
+        .padding(.horizontal, Self.side)
     }
 
     /// USER PROGRAMS ONLY à gauche ; à droite FREEZE et le témoin LIVE.
@@ -312,6 +304,16 @@ struct ProcessesScreen: View {
     }
 
     private var list: some View {
+        ScrollViewReader { scroll in
+            rows.onChange(of: model.selected) {
+                // La fiche et KILL raccourcissent la liste : la ligne choisie reste en vue
+                guard let name = model.selected else { return }
+                Task { scroll.scrollTo(name) }
+            }
+        }
+    }
+
+    private var rows: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(model.rows) { program in
@@ -380,40 +382,28 @@ private struct ProgramRow: View {
     }
 }
 
-/// Une ligne d'état, la barre qui se remplit en rouge, KILL et sa légende. Tout garde sa place, même caché.
+/// KILL, puis une ligne d'état et sa légende.
 private struct KillZone: View {
     let model: ProcessesModel
 
     var body: some View {
         let small = Typeface.mono(Typeface.sp(12))
-        let line = small.uiFont.lineHeight
         VStack(spacing: 0) {
-            Text(verbatim: model.status.text)
-                .foregroundStyle(model.status.alert ? Palette.alerteTexte : Palette.craie)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: line)
-            TimelineView(.animation(paused: model.holdStart == nil)) { time in
-                TimerBar(caption: "hold to kill · " + (model.chosen?.label ?? ""), since: model.barSince ?? .now,
-                         progress: model.holdStart.map { min(1, max(0, time.date.timeIntervalSince($0) / Timing.hold)) } ?? 1, color: Palette.alerte)
-            }
-            .opacity(model.barSince == nil ? 0 : 1)
-            .padding(.top, 6)
             HoldDiamond(label: "KILL", busy: model.holdStart != nil || model.killing, onStart: { model.startHold() }, onEnd: { model.endHold() })
                 .accessibilityLabel("Kill " + (model.chosen?.name ?? ""))
-                .opacity(model.chosen != nil && model.canKill ? 1 : 0)
-                .allowsHitTesting(model.chosen != nil && model.canKill)
+                .opacity(model.canKill ? 1 : 0)
+                .allowsHitTesting(model.canKill)
                 .padding(.top, 14)
-            Text(model.hint)
-                .foregroundStyle(Palette.brume)
-                .multilineTextAlignment(.center)
-                .frame(height: ceil(2 * line), alignment: .top)
-                .padding(.top, 8)
+            VStack(spacing: 0) {
+                if !model.status.text.isEmpty {
+                    Text(verbatim: model.status.text).foregroundStyle(model.status.alert ? Palette.alerteTexte : Palette.craie).lineLimit(1).truncationMode(.middle)
+                }
+                Text(model.hint).foregroundStyle(Palette.brume).multilineTextAlignment(.center)
+            }
+            .frame(height: ceil(2 * small.uiFont.lineHeight), alignment: .top)
+            .padding(.top, 8)
         }
         .font(small.font)
         .padding(EdgeInsets(top: 0, leading: 20, bottom: 14, trailing: 20))
-        .opacity(model.chosen == nil ? 0 : 1)
-        .accessibilityHidden(model.chosen == nil)
     }
 }

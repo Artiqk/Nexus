@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Le menu en hexagones : une page par catégorie, puis ROUTINES et LOGS. On change de page en
+/// Le menu en hexagones : une page par catégorie, puis ROUTINES. On change de page en
 /// glissant de côté ou avec les onglets du bas (ui/SimpleMenu.java, widget/HexMenuView.java).
 struct HexMenu: View {
 
@@ -219,7 +219,6 @@ struct HexMenu: View {
         switch model.tabs[i].kind {
         case .commands: scroll(i) { commands(i) }
         case .routines: scroll(i) { routines }
-        case .logs: RecentLogs(agent: model.agent, visible: tab == i && model.menuOpen)
         }
     }
 

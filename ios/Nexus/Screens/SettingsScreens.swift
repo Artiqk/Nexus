@@ -3,6 +3,8 @@ import SwiftUI
 /// Les options de ce téléphone, sous le rail de la carte : à portée même quand tous les PC sont
 /// éteints (ui/Options.java sur Android).
 struct OptionsPanel: View {
+    /// La marge dans le cadre de la page.
+    static let side: CGFloat = 12
     /// Les styles de l'ouverture, dans l'ordre du rail : IRIS, WAVE, OFF.
     private static let openings = [1, 2, 0]
     /// Ceux de la vague : LINES, TRIANGLES, OFF.
@@ -30,18 +32,20 @@ struct OptionsPanel: View {
                 RailSwitch(caption: "Opening animation", labels: ["IRIS", "WAVE", "OFF"], choice: $opening, width: 150, showsCaption: false)
             }
             .onChange(of: opening) { Prefs.openingStyle = Self.openings[opening] }
-            OptionRow(name: "Command wave", description: "Light on the hexagons") {
-                RailSwitch(caption: "Command wave", labels: ["LINES", "TRIANGLES", "OFF"], choice: $wave, width: 225, showsCaption: false)
-            }
-            .onChange(of: wave) { Prefs.waveStyle = Self.waves[wave] }
+            OptionRow(name: "Command wave", description: "Light on the hexagons") {}
+            RailSwitch(caption: "Command wave", labels: ["LINES", "TRIANGLES", "OFF"], choice: $wave, width: whole, showsCaption: false)
+                .onChange(of: wave) { Prefs.waveStyle = Self.waves[wave] }
             OptionRow(name: "Title font", description: "Titles, tags and buttons") {}
             RailSwitch(caption: "Title font", labels: ["PIXEL", "PLEX", "INTER", "ALBERT"], choice: Binding { style.font.rawValue } set: { style.font = TitleFont(rawValue: $0) ?? .pixel },
-                       width: layout.size.width - 40, showsCaption: false)
+                       width: whole, showsCaption: false)
             if style.font != .pixel { weight }
             link("Hold to run", "Commands you hold 0.5 s", .holdSettings)
             link("Face ID lock", "PCs that ask for it at UNLOCK", .lockSettings)
         }
     }
+
+    /// Un rail sur toute la largeur du cadre.
+    private var whole: CGFloat { layout.size.width - 2 * (20 + Self.side) }
 
     /// Le nombre suit le doigt ; les titres changent quand il se lève.
     private var weight: some View {

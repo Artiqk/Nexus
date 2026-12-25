@@ -48,7 +48,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 | **Rail** | The switch between two options (or three): a line, a white block under the chosen one | RailSwitch |
 | **Timer bar** | Big thin word + caption + line + elapsed time, for any job over 1 s | TimerBar |
 | **Slash block** | A still block of dark grey pixel slashes behind the arrows and DOWNLOADING... Transfer only, while files arrive | TransferActivity.slashes |
-| **Close hex** | Small black hexagon, grey edge, white cross (iPhone 1.2.0; Android still has the red one) | HexGlyph.close |
+| **Close hex** | Small red filled hexagon with a thin black cross (was the close square, 0.27) | HexGlyph.close |
 | **Tab bar** | Bottom nav bar; the active tab is cyan | TabBar |
 | **Hex zoom** | The main hex, edge in cyan, that grows past the screen with the new page inside when you open a page, and shrinks back to the centre tile when you go back | HexZoom |
 
@@ -95,7 +95,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 - **Hold to run**: the main hex fills red, one triangle at a time. Release early = nothing happens.
 - **Active**: cyan edge as long as the state lasts (Blackout screens off, BSOD up, Eavesdrop listening, timer). Tap the hex again to stop. A command that is active keeps its **menu hex** cyan too, and so does a command left while it runs, with its elapsed time.
 - **Runs at once** (iPhone 1.2.0): Previous, Play / Pause, Next and Mute run with a tap on their menu hex, marked by a brighter edge. White while the PC answers, then the done check. Hold opens the page.
-- **Sorting the menu** (iPhone 1.4.0): the sort hexagon at the end of the menu title, white with a check while sorting. Edges are lighter and nothing runs; the command under the finger is white with a cyan edge, its place a dashed cyan hex. Held half a second over a tab, it moves there. ROUTINES and LOGS take no command.
+- **Sorting the menu** (iPhone 1.4.0): the sort hexagon at the end of the menu title, white with a check while sorting. Edges are lighter and nothing runs; the command under the finger is white with a cyan edge, its place a dashed cyan hex. Held half a second over a tab, it moves there. ROUTINES takes no command.
 - **Left, then finished**: nothing opens by itself. The menu hex keeps a `DONE` mark (cyan) or `FAILED` (red) until it is opened, and its tab a small square of the same colour.
 - **Drain**: countdowns (power timer) empty the cyan edge; the hex shows the time left.
 - Under the hex: status tag, then hint line.
@@ -149,13 +149,14 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 - Diamonds and tags in capitals; ordinary buttons (panel, forms) as `Save`, `Cancel`, `Rename`.
 - Hint line in lowercase; status after `·`.
 - Close: Android back everywhere, close hex only on tool screens (at the right of the path tag) and on an opened file or picture.
+- A block that scrolls between the tag and the bottom (SETTINGS, LOGS, SHELL, results) has the SHELL frame (iPhone 1.4.1).
 - Tab bar: active tab cyan (icon + bar). No page number on category pages.
 - Check hex: on = filled white with a black check mark, off = empty.
 - Smallest text: 11 pt captions, 17 pt check hex labels, 18 pt rail labels (iPhone 1.2.0). On a white label, the category is `#5B646A`.
 - **Colours** (from `Palette` only):
   - black, grey, white: everything by default. The backdrop stays dim so the interface reads first.
   - **cyan = good or still running**: access granted, done check, active edge, drain, timer bar, active tab, active menu hex. Never danger.
-  - **red = danger or failure**: failure, agent down, danger diamond, hold-to-run fill, the LIVE recording light. Never success.
+  - **red = danger or failure**: failure, agent down, danger diamond, hold-to-run fill, close hex, the LIVE recording light. Never success.
 
 ## 5. Rail and the result switch (sheet 5)
 
@@ -164,9 +165,9 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 - Switching: the block stretches to the new side, spans both, labels swap halfway, then the tail snaps in (about 160 ms), light tick, no sound.
 - iPhone 1.2.0: where a result opens is one choice for all commands, in SETTINGS: `Show results in` SCREEN | PANEL and `Open the panel by itself` OFF | ON. The command page has no bottom row. On Android, until it is ported:
 - PAGE | DETAILS becomes **`RESULT IN` SCREEN | PANEL**: where a command's result opens. When PANEL is chosen, an **AUTO** check hex shows at the right end of the bottom row, its text on the same line as SCREEN and PANEL (the panel slides up by itself). Commands without a result screen show AUTO PANEL there.
-- Settings live in one place: behind the gear on the Agent map (Android), in its rail MAP | LOGS | SETTINGS (iPhone 1.2.0). The menu's last tab is `\\LOGS`.
+- Settings live in one place: behind the gear on the Agent map (Android), in its rail MAP | LOGS | SETTINGS (iPhone 1.2.0). The menu's last tab is `\\LOGS` on Android; on iPhone (1.5.0) the logs are only on the Agent map, with a rail ALL | one choice per PC that slides sideways when it is too long.
 - The command counter (`08/24`) ends the agent line, after the status.
-- Same rail for `\\LIVE | \\LOGS` (Profiler) and ↓ PHONE | ↑ PC (Transfer).
+- Same rail for `\\LIVE | \\PROCESSES | \\LOGS` (Profiler; no PROCESSES on Android, where it has its own page) and ↓ PHONE | ↑ PC (Transfer).
 
 ## 6. Feedback
 

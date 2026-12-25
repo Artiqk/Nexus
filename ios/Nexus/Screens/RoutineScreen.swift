@@ -246,8 +246,8 @@ struct RoutineScreen: View {
         let c = layout.center
         ZStack(alignment: .topLeading) {
             HexBackdrop(origin: c).equatable()
-            SendWave(origin: c, start: model.waveStart).allowsHitTesting(false)
             hex.position(c)
+            SendWave(origin: c, start: model.waveStart, inverted: model.inverted).allowsHitTesting(false)
             VStack(spacing: 0) {
                 AgentLine(title: model.agent.name, info: Format.status(model.agent), trouble: !model.agent.isOnline)
                 PathTag(category: "Routines", name: Format.tagName(model.routine.name), p: 1, size: 26, glitch: model.tagGlitch).padding(.horizontal, Self.side)

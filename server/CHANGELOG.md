@@ -1,5 +1,12 @@
 # Changelog — Nexus server
 
+## 1.3.0 — 2026-12-25
+Agents and older apps keep working. No migration.
+- New category PRANK: Whisper, Open a link, BSOD and Screamer. The Android app shows it as a seventh tab, with a generic icon until its next version.
+- `GET /api/v1/commands?agent_id=…`: the last 50 commands sent to one PC, for the logs of the iPhone app 1.5.0.
+- `blackout` is now called Blind in the apps. The command id does not change: agents, routines and the saved menu order keep working.
+- Dashboard icons redrawn like the iPhone app: `standby`, `blackout`, `spying`, `devices`, `ping`. New icon `prank`.
+
 ## 1.2.0 — 2026-12-25
 Update the server first, then the agents (1.3.0). Older agents and apps keep working. No migration.
 - **Files up to 1 GB, PC to phone.** The server no longer holds the file: when the phone asks for it, the PC sends raw bytes over its own HTTPS connection (`PUT /api/v1/uploads/:transfer_id`) and the server passes them on. No base64. The memory used no longer depends on the size of the file.

@@ -78,11 +78,27 @@ final class WalkthroughTests: XCTestCase {
         shoot("menu-inter")
     }
 
+    /// L'app garde l'appairage d'un parcours à l'autre : on l'oublie d'abord.
+    private func unpaired(_ server: XCUIElement) throws {
+        let node = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'SERVER'")).firstMatch
+        for _ in 0..<40 where !server.exists && !node.exists { sleep(1) }
+        if !server.exists {
+            node.tap()
+            XCTAssertTrue(app.buttons["Forget this pairing"].waitForExistence(timeout: 20), "the server panel did not open")
+            sleep(1)
+            app.buttons["Forget this pairing"].tap()
+            XCTAssertTrue(app.buttons["Forget"].waitForExistence(timeout: 20))
+            sleep(1)
+            app.buttons["Forget"].tap()
+        }
+        XCTAssertTrue(server.waitForExistence(timeout: 45), "the pairing screen did not show")
+    }
+
     /// Appaire l'app et ouvre le menu du PC de bureau.
     private func enter() throws -> XCUIElement {
         app.launch()
         let server = app.textFields["server"]
-        XCTAssertTrue(server.waitForExistence(timeout: 20))
+        try unpaired(server)
         sleep(1)
         server.tap()
         server.typeText("127.0.0.1:3000\n")
@@ -208,6 +224,14 @@ final class WalkthroughTests: XCTestCase {
         rail("View", 0.5)
         sleep(4)
         shoot("map-logs")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS ':'")).firstMatch.tap()
+        sleep(2)
+        shoot("log-panel")
+        back()
+        sleep(1)
+        rail("PC", 0.35)
+        sleep(2)
+        shoot("map-logs-one-pc")
         rail("View", 0.85)
         sleep(1)
         shoot("settings")
@@ -244,7 +268,7 @@ final class WalkthroughTests: XCTestCase {
         app.launch()
         shoot("boot")
         let server = app.textFields["server"]
-        XCTAssertTrue(server.waitForExistence(timeout: 20))
+        try unpaired(server)
         sleep(1)
         shoot("pairing-empty")
 
@@ -321,7 +345,7 @@ final class WalkthroughTests: XCTestCase {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         // La première fois, iOS demande d'autoriser Face ID
         let allow = springboard.alerts.buttons.element(boundBy: 1)
-        if name == "first", allow.waitForExistence(timeout: 5) {
+        if name == "first", allow.waitForExistence(timeout: 10) {
             shoot("face-id-permission")
             allow.tap()
         }
@@ -357,12 +381,12 @@ final class WalkthroughTests: XCTestCase {
         sleep(1)
         // Glisser de côté : la commande suivante
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.72)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.72)))
-        XCTAssertTrue(app.buttons["Run Blackout"].waitForExistence(timeout: 20), "swipe did not change the command")
+        XCTAssertTrue(app.buttons["Run Blind"].waitForExistence(timeout: 20), "swipe did not change the command")
         sleep(1)
-        tapHex("Blackout")
+        tapHex("Blind")
         sleep(4)
         shoot("blackout-off")
-        tapHex("Blackout")
+        tapHex("Blind")
         sleep(3)
         shoot("blackout-on")
         closePage()
@@ -386,14 +410,6 @@ final class WalkthroughTests: XCTestCase {
         abort.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1)
         XCTAssertTrue(abort.waitForNonExistence(timeout: 45), "abort did not stop the timer")
         shoot("shutdown-aborted")
-        closePage()
-
-        open("BSOD")
-        hex("BSOD").press(forDuration: 1)
-        sleep(4)
-        shoot("bsod-live")
-        tapHex("BSOD")
-        sleep(2)
         closePage()
 
         tab("MEDIA")
@@ -424,8 +440,15 @@ final class WalkthroughTests: XCTestCase {
         shoot("output")
         closePage()
 
-        tab("INTEL")
-        shoot("menu-intel")
+        tab("PRANK")
+        shoot("menu-prank")
+        open("BSOD")
+        hex("BSOD").press(forDuration: 1)
+        sleep(4)
+        shoot("bsod-live")
+        tapHex("BSOD")
+        sleep(2)
+        closePage()
         open("Whisper")
         shoot("whisper")
         // Rien de tapé : le clavier s'ouvre
@@ -439,6 +462,9 @@ final class WalkthroughTests: XCTestCase {
         sleep(1)
         shoot("whisper-done")
         closePage()
+
+        tab("INTEL")
+        shoot("menu-intel")
         open("Clipboard")
         shoot("clipboard")
         closePage()
@@ -458,14 +484,6 @@ final class WalkthroughTests: XCTestCase {
 
         tab("ROUTINES")
         shoot("menu-routines")
-        tab("LOGS")
-        sleep(1)
-        shoot("menu-logs")
-        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Whisper' AND label CONTAINS ':'")).firstMatch.tap()
-        sleep(2)
-        shoot("log-panel")
-        back()
-        sleep(1)
     }
 
     /// Un dossier, un texte, deux fichiers transférés, une recherche, une image, RENAME et DELETE.
@@ -499,6 +517,8 @@ final class WalkthroughTests: XCTestCase {
 
         // La photo est dans Pictures : la recherche part du dossier de l'utilisateur
         back()
+        // Sur un Mac lent, un geste se perd pendant le passage de la page d'avant
+        if !app.buttons["Pictures"].waitForExistence(timeout: 15) { back() }
         waitFor("Pictures")
         sleep(1)
         app.buttons["Search"].tap()
@@ -554,7 +574,7 @@ final class WalkthroughTests: XCTestCase {
         app.buttons["Save"].tap()
         // La première fois, iOS demande d'autoriser l'ajout aux photos
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons.element(boundBy: 1)
-        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        if allow.waitForExistence(timeout: 30) { allow.tap() }
         XCTAssertTrue(app.staticTexts["saved · Photos"].waitForExistence(timeout: 45), "the screenshot was not saved")
         shoot("shot-saved")
         back()
@@ -563,8 +583,10 @@ final class WalkthroughTests: XCTestCase {
     }
 
     private func processes() {
-        open("Processes")
-        tapHex("Processes")
+        open("Profiler")
+        tapHex("Profiler")
+        sleep(3)
+        rail("Page", 0.5)
         let program = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'chrome.exe'")).firstMatch
         expect(program, "chrome.exe")
         shoot("processes")

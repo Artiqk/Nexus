@@ -108,6 +108,13 @@ struct FactsBlock: View {
     }
 }
 
+/// Un bloc qui défile entre l'étiquette d'une page et le rail ou les onglets du bas : le cadre du SHELL.
+struct Framed: ViewModifier {
+    func body(content: Content) -> some View {
+        content.background(Veil()).padding(EdgeInsets(top: 10, leading: 20, bottom: 16, trailing: 20))
+    }
+}
+
 /// Le cadre du SHELL et des résultats : le pavage se voit au travers, sous un voile et des lignes de balayage.
 struct Veil: View {
     var body: some View {

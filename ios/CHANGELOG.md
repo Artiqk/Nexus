@@ -1,7 +1,17 @@
 # Changelog — Nexus iPhone app
 
-## 1.4.1 — 2026-12-25
+## 1.5.0 — 2026-12-25
+Update the server to 1.3.0 first: the PRANK tab comes from it. Mockups: `nexus/maquettes-categories/`.
+- **New PRANK tab**: WHISPER, OPEN_URL, BSOD and SCREAMER. A menu you sorted keeps its order; the four commands move to PRANK, except those you had already put in another tab.
+- **PROCESSES is a page of PROFILER**: LIVE | PROCESSES | LOGS. The list takes the whole height; the facts and KILL only show once a program is chosen, and the hold bar takes the place of the facts. If results open in the PANEL, PROCESSES keeps its place in the menu.
+- **LOGS left the bottom bar**, still six tabs. The LOGS page of the Agent map has a rail to show one PC only, with its own last 50 commands.
+- The close hexagon is red again.
+- SETTINGS and LOGS scroll inside the same frame as SHELL.
+- Agent map: the rail sits lower, clear of the block above it.
+- Command wave: it now visibly starts from the main hexagon. Its edge lights up first, then the light leaves from it. The wave also waits until the screen is no longer inverted. It lasts 0.82 s instead of 0.74 s.
 - FILES: the list and the heights of its rows always come from the same folder. Drawn from two different ones, the app could have closed. Never seen, found while reading the code.
+- BLACKOUT is now called BLIND (needs server 1.3.0; an older one still shows BLACKOUT in the menu).
+- New icons: POWER tab (thinner), BLIND, SMAP, DISCOVER, PING and the PRANK tab. Mockup: `nexus/maquettes-icones/icons-v2/`.
 
 ## 1.4.0 — 2026-12-25
 Needs server 1.2.0 and agent 1.3.0. With an older one, files stay limited to 100 MB.

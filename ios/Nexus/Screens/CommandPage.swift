@@ -29,8 +29,8 @@ struct CommandPage: View {
     var body: some View {
         let c = center
         ZStack(alignment: .topLeading) {
-            SendWave(origin: c, start: model.waveStart).allowsHitTesting(false)
             if landed { MainCase(model: model).position(c) }
+            SendWave(origin: c, start: model.waveStart, inverted: model.inverted).allowsHitTesting(false)
             touch(c)
             column
             if model.countdown != nil, landed { AbortDiamond(model: model).position(x: c.x, y: c.y + Hex.tile + AbortDiamond.height / 2) }
@@ -249,7 +249,7 @@ struct CommandPage: View {
         if model.bsodLive, let since = model.bsodSince {
             return ("ON SCREEN", "fake crash · " + (model.bsodScreens > 0 ? Format.plural(model.bsodScreens, "screen") + " · " : "") + "tap to close", since, true)
         }
-        if model.onBlackout, let since = model.blackoutSince { return ("BLACKOUT", "screens off since " + Format.hour(since), since, true) }
+        if model.onBlackout, let since = model.blackoutSince { return ("BLIND", "screens off since " + Format.hour(since), since, true) }
         if let entry = model.stage.waiting { return (Waiting.word(entry.def.id), Waiting.legend(entry.def, entry.parameters, entry.phase), entry.started, false) }
         return nil
     }

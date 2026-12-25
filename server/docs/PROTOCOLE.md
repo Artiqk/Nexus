@@ -61,7 +61,7 @@ N'importe quelle machine du réseau peut répondre à sa place. L'application mo
 | `POST /api/v1/commands` | Envoie une commande, répond `202` tout de suite |
 | `GET /api/v1/commands/:request_id` | Son état, et son résultat une fois finie |
 | `GET /api/v1/commands/:request_id/file` | Le fichier rendu par `file_get` ou `file_preview`, en octets (voir « Fichiers ») |
-| `GET /api/v1/commands` | Les 50 dernières commandes de cette application (LOGS), sans ses relectures automatiques (`now_playing`, `timer_status`, `live_stats`…). `process_list` et `eavesdrop`, relancées en continu par leur page, ne comptent qu'une fois par visite |
+| `GET /api/v1/commands[?agent_id=…]` | Les 50 dernières commandes de cette application (LOGS), vers tous les PC ou vers celui-là, sans ses relectures automatiques (`now_playing`, `timer_status`, `live_stats`…). `process_list` et `eavesdrop`, relancées en continu par leur page, ne comptent qu'une fois par visite |
 | `GET /api/v1/commands?agent_id=…&cmd_id=…[&limit=1..10]` | Les derniers lancements de cette commande sur ce PC par cette application, résultats compris (LAST RUN) |
 | `GET /api/v1/alerts` | Alertes : PC en ligne ou hors ligne, sessions Windows (voir plus bas) |
 | `GET /api/v1/routines?agent_id=…` | Les routines d'un PC (voir plus bas) |
@@ -359,7 +359,7 @@ PUT /api/v1/uploads/:transfer_id        → 204 quand tout est passé
 
 **Minuterie d'alimentation** : avec `delay`, `shutdown`, `restart` et `sleep` répondent tout de suite `{ timer: { action, due, remaining_s, total_s } }` (`due` en ISO 8601, les durées en secondes) et agissent plus tard. Une seule minuterie par PC : la dernière remplace la précédente, une action immédiate l'annule. `timer_status` répond la même description `{ action, due, remaining_s, total_s }`, ou `{ action: null }` sans minuterie. `timer_abort` répond `{ aborted }` (l'action annulée), ou l'erreur `NO_TIMER`. L'agent confie l'arrêt et le redémarrage à Windows (`shutdown.exe /t`), qui tient même si l'agent s'arrête ; la mise en veille est comptée par l'agent.
 
-**Blackout** : `blackout` est une bascule. Écrans allumés, elle les met en veille (comme après le délai d'inactivité de Windows) ; éteints par l'agent, elle les rallume. Elle répond l'état, comme `blackout_status` : `{ screens: "off", since, elapsed_s }`, ou `{ screens: "on", woken_s }`. `woken_s` (secondes, ou null) dit depuis quand quelqu'un a rallumé les écrans sur le PC (souris, clavier) après le dernier blackout ; Windows les rallume dès qu'on touche le PC.
+**Blackout** (« Blind » dans l'app) : `blackout` est une bascule. Écrans allumés, elle les met en veille (comme après le délai d'inactivité de Windows) ; éteints par l'agent, elle les rallume. Elle répond l'état, comme `blackout_status` : `{ screens: "off", since, elapsed_s }`, ou `{ screens: "on", woken_s }`. `woken_s` (secondes, ou null) dit depuis quand quelqu'un a rallumé les écrans sur le PC (souris, clavier) après le dernier blackout ; Windows les rallume dès qu'on touche le PC.
 
 **Liens** : `open_url` ouvre `url` dans le navigateur par défaut du PC et répond `{ "url" }`. Le serveur puis l'agent n'acceptent que `http` et `https` : un lien ne peut pas lancer un programme ni ouvrir un fichier (`file:`, `ms-settings:`…).
 

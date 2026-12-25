@@ -53,7 +53,7 @@ function commandRoutes({ commands, unlocks, transfers }) {
   })
 
   // ?agent_id=…&cmd_id=… : les derniers lancements de cette commande sur ce PC, résultats
-  // compris (LAST RUN). Sans filtre : les 50 dernières commandes, sans les résultats.
+  // compris (LAST RUN). Sans cmd_id : les 50 dernières commandes, vers ce PC ou vers tous, sans les résultats.
   router.get('/', (req, res) => {
     const deviceId = currentDevice(res).device_id
     const { agent_id, cmd_id, limit } = req.query
@@ -63,7 +63,7 @@ function commandRoutes({ commands, unlocks, transfers }) {
       res.json({ commands: commands.lastRuns(deviceId, agent_id, cmd_id, count) })
       return
     }
-    res.json({ commands: commands.listBy(deviceId) })
+    res.json({ commands: commands.listBy(deviceId, typeof agent_id === 'string' ? agent_id : undefined) })
   })
 
   router.get('/:id', (req, res) => {
