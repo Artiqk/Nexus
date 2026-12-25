@@ -85,11 +85,9 @@ struct CommandsScreen: View {
         .frame(width: layout.size.width, height: layout.size.height)
         .coordinateSpace(Self.space)
         .task(id: front) { if front { await model.live() } }
-        .onAppear {
-            model.start()
-            Router.shared.onBack(back)
-        }
-        .onDisappear { model.close() }
+        .onAppear { model.start() }
+        .onBack(back)
+        .onClose { model.close() }
         .onChange(of: model.menuOpen) {
             // Le PC a changé d'état tout seul : pas de trajet
             if trip == nil { p = model.menuOpen ? 0 : 1 }

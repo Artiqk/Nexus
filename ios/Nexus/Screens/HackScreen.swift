@@ -65,8 +65,8 @@ struct HackScreen: View {
                 try? await Task.sleep(for: .seconds(Timing.agentRefresh))
             }
         }
-        .onAppear { model.guardBack() }
-        .onDisappear { model.stop() }
+        .onBack { model.back() }
+        .onClose { model.stop() }
     }
 
     private func status(_ fill: Double) -> some View {
@@ -290,12 +290,9 @@ final class HackModel {
     }
 
     /// Retour sans déverrouiller : la page d'avant reviendrait aussitôt ici, donc on rentre à la carte.
-    func guardBack() {
-        guard expired else { return }
-        Router.shared.onBack {
-            Router.shared.home()
-            return true
-        }
+    func back() -> Bool {
+        if expired { Router.shared.home() }
+        return expired
     }
 }
 

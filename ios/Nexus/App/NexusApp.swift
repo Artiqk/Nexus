@@ -20,6 +20,26 @@ extension EnvironmentValues {
     @Entry var layout = ScreenLayout()
     /// Vrai pour la page de devant, tant que l'app est à l'écran : seule elle interroge le serveur.
     @Entry var front = false
+    /// La page où l'on est, pour onBack et onClose.
+    @Entry var page = UUID()
+}
+
+extension View {
+    /// La page traite elle-même le retour : vrai si elle s'en est chargée (une commande revient au menu).
+    func onBack(_ action: @escaping () -> Bool) -> some View { modifier(PageHooks(back: action)) }
+    /// La page est fermée pour de bon. onDisappear ne le dit pas : iOS peut aussi l'appeler pour une
+    /// page seulement recouverte, dans son propre contrôleur, et le travail en cours s'arrêtait.
+    func onClose(_ action: @escaping () -> Void) -> some View { modifier(PageHooks(close: action)) }
+}
+
+private struct PageHooks: ViewModifier {
+    var back: (() -> Bool)?
+    var close: (() -> Void)?
+    @Environment(\.page) private var page
+
+    func body(content: Content) -> some View {
+        content.onAppear { Router.shared.hook(page, back: back, close: close) }
+    }
 }
 
 struct RootView: View {
@@ -41,6 +61,7 @@ struct RootView: View {
                             .frame(width: layout.size.width, height: layout.size.height)
                             .environment(\.front, front && phase != .background)
                             .environment(\.layout, layout)
+                            .environment(\.page, page.id)
                     }
                     // La page du dessous ne se dessine que pendant le passage
                     .opacity(last || router.zoom != nil ? 1 : 0)

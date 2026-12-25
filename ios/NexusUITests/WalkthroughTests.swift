@@ -9,13 +9,20 @@ final class WalkthroughTests: XCTestCase {
 
     override func setUp() { continueAfterFailure = false }
 
-    /// Les pages ajoutées après la première version, en deux parcours : relancer l'un ne refait pas
-    /// l'autre. Un écran manqué n'arrête pas un parcours : les suivants sont quand même capturés.
+    /// Les pages ajoutées après la première version, en parcours séparés : relancer l'un ne refait pas
+    /// les autres. Un écran manqué n'arrête pas un parcours : les suivants sont quand même capturés.
     func testTools() throws {
         _ = try enter()
         continueAfterFailure = true
         liveTools()
         network()
+    }
+
+    func testFiles() throws {
+        _ = try enter()
+        tab("INTEL")
+        files()
+        screenshot()
     }
 
     func testRoutinesAndSettings() throws {
@@ -387,8 +394,6 @@ final class WalkthroughTests: XCTestCase {
         open("Clipboard")
         shoot("clipboard")
         closePage()
-        files()
-        screenshot()
         processes()
 
         tab("NETWORK")

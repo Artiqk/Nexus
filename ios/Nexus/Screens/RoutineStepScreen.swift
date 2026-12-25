@@ -60,13 +60,11 @@ struct RoutineStepScreen: View {
             .padding(.bottom, layout.insets.bottom)
             .frame(width: layout.size.width, height: layout.size.height)
         }
-        .onAppear {
-            Router.shared.onBack {
-                guard asked != nil else { return false }
-                typing = false
-                asked = nil
-                return true
-            }
+        .onBack {
+            guard asked != nil else { return false }
+            typing = false
+            asked = nil
+            return true
         }
         .task(id: asked?.def.id) { if asked?.parameter.kind == .audioDevice { await readOutputs() } }
     }

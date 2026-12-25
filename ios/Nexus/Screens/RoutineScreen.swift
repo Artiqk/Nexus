@@ -260,7 +260,7 @@ struct RoutineScreen: View {
             if model.inverted { Rectangle().fill(Palette.craie).blendMode(.difference).allowsHitTesting(false).transition(.identity) }
         }
         .frame(width: layout.size.width, height: layout.size.height)
-        .onDisappear { model.close() }
+        .onClose { model.close() }
         .onChange(of: touching) { if !touching { end(tapped: false) } }
     }
 

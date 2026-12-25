@@ -169,7 +169,7 @@ struct TransferScreen: View {
             started = true
             start()
         }
-        .onDisappear { model.close() }
+        .onClose { model.close() }
         .onChange(of: touching) { if !touching { pressed = false } }
     }
 

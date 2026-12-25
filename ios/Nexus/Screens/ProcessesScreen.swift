@@ -266,7 +266,7 @@ struct ProcessesScreen: View {
             .frame(width: layout.size.width, height: layout.size.height)
         }
         .onAppear { model.start(listed) }
-        .onDisappear { model.close() }
+        .onClose { model.close() }
         .task(id: front) { if front { await model.live() } }
     }
 
