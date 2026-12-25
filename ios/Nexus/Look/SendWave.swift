@@ -132,7 +132,7 @@ struct SendWave: UIViewRepresentable {
         }
 
         /// Le « rayon » hexagonal d'un point : la case de ce rayon, posée au centre, passe par lui.
-        private static func radius(_ p: CGPoint) -> CGFloat { max(abs(p.x) / Hex.halfWidth, abs(p.y) + abs(p.x) * Hex.slope) }
+        static func radius(_ p: CGPoint) -> CGFloat { max(abs(p.x) / Hex.halfWidth, abs(p.y) + abs(p.x) * Hex.slope) }
 
         /// Le sixième où tombe un point, 0 en haut à droite. Un trait sur la limite va toujours du même côté.
         private static func sector(_ p: CGPoint) -> Int {

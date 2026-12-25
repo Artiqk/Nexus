@@ -333,7 +333,7 @@ final class HackModel {
         granted = status
         Sfx.granted()
         try await Task.sleep(for: .seconds(Timing.doneFlash))
-        if expired { Router.shared.close() } else { Router.shared.replace(with: .commands(agent, intro: true)) }
+        if expired { Router.shared.close(wave: Prefs.openingWave) } else { Router.shared.replace(with: .commands(agent, intro: true), wave: Prefs.openingWave) }
     }
 
     /// Retour sans déverrouiller : la page d'avant reviendrait aussitôt ici, donc on rentre à la carte.

@@ -16,11 +16,13 @@ enum Prefs {
         get { store.object(forKey: "wave_style") as? Int ?? (flag("command_wave", true) ? 2 : 0) }
         set { store.set(newValue, forKey: "wave_style") }
     }
-    /// L'animation de HACK au menu : 0, aucune ; 1, iris ; 2, onde.
+    /// L'animation de HACK au menu : 0, aucune ; 1, iris ; 2, onde ; 3, triangles.
     static var openingStyle: Int {
         get { store.object(forKey: "opening_style") as? Int ?? 1 }
         set { store.set(newValue, forKey: "opening_style") }
     }
+    /// L'onde choisie, qui ouvre aussi un PC resté déverrouillé ; nil pour IRIS et OFF.
+    static var openingWave: OpeningWave? { OpeningWave(rawValue: openingStyle) }
     /// Le menu, rangé par la touche de tri.
     static var cardOrder: CardOrder {
         get { store.dictionary(forKey: "card_order") as? CardOrder ?? [:] }

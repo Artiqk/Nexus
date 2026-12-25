@@ -36,7 +36,7 @@ struct CommandsScreen: View {
     @State private var places = HexMenu.Places()
     /// Le centre de la case principale : celui de l'écran, si la page en a la place.
     @State private var center: CGPoint?
-    /// L'ouverture : le noir et ses lignes, puis le menu qui paraît (0 à 1).
+    /// L'ouverture IRIS : le noir, puis le menu qui paraît (0 à 1).
     @State private var covered: Bool
     @State private var shown: Double
     @State private var decipher: Date?
@@ -46,7 +46,7 @@ struct CommandsScreen: View {
     @Environment(\.displayScale) private var scale
 
     init(agent: Agent, intro: Bool = false) {
-        self.init(model: CommandModel(agent), intro: intro && !calm && Prefs.openingStyle != 0)
+        self.init(model: CommandModel(agent), intro: intro && !calm && Prefs.openingStyle == 1)
     }
 
     /// Un état donné, pour les captures des tests.

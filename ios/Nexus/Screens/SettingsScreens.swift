@@ -5,8 +5,8 @@ import SwiftUI
 struct OptionsPanel: View {
     /// La marge dans le cadre de la page.
     static let side: CGFloat = 12
-    /// Les styles de l'ouverture, dans l'ordre du rail : IRIS, WAVE, OFF.
-    private static let openings = [1, 2, 0]
+    /// Les styles de l'ouverture, dans l'ordre du rail : IRIS, WAVE, TRIANGLES, OFF.
+    private static let openings = [1, 2, 3, 0]
     /// Ceux de la vague : LINES, TRIANGLES, OFF.
     private static let waves = [1, 2, 0]
 
@@ -28,10 +28,9 @@ struct OptionsPanel: View {
             }
             .onChange(of: result) { Prefs.openPage = result == 0 }
             OptionToggle(name: "Open the panel by itself", description: "When a command ends", isOn: $autoPanel).onChange(of: autoPanel) { Prefs.autoPanel = autoPanel }
-            OptionRow(name: "Opening animation", description: "From UNLOCK to the menu") {
-                RailSwitch(caption: "Opening animation", labels: ["IRIS", "WAVE", "OFF"], choice: $opening, width: 150, showsCaption: false)
-            }
-            .onChange(of: opening) { Prefs.openingStyle = Self.openings[opening] }
+            OptionRow(name: "Opening animation", description: "From UNLOCK to the menu") {}
+            RailSwitch(caption: "Opening animation", labels: ["IRIS", "WAVE", "TRIANGLES", "OFF"], choice: $opening, width: whole, showsCaption: false)
+                .onChange(of: opening) { Prefs.openingStyle = Self.openings[opening] }
             OptionRow(name: "Command wave", description: "Light on the hexagons") {}
             RailSwitch(caption: "Command wave", labels: ["LINES", "TRIANGLES", "OFF"], choice: $wave, width: whole, showsCaption: false)
                 .onChange(of: wave) { Prefs.waveStyle = Self.waves[wave] }

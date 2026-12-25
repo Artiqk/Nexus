@@ -1,5 +1,11 @@
 # Changelog — Nexus iPhone app
 
+## 1.9.2 — 2026-12-25
+Mockup: `opening-wave-v1.mp4` (`nexus/maquettes-opening-wave/`), choice C added next to WAVE.
+- **New opening animation: TRIANGLES.** The triangles of the background flash white, then cyan, from the center out, and the menu shows behind them. SETTINGS › Opening animation is now IRIS | WAVE | TRIANGLES | OFF.
+- WAVE is slower: 1.1 s at a steady speed instead of 0.66 s, most of it over in the first 0.3 s.
+- Fixed: with WAVE chosen, opening a PC that was still unlocked, or unlocking after the session expired under a page, showed a growing or shrinking hexagon that looked like IRIS. The chosen wave now plays there too. A tap still skips it.
+
 ## 1.9.1 — 2026-12-25
 - SHELL, RUN mode: the field no longer fills itself with `8 characters` (or another number). The server keeps only the length of a shell command, and the app put that text back as if you had typed it.
 
