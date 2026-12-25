@@ -1,5 +1,8 @@
 # Changelog — Nexus iPhone app
 
+## 1.9.1 — 2026-12-25
+- SHELL, RUN mode: the field no longer fills itself with `8 characters` (or another number). The server keeps only the length of a shell command, and the app put that text back as if you had typed it.
+
 ## 1.9.0 — 2026-12-25
 Needs server 1.6.0 and agent 1.7.0. With an older agent, a PC has neither BLIND nor BSOD. Mockups: `6-jammer-v5.png` and `7-modes-v2.png` (`nexus/maquettes-jammer/`).
 - **JAMMER, in POWER.** It covers every screen of the PC with one of three modes: BLACKOUT (all black), BSOD (a fake crash) or UPDATE (a fake Windows update that never ends). It replaces BLIND and BSOD. The app remembers the last mode.

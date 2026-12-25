@@ -738,7 +738,7 @@ final class CommandModel {
     private func lastRun(_ card: Card, _ command: Command) {
         stage.handle = Handle(title: command.isFailed ? "LAST RUN · FAILED" : "LAST RUN", failed: command.isFailed)
         // La dernière saisie revient dans le champ ; ce qu'on a déjà tapé gagne
-        if card.isTyped, drafts[card.id] == nil, !typing, let input = card.input, let value = command.parameters.text(input.name), !value.isEmpty {
+        if drafts[card.id] == nil, !typing, let value = card.lastTyped(command.parameters) {
             drafts[card.id] = value
         }
     }
