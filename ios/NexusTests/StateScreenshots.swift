@@ -40,13 +40,15 @@ final class StateScreenshots: XCTestCase {
         XCTAssertFalse(model.inverted)
     }
 
-    /// La vague d'envoi, arrêtée 0,2 s après son départ, dans ses deux styles.
+    /// La vague d'envoi, au départ puis plus loin, dans ses deux styles.
     func testSendWave() async throws {
         defer { UserDefaults.standard.removeObject(forKey: "wave_style") }
         let c = CGPoint(x: UIScreen.main.bounds.midX, y: UIScreen.main.bounds.midY)
         for (style, name) in [(1, "wave-lines"), (2, "wave-triangles")] {
             Prefs.waveStyle = style
-            try await shoot(name, ZStack { HexBackdrop(origin: c); SendWave(origin: c, start: .now); MainHex().position(c) }, frozenAt: 0.2)
+            for moment in [0.05, 0.12, 0.28] {
+                try await shoot("\(name)-\(Int(moment * 1000))", ZStack { HexBackdrop(origin: c); MainHex().position(c); SendWave(origin: c, start: .now) }, frozenAt: moment)
+            }
         }
     }
 

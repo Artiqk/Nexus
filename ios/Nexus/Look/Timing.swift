@@ -34,7 +34,11 @@ enum Timing {
     /// Au moins ce temps en négatif : un toucher très court se voit quand même.
     static let inverted = 0.12
     /// La vague d'envoi : sa durée, celle de son trajet, et le fondu qui la termine.
-    static let wave = 0.74
+    static let wave = 0.82
+    /// Le bord de la case principale s'allume, la lumière en part, puis il s'éteint.
+    static let waveHold = 0.08
+    static let waveEdge = 0.4
+    static let waveEdgeFade = 0.25
     static let waveTravel = 0.65
     static let waveFade = 0.35
 
