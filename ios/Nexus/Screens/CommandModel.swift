@@ -623,7 +623,8 @@ final class CommandModel {
         if entry.error?.code == AgentUpdate.failed {
             stage.lines = [Line(text: "\\\\UPDATE FAILED", color: Palette.alerteTexte),
                            Line(text: (entry.before.version ?? "the old version") + " is back · " + (entry.def.isHeld ? "hold" : "tap") + " to retry", color: Palette.brume)]
-            return refresh()
+            refresh()
+            return
         }
         stage.red = true
         if let command = entry.command {
@@ -667,7 +668,8 @@ final class CommandModel {
         if isUpdate {
             stage.handle = nil
             stage.lines = [Line(text: "\\\\UPDATED · " + (card?.preset.text("version") ?? ""), color: Palette.cyan), Line(text: "the agent is back", color: Palette.brume)]
-            return refresh()
+            refresh()
+            return
         }
         read(command)
         if command.cmdId == CommandIds.jammer || result?.object("timer") != nil {
@@ -855,7 +857,7 @@ final class CommandModel {
         say("> checking", Palette.craie)
         let start = Date.now, asked = refresh()
         Task {
-            await asked?.value
+            _ = try? await asked?.value
             try? await Task.sleep(for: .seconds(max(0, Timing.offlineCheck + start.timeIntervalSinceNow)))
             checking = false
             guard !closed, !agent.isOnline else { return }
@@ -866,7 +868,7 @@ final class CommandModel {
     }
 
     @discardableResult
-    private func refresh() -> Task<Void, Never>? {
+    private func refresh() -> Task<Void, Error>? {
         guard let api = Session.shared.api else { return nil }
         let ticket = reads.begin("agents")
         return Task {
