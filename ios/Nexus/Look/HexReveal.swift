@@ -156,12 +156,24 @@ struct Packets: UIViewRepresentable {
     }
 
     let routes: [Route]
+    @Environment(\.front) private var front
 
     func makeUIView(context: Context) -> Moving { Moving() }
-    func updateUIView(_ view: Moving, context: Context) { view.show(routes) }
+
+    func updateUIView(_ view: Moving, context: Context) {
+        view.show(routes)
+        view.run(front)
+    }
 
     final class Moving: UIView {
         private var routes: [Route] = []
+
+        /// Sous une autre page, les carrés s'arrêtent ; au retour, ils reprennent là où l'horloge les met.
+        func run(_ on: Bool) {
+            guard on != (layer.speed == 1) else { return }
+            layer.timeOffset = on ? 0 : layer.convertTime(CACurrentMediaTime(), from: nil)
+            layer.speed = on ? 1 : 0
+        }
 
         func show(_ next: [Route]) {
             guard next != routes else { return }

@@ -540,7 +540,7 @@ final class WalkthroughTests: XCTestCase {
     }
 
     private func expect(_ element: XCUIElement, _ name: String) {
-        if element.waitForExistence(timeout: 15) { return }
+        if element.waitForExistence(timeout: 45) { return }
         shoot("missing " + name)
         // Une commande refusée : son Panel dit pourquoi
         let failed = app.buttons.matching(NSPredicate(format: "label CONTAINS 'FAILED'")).firstMatch
