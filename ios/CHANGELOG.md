@@ -1,5 +1,8 @@
 # Changelog — Nexus iPhone app
 
+## 1.9.3 — 2026-12-26
+- Fixed: TRIANGLES showed the whole menu at once, under the flashing triangles. The menu now shows only behind the triangles that have passed.
+
 ## 1.9.2 — 2026-12-25
 Mockup: `opening-wave-v1.mp4` (`nexus/maquettes-opening-wave/`), choice C added next to WAVE.
 - **New opening animation: TRIANGLES.** The triangles of the background flash white, then cyan, from the center out, and the menu shows behind them. SETTINGS › Opening animation is now IRIS | WAVE | TRIANGLES | OFF.
