@@ -35,15 +35,18 @@ struct RootView: View {
                 ForEach(router.pages) { page in
                     let last = page.id == router.pages.last?.id
                     let front = page.id == router.front
-                    PageView(id: page.id, screen: page.screen)
-                        .equatable()
-                        .modifier(HexZoom(run: last ? router.zoom : nil, layout: layout))
-                        .environment(\.front, front && phase != .background)
-                        // La page du dessous ne se dessine que pendant le passage
-                        .opacity(last || router.zoom != nil ? 1 : 0)
-                        .allowsHitTesting(front)
-                        .accessibilityHidden(!front)
-                        .zIndex(depth(page.id))
+                    HexReveal(run: last ? router.zoom.map { run($0, layout) } : nil) {
+                        PageView(id: page.id, screen: page.screen)
+                            .equatable()
+                            .frame(width: layout.size.width, height: layout.size.height)
+                            .environment(\.front, front && phase != .background)
+                            .environment(\.layout, layout)
+                    }
+                    // La page du dessous ne se dessine que pendant le passage
+                    .opacity(last || router.zoom != nil ? 1 : 0)
+                    .allowsHitTesting(front)
+                    .accessibilityHidden(!front)
+                    .zIndex(depth(page.id))
                 }
                 // Juste au-dessus de sa page : une page ouverte ensuite grandit par-dessus
                 PanelHost(panel: router.panel)
@@ -68,6 +71,14 @@ struct RootView: View {
         .preferredColorScheme(.dark)
     }
 
+    /// Le passage d'une page à l'autre : la page de devant paraît dans un hexagone qui grandit
+    /// depuis la case du centre jusqu'à couvrir l'écran ; au retour, il y rétrécit.
+    private func run(_ zoom: Router.Zoom, _ layout: ScreenLayout) -> HexRun {
+        let cover = (hypot(layout.center.x, layout.center.y) + HexRun.glow) / Hex.halfWidth
+        return HexRun(id: zoom.id, center: layout.center, from: zoom.opening ? Hex.tile : cover, to: zoom.opening ? cover : Hex.tile,
+                      length: zoom.length, curve: Timing.inOutLayer, fades: true) { router.ended(zoom.id) }
+    }
+
     private func depth(_ id: Router.Page.ID) -> Double { Double(router.pages.firstIndex { $0.id == id } ?? 0) }
 }
 
@@ -83,7 +94,7 @@ private struct EdgeBack: View {
             .gesture(DragGesture(minimumDistance: 10, coordinateSpace: .global).onEnded { drag in
                 if drag.translation.width > 60, drag.translation.width > abs(drag.translation.height) { Router.shared.back() }
             })
-            .padding(.bottom, TabBar.height + bottom)
+            .padding(.bottom, TabBar.height + TabBar.under(bottom))
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityHidden(true)
     }
@@ -143,43 +154,5 @@ private struct PageView: View, Equatable {
         case .routineEdit(let agent, let routine, let onDone): RoutineEditScreen(agent: agent, routine: routine, onDone: onDone)
         case .routineStep(let agent, let title, let onAdd): RoutineStepScreen(agent: agent, title: title, onAdd: onAdd)
         }
-    }
-}
-
-/// Le passage d'une page à l'autre : la page de devant paraît dans un hexagone qui grandit
-/// depuis la case du centre jusqu'à couvrir l'écran ; au retour, il y rétrécit.
-private struct HexZoom: ViewModifier {
-    let run: Router.Zoom?
-    let layout: ScreenLayout
-
-    private static let glow: CGFloat = 16
-    /// Près de la case du centre, les deux pages se fondent sur cette part du trajet.
-    private static let fade = 0.15
-
-    func body(content: Content) -> some View {
-        TimelineView(.animation(paused: run == nil)) { time in
-            let at = run?.at(time.date) ?? 1
-            let cover = (hypot(layout.center.x, layout.center.y) + Self.glow) / Hex.halfWidth
-            let hex = Hex.outline(layout.center, Hex.tile + (cover - Hex.tile) * at)
-            content
-                .clipShape(run == nil ? AnyShape(Rectangle()) : AnyShape(Fixed(shape: hex)))
-                // Jamais tout à fait nulle : iOS ne dessinerait pas la page avant le départ
-                .opacity(max(0.01, min(1, at / Self.fade)))
-                .overlay {
-                    if run != nil {
-                        // Un Canvas de la taille de l'écran : le tracé seul déborderait de bien plus, et se peindrait en entier
-                        Canvas { context, _ in
-                            context.stroke(hex, with: .color(Palette.cyan.opacity(0.3)), lineWidth: Self.glow)
-                            context.stroke(hex, with: .color(Palette.cyan), lineWidth: Hex.mainLine)
-                        }
-                        .allowsHitTesting(false)
-                    }
-                }
-        }
-    }
-
-    private struct Fixed: Shape {
-        let shape: Path
-        func path(in rect: CGRect) -> Path { shape }
     }
 }

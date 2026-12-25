@@ -55,15 +55,7 @@ final class Router {
     struct Zoom {
         let id = UUID()
         let opening: Bool
-        /// nil : la page se construit encore, le passage attend sur sa première image.
-        var start: Date?
         var length: Double { opening ? Timing.pageOpen : Timing.pageBack }
-
-        /// 0 : sur la case du centre ; 1 : l'écran est couvert.
-        func at(_ date: Date) -> Double {
-            let t = start.map { Timing.inOut.value(at: min(1, max(0, date.timeIntervalSince($0) / length))) } ?? 0
-            return opening ? t : 1 - t
-        }
     }
 
     private(set) var pages = [Page(screen: .boot)]
@@ -171,14 +163,14 @@ final class Router {
         let run = Zoom(opening: opening)
         zoom = run
         Task {
-            // La page se construit et se dessine avant que son horloge ne parte
-            try? await Task.sleep(for: .milliseconds(20))
-            guard zoom?.id == run.id else { return }
-            zoom?.start = .now
-            try? await Task.sleep(for: .seconds(run.length))
-            if zoom?.id == run.id { settle() }
+            // iOS dit quand le passage est fini ; s'il ne le disait pas, l'app ne doit pas rester bloquée
+            try? await Task.sleep(for: .seconds(run.length + 1))
+            ended(run.id)
         }
     }
+
+    /// Le passage est arrivé au bout.
+    func ended(_ id: UUID) { if zoom?.id == id { settle() } }
 
     /// Finit tout de suite le passage en cours.
     private func settle() {

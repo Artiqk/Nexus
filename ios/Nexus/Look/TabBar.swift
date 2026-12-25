@@ -5,6 +5,10 @@ import SwiftUI
 struct TabBar: View {
     static let height: CGFloat = 66
 
+    /// Ce que la barre garde sous ses noms : elle descend dans la marge du bas d'iOS, comme celles
+    /// d'Apple, juste assez haut pour laisser le trait de retour à l'accueil.
+    static func under(_ inset: CGFloat) -> CGFloat { max(0, inset - 16) }
+
     struct Item: Identifiable, Equatable {
         let id: Int
         let label: String
@@ -16,6 +20,8 @@ struct TabBar: View {
     let items: [Item]
     let selected: Int
     let width: CGFloat
+    /// La marge du bas de l'écran.
+    let inset: CGFloat
     let action: (Int) -> Void
 
     var body: some View {
@@ -54,6 +60,8 @@ struct TabBar: View {
             }
         }
         .frame(width: width, height: Self.height)
+        .padding(.bottom, Self.under(inset))
+        .background(Palette.noir)
         .overlay(alignment: .top) { Rectangle().fill(Palette.acier).frame(height: 1) }
     }
 }

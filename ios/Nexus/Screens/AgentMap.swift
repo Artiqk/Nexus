@@ -104,21 +104,14 @@ struct AgentMap: View {
                                    style: StrokeStyle(lineWidth: 2, dash: [2, 6]))
                 }
             }
-            // À part : les paquets bougent à chaque image, les trajets non
             if !calm {
-                TimelineView(.animation(paused: !front)) { time in
-                    let now = time.date.timeIntervalSinceReferenceDate
-                    ZStack {
-                        ForEach(Array(agents.enumerated()), id: \.element.id) { i, agent in
-                            let busy = Self.busy(agent), period = busy ? Self.packet / 2 : Self.packet
-                            ForEach(0..<(!agent.isOnline ? 0 : busy ? 2 : 1), id: \.self) { k in
-                                let t = ((now + Double(k) * period / 2 + Double(i) * period / 3) / period).truncatingRemainder(dividingBy: 1)
-                                Rectangle().fill(busy ? Palette.cyan : Palette.brume).frame(width: 6, height: 6)
-                                    .position(Self.along(Self.route(c, Self.slot(c, i)), r, t))
-                            }
-                        }
+                Packets(routes: agents.enumerated().flatMap { i, agent -> [Packets.Route] in
+                    let busy = Self.busy(agent), period = busy ? Self.packet / 2 : Self.packet
+                    return (0..<(!agent.isOnline ? 0 : busy ? 2 : 1)).map { k in
+                        Packets.Route(points: Self.between(Self.route(c, Self.slot(c, i)), r), color: busy ? Palette.cyan : Palette.brume,
+                                      period: period, ahead: Double(k) * period / 2 + Double(i) * period / 3)
                     }
-                }
+                })
             }
         }
         .allowsHitTesting(false)
@@ -127,13 +120,13 @@ struct AgentMap: View {
 
     private static func busy(_ agent: Agent) -> Bool { agent.isOnline && agent.activeCommands > 0 }
 
-    /// Le point à la part t du trajet, entre les bords des deux hexagones.
-    private static func along(_ points: [CGPoint], _ r: CGFloat, _ t: Double) -> CGPoint {
-        let first = hypot(points[1].x - points[0].x, points[1].y - points[0].y)
-        let second = hypot(points[2].x - points[1].x, points[2].y - points[1].y)
-        let d = r + t * max(0, first + second - 2 * r)
-        let (a, b, part) = d < first ? (points[0], points[1], d / first) : (points[1], points[2], (d - first) / second)
-        return CGPoint(x: a.x + (b.x - a.x) * part, y: a.y + (b.y - a.y) * part)
+    /// Le trajet entre les bords des deux hexagones.
+    private static func between(_ points: [CGPoint], _ r: CGFloat) -> [CGPoint] {
+        func toward(_ a: CGPoint, _ b: CGPoint) -> CGPoint {
+            let part = r / hypot(b.x - a.x, b.y - a.y)
+            return CGPoint(x: a.x + (b.x - a.x) * part, y: a.y + (b.y - a.y) * part)
+        }
+        return [toward(points[0], points[1]), points[1], toward(points[2], points[1])]
     }
 }
 

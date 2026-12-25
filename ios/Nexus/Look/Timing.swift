@@ -51,6 +51,7 @@ enum Timing {
     static let pageBack = 0.2
     /// Départ et arrivée en douceur.
     static let inOut = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.65, y: 0), endControlPoint: UnitPoint(x: 0.35, y: 1))
+    static let inOutLayer = CAMediaTimingFunction(controlPoints: 0.65, 0, 0.35, 1)
     static func inOut(_ duration: Double) -> Animation { .timingCurve(0.65, 0, 0.35, 1, duration: duration) }
     /// Le volet du bas monte et redescend.
     static let slide = 0.16
