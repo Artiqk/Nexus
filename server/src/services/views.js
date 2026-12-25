@@ -20,9 +20,10 @@ const NO_INFO = { hostname: null, os: null, agent_version: null, commands: [], a
  *   hub: import('../websocket/hub').Hub,
  *   publicUrl: () => string,
  *   addresses: () => string[],
+ *   agentVersion: import('./agent-version').AgentVersion,
  * }} deps
  */
-function createViews({ devices, pairing, commands, journal, hub, publicUrl, addresses }) {
+function createViews({ devices, pairing, commands, journal, hub, publicUrl, addresses, agentVersion }) {
   const startedAt = Date.now()
 
   /** @param {Device} device @returns {AgentView} */
@@ -38,6 +39,8 @@ function createViews({ devices, pairing, commands, journal, hub, publicUrl, addr
       latency_ms: link.latency_ms,
       connected_since: link.connected_since,
       last_seen: device.last_seen,
+      // Un agent qui n'annonce pas la commande ne sait pas se mettre à jour : rien à proposer.
+      update: device.info?.commands.includes('agent_update') ? agentVersion.newerThan(device.info.agent_version) : null,
     }
   }
 

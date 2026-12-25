@@ -63,6 +63,9 @@ const RULES = {
   face(value, label) {
     if (value !== 'howler' && value !== 'smiler') throw invalid(`“${label}” must be howler or smiler.`)
   },
+  jam(value, label) {
+    if (!['blackout', 'bsod', 'update', 'off'].includes(value)) throw invalid(`“${label}” must be blackout, bsod, update or off.`)
+  },
   url(value, label) {
     let parsed
     try {

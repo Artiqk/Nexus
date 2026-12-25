@@ -1,5 +1,27 @@
 # Changelog — Nexus iPhone app
 
+## 1.9.0 — 2026-12-25
+Needs server 1.6.0 and agent 1.7.0. With an older agent, a PC has neither BLIND nor BSOD. Mockups: `6-jammer-v5.png` and `7-modes-v2.png` (`nexus/maquettes-jammer/`).
+- **JAMMER, in POWER.** It covers every screen of the PC with one of three modes: BLACKOUT (all black), BSOD (a fake crash) or UPDATE (a fake Windows update that never ends). It replaces BLIND and BSOD. The app remembers the last mode.
+- Hold to start, tap to stop. It stays until you stop it, or for 5 to 180 minutes with TIMER. The page shows the mode, the time and the number of screens. If the PC loses the server, it stops after 2 minutes.
+- **Modes look the same everywhere**: a MODE rail at the top of the page for JAMMER, SHELL, SCREAMER, CLIPBOARD and file transfers.
+- **Swipe through the modes.** Left or right changes the mode first, then the command.
+- Each JAMMER mode has its own icon. SHELL shows `>` for RUN and the terminal for CONSOLE.
+
+## 1.8.0 — 2026-12-25
+Needs server 1.5.0 and agent 1.6.0. With an older one, nothing changes. Mockup: `nexus/maquettes-update/`, icon 1.
+- **UPDATE: you choose when an agent updates.** When the server has a newer agent than a PC, the Agent map marks that PC with a white edge, a small crowned skull and `update 1.6.0`. A white square marks the POWER tab.
+- UPDATE shows in POWER only while an update waits. Hold it: the PC downloads the version shown, checks its signature and restarts the agent. Windows does not restart.
+- The page says which version came back: `UPDATED`, or `UPDATE FAILED` when the PC went back to the old one. Hold again to retry.
+- Not a notification on the lock screen: the mark shows when you open the app.
+
+## 1.7.0 — 2026-12-25
+Mockup: `nexus/maquettes-views/`, choice A.
+- **Agent map and PROFILER: swipe left or right to change page.** The page follows the finger, and so does the white block of the rail. Let go before half way and it comes back.
+- A tap on the rail slides the pages too, in 0.24 s, instead of changing at once.
+- Agent map: the rail is now MAP | SETTINGS | LOGS. With many PCs, the names above the logs scroll sideways: LOGS is last, so no page is hidden behind them.
+- Each page keeps its place in its list when you come back to it.
+
 ## 1.6.0 — 2026-12-25
 Needs server 1.4.0 and agent 1.4.0. With an older one, LAUNCH stays one hexagon per app of `config.json`. Mockups: `nexus/maquettes-launch/`.
 - **LAUNCH: every app of the PC.** One hexagon in INTEL opens the list of the Start menu. Type a few letters to filter, tap an app to start it. The list stays open, and the last three are on top.

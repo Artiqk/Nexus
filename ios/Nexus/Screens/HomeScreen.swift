@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// La carte des PC : en-tête, étiquette, la carte posée sur le pavage (le serveur au centre, un
-/// PC par case voisine), et en bas le rail MAP | LOGS | SETTINGS. Toucher un PC ouvre l'écran HACK,
+/// PC par case voisine), et en bas le rail MAP | SETTINGS | LOGS. Toucher un PC ouvre l'écran HACK,
 /// ou son menu s'il est encore ouvert ; toucher le serveur, la fiche de cet iPhone.
 struct HomeScreen: View {
     /// Le rail et sa marge du bas.
@@ -14,6 +14,7 @@ struct HomeScreen: View {
     /// Serveur injoignable depuis.
     @State private var downSince: Date?
     @State private var tab = 0
+    @State private var position = RailPosition()
 
     private var host: String { Session.shared.pairing?.host ?? "" }
 
@@ -22,31 +23,23 @@ struct HomeScreen: View {
             HexBackdrop(origin: layout.center).equatable()
             VStack(alignment: .leading, spacing: 0) {
                 AgentLine(title: "Nexus", info: info, trouble: downSince != nil)
-                Tag(name: ["Agents", "Logs", "Settings"][tab], size: 34, wide: true).padding(.horizontal, 20)
-                if tab == 0 {
-                    AgentMap(agents: agents, reachable: downSince == nil, serverLine: downSince != nil ? "no answer" : serverMs.map { "\($0) ms" } ?? "running",
-                             onAgent: { Router.shared.push(Session.shared.isOpen($0) ? .commands($0) : .hack($0)) }, onServer: showPhone)
-                } else if tab == 1 {
-                    AllLogs()
-                } else {
-                    ScrollView { OptionsPanel().padding(EdgeInsets(top: 6, leading: OptionsPanel.side, bottom: 12, trailing: OptionsPanel.side)) }
-                        .scrollBounceBehavior(.basedOnSize)
-                        .modifier(Framed())
+                Tag(name: ["Agents", "Settings", "Logs"][tab], size: 34, wide: true).padding(.horizontal, 20)
+                RailPager(count: 3, choice: $tab, position: position) { page in
+                    switch page {
+                    case 0: map
+                    case 1:
+                        ScrollView { OptionsPanel().padding(EdgeInsets(top: 6, leading: OptionsPanel.side, bottom: 12, trailing: OptionsPanel.side)) }
+                            .scrollBounceBehavior(.basedOnSize)
+                            .modifier(Framed())
+                    default: AllLogs()
+                    }
                 }
-                RailSwitch(caption: "View", labels: ["MAP", "LOGS", "SETTINGS"], choice: $tab, width: 285)
+                RailSwitch(caption: "View", labels: ["MAP", "SETTINGS", "LOGS"], choice: $tab, width: 285, follows: position)
                     .padding(.horizontal, 20)
                     .frame(height: Self.railHeight, alignment: .top)
             }
             .padding(.top, layout.insets.top)
             .padding(.bottom, TabBar.under(layout.insets.bottom))
-            if tab == 0, let downSince {
-                // Au milieu du vide entre l'étiquette du serveur et le rail
-                let from = layout.center.y + AgentMap.radius(layout.size.width) + 56
-                let to = layout.size.height - TabBar.under(layout.insets.bottom) - Self.railHeight
-                TimerBar(title: "RETRYING...", caption: "SERVER · \(host) · EVERY \(Int(Timing.agentsRefresh)) S", since: downSince)
-                    .padding(.horizontal, 20)
-                    .position(x: layout.center.x, y: (from + to) / 2)
-            }
         }
         .task(id: front) {
             while front, !Task.isCancelled {
@@ -54,6 +47,22 @@ struct HomeScreen: View {
                 try? await Task.sleep(for: .seconds(Timing.agentsRefresh))
             }
         }
+    }
+
+    private var map: some View {
+        AgentMap(agents: agents, reachable: downSince == nil, serverLine: downSince != nil ? "no answer" : serverMs.map { "\($0) ms" } ?? "running",
+                 onAgent: { Router.shared.push(Session.shared.isOpen($0) ? .commands($0) : .hack($0)) }, onServer: showPhone)
+            .overlay {
+                if let downSince {
+                    GeometryReader { geo in
+                        // Au milieu du vide entre l'étiquette du serveur et le rail
+                        let from = layout.center.y - geo.frame(in: .global).minY + AgentMap.radius(layout.size.width) + 56
+                        TimerBar(title: "RETRYING...", caption: "SERVER · \(host) · EVERY \(Int(Timing.agentsRefresh)) S", since: downSince)
+                            .padding(.horizontal, 20)
+                            .position(x: geo.size.width / 2, y: (from + geo.size.height) / 2)
+                    }
+                }
+            }
     }
 
     private var info: String {

@@ -12,6 +12,8 @@ final class Runs {
     @MainActor @Observable
     final class Entry {
         let agentId: String
+        /// Le PC au départ : UPDATE compare avec celui qui revient.
+        let before: Agent
         /// La carte (Card.id) et son étiquette.
         let key: String
         let name: String
@@ -25,8 +27,9 @@ final class Runs {
         fileprivate(set) var error: ApiError?
         @ObservationIgnored fileprivate var task: Task<Void, Never>?
 
-        init(agentId: String, card: Card, def: Catalogue.Command, parameters: Json) {
-            self.agentId = agentId
+        init(agent: Agent, card: Card, def: Catalogue.Command, parameters: Json) {
+            agentId = agent.id
+            before = agent
             key = card.id
             name = card.tag
             self.def = def
@@ -35,10 +38,10 @@ final class Runs {
 
         var isFailed: Bool { command?.isFailed ?? true }
 
-        /// BLACKOUT, BSOD, minuterie : la case du menu montre déjà l'état du PC, pas de DONE en plus.
+        /// JAMMER, minuterie : la case du menu montre déjà l'état du PC, pas de DONE en plus.
         var isState: Bool {
             guard let command, !command.isFailed, let result = command.object else { return false }
-            return command.cmdId == CommandIds.blackout || command.cmdId == CommandIds.bsod || result.object("timer") != nil
+            return command.cmdId == CommandIds.jammer || result.object("timer") != nil
         }
     }
 
@@ -60,6 +63,7 @@ final class Runs {
         entry.task = Task {
             do {
                 let command = try await Runner.run(agentId: entry.agentId, cmdId: entry.def.id, parameters: entry.parameters) { entry.phase = $0 }
+                if command.cmdId == CommandIds.agentUpdate, !command.isFailed { try await AgentUpdate.follow(entry.before) }
                 end(entry, command, nil)
             } catch let error as ApiError {
                 end(entry, nil, error)

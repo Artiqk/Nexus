@@ -1,5 +1,18 @@
 # Changelog — Nexus server
 
+## 1.6.0 — 2026-12-25
+Update the server first, then the agents (1.7.0), then the iPhone app (1.9.0). Until its agent is updated, a PC has neither BLIND nor BSOD. No migration.
+- New command `jammer` in POWER: covers every screen of the PC with `blackout`, `bsod` or `update`, for `duration` minutes or until `off`. Hidden `jammer_status` gives its state and is never written to disk.
+- Removed: `blackout` (BLIND), `bsod`, and their hidden commands. `jammer` replaces them.
+- On Android, JAMMER is a plain BLACKOUT switch, with a timer.
+- New icon `jammer`.
+
+## 1.5.0 — 2026-12-25
+Update the server first, then the agents (1.6.0) by hand one last time, then the iPhone app (1.8.0). Older agents and apps keep working. No migration.
+- **The server says which PCs run an old agent.** `GET /api/v1/agents` gives `update`: the version waiting in the `agent/` folder when it is newer than the one on the PC, or `null`. Only for an agent that can update itself.
+- `GET /api/v1/agent-update` and `/file` give an agent the signed manifest and the executable. Only a paired agent can read them. The server has no signing key.
+- New hidden command `agent_update`. Nothing starts without it, and only a phone can send it.
+
 ## 1.4.0 — 2026-12-25
 Update the server first, then the agents (1.4.0), then the iPhone app (1.6.0). Older agents and apps keep working. No migration.
 - New hidden command `app_list`: the apps a PC can launch. The names are never written to disk, and it stays out of the logs of the app.

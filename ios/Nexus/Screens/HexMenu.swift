@@ -402,8 +402,9 @@ struct HexMenu: View {
 
     private var items: [TabBar.Item] {
         model.tabs.indices.map { i in
-            let ends = model.positions(i).compactMap { model.outcome(model.cards[$0]) }
-            return TabBar.Item(id: i, label: Format.tagName(model.tabs[i].label), icon: model.tabs[i].icon, failed: ends.isEmpty ? nil : ends.contains(true))
+            let positions = model.positions(i), ends = positions.compactMap { model.outcome(model.cards[$0]) }
+            return TabBar.Item(id: i, label: Format.tagName(model.tabs[i].label), icon: model.tabs[i].icon, failed: ends.isEmpty ? nil : ends.contains(true),
+                               waiting: positions.contains { model.cards[$0].def.id == CommandIds.agentUpdate })
         }
     }
 }

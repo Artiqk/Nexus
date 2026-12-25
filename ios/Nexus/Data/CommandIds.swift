@@ -2,6 +2,7 @@
 /// que l'app les connaisse.
 enum CommandIds {
     static let trustPhone = "trust_phone"
+    static let agentUpdate = "agent_update"
     static let appList = "app_list"
     static let launchApp = "launch_app"
     static let volumeSet = "volume_set"
@@ -11,11 +12,8 @@ enum CommandIds {
     static let audioOutputSet = "audio_output_set"
     static let timerStatus = "timer_status"
     static let timerAbort = "timer_abort"
-    static let bsod = "bsod"
-    static let bsodClose = "bsod_close"
-    static let bsodStatus = "bsod_status"
-    static let blackout = "blackout"
-    static let blackoutStatus = "blackout_status"
+    static let jammer = "jammer"
+    static let jammerStatus = "jammer_status"
     static let clipboardSet = "clipboard_set"
     static let clipboardGet = "clipboard_get"
     static let dropFile = "drop_file"

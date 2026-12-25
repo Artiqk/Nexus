@@ -243,7 +243,13 @@ final class WalkthroughTests: XCTestCase {
     }
 
     private func settings() {
-        rail("View", 0.5)
+        // Les pages de la carte, en glissant
+        for (page, left) in [("SETTINGS", true), ("LOGS", true), ("SETTINGS", false), ("MAP", false)] {
+            if left { app.swipeLeft() } else { app.swipeRight() }
+            sleep(2)
+            XCTAssertEqual(app.buttons["View"].firstMatch.value as? String, page, "the swipe did not change the page")
+        }
+        rail("View", 0.85)
         sleep(4)
         shoot("map-logs")
         app.buttons.matching(NSPredicate(format: "label CONTAINS ':'")).firstMatch.tap()
@@ -254,7 +260,7 @@ final class WalkthroughTests: XCTestCase {
         rail("PC", 0.35)
         sleep(2)
         shoot("map-logs-one-pc")
-        rail("View", 0.85)
+        rail("View", 0.5)
         sleep(1)
         shoot("settings")
         rail("Opening animation", 0.5)
@@ -403,14 +409,22 @@ final class WalkthroughTests: XCTestCase {
         sleep(1)
         // Glisser de côté : la commande suivante
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.72)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.72)))
-        XCTAssertTrue(app.buttons["Run Blind"].waitForExistence(timeout: 20), "swipe did not change the command")
+        XCTAssertTrue(app.buttons["Run Jammer"].waitForExistence(timeout: 20), "swipe did not change the command")
+        // Sur une page à modes, glisser change d'abord le mode
         sleep(1)
-        tapHex("Blind")
+        let mode = app.buttons["MODE"]
+        XCTAssertEqual(mode.value as? String, "BLACKOUT")
+        shoot("jammer-blackout")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.72)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.72)))
+        sleep(1)
+        XCTAssertEqual(mode.value as? String, "BSOD", "swipe did not change the mode")
+        hex("Jammer").press(forDuration: 1)
         sleep(4)
-        shoot("blackout-off")
-        tapHex("Blind")
-        sleep(3)
-        shoot("blackout-on")
+        shoot("jammer-live")
+        XCTAssertFalse(mode.exists, "the modes stayed while the jammer was on")
+        tapHex("Jammer")
+        XCTAssertTrue(mode.waitForExistence(timeout: 20), "a tap did not stop the jammer")
+        shoot("jammer-stopped")
         closePage()
 
         // HOLD TO RUN, avec une minuterie : l'horloge, puis ABORT
@@ -464,13 +478,6 @@ final class WalkthroughTests: XCTestCase {
 
         tab("PRANK")
         shoot("menu-prank")
-        open("BSOD")
-        hex("BSOD").press(forDuration: 1)
-        sleep(4)
-        shoot("bsod-live")
-        tapHex("BSOD")
-        sleep(2)
-        closePage()
         open("Whisper")
         shoot("whisper")
         // Rien de tapé : le clavier s'ouvre

@@ -16,12 +16,21 @@ const SIGNED_FOR_MS = 5 * 60_000
 /**
  * Démarre l'agent et le garde connecté.
  *
- * @param {{ url: string, token: string, hostname?: string, os?: string, ip?: string, onLog?: (line: string) => void }} options
+ * @param {{ url: string, token: string, hostname?: string, os?: string, ip?: string, version?: string, onLog?: (line: string) => void }} options
  * @returns {{ stop: () => void, drop: (outage?: number) => void, session: (event: string, user?: string) => void }}
+ *   avec une version « x.y.z », l'agent sait se mettre à jour ;
  *   drop simule une coupure réseau, session un événement de session Windows
  */
-function startFakeAgent({ url, token, hostname = 'PC-SIMULE', os = 'Windows 11 (simulated)', ip = '192.168.1.24', onLog = () => {} }) {
+function startFakeAgent({ url, token, hostname = 'PC-SIMULE', os = 'Windows 11 (simulated)', ip = '192.168.1.24', version = 'simulateur 0.1', onLog = () => {} }) {
   const commands = createFakeCommands({ hostname, os, ip })
+  if (version !== 'simulateur 0.1') {
+    commands.agent_update = async (parameters) => {
+      await new Promise((resolve) => setTimeout(resolve, 3000))
+      // Répond d'abord, puis revient avec la nouvelle version, comme le vrai agent (Updater.cs).
+      setTimeout(() => { version = parameters.version; retry = 3000; socket.terminate() }, 500)
+      return { simulated: true, version: parameters.version }
+    }
+  }
   /** Les clés des téléphones approuvés, et les signatures déjà vues. */
   const phones = new Set()
   const seen = new Set()
@@ -69,7 +78,7 @@ function startFakeAgent({ url, token, hostname = 'PC-SIMULE', os = 'Windows 11 (
     socket.on('open', () => {
       retry = 1000
       send({
-        type: 'hello', protocol_version: 1, agent_version: 'simulateur 0.1', hostname, os,
+        type: 'hello', protocol_version: 1, agent_version: version, hostname, os,
         commands: ['trust_phone', ...Object.keys(commands)],
         apps: [{ id: 'firefox', name: 'Firefox' }, { id: 'vscode', name: 'VS Code' }, { id: 'spotify', name: 'Spotify' }],
       })

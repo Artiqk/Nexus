@@ -109,6 +109,14 @@ test('screamer : le visage est howler, smiler, ou absent', () => {
   for (const face of ['clown', 'Smiler', '../smiler']) assert.throws(() => check('screamer', { face }), refused, face)
 })
 
+test('jammer : un mode connu, une durée de minuterie', () => {
+  assert.deepEqual(check('jammer', {}), {})
+  for (const mode of ['blackout', 'bsod', 'update', 'off']) assert.deepEqual(check('jammer', { mode }), { mode })
+  assert.deepEqual(check('jammer', { mode: 'update', duration: '30' }), { mode: 'update', duration: '30' })
+  for (const mode of ['on', 'BSOD', 'updates']) assert.throws(() => check('jammer', { mode }), refused, mode)
+  assert.throws(() => check('jammer', { mode: 'bsod', duration: '3' }), refused)
+})
+
 test('sortie audio : seulement un identifiant de Windows', () => {
   const id = '{0.0.0.00000000}.{6b0f3c2e-1d4a-4c55-9a51-2f1e8c7d9a01}'
   assert.deepEqual(check('audio_output_set', { id }), { id })

@@ -198,7 +198,7 @@ internal sealed class ApprovalForm : Form
     }
 
     /// <summary>La police des titres de Nexus, embarquée dans l'agent.</summary>
-    private static PrivateFontCollection LoadPixel()
+    internal static PrivateFontCollection LoadPixel()
     {
         using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Nexus.Agent.jersey10.ttf")!;
         var bytes = new byte[stream.Length];

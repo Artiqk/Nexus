@@ -1,5 +1,27 @@
 # Changelog — Nexus agent (Windows)
 
+## 1.7.0 — 2026-12-25
+Needs server 1.6.0 and iPhone app 1.9.0. Mockups: `6-jammer-v5.png` (`nexus/maquettes-jammer/`).
+- New commands `jammer` and `jammer_status`. A window covers every screen, cursor hidden, in one of three modes: `blackout` (all black), `bsod` (the fake crash) or `update` (a fake Windows update whose % never ends). Nothing crashes, installs or restarts.
+- Esc and Alt+F4 do nothing. It stops from the phone (`mode: off`), at the end of `duration` (5 to 180 minutes) if one was given, or after 2 minutes without the server. Ctrl+Alt+Del still works: it belongs to Windows.
+- The windows come back on top when another program takes the front, and follow screens that disappear and come back.
+- `blackout` sends the "off" signal once. If a monitor wakes up, it shows only black, and the signal is not repeated: that would switch it on and off again and again.
+- Removed: `blackout`, `blackout_status`, `bsod`, `bsod_close`, `bsod_status`. `jammer` replaces them.
+
+## 1.6.0 — 2026-12-25
+Needs server 1.5.0. Install it by hand one last time on each PC. Mockup: `nexus/maquettes-update/`.
+- **Update from the phone.** `agent_update` downloads the version shown on the phone, checks it, and restarts the agent. The agent never asks for an update by itself, and Windows does not restart.
+- The new version must be signed with the owner's key (`keygen`, `sign`), which never goes on the server. A wrong signature, a changed file, another version than the one approved, or an older one is refused.
+- The new version is on trial until it holds its connection for 30 s. If it crashes or cannot connect while the server answers, the old one comes back.
+- Without a public key in `UpdateKey.cs`, updates stay off and the phone shows nothing.
+
+## 1.5.0 — 2026-12-25
+Mockup in the Nexus project files: `2-takeover.mp4` (`nexus/maquettes-whisper/`), without the label and the sender.
+- **WHISPER takes over every screen** instead of opening a small box. The screen tears, the Nexus triangles cover it, and the message lands in big blocks, one per sentence, the last one in red. Nothing says where it comes from.
+- It stays until someone presses a key or clicks, once the whole message is shown. Escape closes it at any time. The screen then comes back as it was.
+- The text gets smaller to fit, up to 500 characters. It is shown in capitals. Alphabets missing from the pixel font use Segoe UI.
+- On a locked PC the message waits for the unlock. Several messages show one after the other.
+
 ## 1.4.0 — 2026-12-25
 Needs server 1.4.0 for the list of apps.
 - **LAUNCH works without `config.json`.** `app_list` gives the apps of the Start menu, and `launch_app` starts them. The phone only gets a name and a fingerprint, never a path. The apps of `config.json` stay in the list, for portable programs or arguments.

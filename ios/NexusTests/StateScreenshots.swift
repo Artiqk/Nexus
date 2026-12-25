@@ -40,6 +40,20 @@ final class StateScreenshots: XCTestCase {
         XCTAssertFalse(model.inverted)
     }
 
+    /// Une version de l'agent attend : la marque sur la carte, la case et l'onglet, puis la page.
+    func testUpdateStates() async throws {
+        defer { Session.shared.catalogue = nil }
+        Session.shared.catalogue = Catalogue(["categories": [["id": "power", "label": "Power", "icon": "standby"]],
+                                              "commands": [["cmd_id": "agent_update", "category": "power", "label": "Update", "icon": "update", "confirm": true, "hidden": true,
+                                                            "parameters": [["name": "version", "type": "string"]]]]])
+        let late = Agent(["device_id": "pc", "name": "Desktop PC", "status": "online", "latency_ms": 1, "agent_version": "1.5.0", "update": "1.6.0", "commands": ["agent_update"]])
+        try await shoot("update-map", AgentMap(agents: [late, desktop], reachable: true, serverLine: "18 ms", onAgent: { _ in }, onServer: {}))
+        let model = CommandModel(late)
+        try await shoot("update-menu", CommandsScreen(model: model))
+        model.menuOpen = false
+        try await shoot("update-page", CommandsScreen(model: model))
+    }
+
     /// La vague d'envoi, au départ puis plus loin, dans ses deux styles.
     func testSendWave() async throws {
         defer { UserDefaults.standard.removeObject(forKey: "wave_style") }
@@ -59,7 +73,7 @@ final class StateScreenshots: XCTestCase {
             Session.shared.agents = []
         }
         let tabs = [["power", "standby"], ["network", "router"], ["intel", "spider"], ["media", "play"], ["prank", "prank"]].map { ["id": $0[0], "label": $0[0].capitalized, "icon": $0[1]] }
-        let pranks = [["message_box", "Whisper", "popup"], ["open_url", "Open_url", "open_url"], ["bsod", "BSOD", "bsod"], ["screamer", "Screamer", "screamer"]]
+        let pranks = [["message_box", "Whisper", "popup"], ["open_url", "Open_url", "open_url"], ["screamer", "Screamer", "screamer"]]
         // PRANK en tête : le menu s'ouvre sur son premier onglet
         Session.shared.catalogue = Catalogue(["categories": [tabs[4]] + tabs[0..<4], "commands": pranks.map { ["cmd_id": $0[0], "category": "prank", "label": $0[1], "icon": $0[2]] }])
         try await shoot("menu-prank", CommandsScreen(model: CommandModel(Agent(["device_id": "pc", "name": "Desktop PC", "status": "online", "commands": pranks.map { $0[0] }]))))

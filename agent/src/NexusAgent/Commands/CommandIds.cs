@@ -5,17 +5,15 @@ internal static class CommandIds
 {
     public const string TrustPhone = "trust_phone";
 
+    public const string AgentUpdate = "agent_update";
     public const string Shutdown = "shutdown";
     public const string Restart = "restart";
     public const string Sleep = "sleep";
     public const string Lock = "lock";
-    public const string Blackout = "blackout";
-    public const string BlackoutStatus = "blackout_status";
+    public const string Jammer = "jammer";
+    public const string JammerStatus = "jammer_status";
     public const string TimerStatus = "timer_status";
     public const string TimerAbort = "timer_abort";
-    public const string Bsod = "bsod";
-    public const string BsodClose = "bsod_close";
-    public const string BsodStatus = "bsod_status";
     public const string Screamer = "screamer";
 
     public const string Screenshot = "screenshot";

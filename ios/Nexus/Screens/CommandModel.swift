@@ -5,7 +5,7 @@ import SwiftUI
 ///
 /// Une commande passe par trois états : au repos, en cours, puis son résultat. On la lance en
 /// touchant l'icône, ou en la maintenant 0,5 s pour une commande sensible. Quitter sa page ne
-/// l'arrête pas (Runs). L'état du PC (minuterie, BSOD, BLACKOUT, ce qui joue) est relu à part.
+/// l'arrête pas (Runs). L'état du PC (minuterie, JAMMER, ce qui joue) est relu à part.
 @MainActor @Observable
 final class CommandModel {
 
@@ -52,6 +52,28 @@ final class CommandModel {
         let isCurrent: Bool
     }
 
+    /// Ce qui couvre les écrans du PC, et jusqu'à quand (nil : jusqu'à l'arrêt).
+    struct Jam {
+        let mode: JamMode
+        let since: Date
+        let due: Date?
+        let screens: Int
+
+        /// nil si rien n'est affiché.
+        init?(_ json: Json, now: Date = .now) {
+            guard json.bool("up") == true, let mode = json.text("mode").flatMap({ JamMode(rawValue: $0) }) else { return nil }
+            self.mode = mode
+            since = now - Double(json.int("elapsed_s") ?? 0)
+            due = json.int("remaining_s").map { now + Double($0) }
+            screens = json.int("screens") ?? 0
+        }
+
+        /// Le même, à la lecture près.
+        func isClose(to other: Jam) -> Bool {
+            mode == other.mode && screens == other.screens && (due == nil) == (other.due == nil) && abs(since.timeIntervalSince(other.since)) <= 2
+        }
+    }
+
     static let minutes = 5...180
     private static let clipboardEmpty = "your clipboard is empty"
 
@@ -95,7 +117,8 @@ final class CommandModel {
     private(set) var timerOn: Set<String> = []
     private(set) var timerMinutes = 30
     private var reversed: Set<String> = []
-    private(set) var smiler = Prefs.smiler
+    private var smiler = Prefs.smiler
+    private var jamMode = Prefs.jamMode
     private var shellConsole = Prefs.shellConsole
     private(set) var screenCount = 0
     private(set) var screens = ""
@@ -105,12 +128,8 @@ final class CommandModel {
     private var outputChoice: String?
     private(set) var track: Track?
     private(set) var timer: Timer?
-    /// Le faux écran bleu du PC : depuis quand, et sur combien d'écrans.
-    private(set) var bsodSince: Date?
-    private(set) var bsodScreens = 0
-    /// Les écrans du PC éteints depuis, ou rallumés sur place à.
-    private(set) var blackoutSince: Date?
-    private(set) var blackoutWoken: Date?
+    /// Ce qui couvre les écrans du PC.
+    private(set) var jam: Jam?
 
     /// Le lancement que cette page montre ; les autres continuent dans Runs.
     private(set) var current: Runs.Entry?
@@ -126,6 +145,8 @@ final class CommandModel {
     private var stageGeneration = 0
     private var reads = Reads()
     private var closed = false
+    /// Le PC a changé pendant un envoi ou un résultat : les cartes attendent d'être refaites.
+    private var stale = false
     /// La ligne rouge réclame une saisie.
     private var missing = false
 
@@ -156,16 +177,46 @@ final class CommandModel {
 
     /// La minuterie du PC est celle de cette carte : l'hexagone devient son horloge.
     var countdown: Timer? { phase == .idle && agent.isOnline && timer?.action == card?.def.id ? timer : nil }
-    /// Le BSOD de cette page est affiché sur le PC.
-    var bsodShown: Bool { bsodSince != nil && agent.isOnline && card?.def.id == CommandIds.bsod }
-    var bsodLive: Bool { bsodShown && phase != .result }
-    var onBlackout: Bool { card?.def.id == CommandIds.blackout && phase == .idle && agent.isOnline }
+    private var isJammer: Bool { card?.def.id == CommandIds.jammer }
+    /// Le JAMMER de cette page couvre les écrans du PC.
+    private var jamShown: Bool { jam != nil && agent.isOnline && isJammer }
+    var jamLive: Bool { jamShown && phase != .result }
     var onMedia: Bool { card.map { CommandIds.media.contains($0.def.id) } ?? false }
+    private var isUpdate: Bool { card?.def.id == CommandIds.agentUpdate }
+    /// UPDATE tourne sur cette page : le PC part puis revient, son titre reste.
+    var updating: Bool { isUpdate && phase == .running }
+    /// « 1.5.0 TO 1.6.0 », depuis la version d'avant même si la nouvelle est déjà là.
+    var updateSpan: String { "\((current?.before ?? agent).version ?? "?") TO \(card?.preset.text("version") ?? "?")" }
     var isShell: Bool { card?.def.id == CommandIds.shell }
     /// SHELL en mode CONSOLE : l'icône ouvre la console au lieu d'envoyer.
     var console: Bool { isShell && shellConsole }
     /// L'icône ouvre une page (la console, la liste de LAUNCH) : rien ne change sur le PC, un simple toucher suffit.
     private var opensPage: Bool { console || card?.opensApps == true }
+
+    /// Rien à régler hors ligne, ni pendant qu'un état du PC est affiché.
+    var hasSettings: Bool { agent.isOnline && countdown == nil && !jamLive }
+
+    /// Les modes de la page, dans l'ordre du rail ; vide si elle n'en a pas.
+    var modes: [String] {
+        guard let card else { return [] }
+        if isJammer { return JamMode.allCases.map(\.label) }
+        if isShell { return ["RUN", "CONSOLE"] }
+        if card.def.parameter(.face) != nil { return ["HOWLER", "SMILER"] }
+        return card.toPhone != nil ? ["PHONE > PC", "PC > PHONE"] : []
+    }
+
+    var mode: Int {
+        if isJammer { return JamMode.allCases.firstIndex(of: jamMode) ?? 0 }
+        if isShell { return shellConsole ? 1 : 0 }
+        return (card?.def.parameter(.face) != nil ? smiler : toPhone) ? 1 : 0
+    }
+
+    /// L'icône de la page : celle du mode, sinon celle du catalogue.
+    var icon: String {
+        if isJammer { return (jam?.mode ?? jamMode).icon }
+        if isShell, !shellConsole { return "prompt" }
+        return card?.def.icon ?? "warning"
+    }
 
     /// La sortie que l'icône choisira : celle touchée, sinon la suivante après l'actuelle.
     var nextOutput: Output? {
@@ -214,7 +265,8 @@ final class CommandModel {
             return say("this PC accepts none of\nthe catalogue commands")
         }
         hint()
-        showLastRun(card)
+        // Son dernier lancement dit « done » même si l'ancienne version est revenue
+        if !isUpdate { showLastRun(card) }
         if glitch {
             iconGlitch += 1
             labelGlitch += 1
@@ -231,10 +283,16 @@ final class CommandModel {
     private func hint() {
         missing = false
         guard let card else { return }
+        if isUpdate {
+            stage.lines = [Line(text: "\\\\" + updateSpan, color: Palette.craie), Line(text: card.def.isHeld ? "hold to update" : "tap to update", color: Palette.brume)]
+            return
+        }
         let input = card.input
         var color = Palette.brume
         var what = "tap the icon to run"
-        if console {
+        if isJammer {
+            what = jamMode.what + "\n" + (hasTimer ? "for \(timerMinutes) min · " : "") + "tap the icon to jam"
+        } else if console {
             what = "tap the icon to open the console\nfolder kept · history"
         } else if card.opensApps {
             what = "tap the icon to choose an app"
@@ -265,6 +323,7 @@ final class CommandModel {
                     : "\(input.hint.lowercased().replacingOccurrences(of: ".", with: ""))\nor type \(label), then tap the icon"
             }
         }
+        if isJammer, card.def.isHeld { what = what.replacingOccurrences(of: "tap the icon", with: "hold " + Format.tenths(Timing.hold)) }
         if card.def.isHeld, !opensPage { what = what.replacingOccurrences(of: "tap the icon", with: "hold the icon") }
         say(what, color)
     }
@@ -302,6 +361,15 @@ final class CommandModel {
 
     // MARK: - Les réglages d'une page
 
+    /// Glisser de côté : d'abord les modes de la page, puis la commande d'à côté.
+    func swipe(_ step: Int) {
+        guard phase != .running, hasSettings, modes.indices.contains(mode + step) else { return move(step) }
+        Haptics.tick()
+        setMode(mode + step)
+        slideStep = step
+        slides += 1
+    }
+
     func move(_ step: Int) {
         guard phase != .running, cards.count > 1 else { return }
         Haptics.tick()
@@ -328,21 +396,23 @@ final class CommandModel {
         hint()
     }
 
-    func setSmiler(_ on: Bool) {
-        smiler = on
-        Prefs.smiler = on
-    }
-
-    func setConsole(_ on: Bool) {
-        guard phase != .running else { return }
-        shellConsole = on
-        Prefs.shellConsole = on
-        show()
-    }
-
-    func setToPhone(_ on: Bool) {
-        guard let card, phase != .running else { return }
-        if on { reversed.insert(card.id) } else { reversed.remove(card.id) }
+    func setMode(_ value: Int) {
+        guard let card, phase != .running, modes.indices.contains(value) else { return }
+        let second = value == 1
+        if isJammer {
+            jamMode = JamMode.allCases[value]
+            Prefs.jamMode = jamMode
+        } else if isShell {
+            shellConsole = second
+            Prefs.shellConsole = second
+        } else if card.def.parameter(.face) != nil {
+            smiler = second
+            Prefs.smiler = second
+        } else if second {
+            reversed.insert(card.id)
+        } else {
+            reversed.remove(card.id)
+        }
         show()
     }
 
@@ -372,18 +442,19 @@ final class CommandModel {
 
     // MARK: - Les gestes
 
-    var canPress: Bool { phase != .running && card != nil && agent.isOnline && countdown == nil }
+    /// Une fois à jour, UPDATE reste affichée mais n'a plus rien à envoyer.
+    var canPress: Bool { phase != .running && card != nil && agent.isOnline && countdown == nil && (!isUpdate || agent.update != nil) }
 
     /// Le doigt se pose sur l'icône, ou la quitte.
     func press(_ down: Bool) {
         invert(down && !calm)
         if down {
             holdSent = false
-            if let card, card.def.isHeld, !opensPage, !bsodShown, canPress { startHold(card) }
+            if let card, card.def.isHeld, !opensPage, !jamShown, canPress { startHold(card) }
         } else if holdStart != nil {
             // Lâché trop tôt, ou sorti de l'hexagone : rien ne part
             endHold()
-            if let card { say("hold \(Format.tenths(Timing.hold)) to \(card.label.lowercased())", Palette.alerteTexte) }
+            if let card { say("hold \(Format.tenths(Timing.hold)) to \(isJammer ? "jam" : card.label.lowercased())", Palette.alerteTexte) }
         }
     }
 
@@ -406,7 +477,7 @@ final class CommandModel {
         let start = Date.now
         holdStart = start
         stopSound = Sfx.hold()
-        say("> hold to " + card.label.lowercased(), Palette.alerteTexte)
+        say("> hold to " + (isJammer ? "jam" : card.label.lowercased()), Palette.alerteTexte)
         Task {
             try? await Task.sleep(for: .seconds(Timing.hold))
             guard holdStart == start, !closed else { return }
@@ -433,9 +504,9 @@ final class CommandModel {
 
     func tap(held: Bool = false) {
         if !agent.isOnline, phase != .running { return check() }
-        guard agent.isOnline, let card, !menuOpen else { return iconGlitch += 1 }
+        guard agent.isOnline, let card, !menuOpen, !isUpdate || agent.update != nil else { return iconGlitch += 1 }
         if phase == .running || countdown != nil { return }
-        if bsodShown { return closeBsod() }
+        if jamShown { return stopJam() }
         if console {
             return Router.shared.push(.shell(agent))
         }
@@ -446,6 +517,7 @@ final class CommandModel {
         var parameters = card.preset
         // HOWLER ne s'envoie pas : c'est le visage par défaut, et un ancien agent refuse « face »
         if let face = card.def.parameter(.face), smiler { parameters[face.name] = "smiler" }
+        if let mode = card.def.parameter(.jam) { parameters[mode.name] = jamMode.rawValue }
         if let input = card.input {
             switch input.kind {
             case .percent: parameters[input.name] = String(level)
@@ -480,7 +552,7 @@ final class CommandModel {
         phase = .running
         generation += 1
         lastCommand = nil
-        let entry = Runs.Entry(agentId: agent.id, card: card, def: def, parameters: parameters)
+        let entry = Runs.Entry(agent: agent, card: card, def: def, parameters: parameters)
         current = entry
         showSending(entry, after: Timing.loaderAfter)
         if Prefs.waveStyle > 0, !calm { waveStart = .now }
@@ -496,7 +568,7 @@ final class CommandModel {
         later(delay) {
             guard self.phase == .running, entry === self.current else { return }
             self.stage.ghost = false
-            self.stage.center = .loader
+            self.stage.center = self.isUpdate ? .icon : .loader
             self.stage.waiting = entry
         }
     }
@@ -548,6 +620,11 @@ final class CommandModel {
         if let error = entry.error, Router.shared.handle(error, agent) { return }
         Sfx.failure()
         reset()
+        if entry.error?.code == AgentUpdate.failed {
+            stage.lines = [Line(text: "\\\\UPDATE FAILED", color: Palette.alerteTexte),
+                           Line(text: (entry.before.version ?? "the old version") + " is back · " + (entry.def.isHeld ? "hold" : "tap") + " to retry", color: Palette.brume)]
+            return refresh()
+        }
         stage.red = true
         if let command = entry.command {
             remember(command)
@@ -587,8 +664,13 @@ final class CommandModel {
         stage.center = .done
         laterOnStage(Timing.doneFlash) { self.stage.center = .icon }
 
+        if isUpdate {
+            stage.handle = nil
+            stage.lines = [Line(text: "\\\\UPDATED · " + (card?.preset.text("version") ?? ""), color: Palette.cyan), Line(text: "the agent is back", color: Palette.brume)]
+            return refresh()
+        }
         read(command)
-        if command.cmdId == CommandIds.bsod || command.cmdId == CommandIds.blackout || result?.object("timer") != nil {
+        if command.cmdId == CommandIds.jammer || result?.object("timer") != nil {
             // Après la case cyan, la page montre le nouvel état du PC
             later(Timing.stateAfter) { if self.phase == .result { self.show() } }
         }
@@ -604,13 +686,9 @@ final class CommandModel {
     /// Le nouvel état du PC, dit par la commande elle-même.
     private func read(_ command: Command) {
         guard let result = command.object else { return }
-        if command.cmdId == CommandIds.bsod {
-            reads.outdate(CommandIds.bsodStatus)
-            setBsod(result, fromPc: false)
-        }
-        if command.cmdId == CommandIds.blackout {
-            reads.outdate(CommandIds.blackoutStatus)
-            setBlackout(result)
+        if command.cmdId == CommandIds.jammer {
+            reads.outdate(CommandIds.jammerStatus)
+            setJam(result, fromPc: false)
         }
         if CommandIds.power.contains(command.cmdId) {
             reads.outdate(CommandIds.timerStatus)
@@ -719,13 +797,12 @@ final class CommandModel {
     func accent(_ position: Int, _ now: Date) -> String? {
         let card = cards[position]
         if let timer, timer.action == card.def.id { return Format.countdown(timer.due.timeIntervalSince(now)) }
-        if let bsodSince, card.def.id == CommandIds.bsod { return "ON_" + Format.elapsed(now.timeIntervalSince(bsodSince)) }
-        if let blackoutSince, card.def.id == CommandIds.blackout { return "OFF_" + Format.elapsed(now.timeIntervalSince(blackoutSince)) }
+        if let jam, card.def.id == CommandIds.jammer { return jam.due.map { Format.countdown($0.timeIntervalSince(now)) } ?? "ON_" + Format.elapsed(now.timeIntervalSince(jam.since)) }
         guard let run = Runs.shared.get(agent.id, card.id), !run.over, run !== current else { return nil }
         return Format.elapsed(now.timeIntervalSince(run.started))
     }
 
-    var hasAccents: Bool { timer != nil || bsodSince != nil || blackoutSince != nil || Runs.shared.of(agent.id).contains { !$0.over } }
+    var hasAccents: Bool { timer != nil || jam != nil || Runs.shared.of(agent.id).contains { !$0.over } }
 
     /// Une commande finie attend dans sa case : vrai si elle a échoué.
     func outcome(_ card: Card) -> Bool? {
@@ -751,8 +828,11 @@ final class CommandModel {
             self.timer = nil
             if phase == .idle, card?.def.id == timer.action { show() }
         }
-        if bsodSince != nil, reads.isDue(CommandIds.bsodStatus, every: Timing.stateRefresh) { readBsod() }
-        if blackoutSince != nil || onBlackout && !menuOpen, reads.isDue(CommandIds.blackoutStatus, every: Timing.stateRefresh) { readBlackout() }
+        if let due = jam?.due, due <= .now {
+            jam = nil
+            jamStopped()
+        }
+        if jam != nil, reads.isDue(CommandIds.jammerStatus, every: Timing.stateRefresh) { readJam() }
         if trackShown, reads.isDue(CommandIds.nowPlaying, every: Timing.nowPlaying) { readTrack() }
     }
 
@@ -809,10 +889,11 @@ final class CommandModel {
     }
 
     private func update(_ fresh: Agent) {
-        let changed = fresh.isOnline != agent.isOnline || fresh.commands != agent.commands || fresh.apps != agent.apps
+        if fresh.isOnline != agent.isOnline || fresh.commands != agent.commands || fresh.apps != agent.apps || fresh.update != agent.update { stale = true }
         agent = fresh
         // On ne touche pas à la page pendant un envoi ou un résultat affiché
-        guard changed, phase == .idle else { return }
+        guard stale, phase == .idle || menuOpen else { return }
+        stale = false
         let open = card?.id
         cards = Card.build(Session.shared.catalogue, fresh, Prefs.cardOrder)
         index = cards.firstIndex { $0.id == open } ?? 0
@@ -828,8 +909,7 @@ final class CommandModel {
 
     private func readState() {
         readTimer()
-        readBsod()
-        readBlackout()
+        readJam()
     }
 
     /// Une lecture discrète : le résultat, ou nil si le PC ne sait pas ou ne répond pas.
@@ -956,41 +1036,40 @@ final class CommandModel {
         notice(error.isUnreachable ? "server unreachable" : error.code)
     }
 
-    // MARK: - BSOD
+    // MARK: - JAMMER
 
-    private func readBsod() {
-        watch(CommandIds.bsodStatus) { self.setBsod($0, fromPc: true) }
+    private func readJam() {
+        watch(CommandIds.jammerStatus) { self.setJam($0, fromPc: true) }
     }
 
-    /// Une description { up, elapsed_s, screens } du PC ; fromPc : lue, pas après un envoi d'ici.
-    private func setBsod(_ json: Json, fromPc: Bool) {
-        let was = bsodSince != nil
-        if json.bool("up") == true {
-            // Relue toutes les 5 s : l'horloge ne saute pas pour une fraction de seconde
-            let since = Date.now - Double(json.int("elapsed_s") ?? 0)
-            if bsodSince.map({ abs($0.timeIntervalSince(since)) > 2 }) ?? true { bsodSince = since }
-            bsodScreens = json.int("screens") ?? 0
-            return
-        }
-        bsodSince = nil
-        // Fermé sur le PC (Échap, Alt+F4) : l'étiquette rouge dit quand
-        if was, fromPc, phase == .idle, !menuOpen, card?.def.id == CommandIds.bsod {
-            reset()
-            stage.lines = [Line(text: "\\\\CLOSED ON THE PC · " + Format.hour(.now), color: Palette.alerteTexte), Line(text: "hold the icon to run it again", color: Palette.brume)]
-        }
+    /// Une description { up, mode, elapsed_s, remaining_s, screens } du PC ; fromPc : lue, pas après un envoi d'ici.
+    private func setJam(_ json: Json, fromPc: Bool) {
+        let was = jam
+        jam = Jam(json)
+        // Relue toutes les 5 s : l'horloge ne saute pas pour une fraction de seconde
+        if let was, let now = jam, was.isClose(to: now) { jam = was }
+        guard jam == nil, was != nil, fromPc else { return }
+        jamStopped()
     }
 
-    private func closeBsod() {
+    /// Arrêté sans ce téléphone : la durée est passée, le PC a perdu le serveur, ou un autre téléphone l'a fait.
+    private func jamStopped() {
+        guard phase == .idle, !menuOpen, isJammer else { return }
+        show()
+        stage.lines = [Line(text: "\\\\STOPPED · " + Format.hour(.now), color: Palette.craie), Line(text: "hold the icon to run it again", color: Palette.brume)]
+    }
+
+    private func stopJam() {
         Sfx.send()
         phase = .running
         generation += 1
         Task {
             defer { if phase == .running { phase = .idle } }
             do {
-                let command = try await Runner.run(agentId: agent.id, cmdId: CommandIds.bsodClose)
+                let command = try await Runner.run(agentId: agent.id, cmdId: CommandIds.jammer, parameters: ["mode": "off"])
                 if command.isFailed { return refused(command) }
-                reads.outdate(CommandIds.bsodStatus)
-                bsodSince = nil
+                reads.outdate(CommandIds.jammerStatus)
+                jam = nil
                 show()
             } catch let error as ApiError {
                 refused(error)
@@ -998,33 +1077,11 @@ final class CommandModel {
         }
     }
 
-    // MARK: - BLACKOUT
-
-    private func readBlackout() {
-        watch(CommandIds.blackoutStatus) { self.setBlackout($0) }
-    }
-
-    /// { screens: "off", elapsed_s } ou { screens: "on", woken_s }.
-    private func setBlackout(_ json: Json) {
-        if json.text("screens") == "off" {
-            let since = Date.now - Double(json.int("elapsed_s") ?? 0)
-            if blackoutSince.map({ abs($0.timeIntervalSince(since)) > 2 }) ?? true { blackoutSince = since }
-            blackoutWoken = nil
-        } else {
-            blackoutSince = nil
-            blackoutWoken = json.int("woken_s").map { Date.now - Double($0) }
-        }
-    }
-
-    /// L'état des écrans sous l'hexagone : éteints (cyan), allumés (gris) ou rallumés sur le PC (rouge).
-    func blackoutLines(_ now: Date) -> [Line] {
-        if let blackoutSince {
-            return [Line(text: "\\\\SCREENS OFF · " + Format.elapsed(now.timeIntervalSince(blackoutSince)), color: Palette.cyan), Line(text: "tap to turn them back on", color: Palette.brume)]
-        }
-        if let blackoutWoken {
-            return [Line(text: "\\\\WOKEN ON THE PC · " + Format.hour(blackoutWoken), color: Palette.alerteTexte), Line(text: "tap to turn them off again", color: Palette.brume)]
-        }
-        return [Line(text: "\\\\SCREENS ON", color: Palette.brume), Line(text: "tap to turn the screens off", color: Palette.brume)]
+    /// Sous l'hexagone, en cyan : le mode affiché sur le PC, et le temps passé ou restant.
+    func jamLines(_ now: Date) -> [Line] {
+        guard let jam else { return [] }
+        let time = jam.due.map { Format.countdown($0.timeIntervalSince(now)) + " LEFT" } ?? Format.elapsed(now.timeIntervalSince(jam.since))
+        return [Line(text: "\\\\" + jam.mode.label + " · " + time, color: Palette.cyan), Line(text: "tap to stop", color: Palette.brume)]
     }
 }
 

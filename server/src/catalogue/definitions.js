@@ -40,10 +40,23 @@ const commands = [
   { cmd_id: 'timer_status', category: 'power', label: 'Power timer', icon: 'power', timeout: 5 * SECOND, volatile: true, hidden: true },
   { cmd_id: 'timer_abort', category: 'power', label: 'Abort the power timer', icon: 'power', hidden: true },
   { cmd_id: 'lock', routine: true, category: 'power', label: 'Lock', icon: 'lock' },
-  // Bascule : éteint les écrans du PC (veille des moniteurs), ou les rallume. blackout_status
-  // (cachée) donne l'état, que l'application montre sur la page.
-  { cmd_id: 'blackout', category: 'power', label: 'Blind', icon: 'blackout' },
-  { cmd_id: 'blackout_status', category: 'power', label: 'Screens state', icon: 'blackout', timeout: 5 * SECOND, volatile: true, hidden: true },
+  // Une fenêtre de l'agent couvre tous les écrans : noir, faux écran bleu ou fausse mise à jour. Tenue
+  // pour lancer ; « off » l'arrête, jammer_status (cachée) dit ce qui est affiché.
+  {
+    cmd_id: 'jammer', category: 'power', label: 'Jammer', icon: 'jammer', confirm: true,
+    parameters: [
+      { name: 'duration', type: 'minutes', label: 'Duration', required: false, max: 3, hint: 'Minutes, 5 to 180. Empty: until you stop it.' },
+      { name: 'mode', type: 'jam', label: 'Mode', required: false, hint: 'blackout, bsod, update or off. Empty: blackout, or off if it is on.' },
+    ],
+  },
+  { cmd_id: 'jammer_status', category: 'power', label: 'Jammer status', icon: 'jammer', timeout: 5 * SECOND, volatile: true, hidden: true },
+
+  // Remplace l'agent par la version signée déposée sur le serveur. Cachée : l'application ne la montre
+  // que si le PC a une version de retard (« update » dans /agents). La version est celle vue sur le téléphone.
+  {
+    cmd_id: 'agent_update', category: 'power', label: 'Update', icon: 'update', confirm: true, timeout: 600 * SECOND, hidden: true,
+    parameters: [{ name: 'version', type: 'string', label: 'Version', required: true, max: 20 }],
+  },
 
   // Les écrans du PC, pour choisir lesquels capturer. Cachée : plus de catégorie Screen.
   { cmd_id: 'screen_list', category: 'intel', label: 'Screens', icon: 'screen', timeout: 5 * SECOND, hidden: true },
@@ -200,12 +213,6 @@ const commands = [
     cmd_id: 'open_url', routine: true, category: 'prank', label: 'Open a link', tag: 'OPEN_URL', icon: 'open_url', timeout: 15 * SECOND,
     parameters: [{ name: 'url', type: 'url', label: 'Link', required: true, placeholder: 'https://…', max: 2048 }],
   },
-  // Faux écran bleu : une fenêtre de l'agent par-dessus tout, rien ne plante. Tenue pour lancer ;
-  // bsod_close la ferme (Échap ou Alt+F4 aussi, sur le PC), bsod_status dit si elle est affichée.
-  { cmd_id: 'bsod', category: 'prank', label: 'BSOD', icon: 'bsod', confirm: true },
-  { cmd_id: 'bsod_close', category: 'prank', label: 'Close the BSOD', icon: 'bsod', hidden: true },
-  { cmd_id: 'bsod_status', category: 'prank', label: 'BSOD status', icon: 'bsod', timeout: 5 * SECOND, volatile: true, hidden: true },
-
   // Un visage et un cri sur tous les écrans, 2,6 s : se ferme seul, rien à suivre.
   {
     cmd_id: 'screamer', category: 'prank', label: 'Screamer', icon: 'screamer', confirm: true,
