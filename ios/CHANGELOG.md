@@ -7,6 +7,8 @@
 - Command wave: it now visibly starts from the main hexagon. Its edge lights up first, then the light leaves from it. The wave also waits until the screen is no longer inverted. It lasts 0.82 s instead of 0.74 s.
 - New icons: POWER tab (thinner), BLACKOUT, SMAP, DISCOVER and PING. Mockup: `nexus/maquettes-icones/icons-v2/`.
 - FILES: the list and the heights of its rows always come from the same folder. Drawn from two different ones, the app could have closed. Never seen, found while reading the code.
+- BLACKOUT is now called BLIND (needs server 1.3.0; an older one still shows BLACKOUT in the menu).
+- New icons: POWER tab (thinner), BLIND, SMAP, DISCOVER, PING and the PRANK tab. Mockup: `nexus/maquettes-icones/icons-v2/`.
 
 ## 1.4.0 — 2026-12-25
 Needs server 1.2.0 and agent 1.3.0. With an older one, files stay limited to 100 MB.

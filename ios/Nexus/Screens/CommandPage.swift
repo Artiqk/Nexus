@@ -249,7 +249,7 @@ struct CommandPage: View {
         if model.bsodLive, let since = model.bsodSince {
             return ("ON SCREEN", "fake crash · " + (model.bsodScreens > 0 ? Format.plural(model.bsodScreens, "screen") + " · " : "") + "tap to close", since, true)
         }
-        if model.onBlackout, let since = model.blackoutSince { return ("BLACKOUT", "screens off since " + Format.hour(since), since, true) }
+        if model.onBlackout, let since = model.blackoutSince { return ("BLIND", "screens off since " + Format.hour(since), since, true) }
         if let entry = model.stage.waiting { return (Waiting.word(entry.def.id), Waiting.legend(entry.def, entry.parameters, entry.phase), entry.started, false) }
         return nil
     }

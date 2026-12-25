@@ -7,6 +7,8 @@ Update the server first, then the agents (1.3.0). Older agents and apps keep wor
 - No limit on the total time. It stops after 60 s without a byte, or if the phone or the PC is revoked.
 - While a file is on its way, the PC stays unlocked for that phone.
 - An agent older than 1.3.0 still sends base64, 100 MB at most, kept 5 minutes in memory.
+- `blackout` is now called Blind in the apps. The command id does not change: agents, routines and the saved menu order keep working.
+- Dashboard icons redrawn like the iPhone app: `standby`, `blackout`, `spying`, `devices`, `ping`. New icon `prank`.
 
 ## 1.1.1 — 2026-12-25
 - The logs of the app only show what you asked for. The reads the app does by itself (what is playing, timers, screens, live stats, sound outputs) are left out of `GET /api/v1/commands`: they filled most of the 50 lines. Processes and Eavesdrop, asked again every few seconds while their page is open, count once per visit. Both apps get it with this server update.
