@@ -61,7 +61,13 @@ enum Prefs {
         set { store.set(newValue, forKey: "result_page") }
     }
 
-    /// SCREAMER : le rail FACE sur SMILER.
+    /// JAMMER : le dernier mode choisi, dans l'ordre de JamMode.
+    static var jamMode: JamMode {
+        get { store.string(forKey: "jammer.mode").flatMap { JamMode(rawValue: $0) } ?? .blackout }
+        set { store.set(newValue.rawValue, forKey: "jammer.mode") }
+    }
+
+    /// SCREAMER : le rail MODE sur SMILER.
     static var smiler: Bool {
         get { flag("screamer.smiler", false) }
         set { store.set(newValue, forKey: "screamer.smiler") }

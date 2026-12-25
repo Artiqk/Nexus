@@ -73,7 +73,7 @@ final class StateScreenshots: XCTestCase {
             Session.shared.agents = []
         }
         let tabs = [["power", "standby"], ["network", "router"], ["intel", "spider"], ["media", "play"], ["prank", "prank"]].map { ["id": $0[0], "label": $0[0].capitalized, "icon": $0[1]] }
-        let pranks = [["message_box", "Whisper", "popup"], ["open_url", "Open_url", "open_url"], ["bsod", "BSOD", "bsod"], ["screamer", "Screamer", "screamer"]]
+        let pranks = [["message_box", "Whisper", "popup"], ["open_url", "Open_url", "open_url"], ["screamer", "Screamer", "screamer"]]
         // PRANK en tête : le menu s'ouvre sur son premier onglet
         Session.shared.catalogue = Catalogue(["categories": [tabs[4]] + tabs[0..<4], "commands": pranks.map { ["cmd_id": $0[0], "category": "prank", "label": $0[1], "icon": $0[2]] }])
         try await shoot("menu-prank", CommandsScreen(model: CommandModel(Agent(["device_id": "pc", "name": "Desktop PC", "status": "online", "commands": pranks.map { $0[0] }]))))

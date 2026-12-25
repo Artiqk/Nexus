@@ -337,12 +337,10 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 | `message_box` | `text`, 500 caractères max | 10 s |
 | `shell` | `command`, 2000 caractères max ; `cwd` (facultatif, 260) : le dossier de départ, et le résultat porte alors `cwd`, le dossier après la commande (console de l'app). Ni la ligne, ni le dossier, ni la sortie ne sont écrits sur le disque du serveur : la sortie reste 5 minutes en mémoire | 60 s |
 | `lock` | | 10 s |
-| `bsod`, `bsod_close` | | 10 s |
-| `bsod_status` | | 5 s |
 | `screamer` | `face` facultatif : `howler` ou `smiler` ; vide, `howler` | 10 s |
-| `blackout` | | 10 s |
+| `jammer` | `duration` facultatif : minutes, 5 à 180 par pas de 5 ; vide, jusqu'à l'arrêt. `mode` facultatif : `blackout`, `bsod`, `update` ou `off` ; vide, bascule de `blackout` | 10 s |
 | `eavesdrop` | | 10 s |
-| `blackout_status` | | 5 s |
+| `jammer_status` | | 5 s |
 | `media_play_pause`, `media_previous`, `media_next` | | 10 s |
 | `app_list` | | 15 s |
 | `launch_app` | `app_id` : un identifiant de `apps` ou de `app_list`, ou `run:` et un nom de programme (`run:calc.exe`) | 20 s |
@@ -388,7 +386,7 @@ PUT /api/v1/uploads/:transfer_id        → 204 quand tout est passé
 
 **Minuterie d'alimentation** : avec `delay`, `shutdown`, `restart` et `sleep` répondent tout de suite `{ timer: { action, due, remaining_s, total_s } }` (`due` en ISO 8601, les durées en secondes) et agissent plus tard. Une seule minuterie par PC : la dernière remplace la précédente, une action immédiate l'annule. `timer_status` répond la même description `{ action, due, remaining_s, total_s }`, ou `{ action: null }` sans minuterie. `timer_abort` répond `{ aborted }` (l'action annulée), ou l'erreur `NO_TIMER`. L'agent confie l'arrêt et le redémarrage à Windows (`shutdown.exe /t`), qui tient même si l'agent s'arrête ; la mise en veille est comptée par l'agent.
 
-**Blackout** (« Blind » dans l'app) : `blackout` est une bascule. Écrans allumés, elle les met en veille (comme après le délai d'inactivité de Windows) ; éteints par l'agent, elle les rallume. Elle répond l'état, comme `blackout_status` : `{ screens: "off", since, elapsed_s }`, ou `{ screens: "on", woken_s }`. `woken_s` (secondes, ou null) dit depuis quand quelqu'un a rallumé les écrans sur le PC (souris, clavier) après le dernier blackout ; Windows les rallume dès qu'on touche le PC.
+**Jammer** (serveur 1.6.0, agent 1.7.0 ; remplace `blackout` et `bsod`) : `jammer` couvre tous les écrans du PC d'une fenêtre de l'agent, au premier plan, curseur caché. `mode` : `blackout` (noir, et les écrans sont mis en veille une fois), `bsod` (faux écran bleu) ou `update` (fausse mise à jour de Windows) ; un mode remplace celui qui était affiché, et `off` arrête. Rien ne plante ni ne s'installe. Il répond l'état, comme `jammer_status` : `{ up: true, mode, elapsed_s, remaining_s, total_s, screens }` (`remaining_s` et `total_s` : `null` sans `duration`), ou `{ up: false, mode: null }`. Échap et Alt+F4 ne le ferment pas sur le PC ; Ctrl+Alt+Suppr reste à Windows. Il s'arrête aussi à la fin de `duration`, après 2 minutes sans connexion au serveur, ou si l'agent s'arrête. Session verrouillée : `SESSION_LOCKED`.
 
 **Liens** : `open_url` ouvre `url` dans le navigateur par défaut du PC et répond `{ "url" }`. Le serveur puis l'agent n'acceptent que `http` et `https` : un lien ne peut pas lancer un programme ni ouvrir un fichier (`file:`, `ms-settings:`…).
 
@@ -413,8 +411,6 @@ PUT /api/v1/uploads/:transfer_id        → 204 quand tout est passé
 `traceroute` sans `host` : l'agent prend `sender`, l'adresse IP de l'appareil qui envoie la commande telle que le serveur la voit (derrière Caddy, la vraie adresse du client).
 
 `message_box` doit répondre dès que la fenêtre est affichée, sans attendre que quelqu'un la ferme.
-
-**BSOD** : `bsod` affiche un faux écran bleu sur tous les écrans du PC (une fenêtre de l'agent, au premier plan, curseur caché ; rien ne plante) et répond `{ up: true, elapsed_s, screens }`. Déjà affiché, il répond la même chose sans rien changer. `bsod_status` répond `{ up, elapsed_s, screens }` ; `bsod_close` le ferme et répond `{ closed }` (`false` s'il n'était pas affiché). Échap ou Alt+F4 le ferment aussi sur le PC.
 
 **Screamer** : `screamer` montre un visage et joue un cri sur tous les écrans du PC pendant 2,6 s, puis se ferme seul (Échap ou Alt+F4 avant). Il répond dès l'affichage `{ shown: true, screens, sound }` (`sound` : `false` sans sortie audio). Le son du PC est rétabli et mis à 60 % pendant le cri, puis remis comme avant. `face` choisit le visage (agent 0.17.0). Session verrouillée : `SESSION_LOCKED` ; déjà à l'écran : `SCREAMER_BUSY`. Au plus 3 éclairs par seconde (épilepsie photosensible).
 

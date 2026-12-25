@@ -1,5 +1,13 @@
 # Changelog — Nexus agent (Windows)
 
+## 1.7.0 — 2026-12-25
+Needs server 1.6.0 and iPhone app 1.9.0. Mockups: `6-jammer-v5.png` (`nexus/maquettes-jammer/`).
+- New commands `jammer` and `jammer_status`. A window covers every screen, cursor hidden, in one of three modes: `blackout` (all black), `bsod` (the fake crash) or `update` (a fake Windows update whose % never ends). Nothing crashes, installs or restarts.
+- Esc and Alt+F4 do nothing. It stops from the phone (`mode: off`), at the end of `duration` (5 to 180 minutes) if one was given, or after 2 minutes without the server. Ctrl+Alt+Del still works: it belongs to Windows.
+- The windows come back on top when another program takes the front, and follow screens that disappear and come back.
+- `blackout` sends the "off" signal once. If a monitor wakes up, it shows only black, and the signal is not repeated: that would switch it on and off again and again.
+- Removed: `blackout`, `blackout_status`, `bsod`, `bsod_close`, `bsod_status`. `jammer` replaces them.
+
 ## 1.6.0 — 2026-12-25
 Needs server 1.5.0. Install it by hand one last time on each PC. Mockup: `nexus/maquettes-update/`.
 - **Update from the phone.** `agent_update` downloads the version shown on the phone, checks it, and restarts the agent. The agent never asks for an update by itself, and Windows does not restart.

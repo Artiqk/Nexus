@@ -53,6 +53,12 @@ struct RailSwitch: View {
             guard start != nil, (try? await Task.sleep(for: .seconds(Timing.railSwitch))) != nil else { return }
             start = nil
         }
+        // Changé d'ailleurs, en glissant la page : le bloc y va aussi
+        .onChange(of: choice) { old, _ in
+            guard follows == nil, start == nil, !calm else { return }
+            previous = old
+            start = .now
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(caption)
         .accessibilityValue(labels[choice])

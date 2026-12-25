@@ -106,7 +106,7 @@ internal static partial class Native
     [LibraryImport("user32.dll")]
     public static partial void keybd_event(byte key, byte scan, uint flags, nuint extraInfo);
 
-    // --- Écrans : veille des moniteurs (Blackout) ---
+    // --- Écrans : veille des moniteurs (jammer) ---
 
     public const uint WmSysCommand = 0x0112;
     public const nint ScMonitorPower = 0xF170;
@@ -117,6 +117,12 @@ internal static partial class Native
 
     [LibraryImport("user32.dll")]
     public static partial void mouse_event(uint flags, int dx, int dy, uint data, nuint extraInfo);
+
+    [LibraryImport("user32.dll")]
+    public static partial nint GetForegroundWindow();
+
+    [LibraryImport("user32.dll")]
+    public static partial uint GetWindowThreadProcessId(nint window, out int process);
 
     // --- Session ---
 

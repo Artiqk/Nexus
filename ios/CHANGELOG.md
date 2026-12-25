@@ -1,5 +1,13 @@
 # Changelog — Nexus iPhone app
 
+## 1.9.0 — 2026-12-25
+Needs server 1.6.0 and agent 1.7.0. With an older agent, a PC has neither BLIND nor BSOD. Mockups: `6-jammer-v5.png` and `7-modes-v2.png` (`nexus/maquettes-jammer/`).
+- **JAMMER, in POWER.** It covers every screen of the PC with one of three modes: BLACKOUT (all black), BSOD (a fake crash) or UPDATE (a fake Windows update that never ends). It replaces BLIND and BSOD. The app remembers the last mode.
+- Hold to start, tap to stop. It stays until you stop it, or for 5 to 180 minutes with TIMER. The page shows the mode, the time and the number of screens. If the PC loses the server, it stops after 2 minutes.
+- **Modes look the same everywhere**: a MODE rail at the top of the page for JAMMER, SHELL, SCREAMER, CLIPBOARD and file transfers.
+- **Swipe through the modes.** Left or right changes the mode first, then the command.
+- Each JAMMER mode has its own icon. SHELL shows `>` for RUN and the terminal for CONSOLE.
+
 ## 1.8.0 — 2026-12-25
 Needs server 1.5.0 and agent 1.6.0. With an older one, nothing changes. Mockup: `nexus/maquettes-update/`, icon 1.
 - **UPDATE: you choose when an agent updates.** When the server has a newer agent than a PC, the Agent map marks that PC with a white edge, a small crowned skull and `update 1.6.0`. A white square marks the POWER tab.

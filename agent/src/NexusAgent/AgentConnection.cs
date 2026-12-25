@@ -146,6 +146,7 @@ internal sealed class AgentConnection(AgentConfig config, string token, CommandR
                 _pendingEvents.Clear();
                 _ready = socket;
             }
+            Jammer.ServerSeen(true);
             foreach (var message in pending) await SendAsync(socket, message);
             _ = ConfirmAsync(socket);
             await ReceiveLoopAsync(socket, stop);
@@ -162,6 +163,7 @@ internal sealed class AgentConnection(AgentConfig config, string token, CommandR
         finally
         {
             lock (_eventsLock) _ready = null;
+            Jammer.ServerSeen(false);
         }
 
         return HandleClose(socket.CloseStatus, socket.CloseStatusDescription);

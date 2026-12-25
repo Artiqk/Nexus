@@ -193,6 +193,45 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(ids(desk, ["power": ["lock"], "gone": ["files"]]), ["power/lock", "power/sleep", "power/bsod", "intel/files", "intel/shell"])
     }
 
+    /// Glisser passe par les modes de la page, puis à la commande suivante.
+    @MainActor
+    func testModes() {
+        let before = Prefs.jamMode
+        defer {
+            Prefs.jamMode = before
+            Session.shared.catalogue = nil
+        }
+        Prefs.jamMode = .blackout
+        let commands: [Json] = [["cmd_id": "jammer", "category": "power", "icon": "jammer", "parameters": [["name": "duration", "type": "minutes"], ["name": "mode", "type": "jam"]]],
+                                ["cmd_id": "lock", "category": "power", "icon": "lock"]]
+        Session.shared.catalogue = Catalogue(["categories": [["id": "power", "label": "Power"]], "commands": commands])
+        let model = CommandModel(Agent(["device_id": "pc", "status": "online", "commands": ["jammer", "lock"]]))
+        XCTAssertEqual(model.card?.input?.name, "duration", "the timer is the only field")
+        XCTAssertEqual(model.modes, ["BLACKOUT", "BSOD", "UPDATE"])
+        var seen = [model.icon]
+        for _ in 0..<3 {
+            model.swipe(1)
+            seen.append(model.icon)
+        }
+        XCTAssertEqual(seen, ["blackout", "bsod", "fake_update", "lock"])
+        XCTAssertEqual(model.modes, [])
+        model.swipe(-1)
+        XCTAssertEqual(model.icon, "fake_update", "the page keeps its mode")
+    }
+
+    /// Ce que le PC dit de JAMMER, avec et sans durée.
+    @MainActor
+    func testJam() throws {
+        let now = Date.now
+        XCTAssertNil(CommandModel.Jam(["up": false]))
+        let free = try XCTUnwrap(CommandModel.Jam(["up": true, "mode": "bsod", "elapsed_s": 60, "screens": 2], now: now))
+        XCTAssertEqual(free.since, now - 60)
+        XCTAssertNil(free.due)
+        let timed = try XCTUnwrap(CommandModel.Jam(["up": true, "mode": "bsod", "elapsed_s": 61, "remaining_s": 240, "screens": 2], now: now))
+        XCTAssertEqual(timed.due, now + 240)
+        XCTAssertFalse(free.isClose(to: timed), "a timer was set")
+    }
+
     /// L'onglet PRANK prend ses commandes à un menu déjà trié, sauf celles rangées ailleurs.
     func testPrankOrder() {
         let order: CardOrder = ["power": ["lock", "bsod", "screamer", "sleep"], "intel": ["message_box", "files", "open_url"]]

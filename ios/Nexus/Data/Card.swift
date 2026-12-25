@@ -47,10 +47,10 @@ struct Card: Identifiable {
     }
 
     /// Le paramètre à régler sur la page, ou nil. Un fichier et un dossier ne se tapent pas ; le
-    /// visage de SCREAMER a son rail, et une application sa liste.
+    /// visage de SCREAMER et le mode de JAMMER ont leur rail, et une application sa liste.
     var input: Catalogue.Parameter? {
         if def.parameter(.file) != nil { return nil }
-        return def.parameters.first { preset[$0.name] == nil && $0.kind != .path && $0.kind != .face && $0.kind != .app }
+        return def.parameters.first { preset[$0.name] == nil && $0.kind != .path && $0.kind != .face && $0.kind != .jam && $0.kind != .app }
     }
 
     /// Le paramètre se tape au clavier.

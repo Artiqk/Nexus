@@ -82,7 +82,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 |---|---|
 | **Tap** | Short touch: runs or toggles |
 | **Hold** | Touch kept 0.5 s (`Timing.HOLD_MS`), with rising sound and vibration |
-| **Swipe** | Left/right between commands and between the pages of a rail, up/down for the panel |
+| **Swipe** | Left/right between the modes of a command, between commands and between the pages of a rail, up/down for the panel |
 | **Tick** | Light vibration (swipe, rail switch) |
 | **Granted** | ACCESS GRANTED sound + strong vibration |
 
@@ -93,7 +93,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 - Always on the **centre tile**; the backdrop is built around it, so it never jumps between pages. The menu has no main hex but keeps the same grid.
 - Inside: plain triangle lines and the cross, always. No fill, no texture.
 - **Hold to run**: the main hex fills red, one triangle at a time. Release early = nothing happens.
-- **Active**: cyan edge as long as the state lasts (Blackout screens off, BSOD up, Eavesdrop listening, timer). Tap the hex again to stop. A command that is active keeps its **menu hex** cyan too, and so does a command left while it runs, with its elapsed time.
+- **Active**: cyan edge as long as the state lasts (Jammer on, Eavesdrop listening, timer). Tap the hex again to stop. A command that is active keeps its **menu hex** cyan too, and so does a command left while it runs, with its elapsed time.
 - **Runs at once** (iPhone 1.2.0): Previous, Play / Pause, Next and Mute run with a tap on their menu hex, marked by a brighter edge. White while the PC answers, then the done check. Hold opens the page.
 - **Sorting the menu** (iPhone 1.4.0): the sort hexagon at the end of the menu title, white with a check while sorting. Edges are lighter and nothing runs; the command under the finger is white with a cyan edge, its place a dashed cyan hex. Held half a second over a tab, it moves there. ROUTINES takes no command.
 - **Opens a list** (iPhone 1.6.0): LAUNCH has no page of its own in the menu, a tap opens its list. There, a tap on a row starts the app at once: white row while the PC answers, then `✓ started` in cyan. Swiping between command pages still shows its main hex, which opens the list.
@@ -139,7 +139,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 - Unknown length (scan): a cyan segment sweeps the line from left to right, never back: its head leaves, it stretches, its tail catches up. One sweep lasts three turns of the hexagon loader (1.44 s). Android still bounces at constant speed.
 - Known progress (trace, ports, transfer): the line fills cyan, % on the right.
 - Steps (routines): fills step by step, the caption names the step.
-- Live states (Eavesdrop, BSOD, Blackout, power timer): elapsed time only, no fill.
+- Live states (Eavesdrop, Jammer, power timer): elapsed time only, no fill.
 
 ## 4. Text, small parts, colours (sheets 4, 4b)
 
@@ -163,6 +163,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 ## 5. Rail and the result switch (sheet 5)
 
 - Every two-option switch is a **rail**: two labels, a grey line, a white block under the chosen one; chosen label white, other grey. A grey caption above says what it is about; in the options, the name on the left replaces it. ON / OFF reads OFF | ON.
+- **The modes of a command** (Jammer, Shell, Screamer, Clipboard, Drop / Get file) are a rail at the **top** of its page, right under the title, full width, caption `MODE` (iPhone 1.9.0). A swipe goes through the modes first, then to the next command. A mode may have its own icon in the main hex (Jammer; Shell: `>` for RUN, the terminal for CONSOLE); the menu keeps one icon per command. The rail hides while the command is active.
 - Three options (Opening animation): the same rail in three parts.
 - Switching: the block stretches to the new side, spans both, labels swap halfway, then the tail snaps in (about 160 ms), light tick, no sound.
 - iPhone 1.2.0: where a result opens is one choice for all commands, in SETTINGS: `Show results in` SCREEN | PANEL and `Open the panel by itself` OFF | ON. The command page has no bottom row. On Android, until it is ported:
@@ -204,4 +205,4 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 
 - Eavesdrop live: main hex edge cyan, red dot + red "LIVE" as the recording light.
 - REC diamond: filled white "REC" at rest; outline + "STOP" while recording. STOP saves to Downloads\NEXUS.
-- Blackout: tap toggle. BSOD: held.
+- Jammer (replaces Blackout and BSOD): held to start, tap to stop.

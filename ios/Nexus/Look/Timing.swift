@@ -18,7 +18,7 @@ enum Timing {
     static let nowPlaying = 3.0
     /// Après une commande média, le temps que le PC change de morceau.
     static let nowPlayingAfter = 0.4
-    /// BLACKOUT et BSOD : quelqu'un a pu toucher le PC.
+    /// JAMMER : le PC a pu l'arrêter seul.
     static let stateRefresh = 5.0
     /// SCREENSHOT : le nombre d'écrans n'est pas relu plus souvent.
     static let screenCountFresh = 60.0
@@ -27,7 +27,7 @@ enum Timing {
     /// Sans réponse après ce délai, le chargeur prend la place de l'icône.
     static let loaderAfter = 1.0
     static let doneFlash = 0.4
-    /// La case cyan, puis l'état du PC (minuterie, BSOD, BLACKOUT).
+    /// La case cyan, puis l'état du PC (minuterie, JAMMER).
     static let stateAfter = 0.9
     static let autoDetails = 0.35
     static let afterResultRefresh = 0.3

@@ -70,8 +70,9 @@ export interface ParameterDefinition {
    * path : un chemin relatif au dossier de l'utilisateur sur le PC (« Downloads/NEXUS »), sans « .. ».
    * url : un lien http ou https, sans espace.
    * face : le visage du screamer, « howler » ou « smiler ».
+   * jam : ce que montre le jammer, « blackout », « bsod » ou « update » ; « off » l'arrête.
    */
-  type: 'string' | 'host' | 'app' | 'percent' | 'file' | 'screens' | 'path' | 'url' | 'minutes' | 'audio_device' | 'face'
+  type: 'string' | 'host' | 'app' | 'percent' | 'file' | 'screens' | 'path' | 'url' | 'minutes' | 'audio_device' | 'face' | 'jam'
   label: string
   required: boolean
   max?: number

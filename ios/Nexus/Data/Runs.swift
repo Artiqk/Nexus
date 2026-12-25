@@ -38,10 +38,10 @@ final class Runs {
 
         var isFailed: Bool { command?.isFailed ?? true }
 
-        /// BLACKOUT, BSOD, minuterie : la case du menu montre déjà l'état du PC, pas de DONE en plus.
+        /// JAMMER, minuterie : la case du menu montre déjà l'état du PC, pas de DONE en plus.
         var isState: Bool {
             guard let command, !command.isFailed, let result = command.object else { return false }
-            return command.cmdId == CommandIds.blackout || command.cmdId == CommandIds.bsod || result.object("timer") != nil
+            return command.cmdId == CommandIds.jammer || result.object("timer") != nil
         }
     }
 

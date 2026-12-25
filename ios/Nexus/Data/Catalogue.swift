@@ -17,7 +17,7 @@ struct Catalogue {
     struct Parameter {
         /// Comme ParameterDefinition côté serveur (types.d.ts).
         enum Kind: String {
-            case text = "string", host, app, percent, minutes, audioDevice = "audio_device", file, screens, path, url, face
+            case text = "string", host, app, percent, minutes, audioDevice = "audio_device", file, screens, path, url, face, jam
         }
 
         let name: String

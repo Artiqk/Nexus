@@ -103,7 +103,7 @@ Depuis 1.6.0, l'agent se met à jour depuis le téléphone, si l'exécutable a �
 
 - Il ne demande rien au serveur avant la commande `agent_update`, signée par le téléphone et portant la version montrée à l'écran.
 - Il refuse une mauvaise signature, un fichier modifié, une autre version que celle demandée, ou une version qui n'est pas plus récente.
-- L'agent redémarre, pas Windows. Une minuterie d'alimentation continue ; un BSOD ou un WHISPER affiché se ferme.
+- L'agent redémarre, pas Windows. Une minuterie d'alimentation continue ; un JAMMER ou un WHISPER affiché se ferme.
 - La nouvelle version va dans son propre dossier, `%LOCALAPPDATA%\Nexus\bin\<version>`. L'ancienne n'est ni déplacée ni modifiée.
 - La surveillance met la nouvelle à l'essai. Une connexion tenue 30 s l'adopte, et la clé `Run` pointe alors vers elle. Si elle s'arrête avant, ou n'arrive pas à se connecter alors que le serveur répond (5 contrôles de suite, un par minute), l'ancienne revient. On peut réessayer depuis le téléphone.
 - `config.json` n'est jamais modifié : une mise à jour ne peut pas changer le réglage de `shell`.
@@ -207,9 +207,8 @@ Ajouter une commande : écrire une classe qui implémente `ICommand` dans `Comma
 | `network_devices` | `{ "subnet", "scanned", "gateway", "devices": [{ "ip", "mac", "name", "vendor", "self" }], "partial" }` : une requête ARP par adresse du réseau privé de la carte principale, selon son masque, un /22 au plus (`scanned` : la partie balayée) (une vraie carte Ethernet ou Wi-Fi passe avant un VPN ou une carte virtuelle), aucun port sondé ; un thread dédié pour 4 adresses (256 au plus pour un /22), 18 s au plus, `partial` si le temps a manqué ; fabricant d'après la liste IEEE (`Resources/oui.txt.gz`), `NO_NETWORK` hors réseau privé |
 | `message_box` | `{ "shown": true, "text" }`, sans attendre qu'on le ferme : le message prend tous les écrans jusqu'à une touche ou un clic (Échap à tout moment) ; session verrouillée, il attend le déverrouillage ; plusieurs messages passent l'un après l'autre |
 | `lock` | `{ "locked": true }`, ou `LOCK_FAILED` |
-| `bsod` | `{ "up": true, "elapsed_s", "screens" }` : faux écran bleu sur tous les écrans (une fenêtre de l'agent, rien ne plante), ou `BSOD_FAILED` |
-| `bsod_close` | `{ "closed" }`, `false` s'il n'était pas affiché ; Échap ou Alt+F4 le ferment aussi sur le PC |
-| `bsod_status` | `{ "up", "elapsed_s", "screens" }` |
+| `jammer` | `{ "up", "mode", "elapsed_s", "remaining_s", "total_s", "screens" }` : une fenêtre de l'agent couvre chaque écran (`blackout`, `bsod` ou `update`), rien ne plante ni ne s'installe. Échap et Alt+F4 ne ferment pas : `off` l'arrête, ou la fin de `duration`, ou 2 min sans serveur. `SESSION_LOCKED`, `JAMMER_FAILED` |
+| `jammer_status` | la même description, `{ "up": false }` si rien n'est affiché |
 | `screamer` | `{ "shown": true, "screens", "sound" }` : un visage et un cri sur tous les écrans pendant 2,6 s, son à 60 % puis remis comme avant (`sound` est faux sans sortie audio) ; `face` : `howler` (par défaut) ou `smiler` ; `SESSION_LOCKED`, `SCREAMER_BUSY` ou `SCREAMER_FAILED` |
 | `media_play_pause`, `media_previous`, `media_next` | `{ "pressed": true }` |
 | `app_list` | `{ "apps": [{ "id", "name" }] }` : les applications de `config.json` et du menu Démarrer |
