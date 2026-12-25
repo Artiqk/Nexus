@@ -1,5 +1,10 @@
 # Changelog — Nexus iPhone app
 
+## 1.5.4 — 2026-12-25
+- UNLOCK is a tap, so the hexagon no longer fills. After Face ID, the white triangle turns while the PC answers, as for a command. After 1 s, the loading bar shows under UNLOCK.
+- The menu opens as soon as the PC says yes: no more minimum wait, and the check shows for 0.4 s instead of 0.75 s.
+- The rising sound and vibration are gone from UNLOCK, replaced by the sound of a sent command. Mockup: `nexus/maquettes-unlock/`.
+
 ## 1.5.3 — 2026-12-25
 - Loading bar when the end is not known (DISCOVER, PROCESSES, FILES, RETRYING...): it no longer bounces back and forth. It leaves from the left, stretches, and its tail catches up at the right, once every three turns of the hexagon.
 

@@ -116,9 +116,9 @@ struct Scanlines: View {
 struct MainHex: View {
     enum Mark { case none, done, down }
 
-    /// Part remplie, de 0 à 1 : en blanc pour UNLOCK, en rouge pour lancer une commande en maintenant.
+    /// Part remplie, de 0 à 1 : en rouge pour lancer une commande en maintenant.
     var fill = 0.0
-    var fillColor = Palette.craie
+    var fillColor = Palette.alerte
     var mark = Mark.none
     /// Une commande vient de partir : un triangle pâle tourne derrière l'icône.
     var ghost: Int?

@@ -10,9 +10,9 @@ final class StateScreenshots: XCTestCase {
     private let desktop = Agent(["device_id": "pc", "name": "Desktop PC", "status": "online", "latency_ms": 12, "agent_version": "1.2.1"])
 
     func testUnlockStates() async throws {
-        try await shoot("hack-filling", HackScreen(model: .filling(desktop, 0.6)), after: 0)
+        try await shoot("hack-sent", HackScreen(model: .sent(desktop, ago: 0)), after: 0)
         try await shoot("hack-face-id", HackScreen(model: .faceId(desktop)))
-        try await shoot("hack-slow", HackScreen(model: .filling(desktop, 3)))
+        try await shoot("hack-slow", HackScreen(model: .sent(desktop, ago: 3)))
         try await shoot("hack-waiting", HackScreen(model: .waiting(desktop, code: "K7QF 2M9X 4TDR 8WNC")))
         try await shoot("hack-approved", HackScreen(model: .approvedNow(desktop)))
         let off = Agent(["device_id": "pc", "name": "Laptop", "status": "offline", "last_seen": Int(Date.now.timeIntervalSince1970 - 3600) * 1000, "agent_version": "1.2.1"])

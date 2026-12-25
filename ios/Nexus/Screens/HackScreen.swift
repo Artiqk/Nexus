@@ -5,9 +5,11 @@ import SwiftUI
 /// commande tant que le propriétaire de l'iPhone n'a pas donné Face ID ou son code.
 ///
 /// On touche UNLOCK, iOS demande Face ID, et la clé de la puce signe le défi du serveur pendant
-/// que l'hexagone se remplit de blanc. Plein, il se montre un instant, puis vient la coche cyan.
+/// qu'un triangle blanc tourne dans l'hexagone. Dès que le PC dit oui, vient la coche cyan.
 struct HackScreen: View {
     @State private var model: HackModel
+    /// Le PC n'a pas répondu depuis un moment : la barre-minuteur prend la place des lignes d'état.
+    @State private var late = false
     @Environment(\.layout) private var layout
     @Environment(\.front) private var front
 
@@ -33,15 +35,13 @@ struct HackScreen: View {
         let below = c.y + Hex.tile
         ZStack(alignment: .top) {
             HexBackdrop(origin: c).equatable()
-            TimelineView(.animation(paused: model.fillStart == nil)) { time in
-                let late = model.isLate(time.date), fill = late ? 0 : model.fill(time.date)
-                ZStack(alignment: .top) {
-                    MainHex(fill: fill, mark: model.mark).position(c)
-                    if late { HexLoader().position(c) }
-                    status(fill, late).padding(.top, below + (model.showsButton ? DiamondButton.height : 0) + 14)
-                }
+            MainHex(mark: model.mark).position(c)
+            if model.waiting { HexLoader().position(c) }
+            Group {
+                if late, let sent = model.sentAt { bar(sent) } else { status }
             }
-            if model.asking != nil { HexLoader().position(c) }
+            .padding(.horizontal, 20)
+            .padding(.top, below + (model.showsButton ? DiamondButton.height : 0) + 14)
             VStack(spacing: 0) {
                 AgentLine(title: model.agent.name, info: model.info, trouble: !model.up)
                 Tag(name: "Target", size: 30, wide: true).padding(.horizontal, 20).padding(.bottom, 8)
@@ -67,19 +67,32 @@ struct HackScreen: View {
                 try? await Task.sleep(for: .seconds(Timing.agentRefresh))
             }
         }
+        .task(id: model.sentAt) {
+            late = false
+            guard let sent = model.sentAt, (try? await Task.sleep(for: .seconds(max(0, Timing.loaderAfter + sent.timeIntervalSinceNow)))) != nil else { return }
+            late = true
+        }
         .onBack { model.back() }
         .onClose { model.stop() }
     }
 
-    private func status(_ fill: Double, _ late: Bool) -> some View {
+    /// Sur un petit écran, la barre perd son mot.
+    private func bar(_ since: Date) -> some View {
+        let caption = model.agent.name + " · RUNNING"
+        return ViewThatFits(in: .vertical) {
+            TimerBar(title: "BREACHING...", caption: caption, since: since)
+            TimerBar(caption: caption, since: since)
+        }
+    }
+
+    private var status: some View {
         TimelineView(.periodic(from: .now, by: model.asking == nil ? 3600 : Timing.clockTick)) { time in
-            let line = model.line(fill, late, time.date)
+            let line = model.line(time.date)
             VStack(spacing: 6) {
                 Text(line.status).font(Typeface.pixel(Typeface.sp(22)).font).foregroundStyle(line.color).lineLimit(1).minimumScaleFactor(0.6)
                 Text(line.hint).font(Typeface.mono(Typeface.sp(12)).font).foregroundStyle(Palette.craie).multilineTextAlignment(.center)
             }
         }
-        .padding(.horizontal, 20)
     }
 
     private func phoneCode(_ code: String) -> some View {
@@ -100,8 +113,8 @@ final class HackModel {
     private(set) var agent: Agent
     /// UNLOCK touché : Face ID, puis le serveur, puis le PC. L'écran ne se redessine plus seul.
     private(set) var busy = false
-    /// Début du remplissage de l'hexagone.
-    private(set) var fillStart: Date?
+    /// La demande est partie vers le serveur et le PC.
+    private(set) var sentAt: Date?
     /// Le code à comparer avec la fenêtre du PC, et quand cette fenêtre se ferme.
     private(set) var phoneCode: String?
     private(set) var asking: Date?
@@ -113,7 +126,6 @@ final class HackModel {
     private var restStatus = "LOCKED"
     private var restHint = "tap to unlock"
     private var denied = false
-    private var stopSound: (() -> Void)?
     private var work: Task<Void, Never>?
 
     /// La session a expiré sous une page ouverte : UNLOCK y ramène.
@@ -140,19 +152,16 @@ final class HackModel {
         return [agent.version.flatMap { $0.isEmpty ? nil : "agent " + $0 }, lock].compactMap { $0 }
     }
 
-    func fill(_ now: Date) -> Double { fillStart.map { min(1, max(0, now.timeIntervalSince($0) / Timing.hold)) } ?? 0 }
+    /// Le serveur, le PC ou la personne devant lui n'a pas encore répondu.
+    var waiting: Bool { sentAt != nil || asking != nil }
 
-    /// L'hexagone est plein depuis un moment et le PC n'a pas répondu : le chargeur prend sa place.
-    func isLate(_ now: Date) -> Bool { granted == nil && fillStart.map { now.timeIntervalSince($0) > Timing.loaderAfter } ?? false }
-
-    func line(_ fill: Double, _ late: Bool, _ now: Date) -> (status: String, hint: String, color: Color) {
+    func line(_ now: Date) -> (status: String, hint: String, color: Color) {
         if let granted { return ("\\\\" + granted, "", Palette.cyan) }
         if let asking {
             let left = Int(max(0, asking.timeIntervalSince(now)))
             return ("\\\\WAITING FOR THE PC", String(format: "same code on the PC? approve it there · %d:%02d", left / 60, left % 60), Palette.craie)
         }
-        if late { return ("> WAITING FOR " + agent.name.uppercased(), "", Palette.craie) }
-        if fillStart != nil { return ("> BREACHING · \(Int((fill * 100).rounded())) %", "", Palette.craie) }
+        if sentAt != nil { return ("> BREACHING", "", Palette.craie) }
         // iOS montre sa fenêtre par-dessus
         if busy && agent.lock { return ("\\\\FACE ID", "", Palette.craie) }
         if !busy && unreachable { return ("\\\\UNREACHABLE", "retrying", Palette.alerteTexte) }
@@ -202,7 +211,7 @@ final class HackModel {
     /// La page se ferme : rien ne continue derrière.
     func stop() {
         work?.cancel()
-        stopFill()
+        sentAt = nil
         stopAsking()
     }
 
@@ -211,11 +220,11 @@ final class HackModel {
         var body: Json = ["agent_id": agent.id]
         if agent.lock {
             let owner = try await UnlockKey.confirmOwner("Unlock " + agent.name)
-            startFill()
+            sending()
             let challenge = try await api.post("/api/v1/unlock/challenge", body).text("challenge") ?? ""
             body["signature"] = try UnlockKey.sign(deviceId: deviceId, agentId: agent.id, challenge: challenge, owner: owner)
         } else {
-            startFill()
+            sending()
         }
         let start = Date.now
         let idle = try await api.post("/api/v1/unlock", body).int("idle_ms")
@@ -230,9 +239,6 @@ final class HackModel {
         let command = try await Runner.run(agentId: agent.id, cmdId: Self.trustPhone)
         if command.isFailed { return deny("the PC did not answer · tap to try again") }
         guard approved(command) else { return try await askPc() }
-        // L'hexagone plein se montre un instant, sinon son dernier triangle ne se voit pas
-        let full = (fillStart ?? .now) + Timing.hold + Timing.fullHex
-        try await Task.sleep(for: .seconds(max(0, full.timeIntervalSinceNow)))
         try await grant("ACCESS GRANTED")
     }
 
@@ -242,7 +248,7 @@ final class HackModel {
     private func askPc() async throws {
         let code = try? CommandKey.code()
         guard let code else { return deny("this phone's key does not answer · tap to try again") }
-        stopFill()
+        sentAt = nil
         phoneCode = code
         asking = .now + Timing.approval
         UIApplication.shared.isIdleTimerDisabled = true
@@ -265,15 +271,9 @@ final class HackModel {
         UIApplication.shared.isIdleTimerDisabled = false
     }
 
-    private func startFill() {
-        fillStart = .now
-        stopSound = Sfx.hold()
-    }
-
-    private func stopFill() {
-        fillStart = nil
-        stopSound?()
-        stopSound = nil
+    private func sending() {
+        sentAt = .now
+        Sfx.send()
     }
 
     private func refused(_ error: ApiError) {
@@ -289,7 +289,7 @@ final class HackModel {
     }
 
     private func deny(_ hint: String, status: String = "ACCESS DENIED") {
-        stopFill()
+        sentAt = nil
         busy = false
         denied = true
         restStatus = status
@@ -299,12 +299,10 @@ final class HackModel {
 
     /// Le serveur et le PC ont dit oui : la coche, puis le menu.
     private func grant(_ status: String) async throws {
-        // La montée est finie ; la couper ici arrêterait le coup d'ACCESS GRANTED
-        fillStart = nil
-        stopSound = nil
+        sentAt = nil
         granted = status
         Sfx.granted()
-        try await Task.sleep(for: .seconds(Timing.grantedCheck))
+        try await Task.sleep(for: .seconds(Timing.doneFlash))
         if expired { Router.shared.close() } else { Router.shared.replace(with: .commands(agent, intro: true)) }
     }
 
@@ -333,10 +331,10 @@ extension HackModel {
         return model
     }
 
-    static func filling(_ agent: Agent, _ part: Double) -> HackModel {
+    static func sent(_ agent: Agent, ago: Double) -> HackModel {
         let model = HackModel(agent)
         model.busy = true
-        model.fillStart = .now - Timing.hold * part
+        model.sentAt = .now - ago
         return model
     }
 

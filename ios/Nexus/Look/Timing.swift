@@ -112,8 +112,7 @@ enum Timing {
 
     // UNLOCK
     static let hold = 0.5
-    /// L'hexagone plein se montre avant la coche.
-    static let fullHex = 0.15
+    /// La coche de l'appairage.
     static let grantedCheck = 0.75
     /// La fenêtre d'approbation reste ouverte 2 minutes sur le PC.
     static let approval = 120.0

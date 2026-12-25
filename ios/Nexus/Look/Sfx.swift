@@ -39,7 +39,7 @@ enum Sfx {
         Haptics.granted()
     }
 
-    /// UNLOCK qui se remplit : une montée de 0,5 s, coupée si le serveur refuse.
+    /// Une commande maintenue : une montée de 0,5 s, coupée si le doigt se lève.
     static func hold() -> () -> Void {
         play("sfx_hack_hold")
         let stopBuzz = Haptics.rise()

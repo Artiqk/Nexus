@@ -56,13 +56,13 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 | Word | Look |
 |---|---|
 | **Idle** | Grey edge, white icon, cross behind it |
-| **Loader** | One white grid triangle in the main hex, cross on top, after 1 s |
+| **Loader** | One white grid triangle in the main hex, cross on top, after 1 s (UNLOCK: at once, iPhone 1.5.4) |
 | **Done flash** | Cyan fill + black **check**, 0.4 s |
 | **Fail blink** | Red icon blinking |
 | **Down** | Red fill + black X along the cross lines: the agent dropped |
 | **Active** | **Cyan edge** that stays: something you started still runs on the PC |
 | **Drain** | The cyan edge empties as a countdown runs |
-| **Hold fill** | The main hex fills one triangle at a time while you hold: red for hold to run and ABORT. HACK is a tap: it fills white by itself after the fingerprint |
+| **Hold fill** | The main hex fills one triangle at a time while you hold: red for hold to run and ABORT. HACK is a tap: the loader turns after Face ID, then the timer bar after 1 s (iPhone 1.5.4; Android still fills white by itself after the fingerprint) |
 | **Busy** | A diamond shown as an outline while its action runs or while it is held |
 | **Inverted** | The whole screen flips to black on white while the icon is pressed |
 
