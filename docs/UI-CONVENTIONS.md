@@ -70,7 +70,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 | Word | What it is | Example |
 |---|---|---|
 | **Tag** | Black on white label, pixel font, `\\NAME` | `\\INTEL`, `\\NET_SCAN` |
-| **Path tag** | Page title, category grey | `\\NETWORK\SMAP` |
+| **Path tag** | Page title, category grey, two grey bars on the left and a cut corner at the bottom right (iPhone 1.9.4) | `\\NETWORK\SMAP` |
 | **Status tag** | Line under the main hex: cyan when active, grey when idle, red if the PC changed it | `\\SCREENS OFF · 2:14` |
 | **Hint line** | Lowercase, says what the next tap does | `hold to run` |
 | **Bullet info** | HACK page facts: square bullet, spaced caps, 3 lines max | `▪ ANTOINE · UNLOCKED · IDLE 12 MIN` |
@@ -145,7 +145,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 
 - **All UI text in English.** Code in English, comments in French.
 - Title font: pixel (Jersey 10) by default, or IBM Plex Sans, Inter Display or Albert Sans with the Title font option (weight 100 to 700 for Plex, 900 for the others, 600 by default). Every "pixel font" in this document means the chosen one; always get it from `Ui.pixel()`.
-- Tags: black on white, pixel font, caps, `_` for spaces, short (server `tag` field for long names). Section headers use tags; the old `////` lines go when a screen is touched. In a list right under tag buttons (Files), the section header is a grey **caption** with a thin line instead, so it does not look like a button.
+- Tags: black on white, pixel font, caps, `_` for spaces, short (server `tag` field for long names). Section headers use tags, plain, without the bars and the cut corner of a page title; the old `////` lines go when a screen is touched. In a list right under tag buttons (Files), the section header is a grey **caption** with a thin line instead, so it does not look like a button.
 - Header of every screen about a PC: the **agent line** (`AgentLine`), then the path tag right under it. The agent line is a square bullet and the PC name in small spaced caps on the left, the status or the facts of the result in grey on the right. The bullet and the status are red only when the PC is offline or the server unreachable. A long name is cut, the status keeps its place. The Agent map and pairing use the same line with `NEXUS`. An opened file or picture keeps its file name as title.
 - Durations: `42 s`, `3 min`, `2 h 05 min`, `1 d 4 h` (`Format.span`). "Ago" on a PC keeps one unit: `2 h ago`.
 - Diamonds and tags in capitals; ordinary buttons (panel, forms) as `Save`, `Cancel`, `Rename`.

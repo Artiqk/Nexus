@@ -1,5 +1,9 @@
 # Changelog — Nexus iPhone app
 
+## 1.9.4 — 2026-12-26
+Mockup: `1-title-v1.png` (`nexus/maquettes-titles/`), choice B.
+- **New page titles.** Every page title has two grey bars on the left and a cut corner at the bottom right. It still fills the line. Section labels stay plain.
+
 ## 1.9.3 — 2026-12-26
 - Fixed: TRIANGLES showed the whole menu at once, under the flashing triangles. The menu now shows only behind the triangles that have passed.
 
