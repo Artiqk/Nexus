@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Le curseur de VOLUME et des minuteries : la valeur en grand et « now » de part et d'autre de la
-/// pointe de l'hexagone, 20 segments, un repère rouge pour le niveau actuel du PC, et l'échelle.
+/// pointe de l'hexagone, 20 segments, un repère gris pour le niveau actuel du PC, et l'échelle.
 /// On glisse (ou on touche) pour choisir.
 struct LevelSlider: View {
     static let height: CGFloat = 96
@@ -38,8 +38,8 @@ struct LevelSlider: View {
             if let current {
                 let x = Self.side + w * CGFloat(current - range.lowerBound) / span
                 let marker = Path { $0.addLines([CGPoint(x: x - 6, y: Self.barTop - 11), CGPoint(x: x + 6, y: Self.barTop - 11), CGPoint(x: x, y: Self.barTop - 3)]) }
-                context.fill(marker, with: .color(Palette.alerteTexte))
-                context.draw(Text("now \(current)%").font(small).foregroundStyle(Palette.alerteTexte), at: CGPoint(x: box.width - Self.side, y: Self.barTop - 12), anchor: .bottomTrailing)
+                context.fill(marker, with: .color(Palette.brume))
+                context.draw(Text("now \(current)%").font(small).foregroundStyle(Palette.brume), at: CGPoint(x: box.width - Self.side, y: Self.barTop - 12), anchor: .bottomTrailing)
             }
             func scale(_ value: Int, _ x: CGFloat, _ anchor: UnitPoint) {
                 context.draw(Text("\(value)").font(small).foregroundStyle(Palette.brume), at: CGPoint(x: x, y: Self.barTop + Self.bar + 5), anchor: anchor)

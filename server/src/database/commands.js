@@ -25,7 +25,7 @@ function createCommandTable(db) {
     byId: db.prepare('SELECT * FROM commands WHERE request_id = ?'),
     result: db.prepare('SELECT result FROM commands WHERE request_id = ?'),
     latest: db.prepare('SELECT * FROM commands ORDER BY created_at DESC, rowid DESC LIMIT ?'),
-    latestOf: db.prepare('SELECT * FROM commands WHERE issued_by = ? ORDER BY created_at DESC, rowid DESC LIMIT ?'),
+    latestOf: db.prepare('SELECT * FROM commands WHERE issued_by = ? ORDER BY created_at DESC, rowid DESC'),
     latestOfFor: db.prepare('SELECT * FROM commands WHERE issued_by = ? AND agent_id = ? AND cmd_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?'),
     start: db.prepare("UPDATE commands SET status = 'running', started_at = ? WHERE request_id = ? AND status = 'waiting'"),
     // La condition sur le statut garantit qu'une commande ne se termine qu'une fois.
@@ -59,8 +59,10 @@ function createCommandTable(db) {
     /** Les plus récentes d'abord. @param {number} limit */
     list: (limit) => sql.latest.all(limit).map(toCommand),
 
-    /** @param {string} issuedBy @param {number} limit */
-    listByIssuer: (issuedBy, limit) => sql.latestOf.all(issuedBy, limit).map(toCommand),
+    /** Les plus récentes d'abord, lues une par une : on s'arrête quand on veut. @param {string} issuedBy */
+    *eachByIssuer(issuedBy) {
+      for (const row of sql.latestOf.iterate(issuedBy)) yield toCommand(row)
+    },
     /**
      * Les dernières commandes d'un appareil pour un PC et une commande (LAST RUN de l'application).
      * @param {string} issuedBy @param {string} agentId @param {string} cmdId @param {number} limit

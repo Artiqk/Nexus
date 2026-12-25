@@ -21,7 +21,7 @@ struct RailSwitch: View {
             let lead = from + (to - from) * min(1, p * 2)
             let tail = from + (to - from) * max(0, p * 2 - 1)
             VStack(alignment: .leading, spacing: 0) {
-                if showsCaption { Text(caption.uppercased()).font(Typeface.mono(9).font).kerning(9 * 0.2).foregroundStyle(Palette.brume).padding(.bottom, 5) }
+                if showsCaption { Text(caption.uppercased()).font(Typeface.mono(Typeface.sp(11)).font).kerning(11 * 0.2).foregroundStyle(Palette.brume).padding(.bottom, 5) }
                 HStack(spacing: 0) {
                     ForEach(labels.indices, id: \.self) { i in
                         // Les libellés s'échangent à mi-course
@@ -31,7 +31,9 @@ struct RailSwitch: View {
                             .frame(width: part, alignment: .leading)
                     }
                 }
-                .font(Typeface.pixel(13).font)
+                .font(Typeface.pixel(Typeface.sp(18)).font)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
                 .padding(.bottom, 6)
                 ZStack(alignment: .leading) {
                     Rectangle().fill(Palette.trait).frame(height: 1.5)

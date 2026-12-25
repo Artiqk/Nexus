@@ -1,11 +1,11 @@
 import SwiftUI
 
 /// La carte des PC : en-tête, étiquette, la carte posée sur le pavage (le serveur au centre, un
-/// PC par case voisine), et en bas le rail MAP | LOGS. Toucher un PC ouvre l'écran HACK,
-/// toucher le serveur la fiche de cet iPhone.
+/// PC par case voisine), et en bas le rail MAP | LOGS | SETTINGS. Toucher un PC ouvre l'écran HACK,
+/// ou son menu s'il est encore ouvert ; toucher le serveur, la fiche de cet iPhone.
 struct HomeScreen: View {
     /// Le rail et sa marge du bas.
-    private static let railHeight: CGFloat = 50
+    private static let railHeight: CGFloat = 62
 
     @Environment(\.layout) private var layout
     @Environment(\.front) private var front
@@ -22,14 +22,16 @@ struct HomeScreen: View {
             HexBackdrop(origin: layout.center).equatable()
             VStack(alignment: .leading, spacing: 0) {
                 AgentLine(title: "Nexus", info: info, trouble: downSince != nil)
-                Tag(name: tab == 0 ? "Agents" : "Logs", size: 34, wide: true).padding(.horizontal, 20)
+                Tag(name: ["Agents", "Logs", "Settings"][tab], size: 34, wide: true).padding(.horizontal, 20)
                 if tab == 0 {
                     AgentMap(agents: agents, reachable: downSince == nil, serverLine: downSince != nil ? "no answer" : serverMs.map { "\($0) ms" } ?? "running",
-                             onAgent: { Router.shared.push(.hack($0)) }, onServer: showPhone)
-                } else {
+                             onAgent: { Router.shared.push(Session.shared.isOpen($0) ? .commands($0) : .hack($0)) }, onServer: showPhone)
+                } else if tab == 1 {
                     AllLogs()
+                } else {
+                    ScrollView { OptionsPanel().padding(EdgeInsets(top: 12, leading: 20, bottom: 24, trailing: 20)) }.scrollBounceBehavior(.basedOnSize)
                 }
-                RailSwitch(caption: "View", labels: ["MAP", "LOGS"], choice: $tab)
+                RailSwitch(caption: "View", labels: ["MAP", "LOGS", "SETTINGS"], choice: $tab, width: 285)
                     .padding(.horizontal, 20)
                     .frame(height: Self.railHeight, alignment: .top)
             }
@@ -84,10 +86,6 @@ struct HomeScreen: View {
                     fact("Server", pairing.server)
                     fact("Link", pairing.server.hasPrefix("https://") ? "Encrypted (https)" : "Unencrypted, local network")
                     fact("Token", "In the iPhone Keychain")
-                }
-                VStack(alignment: .leading, spacing: 8) {
-                    Tag(name: "Options")
-                    OptionsPanel()
                 }
                 ActionButton(label: "Forget this pairing", kind: .danger, action: confirmForget)
             }

@@ -10,6 +10,21 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(CommandKey.codeOf(key), "DMB7 7YSE X4BL AFRU")
     }
 
+    /// Rouvrir un PC sans Face ID : seulement en ligne, dans le délai du serveur, et tant qu'il n'est pas reverrouillé.
+    @MainActor
+    func testReopenWithoutFaceId() {
+        let session = Session.shared, pc = Agent(["device_id": "reopen", "status": "online"])
+        session.used(pc.id, at: .now)
+        XCTAssertFalse(session.isOpen(pc))
+        session.opened(pc.id, at: .now - 301, idle: 300)
+        XCTAssertFalse(session.isOpen(pc))
+        session.used(pc.id, at: .now)
+        XCTAssertTrue(session.isOpen(pc))
+        XCTAssertFalse(session.isOpen(Agent(["device_id": "reopen", "status": "offline"])))
+        session.locked(pc.id)
+        XCTAssertFalse(session.isOpen(pc))
+    }
+
     func testUnlockText() {
         XCTAssertEqual(UnlockKey.signedText(deviceId: "phone", agentId: "pc", challenge: "abc"), "nexus-unlock:1:phone:pc:abc")
         XCTAssertEqual(UnlockKey.signedText(.lockOff, deviceId: "phone", agentId: "pc", challenge: "abc"), "nexus-lock-off:1:phone:pc:abc")
@@ -235,5 +250,65 @@ final class ProtocolTests: XCTestCase {
     @MainActor
     func testTextLines() {
         XCTAssertEqual(FilesModel.lines("a\r\nb\rc\n\td").map { String($0) }, ["a", "b", "c", "    d"])
+    }
+
+    /// Le délai d'une commande court tant que l'app tourne, pas pendant que le téléphone est verrouillé.
+    func testPatience() {
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        var patience = Patience(10_000, now: start)
+        XCTAssertFalse(patience.isOver(now: start + 10))
+        XCTAssertFalse(patience.isOver(now: start + 600), "the app was suspended")
+        XCTAssertFalse(patience.isOver(now: start + 610))
+        XCTAssertTrue(patience.isOver(now: start + 620))
+    }
+
+    /// Une lecture à la fois, et une réponse dépassée ne compte plus.
+    func testReads() {
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        var reads = Reads()
+        XCTAssertTrue(reads.isDue("bsod", every: 5, now: start))
+        let first = reads.begin("bsod", now: start)
+        XCTAssertFalse(reads.isDue("bsod", every: 5, now: start + 60), "still waiting for the answer")
+        let second = reads.begin("bsod", now: start + 60)
+        reads.end("bsod", first)
+        XCTAssertFalse(reads.isLatest("bsod", first))
+        XCTAssertFalse(reads.isDue("bsod", every: 5, now: start + 90), "an old answer does not end the new read")
+        reads.end("bsod", second)
+        XCTAssertFalse(reads.isDue("bsod", every: 5, now: start + 64))
+        XCTAssertTrue(reads.isDue("bsod", every: 5, now: start + 65))
+        let third = reads.begin("bsod")
+        reads.outdate("bsod")
+        XCTAssertFalse(reads.isLatest("bsod", third), "the state changed from here")
+        XCTAssertFalse(reads.isDue("bsod", every: 5))
+        XCTAssertTrue(reads.isDue("bsod", every: 5, now: .now + 6))
+    }
+
+    func testDates() throws {
+        let date = try XCTUnwrap(Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 12, day: 5, hour: 9, minute: 7)))
+        for _ in 0..<2 {
+            XCTAssertEqual(Format.hour(date), "09:07")
+            XCTAssertEqual(Format.day(date), "5 Dec")
+            XCTAssertEqual(Format.weekday(date), "Sat 09:07")
+        }
+    }
+
+    @MainActor
+    func testScreenshot() async throws {
+        let png = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 2)).pngData { $0.fill(CGRect(x: 0, y: 0, width: 4, height: 2)) }
+        let shot = await Shot.read(["mime": "image/png", "data": png.base64EncodedString(), "screens": "1"])
+        XCTAssertEqual(try XCTUnwrap(shot).data, png)
+        XCTAssertEqual(shot?.screens, "1")
+        let broken = await Shot.read(["mime": "image/png", "data": "AAAA"])
+        XCTAssertNil(broken)
+    }
+
+    @MainActor
+    func testConsoleIsForgotten() {
+        let pc = Agent(["device_id": "pc", "name": "Desktop PC"])
+        let before = ShellSession.of(pc)
+        XCTAssertTrue(ShellSession.of(pc) === before)
+        ShellSession.clear()
+        XCTAssertFalse(ShellSession.of(pc) === before)
+        ShellSession.clear()
     }
 }

@@ -35,9 +35,15 @@ private final class Speaker {
     }
 
     func stop() {
+        guard format != nil else { return }
+        format = nil
         player.stop()
         engine.stop()
-        try? AVAudioSession.sharedInstance().setCategory(.ambient)
+        // Rendre la main peut bloquer un moment. La musique d'une autre app reprend, si elle le veut
+        Sfx.queue.async {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            try? AVAudioSession.sharedInstance().setCategory(.ambient)
+        }
     }
 }
 

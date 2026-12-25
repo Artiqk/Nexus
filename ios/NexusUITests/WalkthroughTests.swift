@@ -33,8 +33,12 @@ final class WalkthroughTests: XCTestCase {
         XCTAssertTrue(pc.waitForExistence(timeout: 20))
         sleep(1)
         settings()
-        // L'ouverture WAVE, choisie dans les réglages
+        // L'ouverture WAVE, choisie dans les réglages ; l'app relancée redemande Face ID
         continueAfterFailure = false
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(pc.waitForExistence(timeout: 20))
+        sleep(1)
         try unlock(pc, "second")
         shoot("menu-inter")
     }
@@ -166,11 +170,11 @@ final class WalkthroughTests: XCTestCase {
     }
 
     private func settings() {
-        rail("View", 0.75)
+        rail("View", 0.5)
         sleep(4)
         shoot("map-logs")
-        rail("View", 0.25)
-        openSettings()
+        rail("View", 0.85)
+        sleep(1)
         shoot("settings")
         rail("Opening animation", 0.5)
         app.swipeUp()
@@ -184,21 +188,16 @@ final class WalkthroughTests: XCTestCase {
         shoot("settings-hold")
         back()
         sleep(4)
-        // Le volet est resté ouvert derrière la page
+        // SETTINGS est resté ouvert derrière la page
         shoot("settings-back")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Face ID lock'")).firstMatch.tap()
         sleep(4)
         shoot("settings-lock")
         back()
         sleep(4)
-        back()
+        rail("View", 0.17)
         sleep(4)
         shoot("map-inter")
-    }
-
-    private func openSettings() {
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'SERVER'")).firstMatch.tap()
-        sleep(1)
     }
 
     private func rail(_ name: String, _ x: CGFloat) {
@@ -245,8 +244,10 @@ final class WalkthroughTests: XCTestCase {
         back()
         XCTAssertTrue(pc.waitForExistence(timeout: 20))
         sleep(1)
-        // Déjà approuvé : ACCESS GRANTED sans repasser par le code
-        try unlock(pc, "second")
+        // Ouvert il y a moins de 5 min : le menu tout de suite, sans HACK
+        pc.tap()
+        XCTAssertTrue(app.buttons["Tab POWER"].waitForExistence(timeout: 20), "the open PC asked for Face ID again")
+        XCTAssertFalse(app.buttons["Unlock Desktop PC"].exists)
 
         // L'appairage survit à un redémarrage de l'app
         app.terminate()
@@ -362,6 +363,18 @@ final class WalkthroughTests: XCTestCase {
 
         tab("MEDIA")
         shoot("menu-media")
+        // Un toucher lance sur place ; tenue, la case ouvre sa page
+        app.buttons["Next track"].tap()
+        usleep(200_000)
+        shoot("media-sent")
+        sleep(3)
+        XCTAssertFalse(app.buttons["Run Next track"].exists, "a tap opened the page of Next track")
+        shoot("media-after")
+        app.buttons["Next track"].press(forDuration: 1.2)
+        XCTAssertTrue(app.buttons["Run Next track"].waitForExistence(timeout: 20), "holding did not open the page of Next track")
+        sleep(1)
+        shoot("media-next")
+        closePage()
         open("Volume")
         shoot("volume")
         // Le curseur porte le nom du paramètre, et SwiftUI ne lui donne pas de type sûr

@@ -363,6 +363,8 @@ final class FilesModel {
         case .rename:
             renaming = single
             isOpen = false
+            // Le champ prend la place de l'hexagone
+            place = Place(id: place.id + 1, y: nil, row: place.row)
         case .transfer:
             Router.shared.push(.transfer(agent, folder: path, files: group) { [weak self] in self?.transferred() })
         case .delete: break
@@ -384,8 +386,10 @@ final class FilesModel {
         act(CommandIds.filePreview, PcPath.parameter(CommandIds.filePreview, PcPath.join(path, file.name))) { requestId, json in
             let name = json.text("name") ?? file.name, size = json.int("size") ?? -1
             if json.text("kind") == "text" {
+                // Jusqu'à 1 Mo : hors du fil qui dessine
+                let text = json.text("text") ?? ""
+                let lines = await Task.detached(priority: .userInitiated) { Self.lines(text) }.value
                 self.succeeded()
-                let lines = Self.lines(json.text("text") ?? "")
                 self.text = TextFile(title: name, facts: [Format.bytes(size), Format.plural(lines.count, "line"), json.bool("truncated") == true ? "first \(Limits.textPreview / Limits.mb) MB" : nil, "read only"]
                     .compactMap { $0 }.joined(separator: " · ").uppercased(), lines: lines)
                 return
@@ -405,7 +409,7 @@ final class FilesModel {
     }
 
     /// Les tabulations deviennent quatre espaces. En lettres : une ligne très longue se coupe sans la relire.
-    static func lines(_ text: String) -> [[Character]] {
+    nonisolated static func lines(_ text: String) -> [[Character]] {
         text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n").replacingOccurrences(of: "\t", with: "    ")
             .split(separator: "\n", omittingEmptySubsequences: false).map(Array.init)
     }

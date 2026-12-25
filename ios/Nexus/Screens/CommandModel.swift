@@ -94,8 +94,6 @@ final class CommandModel {
     private var reversed: Set<String> = []
     private(set) var smiler = Prefs.smiler
     private var shellConsole = Prefs.shellConsole
-    private(set) var autoDetails = false
-    private(set) var openPage = true
     private(set) var screenCount = 0
     private(set) var screens = ""
 
@@ -123,8 +121,10 @@ final class CommandModel {
     /// Changent à chaque nouvel état : un minuteur d'un ancien état ne fait plus rien.
     private var generation = 0
     private var stageGeneration = 0
-    private var asked: [String: Date] = [:]
+    private var reads = Reads()
     private var closed = false
+    /// La ligne rouge réclame une saisie.
+    private var missing = false
 
     init(_ agent: Agent) {
         self.agent = agent
@@ -158,8 +158,6 @@ final class CommandModel {
     var bsodLive: Bool { bsodShown && phase != .result }
     var onBlackout: Bool { card?.def.id == CommandIds.blackout && phase == .idle && agent.isOnline }
     var onMedia: Bool { card.map { CommandIds.media.contains($0.def.id) } ?? false }
-    /// La commande a sa propre page de résultat.
-    var hasPage: Bool { card.map { ResultPages.has($0.def.id) } ?? false }
     var isShell: Bool { card?.def.id == CommandIds.shell }
     /// SHELL en mode CONSOLE : l'icône ouvre la console au lieu d'envoyer.
     var console: Bool { isShell && shellConsole }
@@ -177,6 +175,8 @@ final class CommandModel {
     func setDraft(_ text: String) {
         guard let card, let input = card.input else { return }
         drafts[card.id] = String(text.prefix(input.max > 0 ? input.max : 2000))
+        // « type … first » n'est plus vrai
+        if missing, !text.isEmpty { hint() }
     }
 
     // MARK: - Une carte, au repos
@@ -184,6 +184,7 @@ final class CommandModel {
     private func reset() {
         stageGeneration += 1
         stage = Stage()
+        missing = false
         invert(false)
         endHold()
     }
@@ -207,8 +208,6 @@ final class CommandModel {
             iconGlitch += 1
             return say("this PC accepts none of\nthe catalogue commands")
         }
-        autoDetails = Prefs.autoDetails(card.id)
-        openPage = Prefs.openPage(card.def.id)
         hint()
         showLastRun(card)
         if glitch {
@@ -225,6 +224,7 @@ final class CommandModel {
 
     /// Ce qu'il faut faire, sous l'icône.
     private func hint() {
+        missing = false
         guard let card else { return }
         let input = card.input
         var color = Palette.brume
@@ -319,18 +319,6 @@ final class CommandModel {
         guard let card else { return }
         timerOn.formSymmetricDifference([card.id])
         hint()
-    }
-
-    func toggleAutoDetails() {
-        guard let card else { return }
-        autoDetails.toggle()
-        Prefs.setAutoDetails(card.id, autoDetails)
-    }
-
-    func setOpenPage(_ on: Bool) {
-        guard let card else { return }
-        openPage = on
-        Prefs.setOpenPage(card.def.id, on)
     }
 
     func setSmiler(_ on: Bool) {
@@ -464,6 +452,7 @@ final class CommandModel {
                 if card.sendsClipboard, input.max > 0, text.count > input.max { return notice("too long: \(input.max) characters at most") }
                 if text.isEmpty, input.required {
                     say("type \(input.label.lowercased()) first", Palette.alerteTexte)
+                    missing = true
                     iconGlitch += 1
                     focusRequest += 1
                     return
@@ -600,16 +589,25 @@ final class CommandModel {
             later(Timing.stateAfter) { self.readOutputs(card) }
         }
         if CommandIds.media.contains(command.cmdId) { later(Timing.nowPlayingAfter) { self.readTrack() } }
-        if ResultPages.has(command.cmdId), Prefs.openPage(command.cmdId) { ResultPages.open(command, agent) } else { autoOpen(command) }
+        if ResultPages.has(command.cmdId), Prefs.openPage { ResultPages.open(command, agent) } else { autoOpen(command) }
         later(Timing.afterResultRefresh) { self.refresh() }
     }
 
     /// Le nouvel état du PC, dit par la commande elle-même.
     private func read(_ command: Command) {
         guard let result = command.object else { return }
-        if command.cmdId == CommandIds.bsod { setBsod(result, fromPc: false) }
-        if command.cmdId == CommandIds.blackout { setBlackout(result) }
-        if CommandIds.power.contains(command.cmdId) { setTimer(result.object("timer")) }
+        if command.cmdId == CommandIds.bsod {
+            reads.outdate(CommandIds.bsodStatus)
+            setBsod(result, fromPc: false)
+        }
+        if command.cmdId == CommandIds.blackout {
+            reads.outdate(CommandIds.blackoutStatus)
+            setBlackout(result)
+        }
+        if CommandIds.power.contains(command.cmdId) {
+            reads.outdate(CommandIds.timerStatus)
+            setTimer(result.object("timer"))
+        }
     }
 
     private func remember(_ command: Command) {
@@ -624,9 +622,9 @@ final class CommandModel {
         CommandPanel.show(command, agent)
     }
 
-    /// AUTO PANEL : le résultat complet s'ouvre tout seul, un instant après la fin.
+    /// Le réglage « Open the panel by itself » : le résultat complet s'ouvre tout seul, un instant après la fin.
     private func autoOpen(_ command: Command) {
-        guard let card, Prefs.autoDetails(card.id) else { return }
+        guard Prefs.autoPanel else { return }
         later(Timing.autoDetails) { CommandPanel.show(command, self.agent) }
     }
 
@@ -658,6 +656,40 @@ final class CommandModel {
     }
 
     // MARK: - Le menu
+
+    /// Ce qu'une case du menu lancée sur place montre : blanche en attendant, puis la coche.
+    enum Shot { case sent, done }
+    private(set) var shots: [String: Shot] = [:]
+
+    /// MEDIA : la case part d'un toucher, sans ouvrir sa page. Pas si la commande se tient.
+    func isInstant(_ card: Card) -> Bool { CommandIds.instant.contains(card.def.id) && !card.def.isHeld }
+
+    /// Lance une case sur place. Chaque toucher compte, même avant la réponse du précédent.
+    func shoot(_ card: Card) {
+        Sfx.send()
+        shots[card.id] = .sent
+        Task {
+            do {
+                let command = try await Runner.run(agentId: agent.id, cmdId: card.def.id, parameters: card.preset)
+                lastRuns[card.id] = command
+                if command.isFailed { return missed(card, command.errorCode) }
+                shots[card.id] = .done
+                try await Task.sleep(for: .seconds(Timing.doneFlash))
+                shots[card.id] = nil
+                if !closed { readTrack() }
+            } catch let error as ApiError {
+                shots[card.id] = nil
+                if closed || Router.shared.handle(error, agent) { return }
+                missed(card, error.code)
+            } catch { shots[card.id] = nil }
+        }
+    }
+
+    private func missed(_ card: Card, _ code: String?) {
+        shots[card.id] = nil
+        Sfx.failure()
+        Router.shared.notify([card.tag + " failed", code].compactMap { $0 }.joined(separator: " · "))
+    }
 
     /// Une case du menu touchée.
     func open(_ position: Int) {
@@ -706,17 +738,15 @@ final class CommandModel {
     }
 
     private func tick() {
-        if due("agents", Timing.agentRefresh) { refresh() }
+        if reads.isDue("agents", every: Timing.agentRefresh) { refresh() }
         if let timer, timer.due <= .now {
             self.timer = nil
             if phase == .idle, card?.def.id == timer.action { show() }
         }
-        if bsodSince != nil, due(CommandIds.bsodStatus, Timing.stateRefresh) { readBsod() }
-        if blackoutSince != nil || onBlackout && !menuOpen, due(CommandIds.blackoutStatus, Timing.stateRefresh) { readBlackout() }
-        if trackShown, due(CommandIds.nowPlaying, Timing.nowPlaying) { readTrack() }
+        if bsodSince != nil, reads.isDue(CommandIds.bsodStatus, every: Timing.stateRefresh) { readBsod() }
+        if blackoutSince != nil || onBlackout && !menuOpen, reads.isDue(CommandIds.blackoutStatus, every: Timing.stateRefresh) { readBlackout() }
+        if trackShown, reads.isDue(CommandIds.nowPlaying, every: Timing.nowPlaying) { readTrack() }
     }
-
-    private func due(_ what: String, _ every: Double) -> Bool { asked[what].map { -$0.timeIntervalSinceNow >= every } ?? true }
 
     func close() {
         closed = true
@@ -727,12 +757,13 @@ final class CommandModel {
     }
 
     private func refresh() {
-        asked["agents"] = .now
         guard let api = Session.shared.api else { return }
+        let ticket = reads.begin("agents")
         Task {
+            defer { reads.end("agents", ticket) }
             do {
                 let list = Agent.list(try await api.get("/api/v1/agents"))
-                guard !closed else { return }
+                guard !closed, reads.isLatest("agents", ticket) else { return }
                 Session.shared.agents = list
                 guard let fresh = list.first(where: { $0.id == agent.id }) else {
                     // Révoqué depuis le tableau de bord : retour à la carte
@@ -742,7 +773,7 @@ final class CommandModel {
                 unreachable = false
                 update(fresh)
             } catch let error as ApiError {
-                if !closed, !Router.shared.handleRevoked(error) { unreachable = true }
+                if !closed, reads.isLatest("agents", ticket), !Router.shared.handleRevoked(error) { unreachable = true }
             }
         }
     }
@@ -774,9 +805,18 @@ final class CommandModel {
     /// Une lecture discrète : le résultat, ou nil si le PC ne sait pas ou ne répond pas.
     private func ask(_ cmdId: String) async -> Json? {
         guard agent.isOnline, agent.commands.contains(cmdId) else { return nil }
-        asked[cmdId] = .now
         guard let command = try? await Runner.run(agentId: agent.id, cmdId: cmdId), !command.isFailed, !closed else { return nil }
         return command.object
+    }
+
+    /// Une lecture discrète d'un état qui change : seule la réponse à la plus récente est gardée.
+    private func watch(_ cmdId: String, _ then: @escaping @MainActor (Json) -> Void) {
+        guard agent.isOnline, agent.commands.contains(cmdId) else { return }
+        let ticket = reads.begin(cmdId)
+        Task {
+            defer { reads.end(cmdId, ticket) }
+            if let result = await ask(cmdId), reads.isLatest(cmdId, ticket) { then(result) }
+        }
     }
 
     // MARK: - Volume, sorties, écrans
@@ -807,11 +847,10 @@ final class CommandModel {
     private func readScreens() {
         screenCount = Prefs.screenCount(agent.id)
         screens = Prefs.screens(agent.id)
-        guard screenCount == 0 || due(CommandIds.screenList, Timing.screenCountFresh) else { return }
-        Task {
-            guard let list = await ask(CommandIds.screenList)?.list("screens") else { return }
-            screenCount = list.count
-            Prefs.setScreenCount(agent.id, list.count)
+        guard screenCount == 0 || reads.isDue(CommandIds.screenList, every: Timing.screenCountFresh) else { return }
+        watch(CommandIds.screenList) { [self] json in
+            screenCount = json.list("screens").count
+            Prefs.setScreenCount(agent.id, screenCount)
         }
     }
 
@@ -821,14 +860,13 @@ final class CommandModel {
 
     func readTrack() {
         guard trackShown else { return }
-        Task { if let result = await ask(CommandIds.nowPlaying) { track = Track(result) } }
+        watch(CommandIds.nowPlaying) { self.track = Track($0) }
     }
 
     // MARK: - Minuterie d'alimentation
 
     private func readTimer() {
-        Task {
-            guard let result = await ask(CommandIds.timerStatus) else { return }
+        watch(CommandIds.timerStatus) { [self] result in
             let before = timer?.action
             setTimer(result)
             if before != timer?.action, phase == .idle, !menuOpen, let card, CommandIds.power.contains(card.def.id) { show() }
@@ -868,6 +906,7 @@ final class CommandModel {
             let command = try await Runner.run(agentId: agent.id, cmdId: CommandIds.timerAbort)
             if command.isFailed, command.errorCode != "NO_TIMER" { return refused(command) }
             Sfx.granted()
+            reads.outdate(CommandIds.timerStatus)
             timer = nil
             show()
             notice("timer aborted")
@@ -890,7 +929,7 @@ final class CommandModel {
     // MARK: - BSOD
 
     private func readBsod() {
-        Task { if let result = await ask(CommandIds.bsodStatus) { setBsod(result, fromPc: true) } }
+        watch(CommandIds.bsodStatus) { self.setBsod($0, fromPc: true) }
     }
 
     /// Une description { up, elapsed_s, screens } du PC ; fromPc : lue, pas après un envoi d'ici.
@@ -920,6 +959,7 @@ final class CommandModel {
             do {
                 let command = try await Runner.run(agentId: agent.id, cmdId: CommandIds.bsodClose)
                 if command.isFailed { return refused(command) }
+                reads.outdate(CommandIds.bsodStatus)
                 bsodSince = nil
                 show()
             } catch let error as ApiError {
@@ -931,7 +971,7 @@ final class CommandModel {
     // MARK: - BLACKOUT
 
     private func readBlackout() {
-        Task { if let result = await ask(CommandIds.blackoutStatus) { setBlackout(result) } }
+        watch(CommandIds.blackoutStatus) { self.setBlackout($0) }
     }
 
     /// { screens: "off", elapsed_s } ou { screens: "on", woken_s }.
@@ -959,7 +999,7 @@ final class CommandModel {
 }
 
 /// Les commandes qui montrent leur résultat dans leur propre page. Ajouter ici le cmd_id et sa page
-/// suffit pour que le rail RESULT IN paraisse et que le résultat l'ouvre.
+/// suffit pour que le résultat l'ouvre.
 @MainActor
 enum ResultPages {
     /// La page d'un résultat, ou nil si la commande n'en a pas.

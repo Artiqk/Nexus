@@ -31,9 +31,11 @@ enum Prefs {
         set { store.set(newValue, forKey: "title_weight") }
     }
 
-    /// AUTO PANEL : le résultat complet s'ouvre tout seul.
-    static func autoDetails(_ card: String) -> Bool { flag("auto_details." + card, false) }
-    static func setAutoDetails(_ card: String, _ on: Bool) { store.set(on, forKey: "auto_details." + card) }
+    /// Le résultat complet s'ouvre tout seul dans le volet.
+    static var autoPanel: Bool {
+        get { flag("auto_panel", false) }
+        set { store.set(newValue, forKey: "auto_panel") }
+    }
 
     /// Par défaut, les commandes que le serveur marque « confirm » ; KILL l'est toujours.
     static func holdToRun(_ command: Catalogue.Command) -> Bool {
@@ -42,9 +44,11 @@ enum Prefs {
 
     static func setHoldToRun(_ command: Catalogue.Command, _ on: Bool) { store.set(on, forKey: "hold." + command.id) }
 
-    /// RESULT IN : la page de la commande (SCREEN), ou le volet (PANEL).
-    static func openPage(_ cmdId: String) -> Bool { flag("page." + cmdId, true) }
-    static func setOpenPage(_ cmdId: String, _ on: Bool) { store.set(on, forKey: "page." + cmdId) }
+    /// Un résultat s'ouvre dans la page de sa commande (SCREEN), ou dans le volet (PANEL).
+    static var openPage: Bool {
+        get { flag("result_page", true) }
+        set { store.set(newValue, forKey: "result_page") }
+    }
 
     /// SCREAMER : le rail FACE sur SMILER.
     static var smiler: Bool {

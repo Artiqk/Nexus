@@ -49,7 +49,7 @@ struct RoutineEditScreen: View {
                     ToolTag(name: "ADD STEP", icon: "plus_circled") { addStep() }
                         .opacity(routine.steps.count < Routine.stepsMax ? 1 : 0)
                         .disabled(routine.steps.count >= Routine.stepsMax)
-                    if kept.id > 0 { ToolTag(name: "DELETE", icon: "trash", color: Palette.alerteSurBlanc) { armDelete() } } else { Color.clear.frame(height: 1) }
+                    if kept.id > 0 { ToolTag(name: "DELETE", icon: "trash", color: Palette.alerteTexte) { armDelete() } } else { Color.clear.frame(height: 1) }
                     Color.clear.frame(height: 1)
                 }
                 .padding(EdgeInsets(top: 8, leading: Self.side, bottom: 8, trailing: Self.side))

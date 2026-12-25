@@ -29,6 +29,9 @@ final class ShellSession {
         return new
     }
 
+    /// Appairage oublié : plus rien de ce qui a été tapé ne reste.
+    static func clear() { sessions = [:] }
+
     /// Au départ, un dossier qui n'existe pas : l'agent prend celui de l'utilisateur.
     private(set) var cwd = "~"
     private(set) var entries: [Entry] = []

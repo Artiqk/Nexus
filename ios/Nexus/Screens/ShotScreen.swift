@@ -1,18 +1,20 @@
 import SwiftUI
 
 /// Une capture d'écran, telle que screenshot la donne.
-struct Shot {
+struct Shot: Sendable {
     let data: Data
     let image: UIImage
     let screens: String
 
-    /// nil : ce résultat ne porte pas d'image, ou elle est illisible.
-    init?(_ json: Json) {
-        guard ["image/png", "image/jpeg"].contains(json.text("mime")), let text = json.text("data"),
-              let data = Data(base64Encoded: text, options: .ignoreUnknownCharacters), let image = UIImage(data: data) else { return nil }
-        self.data = data
-        self.image = image
-        screens = json.text("screens") ?? ""
+    /// nil : ce résultat ne porte pas d'image, ou elle est illisible. Lue hors du fil qui dessine.
+    @MainActor
+    static func read(_ json: Json) async -> Shot? {
+        guard ["image/png", "image/jpeg"].contains(json.text("mime")), let text = json.text("data") else { return nil }
+        let screens = json.text("screens") ?? ""
+        return await Task.detached(priority: .userInitiated) { () -> Shot? in
+            guard let data = Data(base64Encoded: text, options: .ignoreUnknownCharacters), let image = UIImage(data: data) else { return nil }
+            return Shot(data: data, image: image.preparingForDisplay() ?? image, screens: screens)
+        }.value
     }
 
     var info: String { Picture.shotInfo(screens, image) }
@@ -50,6 +52,7 @@ struct ShotScreen: View {
     let command: Command
 
     @State private var shot: Shot?
+    @State private var unreadable = false
     @State private var at = Date.now
     @State private var saved = false
     /// La hauteur des lignes sous l'image.
@@ -72,7 +75,7 @@ struct ShotScreen: View {
                     .padding(EdgeInsets(top: 0, leading: Self.side, bottom: 8, trailing: Self.side))
                 GeometryReader { room in
                     ScrollView {
-                        if let shot { content(shot, room.size.height) } else {
+                        if let shot { content(shot, room.size.height) } else if unreadable {
                             Text("> the picture could not be read").foregroundStyle(Palette.alerteTexte).padding(.top, 12)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
@@ -88,7 +91,11 @@ struct ShotScreen: View {
         }
         .frame(width: layout.size.width, height: layout.size.height, alignment: .top)
         // L'image se lit une fois, pas à chaque dessin
-        .onAppear { if shot == nil { shot = command.object.flatMap { Shot($0) } } }
+        .task {
+            guard shot == nil else { return }
+            if let json = command.object { shot = await Shot.read(json) }
+            unreadable = shot == nil
+        }
     }
 
     /// L'image à mi-chemin entre l'étiquette et le losange, avec ses lignes dessous. Trop haute pour la
