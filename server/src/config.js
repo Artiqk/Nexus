@@ -33,6 +33,8 @@ const config = {
   retention: 30 * DAY, // conservation de l'historique
   volatileTtl: 5 * MINUTE, // durée de vie en mémoire des captures, des fichiers et du shell
   volatileBytesMax: VOLATILE_BYTES_MAX, // place totale de ces résultats en mémoire
+  transferArrivalMax: 45 * SECOND, // un gros fichier : le temps laissé au PC pour commencer à l'envoyer
+  transferStallMax: 60 * SECOND, // puis sans un octet de plus
   offlineGrace: 20 * SECOND, // une coupure plus courte ne prévient pas le téléphone
 }
 

@@ -11,6 +11,10 @@ const { meRoutes } = require('./routes/me')
 const { pairingRoutes } = require('./routes/pairing')
 const { routineRoutes } = require('./routes/routines')
 const { unlockRoutes } = require('./routes/unlock')
+const { isUpload, uploadRoutes } = require('./routes/uploads')
+
+/** Le temps laissé à une requête pour arriver en entier. */
+const REQUEST_MAX = 5 * 60_000
 
 /**
  * @param {{
@@ -21,12 +25,20 @@ const { unlockRoutes } = require('./routes/unlock')
  *   alerts: import('../../services/alerts').Alerts,
  *   routines: import('../../services/routines').Routines,
  *   unlocks: import('../../services/unlocks').Unlocks,
+ *   transfers: import('../../services/transfers').Transfers,
  * }} deps
  */
-function createApi({ devices, pairing, commands, views, alerts, routines, unlocks }) {
+function createApi({ devices, pairing, commands, views, alerts, routines, unlocks, transfers }) {
   const app = express()
   app.disable('x-powered-by')
   app.set('trust proxy', 'loopback') // vraie adresse IP du client derrière Caddy
+  // Le délai de Node (requestTimeout) couperait un gros fichier envoyé par un PC : il est retiré
+  // dans nexus.js, et remplacé ici pour toutes les autres requêtes.
+  app.use((req, res, next) => {
+    if (isUpload(req)) res.set('Connection', 'close') // refusé en route, son corps n'est pas attendu
+    else setTimeout(() => { if (!req.complete) req.destroy() }, REQUEST_MAX).unref()
+    next()
+  })
   // Petit corps partout, sauf l'envoi d'une commande, qui lit le sien après l'authentification
   // (un fichier de drop_file y tient en base64).
   const small = express.json({ limit: '16kb' })
@@ -39,10 +51,11 @@ function createApi({ devices, pairing, commands, views, alerts, routines, unlock
   v1.use('/pairing', pairingRoutes({ pairing }))
   v1.use(authenticate(devices))
   v1.use('/me', meRoutes({ devices }))
+  v1.use('/uploads', uploadRoutes({ transfers })) // réservée aux agents
   v1.use(requireApplication)
   v1.use('/catalogue', catalogueRoutes())
   v1.use('/agents', agentRoutes({ devices, views, unlocks }))
-  v1.use('/commands', commandRoutes({ commands, unlocks }))
+  v1.use('/commands', commandRoutes({ commands, unlocks, transfers }))
   v1.use('/alerts', alertRoutes({ alerts }))
   v1.use('/routines', routineRoutes({ routines, unlocks }))
   v1.use('/unlock', unlockRoutes({ unlocks }))

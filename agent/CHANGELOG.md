@@ -1,5 +1,12 @@
 # Changelog — Nexus agent (Windows)
 
+## 1.3.0 — 2026-12-25
+- **Files up to 1 GB, PC to phone** (needs server 1.2.0). `file_get` only describes the file. When the phone downloads it, the agent sends the raw bytes in small pieces over its own HTTPS connection. The file is never held in memory and there is no base64.
+- A cut download resumes from any byte, unless the file changed on the PC.
+- The server can only ask for a file that an approved phone has just requested, and the path is checked again each time.
+- The PC does not go to sleep while a file is being sent.
+- With an older server, `file_get` works as before: base64, 100 MB at most.
+
 ## 1.2.2 — 2026-12-25
 - `restart` (now or with a timer) uses `shutdown.exe /g` instead of `/r`: Windows signs the last user back in and locks the PC, so the agent comes back by itself. It also reopens the apps that support it.
 - This needs Windows' automatic restart sign-on, which some PCs turn off. Without it, someone still has to sign in, as before. It does not apply if the user had signed out.

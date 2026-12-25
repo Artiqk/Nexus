@@ -102,6 +102,7 @@ export interface CommandDefinition {
   /**
    * Le champ « data » (base64) du résultat est servi à part, en octets, sur
    * GET /api/v1/commands/:id/file. Le résultat lu en JSON ne le contient plus.
+   * Avec « stream » à la place de « data », le fichier est resté sur le PC, qui l'envoie à la demande.
    */
   download: boolean
   /** Peut servir d'étape de routine : rien à lire au retour (pas de page de résultat). */
@@ -290,6 +291,9 @@ export interface Config {
   volatileTtl: number
   /** Octets de résultats gardés en mémoire, au total. */
   volatileBytesMax: number
+  /** Un gros fichier : le temps laissé au PC pour commencer, puis sans un octet de plus. */
+  transferArrivalMax: number
+  transferStallMax: number
   /** Un PC revenu avant ce délai ne déclenche ni alerte hors ligne ni alerte en ligne. */
   offlineGrace: number
 }

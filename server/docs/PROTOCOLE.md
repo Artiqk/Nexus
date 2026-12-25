@@ -200,6 +200,8 @@ Une commande acceptée peut ensuite passer à `failed` avec : `TIMEOUT`, `AGENT_
 
 ## 3. WebSocket (agent)
 
+Une seule route REST est réservée aux agents : `PUT /api/v1/uploads/:transfer_id` (voir « Gros fichiers »).
+
 Connexion à `/ws/agent`, avec l'en-tête `Authorization`. En C# : `ClientWebSocket.Options.SetRequestHeader`.
 
 ### L'agent se présente, dans les 5 secondes
@@ -221,10 +223,10 @@ Connexion à `/ws/agent`, avec l'en-tête `Authorization`. En C# : `ClientWebSoc
 ### Le serveur envoie une commande
 
 ```
-{ "protocol_version": 1, "type": "command", "request_id": "f55fe7e1-...", "payload": "{...}", "signature": "MEUCIQ...", "key": "MFkwEwYH...", "sender": "192.168.1.50" }
+{ "protocol_version": 1, "type": "command", "request_id": "f55fe7e1-...", "payload": "{...}", "signature": "MEUCIQ...", "key": "MFkwEwYH...", "sender": "192.168.1.50", "stream": true }
 ```
 
-`payload`, `signature` et `key` sont ceux du téléphone (voir « Commandes signées »). `request_id` et `sender` (l'adresse IP du téléphone, vue par le serveur) ne sont pas signés : `sender` ne sert qu'à `traceroute` sans `host`.
+`payload`, `signature` et `key` sont ceux du téléphone (voir « Commandes signées »). `request_id`, `sender` (l'adresse IP du téléphone, vue par le serveur) et `stream` ne sont pas signés : `sender` ne sert qu'à `traceroute` sans `host`, et `stream: true` dit que ce serveur sait demander un fichier à part (voir « Fichiers »).
 
 Refus de l'agent : `BAD_SIGNATURE`, `WRONG_PC`, `EXPIRED`, `REPLAYED`, `PHONE_NOT_APPROVED`, `NOT_ALLOWED`.
 
@@ -294,7 +296,7 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 | `now_playing`, `audio_outputs` | | 5 s |
 | `audio_output_set` | `id` : l'identifiant d'une sortie donné par `audio_outputs` | 10 s |
 | `drop_file` | `name` (200 caractères max), `data` : le fichier en base64, 25 Mo max une fois décodé ; `path` facultatif : un dossier du dossier de l'utilisateur (vide, Téléchargements\NEXUS) | 120 s |
-| `file_get` | `path` : un fichier du dossier de l'utilisateur, 100 Mo max | 300 s |
+| `file_get` | `path` : un fichier du dossier de l'utilisateur, 1 Go max | 300 s |
 | `file_list` | `path` facultatif : un dossier du dossier de l'utilisateur ; vide, le dossier lui-même | 15 s |
 | `file_search` | `path` facultatif (dossier de départ), `query` : une partie du nom, 100 caractères max | 15 s |
 | `file_rename` | `path` : un fichier ou un dossier, `name` : son nouveau nom (200 caractères max, sans dossier) | 15 s |
@@ -332,8 +334,26 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 
 **Fichiers, du PC vers le téléphone** (`file_get`, `file_preview`) : ces commandes sont `download`. L'agent répond le contenu en base64 dans `result.data` ; le serveur le retire du résultat JSON, qui reçoit `"download": true`, et le sert en octets sur `GET /api/v1/commands/:request_id/file` (`application/octet-stream`, avec sa taille : l'application affiche la progression). Comme une capture, il reste 5 minutes en mémoire et n'est jamais écrit ; ensuite `FILE_NOT_AVAILABLE`. Seule l'application qui l'a demandé peut le lire.
 
-- `file_get` répond `{ "name", "size", "mime", "modified" }` plus le fichier. Plus de 100 Mo : `FILE_TOO_BIG`.
+- `file_get` répond `{ "name", "size", "mime", "modified", "stream": true }` : la description seule, le fichier reste sur le PC (voir ci-dessous). Plus de 1 Go : `FILE_TOO_BIG`. Un agent d'avant 1.3.0, ou un serveur d'avant 1.2.0 (sans `stream` dans la commande) : le fichier en base64 dans `data`, 100 Mo au plus.
 - `file_preview` répond, pour un texte, `{ "kind": "text", "name", "size", "text", "truncated" }` (le premier Mo, décodé en UTF-8 ou selon son BOM, sinon dans la page de code de Windows), et pour une image, `{ "kind": "image", "name", "size", "mime" }` plus le fichier (10 Mo au plus, sinon `FILE_TOO_BIG`). Un autre type : `NOT_PREVIEWABLE`.
+
+**Gros fichiers** (`file_get` avec `stream`) : les octets ne sont ni gardés par le serveur ni convertis en base64. Quand le téléphone demande `GET /api/v1/commands/:request_id/file`, le serveur écrit à l'agent :
+
+```
+{ "protocol_version": 1, "type": "upload", "request_id": "f55fe7e1-...", "transfer_id": "0b9c...", "offset": 0 }
+```
+
+L'agent ouvre le fichier et l'envoie depuis `offset`, tel quel, avec son jeton. `Content-Length` doit valoir la taille annoncée moins `offset` :
+
+```
+PUT /api/v1/uploads/:transfer_id        → 204 quand tout est passé
+```
+
+- Le serveur relie les deux connexions : si le téléphone ralentit, le PC aussi. Un `transfer_id` ne sert qu'une fois, et seulement à l'agent à qui il a été donné (`FILE_NOT_AVAILABLE` sinon).
+- L'agent n'envoie que le fichier d'un `file_get` signé qu'il a déjà accepté, tant qu'il n'a ni changé de taille ni de date. Sinon il répond `{ "type": "upload_failed", "request_id", "transfer_id", "message" }`, et le téléphone reçoit `FILE_NOT_AVAILABLE`.
+- **Reprise** : la réponse au téléphone porte `ETag` et `Accept-Ranges: bytes`. Après une coupure, `Range: bytes=N-` avec `If-Range` reprend à l'octet N (`206`). Possible pendant 5 minutes après le dernier octet. Une nouvelle demande remplace l'ancienne connexion.
+- Une coupure côté PC coupe aussi la connexion du téléphone : un fichier est complet seulement si sa taille est celle de `Content-Length`.
+- Délais : 45 s pour que le PC commence (reconnexion comprise), puis 60 s au plus sans un octet. La durée totale n'est pas limitée. Tant que le fichier avance, le PC reste déverrouillé pour ce téléphone.
 
 **Presse-papiers** : `clipboard_set` remplace le texte du presse-papiers du PC et répond `{ "length" }`. Le texte n'est jamais gardé : l'historique ne garde que sa longueur (`"text": "27 characters"`). `clipboard_get` (cachée, temporaire comme une capture) répond `{ "text", "length", "truncated" }`, 100 000 caractères au plus ; sans texte dans le presse-papiers : `CLIPBOARD_EMPTY`.
 

@@ -23,6 +23,7 @@ const { createDiscovery } = require('./services/discovery')
 const { createJournal } = require('./services/journal')
 const { startMaintenance } = require('./services/maintenance')
 const { createPairing } = require('./services/pairing')
+const { createTransfers } = require('./services/transfers')
 const { createUnlocks } = require('./services/unlocks')
 const { createViews } = require('./services/views')
 const { isLocalAddress, LOOPBACK } = require('./shared/address')
@@ -79,12 +80,14 @@ function createNexus(overrides = {}) {
   const commands = createCommands({ table: database.commands, devices, hub, journal, changes, volatileTtl: options.volatileTtl, volatileBytesMax: options.volatileBytesMax })
   const alerts = createAlerts({ table: database.alerts, devices, journal, changes, hub, offlineGrace: options.offlineGrace })
   const unlocks = createUnlocks({ table: database.locks, devices, journal, idle: options.unlockIdle })
+  const transfers = createTransfers({ hub, arrivalMax: options.transferArrivalMax, stallMax: options.transferStallMax })
   const discovery = createDiscovery({ journal, answer: () => ({ url: reachableUrl(), port: apiPort }) })
   const routines = createRoutines({ table: database.routines, devices, journal })
   const views = createViews({ devices, pairing, commands, journal, hub, publicUrl: () => publicUrl, addresses })
 
   const admin = createAdmin({ devices, pairing, commands, views, changes, agentExe: options.agentExe, publicUrl: () => publicUrl })
-  const apiServer = http.createServer(createApi({ devices, pairing, commands, views, alerts, routines, unlocks }))
+  const apiServer = http.createServer(createApi({ devices, pairing, commands, views, alerts, routines, unlocks, transfers }))
+  apiServer.requestTimeout = 0 // un gros fichier peut mettre plus de 5 minutes ; voir http/api/index.js
   const adminServer = http.createServer(admin.app)
   hub.attach(apiServer)
 
@@ -93,7 +96,9 @@ function createNexus(overrides = {}) {
     hub.on(event, (id) => changes.publish('device', id))
   }
   changes.subscribe((type, data) => {
-    if (type === 'revoked') hub.disconnect(/** @type {string} */ (data))
+    if (type !== 'revoked') return
+    hub.disconnect(/** @type {string} */ (data))
+    transfers.cut(/** @type {string} */ (data))
   })
 
   // Pas de sauvegarde pour une base en mémoire (tests) ni si BACKUP_KEEP vaut 0
@@ -117,6 +122,7 @@ function createNexus(overrides = {}) {
       stopMaintenance()
       alerts.close()
       discovery.stop()
+      transfers.close()
       hub.close()
       admin.closeStreams()
       await Promise.all([close(apiServer), close(adminServer)])

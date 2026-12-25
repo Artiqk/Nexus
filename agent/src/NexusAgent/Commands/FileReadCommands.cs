@@ -6,7 +6,7 @@ namespace Nexus.Agent.Commands;
 
 /// <summary>
 /// file_get (TRANSFER vers le téléphone) et file_preview (FILES) : lisent un fichier du dossier
-/// de l'utilisateur. Le contenu part en base64 dans « data » ; le serveur le sert ensuite en octets.
+/// de l'utilisateur. Un petit contenu part en base64 dans « data » ; un gros fichier, par FileUploads.
 /// </summary>
 internal static class FileReader
 {
@@ -24,15 +24,12 @@ internal static class FileReader
     public static CommandError TooBig(FileInfo file, int maxBytes) =>
         new("FILE_TOO_BIG", $"{file.Name} is larger than {maxBytes / Limits.Mb} MB.");
 
-    /// <summary>Les premiers octets du fichier, même s'il est ouvert par un autre programme.</summary>
-    public static async Task<byte[]> ReadAsync(FileInfo file, int maxBytes, CancellationToken cancel)
+    /// <summary>Ouvre le fichier, même s'il est ouvert par un autre programme.</summary>
+    public static FileStream Open(FileInfo file)
     {
         try
         {
-            await using var stream = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            var buffer = new byte[(int)Math.Min(stream.Length, maxBytes)];
-            await stream.ReadExactlyAsync(buffer, cancel);
-            return buffer;
+            return new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.Asynchronous | FileOptions.SequentialScan);
         }
         catch (UnauthorizedAccessException)
         {
@@ -40,14 +37,33 @@ internal static class FileReader
         }
         catch (IOException error)
         {
-            throw new CommandError("FILE_UNREADABLE", $"{file.Name} could not be read: {error.Message}");
+            throw Unreadable(file, error);
         }
     }
+
+    /// <summary>Les premiers octets du fichier.</summary>
+    public static async Task<byte[]> ReadAsync(FileInfo file, int maxBytes, CancellationToken cancel)
+    {
+        await using var stream = Open(file);
+        try
+        {
+            var buffer = new byte[(int)Math.Min(stream.Length, maxBytes)];
+            await stream.ReadExactlyAsync(buffer, cancel);
+            return buffer;
+        }
+        catch (IOException error)
+        {
+            throw Unreadable(file, error);
+        }
+    }
+
+    private static CommandError Unreadable(FileInfo file, IOException error) =>
+        new("FILE_UNREADABLE", $"{file.Name} could not be read: {error.Message}");
 
     public static long UnixMs(DateTime utc) => new DateTimeOffset(utc).ToUnixTimeMilliseconds();
 }
 
-/// <summary>file_get : le fichier entier, 100 Mo au plus, pour l'enregistrer sur le téléphone.</summary>
+/// <summary>file_get vers un serveur d'avant 1.2.0 : le fichier entier en base64, 100 Mo au plus. Sinon, voir <see cref="FileUploads"/>.</summary>
 internal sealed class FileGetCommand : ICommand
 {
     public string Id => CommandIds.FileGet;

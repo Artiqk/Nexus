@@ -1,5 +1,13 @@
 # Changelog — Nexus server
 
+## 1.2.0 — 2026-12-25
+Update the server first, then the agents (1.3.0). Older agents and apps keep working. No migration.
+- **Files up to 1 GB, PC to phone.** The server no longer holds the file: when the phone asks for it, the PC sends raw bytes over its own HTTPS connection (`PUT /api/v1/uploads/:transfer_id`) and the server passes them on. No base64. The memory used no longer depends on the size of the file.
+- A download that was cut resumes where it stopped (`Range`), for up to 5 minutes after the last byte.
+- No limit on the total time. It stops after 60 s without a byte, or if the phone or the PC is revoked.
+- While a file is on its way, the PC stays unlocked for that phone.
+- An agent older than 1.3.0 still sends base64, 100 MB at most, kept 5 minutes in memory.
+
 ## 1.1.0 — 2026-12-23
 Mockup in the Nexus project files: `signed-v1.png` (`nexus/maquettes-signed/`). Update the server, the agents (1.2.0) and the app (1.4.0) together.
 - **The server can no longer send a command by itself.** Each command is signed by the phone and checked by the agent; the server only passes it on. A hacked server cannot create, change or replay one. It still sees parameters and results.

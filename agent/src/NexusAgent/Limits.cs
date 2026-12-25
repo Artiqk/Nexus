@@ -11,7 +11,9 @@ internal static class Limits
 
     /// <summary>Un fichier reçu du téléphone (drop_file).</summary>
     public const int FileMaxBytes = 25 * Mb;
-    /// <summary>Un fichier envoyé au téléphone (file_get).</summary>
+    /// <summary>Un fichier envoyé au téléphone (file_get), lu et envoyé par morceaux.</summary>
+    public const long StreamMaxBytes = 1024L * Mb;
+    /// <summary>Le même vers un serveur d'avant 1.2.0 : en base64, tout en mémoire.</summary>
     public const int DownloadMaxBytes = 100 * Mb;
     /// <summary>Une image ouverte sur le téléphone (FILES).</summary>
     public const int ImagePreviewMaxBytes = 10 * Mb;
