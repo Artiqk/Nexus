@@ -1038,7 +1038,7 @@ extension CommandModel {
     }
 
     /// Dessinées pour la barre de l'iPhone : Android ne les a pas, le catalogue garde donc les siennes.
-    private static let tabIcons = ["media": "tab_media"]
+    private static let tabIcons = ["network": "tab_network", "media": "tab_media"]
 
     /// Les catégories du catalogue, même vides sur ce PC, puis ROUTINES.
     var tabs: [Tab] {
