@@ -43,6 +43,10 @@ internal static class CommandIds
     public const string MessageBox = "message_box";
     public const string ClipboardSet = "clipboard_set";
     public const string ClipboardGet = "clipboard_get";
+    public const string Cipher = "cipher";
+    public const string CipherWait = "cipher_wait";
+    public const string CipherSend = "cipher_send";
+    public const string CipherClose = "cipher_close";
     public const string DropFile = "drop_file";
     public const string Eavesdrop = "eavesdrop";
     public const string FileGet = "file_get";

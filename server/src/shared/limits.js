@@ -29,6 +29,8 @@ const COMMANDS_PER_SECOND = 3
 
 /** Texte envoyé dans le presse-papiers du PC. */
 const CLIPBOARD_CHARS_MAX = 100_000
+/** Un message de CIPHER une fois scellé : 2000 caractères, 3 octets chacun au plus, en base64. */
+const CIPHER_SEALED_MAX = 8100
 /** Un chemin relatif au dossier de l'utilisateur (MAX_PATH long de Windows, largement). */
 const PATH_CHARS_MAX = 1024
 /** Un nom de programme, tel que « chrome.exe ». */
@@ -39,5 +41,5 @@ module.exports = {
   FILE_BYTES_MAX, FILE_BASE64_MAX, MESSAGE_BYTES_MAX,
   DOWNLOAD_BYTES_MAX, AGENT_MESSAGE_BYTES_MAX,
   VOLATILE_BYTES_MAX, COMMANDS_BURST, COMMANDS_PER_SECOND,
-  CLIPBOARD_CHARS_MAX, PATH_CHARS_MAX, PROCESS_NAME_CHARS_MAX,
+  CLIPBOARD_CHARS_MAX, CIPHER_SEALED_MAX, PATH_CHARS_MAX, PROCESS_NAME_CHARS_MAX,
 }

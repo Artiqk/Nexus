@@ -122,6 +122,7 @@ Tout est dans `%LOCALAPPDATA%\Nexus` :
 |---|---|
 | `config.json` | Adresse du serveur, identité de l'appareil, applications, shell |
 | `token.bin` | Le jeton, chiffré avec DPAPI : illisible depuis un autre compte Windows ou un autre PC |
+| `cipher.bin` | La clé d'identité du PC pour CIPHER, chiffrée avec DPAPI ; effacée, le téléphone demande s'il faut croire la nouvelle |
 | `bin\` | L'agent installé, et un dossier par version reçue |
 | `update.json` | La dernière mise à jour reçue |
 | `agent.log` | Le journal, remplacé par `agent.log.old` au-delà de 1 Mo |
@@ -171,6 +172,7 @@ Tout est dans `%LOCALAPPDATA%\Nexus` :
 | `AgentConnection.cs` | WebSocket : `hello`, réception des commandes, réponses, reconnexion |
 | `Commands/` | Une classe par commande (ou par famille : alimentation, audio, média), et `CommandRegistry`, la liste fermée annoncée au serveur |
 | `SignedCommands.cs` | Vérifie la signature de chaque commande, et garde les téléphones approuvés |
+| `CipherLine.cs`, `CipherIdentity.cs` | CIPHER : chiffrement de la discussion, clé d'identité du PC (`cipher.bin`, DPAPI) |
 | `Native.cs` | Les fonctions Windows appelées directement |
 | `SessionWatcher.cs` | Événements de session Windows envoyés au serveur |
 | `Autostart.cs` | Démarrage avec la session, par la clé `Run` de l'utilisateur |
@@ -209,6 +211,8 @@ Ajouter une commande : écrire une classe qui implémente `ICommand` dans `Comma
 | `lock` | `{ "locked": true }`, ou `LOCK_FAILED` |
 | `jammer` | `{ "up", "mode", "elapsed_s", "remaining_s", "total_s", "screens" }` : une fenêtre de l'agent couvre chaque écran (`blackout`, `bsod` ou `update`), rien ne plante ni ne s'installe. Échap et Alt+F4 ne ferment pas : `off` l'arrête, ou la fin de `duration`, ou 2 min sans serveur. `SESSION_LOCKED`, `JAMMER_FAILED` |
 | `jammer_status` | la même description, `{ "up": false }` si rien n'est affiché |
+| `cipher` | `{ "chat", "key", "ephemeral", "signature" }` : ouvre la fenêtre de discussion chiffrée (`server/docs/PROTOCOLE.md`) ; `CHAT_BUSY` si un autre téléphone discute déjà |
+| `cipher_wait`, `cipher_send`, `cipher_close` | reçoit, envoie, coupe ; `CHAT_CLOSED` si la discussion n'existe plus |
 | `screamer` | `{ "shown": true, "screens", "sound" }` : un visage et un cri sur tous les écrans pendant 2,6 s, son à 60 % puis remis comme avant (`sound` est faux sans sortie audio) ; `face` : `howler` (par défaut) ou `smiler` ; `SESSION_LOCKED`, `SCREAMER_BUSY` ou `SCREAMER_FAILED` |
 | `media_play_pause`, `media_previous`, `media_next` | `{ "pressed": true }` |
 | `app_list` | `{ "apps": [{ "id", "name" }] }` : les applications de `config.json` et du menu Démarrer |

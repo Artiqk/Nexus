@@ -48,6 +48,7 @@ internal sealed class CommandRegistry
             new LiveStatsCommand(),
             new NetworkDevicesCommand(),
             new MessageBoxCommand(),
+            .. CipherCommand.All(),
             new LockCommand(),
             new JammerCommand(),
             new JammerStatusCommand(),

@@ -97,6 +97,27 @@ internal sealed class WhisperScene : IDisposable
         if (closing is null && Glitch(t)) Shift(screen, step);
     }
 
+    /// <summary>
+    /// L'ouverture de CIPHER : la même déchirure, et des triangles qui ne prennent que le centre, puis
+    /// se referment. <paramref name="center"/> dessine par-dessus, avec l'échelle de l'écran.
+    /// </summary>
+    public void DrawCenter(Graphics screen, double t, double length, Action<Graphics, float> center)
+    {
+        var step = (int)(t * StepsPerSecond);
+        var leaving = Part(t, length - 0.35, length);
+        using (var g = Graphics.FromImage(_frame))
+        {
+            g.InterpolationMode = InterpolationMode.NearestNeighbor;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            Tear(g, leaving > 0 ? _desk : _grey, step, 0.6 * (1 - leaving));
+            DrawGrid(g, 0.42 * Part(t, 0.05, 0.6) * (1 - leaving));
+            if (t > 0.35 && leaving < 0.3) center(g, _u);
+            g.FillRectangle(_scan, 0, 0, _w, _h);
+        }
+        screen.CompositingMode = CompositingMode.SourceCopy;
+        screen.DrawImageUnscaled(_frame, 0, 0);
+    }
+
     private void DrawOpening(Graphics g, double t, int step)
     {
         var p = Part(t, 0, 1.1);
@@ -217,7 +238,7 @@ internal sealed class WhisperScene : IDisposable
         return found;
     }
 
-    private static PointF Corner(PointF center, float radius, int side)
+    internal static PointF Corner(PointF center, float radius, int side)
     {
         var angle = (-90 + 60 * side) * MathF.PI / 180;
         return new(center.X + radius * MathF.Cos(angle), center.Y + radius * MathF.Sin(angle));
@@ -274,7 +295,7 @@ internal sealed class WhisperScene : IDisposable
     }
 
     /// <summary>Le texte posé sur sa ligne de base, comme dans la maquette.</summary>
-    private static void DrawText(Graphics g, string text, FontFamily family, bool bold, float size, Brush brush, float x, float baseline)
+    internal static void DrawText(Graphics g, string text, FontFamily family, bool bold, float size, Brush brush, float x, float baseline)
     {
         var style = bold ? FontStyle.Bold : FontStyle.Regular;
         var ascent = size * family.GetCellAscent(style) / family.GetEmHeight(style);
@@ -283,10 +304,10 @@ internal sealed class WhisperScene : IDisposable
         g.FillPath(brush, path);
     }
 
-    private static string Scramble(string text, double shown, int step) =>
+    internal static string Scramble(string text, double shown, int step) =>
         shown >= 1 ? text : string.Concat(text.Select((letter, i) => letter == ' ' || i < shown * text.Length ? letter : Noise[(int)(Random(step, i, 5) * Noise.Length)]));
 
-    private static bool InPixelFont(char letter) =>
+    internal static bool InPixelFont(char letter) =>
         letter is >= ' ' and <= '~' or >= '\u00A0' and <= '\u00FF' or '\r' or '\n' or '\t' ? !"¤¦¬\u00AD±²³µ¹¼½¾".Contains(letter) : "’‘“”…–—•".Contains(letter);
 
     private static Bitmap Grey(Bitmap desk)
@@ -312,10 +333,10 @@ internal sealed class WhisperScene : IDisposable
         return new TextureBrush(tile);
     }
 
-    private static double Part(double t, double from, double to) => Math.Clamp((t - from) / (to - from), 0, 1);
+    internal static double Part(double t, double from, double to) => Math.Clamp((t - from) / (to - from), 0, 1);
 
     /// <summary>Un hasard fixe entre 0 et 1 : la même image pour le même instant, quel que soit l'écran.</summary>
-    private static double Random(int a, int b, int c)
+    internal static double Random(int a, int b, int c)
     {
         unchecked
         {

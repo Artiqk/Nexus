@@ -19,7 +19,7 @@ struct Card: Identifiable {
         let cards = catalogue.categories.flatMap { category in
             catalogue.commands
                 // PROCESSES est une page du PROFILER ; si les résultats s'ouvrent dans le volet, il garde sa case
-                .filter { $0.category == category.id && (!$0.hidden || $0.id == CommandIds.agentUpdate && agent.update != nil) && !$0.planned && ($0.id != CommandIds.processList || !Prefs.openPage) && agent.commands.contains($0.id) }
+                .filter { $0.category == category.id && (!$0.hidden || $0.id == CommandIds.cipher || $0.id == CommandIds.agentUpdate && agent.update != nil) && !$0.planned && ($0.id != CommandIds.processList || !Prefs.openPage) && agent.commands.contains($0.id) }
                 .flatMap { def -> [Card] in
                     guard def.id == CommandIds.launchApp, !listsApps(catalogue, agent) else {
                         // UPDATE part avec la version montrée : le PC refuse s'il en trouve une autre
@@ -38,6 +38,9 @@ struct Card: Identifiable {
     /// Le PC donne la liste de ses applications : une seule case, LAUNCH.
     static func listsApps(_ catalogue: Catalogue, _ agent: Agent) -> Bool { agent.commands.contains(CommandIds.appList) && catalogue.command(CommandIds.appList) != nil }
 
+    /// CIPHER, cachée dans le catalogue : les apps sans page pour elle ne la montrent pas.
+    var isCipher: Bool { def.id == CommandIds.cipher }
+
     /// La case LAUNCH, qui ouvre la liste.
     var opensApps: Bool { def.id == CommandIds.launchApp && preset.isEmpty }
 
@@ -49,7 +52,7 @@ struct Card: Identifiable {
     /// Le paramètre à régler sur la page, ou nil. Un fichier et un dossier ne se tapent pas ; le
     /// visage de SCREAMER et le mode de JAMMER ont leur rail, et une application sa liste.
     var input: Catalogue.Parameter? {
-        if def.parameter(.file) != nil { return nil }
+        if def.parameter(.file) != nil || isCipher { return nil }
         return def.parameters.first { preset[$0.name] == nil && $0.kind != .path && $0.kind != .face && $0.kind != .jam && $0.kind != .app }
     }
 

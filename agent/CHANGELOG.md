@@ -1,5 +1,12 @@
 # Changelog — Nexus agent (Windows)
 
+## 1.8.0 — 2026-12-26
+Needs server 1.7.0 and iPhone app 1.10.0. Mockups: `3-pc-v2.png` and `6-icon-v3.png`, choice K (`nexus/maquettes-chat/`).
+- **CIPHER: an encrypted chat with an approved phone.** The phone opens it, and a window appears on the PC with nothing to accept. Enter sends. The red cross or Alt+F4 cuts the line on both sides, and so do 2 minutes without the phone.
+- Messages are encrypted from end to end (P-256, HKDF-SHA256, AES-256-GCM) with new keys for each chat. The keys and the messages stay in memory and disappear with the window: nothing is written to disk.
+- The PC proves who it is with an identity key, created the first time and kept in `cipher.bin`, encrypted with DPAPI. The phone remembers it. If that file is deleted, the phone asks whether to trust the new key.
+- One chat at a time. The same phone replaces its own chat; another phone gets `CHAT_BUSY`.
+
 ## 1.7.0 — 2026-12-25
 Needs server 1.6.0 and iPhone app 1.9.0. Mockups: `6-jammer-v5.png` (`nexus/maquettes-jammer/`).
 - New commands `jammer` and `jammer_status`. A window covers every screen, cursor hidden, in one of three modes: `blackout` (all black), `bsod` (the fake crash) or `update` (a fake Windows update whose % never ends). Nothing crashes, installs or restarts.

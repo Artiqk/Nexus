@@ -191,7 +191,9 @@ final class CommandModel {
     /// SHELL en mode CONSOLE : l'icône ouvre la console au lieu d'envoyer.
     var console: Bool { isShell && shellConsole }
     /// L'icône ouvre une page (la console, la liste de LAUNCH) : rien ne change sur le PC, un simple toucher suffit.
-    private var opensPage: Bool { console || card?.opensApps == true }
+    private var opensPage: Bool { console || card?.opensApps == true || card?.isCipher == true }
+    /// CIPHER : une ligne est ouverte avec ce PC.
+    var lineOpen: Bool { card?.isCipher == true && agent.isOnline && CipherSession.of(agent).isOpen }
 
     /// Rien à régler hors ligne, ni pendant qu'un état du PC est affiché.
     var hasSettings: Bool { agent.isOnline && countdown == nil && !jamLive }
@@ -266,7 +268,7 @@ final class CommandModel {
         }
         hint()
         // Son dernier lancement dit « done » même si l'ancienne version est revenue
-        if !isUpdate { showLastRun(card) }
+        if !isUpdate, !card.isCipher { showLastRun(card) }
         if glitch {
             iconGlitch += 1
             labelGlitch += 1
@@ -294,6 +296,8 @@ final class CommandModel {
             what = jamMode.what + "\n" + (hasTimer ? "for \(timerMinutes) min · " : "") + "tap the icon to jam"
         } else if console {
             what = "tap the icon to open the console\nfolder kept · history"
+        } else if card.isCipher {
+            what = "tap to open the line\na chat window opens on the PC"
         } else if card.opensApps {
             what = "tap the icon to choose an app"
         } else if toPhone {
@@ -511,6 +515,7 @@ final class CommandModel {
             return Router.shared.push(.shell(agent))
         }
         if card.opensApps { return Router.shared.push(.launch(agent)) }
+        if card.isCipher { return Router.shared.push(.cipher(agent)) }
         if card.def.isHeld, !held { return iconGlitch += 1 }
         if toPhone, let id = card.toPhone, let def = Session.shared.catalogue?.command(id) { return send(card, def, [:]) }
 
@@ -800,11 +805,15 @@ final class CommandModel {
         let card = cards[position]
         if let timer, timer.action == card.def.id { return Format.countdown(timer.due.timeIntervalSince(now)) }
         if let jam, card.def.id == CommandIds.jammer { return jam.due.map { Format.countdown($0.timeIntervalSince(now)) } ?? "ON_" + Format.elapsed(now.timeIntervalSince(jam.since)) }
+        if card.isCipher, CipherSession.of(agent).isOpen {
+            let line = CipherSession.of(agent)
+            return line.unread > 0 ? "\(line.unread)_NEW" : Format.elapsed(now.timeIntervalSince(line.opened))
+        }
         guard let run = Runs.shared.get(agent.id, card.id), !run.over, run !== current else { return nil }
         return Format.elapsed(now.timeIntervalSince(run.started))
     }
 
-    var hasAccents: Bool { timer != nil || jam != nil || Runs.shared.of(agent.id).contains { !$0.over } }
+    var hasAccents: Bool { timer != nil || jam != nil || CipherSession.of(agent).isOpen || Runs.shared.of(agent.id).contains { !$0.over } }
 
     /// Une commande finie attend dans sa case : vrai si elle a échoué.
     func outcome(_ card: Card) -> Bool? {
@@ -1084,6 +1093,13 @@ final class CommandModel {
         guard let jam else { return [] }
         let time = jam.due.map { Format.countdown($0.timeIntervalSince(now)) + " LEFT" } ?? Format.elapsed(now.timeIntervalSince(jam.since))
         return [Line(text: "\\\\" + jam.mode.label + " · " + time, color: Palette.cyan), Line(text: "tap to stop", color: Palette.brume)]
+    }
+
+    /// Sous l'hexagone, en cyan : la ligne de CIPHER, restée ouverte.
+    func cipherLines(_ now: Date) -> [Line] {
+        let line = CipherSession.of(agent)
+        return [Line(text: "\\\\LINE OPEN · " + Format.elapsed(max(0, now.timeIntervalSince(line.opened))), color: Palette.cyan),
+                Line(text: line.unread > 0 ? "tap to read " + Format.plural(line.unread, "new message") : "tap to go back to the chat", color: Palette.brume)]
     }
 }
 

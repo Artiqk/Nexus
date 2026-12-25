@@ -131,6 +131,14 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 - One row per file: cyan `✓` when saved, inverted with a cyan bar while it arrives, grey while it waits, red `✗` with the reason if it failed. The list follows the current file until you scroll it.
 - The page stays open at the end. After a failure, a tap on the hex retries only the failed files.
 
+### Chat page (Cipher, iPhone 1.10.0)
+
+- Opening the page opens the line. The state at the right of the PC name is cyan while it is open: `line open · 2:08`. Leaving the page keeps it open: cyan main hex and menu hex, with the time, or `2_NEW` when messages wait.
+- The log is a result block, with the skull behind it. Our messages are white blocks on the right, with the cut corner; the other side's are black with a white edge, on the left. The two grey bars stand on the inner side. A name and an hour open each series.
+- A message that comes in starts as noise, then settles. One that has not reached the PC yet is dimmed.
+- The close hex cuts the line first; the page stays on `LINE CUT.`, and a second tap leaves it.
+- A PC whose key changed: red icon, `\\NOT THE SAME PC KEY`, and the diamond TRUST, held.
+
 ## 3. Timer bar (sheet 3)
 
 - Any job longer than 1 s shows the timer bar under the main hex (under the diamond if there is one), centred vertically in the gap between the hex (or diamond) and the rail at the bottom. Never for quick commands.

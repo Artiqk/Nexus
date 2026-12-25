@@ -7,6 +7,7 @@ const https = require('node:https')
 const { pipeline, Readable } = require('node:stream')
 const { WebSocket } = require('ws')
 const { createFakeCommands } = require('./fake-commands')
+const { createFakeCipher } = require('./fake-cipher')
 const { contentOf } = require('./fake-files')
 const { isSigned } = require('./phone-key')
 
@@ -31,6 +32,7 @@ function startFakeAgent({ url, token, hostname = 'PC-SIMULE', os = 'Windows 11 (
       return { simulated: true, version: parameters.version }
     }
   }
+  const cipher = createFakeCipher()
   /** Les clés des téléphones approuvés, et les signatures déjà vues. */
   const phones = new Set()
   const seen = new Set()
@@ -49,7 +51,8 @@ function startFakeAgent({ url, token, hostname = 'PC-SIMULE', os = 'Windows 11 (
     }
     if (!phones.has(key)) refuse('PHONE_NOT_APPROVED', 'This phone is not approved on this PC.')
     // L'agent garde sa propre liste : même un serveur compromis ne peut pas la contourner.
-    if (!Object.hasOwn(commands, cmd_id)) refuse('NOT_ALLOWED', 'Command refused by the agent.')
+    if (!Object.hasOwn(commands, cmd_id) && !Object.hasOwn(cipher, cmd_id)) refuse('NOT_ALLOWED', 'Command refused by the agent.')
+    if (Object.hasOwn(cipher, cmd_id)) return { cmd_id, run: (values) => cipher[cmd_id](values, key, JSON.parse(payload).agent_id), parameters }
     if (cmd_id === 'traceroute' && !parameters.host) parameters.host = sender
     return { cmd_id, run: commands[cmd_id], parameters }
   }
@@ -79,7 +82,7 @@ function startFakeAgent({ url, token, hostname = 'PC-SIMULE', os = 'Windows 11 (
       retry = 1000
       send({
         type: 'hello', protocol_version: 1, agent_version: version, hostname, os,
-        commands: ['trust_phone', ...Object.keys(commands)],
+        commands: ['trust_phone', ...Object.keys(commands), ...Object.keys(cipher)],
         apps: [{ id: 'firefox', name: 'Firefox' }, { id: 'vscode', name: 'VS Code' }, { id: 'spotify', name: 'Spotify' }],
       })
       onLog('Connected to the server')

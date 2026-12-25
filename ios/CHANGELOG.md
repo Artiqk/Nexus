@@ -1,5 +1,12 @@
 # Changelog — Nexus iPhone app
 
+## 1.10.0 — 2026-12-26
+Needs server 1.7.0 and agent 1.8.0. With an older one, nothing changes. Mockups: `2-phone-v2.png` and `6-icon-v3.png`, choice K (`nexus/maquettes-chat/`).
+- **CIPHER, in INTEL: a chat with the person at the PC.** A window opens on the PC as soon as you open the line, with nothing to accept there. Hold a message to copy it.
+- Messages are encrypted from end to end: the server passes them along without being able to read or change them. Nothing is stored. When either side cuts the line, the keys and the messages are gone on both.
+- Leaving the page keeps the line open: the menu shows its time, or the number of new messages. The red hexagon cuts it. The line is also cut when the app stays in the background for 2 minutes.
+- The iPhone remembers the key of each PC. If it changes, the chat does not open until you hold TRUST.
+
 ## 1.9.4 — 2026-12-26
 Mockups: `1-title-v1.png`, choice B, and `2-title-v1.png` (`nexus/maquettes-titles/`).
 - **New titles.** Every white label has two grey bars on the left and a cut corner at the bottom right: page titles, which still fill the line, and in a smaller size the section labels and the names under the hexagons (menu, Agent map, SMAP).

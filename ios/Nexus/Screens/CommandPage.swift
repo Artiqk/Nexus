@@ -220,7 +220,7 @@ struct CommandPage: View {
     /// Ce que dit la ligne d'état, sauf quand une barre ou une horloge la remplace.
     private var lines: [CommandModel.Line] {
         if let notice = model.stage.notice { return [.init(text: notice, color: Palette.alerteTexte)] }
-        if model.countdown != nil || model.jamLive || waiting { return [] }
+        if model.countdown != nil || model.jamLive || model.lineOpen || waiting { return [] }
         if model.inverted { return model.stage.lines.map { .init(text: $0.text, color: Palette.craie) } }
         return model.stage.lines
     }
@@ -251,6 +251,11 @@ struct CommandPage: View {
         Group {
             if jammed {
                 TimelineView(.periodic(from: model.jam?.since ?? .now, by: 1)) { time in StatusLines(lines: model.jamLines(time.date)) }
+                    .frame(width: layout.size.width)
+                    .padding(.top, above + 10)
+            }
+            if model.lineOpen, model.stage.notice == nil {
+                TimelineView(.periodic(from: .now, by: 1)) { time in StatusLines(lines: model.cipherLines(time.date)) }
                     .frame(width: layout.size.width)
                     .padding(.top, above + 10)
             }
@@ -385,7 +390,7 @@ private struct MainCase: View {
     /// Le bord cyan : ce qui reste d'une minuterie, ou un état en cours du PC.
     private func drain(_ now: Date) -> Double {
         if let timer = model.countdown { return max(0, timer.due.timeIntervalSince(now) / timer.total) }
-        return model.jamLive ? 1 : 0
+        return model.jamLive || model.lineOpen ? 1 : 0
     }
 
     private func clock(_ timer: CommandModel.Timer) -> some View {

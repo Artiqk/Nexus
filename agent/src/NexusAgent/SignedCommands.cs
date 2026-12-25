@@ -92,6 +92,9 @@ internal sealed class SignedCommands
         lock (_lock) return _trusted.Contains(key);
     }
 
+    /// <summary>Le nom sous lequel ce téléphone a été approuvé.</summary>
+    public static string NameOf(string key) => AgentConfig.Load()?.Phones.GetValueOrDefault(key) ?? "phone";
+
     /// <summary>Approuve un téléphone, pour de bon : écrit dans config.json, puis accepté tout de suite.</summary>
     public void Trust(string key, string name)
     {

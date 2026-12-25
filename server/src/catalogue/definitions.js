@@ -8,12 +8,17 @@
 
 /** @import { Category, CommandDefinition, ParameterDefinition } from '../types' */
 
-const { SECOND, FILE_BASE64_MAX, CLIPBOARD_CHARS_MAX, PATH_CHARS_MAX, PROCESS_NAME_CHARS_MAX } = require('../shared/limits')
+const { SECOND, FILE_BASE64_MAX, CIPHER_SEALED_MAX, CLIPBOARD_CHARS_MAX, PATH_CHARS_MAX, PROCESS_NAME_CHARS_MAX } = require('../shared/limits')
 
 /** @type {Pick<ParameterDefinition, 'name' | 'type' | 'label' | 'placeholder' | 'max'>} */
 const HOST = { name: 'host', type: 'host', label: 'Host', placeholder: '192.168.1.1 or example.com', max: 253 }
 /** @type {Pick<ParameterDefinition, 'name' | 'type' | 'max'>} */
 const PATH = { name: 'path', type: 'path', max: PATH_CHARS_MAX }
+
+/** @type {ParameterDefinition} */
+const CHAT = { name: 'chat', type: 'string', label: 'Chat', required: true, max: 40 }
+/** Le rang d'un message de CIPHER. @type {Omit<ParameterDefinition, 'name'>} */
+const COUNT = { type: 'string', label: 'Number', required: true, max: 9 }
 
 /** @type {Category[]} */
 const categories = [
@@ -114,6 +119,24 @@ const commands = [
   {
     cmd_id: 'eavesdrop', category: 'intel', label: 'Eavesdrop', icon: 'microphone', timeout: 10 * SECOND, volatile: true,
   },
+
+  // CIPHER : une discussion chiffrée de bout en bout entre le téléphone et la personne au PC. Le serveur
+  // ne fait que passer des messages qu'il ne peut pas lire (« Discussion chiffrée » dans docs/PROTOCOLE.md).
+  // Cachée : l'application iPhone la montre elle-même, Android n'a pas de page pour elle.
+  {
+    cmd_id: 'cipher', category: 'intel', label: 'Cipher', icon: 'cipher', volatile: true, hidden: true,
+    parameters: [{ name: 'offer', type: 'string', label: 'Key', required: true, max: 200 }],
+  },
+  // Répond dès que le PC a écrit, ou au bout de 20 s sans rien.
+  {
+    cmd_id: 'cipher_wait', category: 'intel', label: 'Cipher, waiting', icon: 'cipher', timeout: 30 * SECOND, volatile: true, hidden: true,
+    parameters: [CHAT, { ...COUNT, name: 'after' }],
+  },
+  {
+    cmd_id: 'cipher_send', category: 'intel', label: 'Cipher, message', icon: 'cipher', volatile: true, hidden: true,
+    parameters: [CHAT, { ...COUNT, name: 'n' }, { name: 'sealed', type: 'string', label: 'Message', required: true, max: CIPHER_SEALED_MAX, private: true }],
+  },
+  { cmd_id: 'cipher_close', category: 'intel', label: 'Cipher, line cut', icon: 'cipher', volatile: true, hidden: true, parameters: [CHAT] },
 
   // Le presse-papiers, dans les deux sens. Le texte n'est jamais gardé : seule sa longueur
   // va dans l'historique, et la lecture reste en mémoire.

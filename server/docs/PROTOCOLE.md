@@ -63,7 +63,7 @@ N'importe quelle machine du réseau peut répondre à sa place. L'application mo
 | `POST /api/v1/commands` | Envoie une commande, répond `202` tout de suite |
 | `GET /api/v1/commands/:request_id` | Son état, et son résultat une fois finie |
 | `GET /api/v1/commands/:request_id/file` | Le fichier rendu par `file_get` ou `file_preview`, en octets (voir « Fichiers ») |
-| `GET /api/v1/commands[?agent_id=…]` | Les 50 dernières commandes de cette application (LOGS), vers tous les PC ou vers celui-là, sans ses relectures automatiques (`now_playing`, `timer_status`, `live_stats`…). `process_list` et `eavesdrop`, relancées en continu par leur page, ne comptent qu'une fois par visite |
+| `GET /api/v1/commands[?agent_id=…]` | Les 50 dernières commandes de cette application (LOGS), vers tous les PC ou vers celui-là, sans ses relectures automatiques (`now_playing`, `timer_status`, `live_stats`, `cipher_wait`…). `process_list` et `eavesdrop`, relancées en continu par leur page, ne comptent qu'une fois par visite |
 | `GET /api/v1/commands?agent_id=…&cmd_id=…[&limit=1..10]` | Les derniers lancements de cette commande sur ce PC par cette application, résultats compris (LAST RUN) |
 | `GET /api/v1/alerts` | Alertes : PC en ligne ou hors ligne, sessions Windows (voir plus bas) |
 | `GET /api/v1/routines?agent_id=…` | Les routines d'un PC (voir plus bas) |
@@ -332,6 +332,10 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 | `file_preview` | `path` : un fichier texte ou image du dossier de l'utilisateur | 60 s |
 | `clipboard_set` | `text`, 100 000 caractères max | 10 s |
 | `clipboard_get` | | 10 s |
+| `cipher` | `offer` : la clé de cette discussion, créée par le téléphone, SPKI en base64 | 10 s |
+| `cipher_wait` | `chat`, `after` : le rang du dernier message reçu (0 au début) | 30 s |
+| `cipher_send` | `chat`, `n` : le rang du message (1 pour le premier), `sealed` : le message chiffré, 8100 caractères max | 10 s |
+| `cipher_close` | `chat` | 10 s |
 | `process_list` | | 15 s |
 | `process_kill` | `name` : le nom d'un programme (`chrome.exe`), 260 caractères max | 15 s |
 | `message_box` | `text`, 500 caractères max | 10 s |
@@ -383,6 +387,23 @@ PUT /api/v1/uploads/:transfer_id        → 204 quand tout est passé
 - Délais : 45 s pour que le PC commence (reconnexion comprise), puis 60 s au plus sans un octet. La durée totale n'est pas limitée. Tant que le fichier avance, le PC reste déverrouillé pour ce téléphone.
 
 **Presse-papiers** : `clipboard_set` remplace le texte du presse-papiers du PC et répond `{ "length" }`. Le texte n'est jamais gardé : l'historique ne garde que sa longueur (`"text": "27 characters"`). `clipboard_get` (cachée, temporaire comme une capture) répond `{ "text", "length", "truncated" }`, 100 000 caractères au plus ; sans texte dans le presse-papiers : `CLIPBOARD_EMPTY`.
+
+**Discussion chiffrée** (CIPHER ; serveur 1.7.0, agent 1.8.0, iPhone) : le téléphone et la personne au PC s'écrivent, le serveur fait passer des messages qu'il ne peut ni lire, ni changer, ni inventer. Les quatre commandes sont cachées : l'application iPhone montre `cipher` elle-même.
+
+1. Le téléphone crée une paire de clés P-256 pour cette seule discussion et envoie la clé publique dans `cipher` (`offer`). La commande est signée : l'agent sait de quel téléphone elle vient.
+2. L'agent crée la sienne, ouvre la fenêtre et répond `{ "chat", "key", "ephemeral", "signature" }` : `chat` est l'identifiant de la discussion, `key` la clé d'identité du PC (toujours la même, gardée dans son profil Windows), `ephemeral` la clé de cette discussion, `signature` celle du texte ci-dessous par la clé d'identité (ECDSA P-256, SHA-256, DER). Les clés sont en SPKI base64.
+
+```
+nexus-cipher:1:<agent_id>:<clé des commandes du téléphone>:<offer>:<key>:<ephemeral>:<chat>
+```
+
+3. Le téléphone retient `key` à la première discussion. Ensuite, une autre clé est refusée tant que l'utilisateur ne l'a pas acceptée. Un serveur piraté avant la première discussion pourrait donc se faire passer pour le PC, pas après.
+4. Clés des messages : ECDH P-256 entre les deux clés de la discussion, puis HKDF-SHA256 (sel : le SHA-256 du texte signé ; info : `phone` pour ce qu'écrit le téléphone, `pc` pour ce qu'écrit le PC), 32 octets.
+5. Un message : son texte en UTF-8 (2000 caractères max), chiffré en AES-256-GCM. Le nonce de 12 octets est le rang `n` en gros-boutiste, `sealed` est le texte chiffré suivi de l'étiquette de 16 octets, en base64. Chaque sens compte ses messages à partir de 1.
+
+`cipher_wait` répond dès que le PC a écrit, ou après 20 s sans rien : `{ "messages": [{ "n": 3, "sealed" }], "closed": false }`, les messages qui suivent `after`, 20 au plus. `closed` : la discussion a été fermée sur le PC. `cipher_send` répond `{ "n" }` ; le même `n` renvoyé est accepté sans être montré deux fois. Un message sauté, changé ou rejoué coupe la discussion.
+
+Une seule discussion par PC : le même téléphone remplace la sienne, un autre reçoit `CHAT_BUSY`. `CHAT_CLOSED` : cette discussion n'existe plus. `SESSION_LOCKED` : le PC est verrouillé. Sans nouvelle du téléphone pendant 2 minutes, le PC coupe. Rien n'est gardé : les clés et les messages ne vivent qu'en mémoire, et le serveur ne note que la longueur des messages.
 
 **Minuterie d'alimentation** : avec `delay`, `shutdown`, `restart` et `sleep` répondent tout de suite `{ timer: { action, due, remaining_s, total_s } }` (`due` en ISO 8601, les durées en secondes) et agissent plus tard. Une seule minuterie par PC : la dernière remplace la précédente, une action immédiate l'annule. `timer_status` répond la même description `{ action, due, remaining_s, total_s }`, ou `{ action: null }` sans minuterie. `timer_abort` répond `{ aborted }` (l'action annulée), ou l'erreur `NO_TIMER`. L'agent confie l'arrêt et le redémarrage à Windows (`shutdown.exe /t`), qui tient même si l'agent s'arrête ; la mise en veille est comptée par l'agent.
 

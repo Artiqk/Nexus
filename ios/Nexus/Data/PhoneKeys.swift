@@ -113,6 +113,9 @@ enum CommandKey {
         }
     }
 
+    /// La clé publique, SPKI en base64 : celle que le PC a approuvée.
+    static func publicKey() throws -> String { try key().publicKey.derRepresentation.base64EncodedString() }
+
     /// Le code de ce téléphone, à comparer avec la fenêtre du PC : « K7QF 2M9X 4TDR 8WNC ».
     static func code() throws -> String { codeOf(try key().publicKey.derRepresentation) }
 
