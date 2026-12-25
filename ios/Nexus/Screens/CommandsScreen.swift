@@ -104,7 +104,7 @@ struct CommandsScreen: View {
 
     /// Une case de MEDIA touchée part tout de suite ; tenue, elle ouvre sa page.
     private func shoot(_ index: Int) {
-        guard trip == nil, picked == nil else { return }
+        guard model.menuOpen, trip == nil, picked == nil else { return }
         Haptics.tap()
         model.shoot(model.cards[index])
     }

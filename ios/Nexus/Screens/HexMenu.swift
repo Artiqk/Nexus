@@ -325,6 +325,8 @@ private struct MenuCell: View, Equatable {
             .contentShape(Rectangle())
         }
         .buttonStyle(Watched(onChange: touch))
+        // La page s'est ouverte ou refermée : le prochain toucher compte
+        .onChange(of: face.away) { if !face.away { held = false } }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(face.spoken)
         .accessibilityValue(face.failed.map { $0 ? "failed" : "done" } ?? face.accent ?? (face.held ? "hold" : ""))
