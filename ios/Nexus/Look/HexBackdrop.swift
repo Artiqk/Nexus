@@ -164,10 +164,13 @@ struct MainHex: View {
 /// Le chargeur : un triangle blanc qui tourne dans la case principale.
 struct HexLoader: View {
     /// Le même pas partout : le triangle pâle de l'envoi continue sans saut dans le chargeur.
-    static func step(_ date: Date) -> Int { calm ? 0 : Int(date.timeIntervalSinceReferenceDate / Timing.loaderStep) % 6 }
+    static func step(_ date: Date) -> Int { count(date) % 6 }
+    /// Les pas faits. La vue se redessine pile au changement : la marge évite un pas de retard.
+    static func count(_ date: Date) -> Int { calm ? 0 : Int(date.timeIntervalSinceReferenceDate / Timing.loaderStep + 0.01) }
+    static var steps: PeriodicTimelineSchedule { .periodic(from: .distantPast, by: calm ? 3600 : Timing.loaderStep) }
 
     var body: some View {
-        TimelineView(.periodic(from: .distantPast, by: calm ? 3600 : Timing.loaderStep)) { time in
+        TimelineView(Self.steps) { time in
             let step = Self.step(time.date)
             Canvas { context, size in
                 let c = CGPoint(x: size.width / 2, y: size.height / 2)

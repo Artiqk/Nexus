@@ -234,6 +234,13 @@ struct ProcessesPage: View {
 
     private static let side: CGFloat = 20
 
+    /// La pointe basse de KILL : il remplit deux triangles du pavage, les plus bas que l'écran montre
+    /// en entier, au-dessus du trait d'iOS.
+    private var tip: CGFloat {
+        let c = layout.center.y
+        return c + (c + 3 * Hex.tile <= layout.size.height - 16 ? 3 : 2) * Hex.tile
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             Group {
@@ -251,7 +258,7 @@ struct ProcessesPage: View {
                 KillZone(model: model)
             }
         }
-        .padding(.bottom, layout.insets.bottom)
+        .padding(.bottom, model.chosen == nil ? layout.insets.bottom : layout.size.height - tip)
     }
 
     private func bar(_ program: ProcessesModel.Program, _ since: Date) -> some View {
@@ -382,28 +389,26 @@ private struct ProgramRow: View {
     }
 }
 
-/// KILL, puis une ligne d'état et sa légende.
+/// Une ligne d'état et sa légende, puis KILL, tout en bas.
 private struct KillZone: View {
     let model: ProcessesModel
 
     var body: some View {
         let small = Typeface.mono(Typeface.sp(12))
         VStack(spacing: 0) {
-            HoldDiamond(label: "KILL", busy: model.holdStart != nil || model.killing, onStart: { model.startHold() }, onEnd: { model.endHold() })
-                .accessibilityLabel("Kill " + (model.chosen?.name ?? ""))
-                .opacity(model.canKill ? 1 : 0)
-                .allowsHitTesting(model.canKill)
-                .padding(.top, 14)
             VStack(spacing: 0) {
                 if !model.status.text.isEmpty {
                     Text(verbatim: model.status.text).foregroundStyle(model.status.alert ? Palette.alerteTexte : Palette.craie).lineLimit(1).truncationMode(.middle)
                 }
                 Text(model.hint).foregroundStyle(Palette.brume).multilineTextAlignment(.center)
             }
+            .font(small.font)
             .frame(height: ceil(2 * small.uiFont.lineHeight), alignment: .top)
-            .padding(.top, 8)
+            .padding(EdgeInsets(top: 8, leading: 20, bottom: 4, trailing: 20))
+            HoldDiamond(label: "KILL", busy: model.holdStart != nil || model.killing, onStart: { model.startHold() }, onEnd: { model.endHold() })
+                .accessibilityLabel("Kill " + (model.chosen?.name ?? ""))
+                .opacity(model.canKill ? 1 : 0)
+                .allowsHitTesting(model.canKill)
         }
-        .font(small.font)
-        .padding(EdgeInsets(top: 0, leading: 20, bottom: 14, trailing: 20))
     }
 }

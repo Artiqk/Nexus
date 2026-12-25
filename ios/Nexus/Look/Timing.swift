@@ -101,8 +101,6 @@ enum Timing {
     static let actionsClose = 0.16
     static let pictureOpen = 0.18
     static let pictureBack = 0.16
-    /// La flèche de TRANSFER fait un pas.
-    static let arrowStep = 0.15
     /// Arrivée en douceur.
     static func out(_ duration: Double) -> Animation { .timingCurve(0.215, 0.61, 0.355, 1, duration: duration) }
 
