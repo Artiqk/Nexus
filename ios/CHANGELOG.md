@@ -1,5 +1,15 @@
 # Changelog — Nexus iPhone app
 
+## 1.4.0 — 2026-12-25
+Needs server 1.2.0 and agent 1.3.0. With an older one, files stay limited to 100 MB.
+- **TRANSFER: files up to 1 GB**, instead of 100 MB.
+- iOS now downloads the file by itself: it keeps coming when you leave the app or lock the iPhone, and resumes after a network cut. The next file of the list is asked for when iOS wakes the app up, which can take a moment; with the app open it is immediate.
+- A file that finished while the app was closed is still saved in Files/Nexus.
+- Before each file, the app checks that there is enough space on the iPhone (`no space`).
+- Closing the TRANSFER page, or swiping the app away, still stops the transfer.
+- **Sort the menu**: the hexagon at the end of the title of a command tab. Drag a command where you want it; hold it over another tab to move it there. The check mark ends, `RESET ALL` brings back the normal order. Mockup: `nexus/maquettes-sort/`.
+- The order is kept on this iPhone, the same for every PC. Pages and swiping follow it (`\\INTEL\BSOD`). A command added later goes to the end of its own tab.
+
 ## 1.3.0 — 2026-12-25
 Code review: no screen changes.
 - Fixed: lock the phone during a long command, and the app could say it failed although the PC had finished. The time the app is suspended no longer counts, and it asks once more before giving up.

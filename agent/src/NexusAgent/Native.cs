@@ -266,4 +266,10 @@ internal static partial class Native
     public static partial uint GetFileType(nint file);
 
     public const uint MbIconWarning = 0x30;
+
+    /// <summary>Remet à zéro le délai de mise en veille, sans garder l'écran allumé.</summary>
+    public const uint ExecutionSystemRequired = 1;
+
+    [LibraryImport("kernel32.dll")]
+    public static partial uint SetThreadExecutionState(uint flags);
 }

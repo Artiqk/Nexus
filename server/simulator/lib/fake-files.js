@@ -8,7 +8,7 @@ const MB = 1024 * 1024
 const DAY = 24 * 60 * 60 * 1000
 const NOW = Date.parse('2026-12-14T18:30:00Z')
 /** Mêmes limites que l'agent. */
-const DOWNLOAD_BYTES_MAX = 100 * MB
+const STREAM_BYTES_MAX = 1024 * MB
 const IMAGE_PREVIEW_BYTES_MAX = 10 * MB
 const TEXT_PREVIEW_CHARS_MAX = MB
 
@@ -32,7 +32,7 @@ const TREE = folder('', [
   ], 0),
   folder('Music', [file('track01.mp3', 7_340_032, 90)], 90),
   folder('Pictures', [file('screenshot-01.png', 1_048_576, 3), file('cat.jpg', 2_202_009, 15)], 3),
-  folder('Videos', [], 120),
+  folder('Videos', [file('holidays.mp4', 1_000_000_000, 40)], 40),
 ])
 
 const IMAGE = /\.(png|jpe?g|gif|bmp|webp)$/i
@@ -74,18 +74,20 @@ function mustBeFile(path) {
   return entry
 }
 
-/** Des octets de la bonne taille : une vraie image complétée par des zéros, ou des points. */
-function contentOf(entry) {
-  if (!IMAGE.test(entry.name)) return Buffer.alloc(entry.size, 0x2e).toString('base64')
-  const image = Buffer.from(fakeScreen(640, 400), 'base64')
-  return Buffer.concat([image, Buffer.alloc(Math.max(0, entry.size - image.length))]).toString('base64')
-}
-
+/** Comme l'agent : le fichier est décrit, ses octets partent quand le serveur les demande. */
 function get(path) {
   const entry = mustBeFile(path)
-  if (entry.size > DOWNLOAD_BYTES_MAX) throw new FileError('FILE_TOO_BIG', `${entry.name} is larger than 100 MB.`)
+  if (entry.size > STREAM_BYTES_MAX) throw new FileError('FILE_TOO_BIG', `${entry.name} is larger than 1 GB.`)
   const mime = IMAGE.test(entry.name) ? 'image/png' : 'application/octet-stream'
-  return { name: entry.name, size: entry.size, mime, modified: entry.modified, data: contentOf(entry) }
+  return { name: entry.name, size: entry.size, mime, modified: entry.modified, stream: true }
+}
+
+/** Des octets de la bonne taille, depuis offset : une vraie image complétée par des points, ou des points. */
+function* contentOf({ name, size }, offset) {
+  const start = IMAGE.test(name) ? Buffer.from(fakeScreen(640, 400), 'base64').subarray(offset, size) : Buffer.alloc(0)
+  if (start.length) yield start
+  const dots = Buffer.alloc(128 * 1024, 0x2e)
+  for (let left = size - offset - start.length; left > 0; left -= dots.length) yield dots.subarray(0, left)
 }
 
 function sampleText(name) {
@@ -163,4 +165,4 @@ function add(path, name, size) {
   return free
 }
 
-module.exports = { list, get, preview, search, rename, remove, add }
+module.exports = { list, get, contentOf, preview, search, rename, remove, add }

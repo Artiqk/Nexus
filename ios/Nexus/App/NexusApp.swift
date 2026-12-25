@@ -2,10 +2,15 @@ import SwiftUI
 
 @main
 struct NexusApp: App {
-    init() { Sfx.prepare() }
+    init() {
+        Sfx.prepare()
+        Arrivals.shared.open()
+    }
 
     var body: some Scene {
         WindowGroup { RootView() }
+            // Les fichiers de TRANSFER sont arrivés, app quittée
+            .backgroundTask(.urlSession(Arrivals.id)) { await Arrivals.shared.settle() }
     }
 }
 

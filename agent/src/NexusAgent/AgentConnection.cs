@@ -31,6 +31,7 @@ internal sealed class AgentConnection(AgentConfig config, string token, CommandR
     private readonly SemaphoreSlim _sendLock = new(1, 1);
 
     private readonly SignedCommands _signed = new(config);
+    private readonly FileUploads _uploads = new(config, token);
 
     // Événements de session survenus hors connexion : envoyés après le prochain « hello ».
     private const int MaxPendingEvents = 20;
@@ -224,7 +225,7 @@ internal sealed class AgentConnection(AgentConfig config, string token, CommandR
         {
             using var document = JsonDocument.Parse(bytes);
             var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object || Text(root, "type") != "command") return; // Rien d'autre n'est attendu.
+            if (root.ValueKind != JsonValueKind.Object || Text(root, "type") is not ("command" or "upload")) return; // Rien d'autre n'est attendu.
             requestId = Text(root, "request_id");
             message = root.Clone();
         }
@@ -235,7 +236,33 @@ internal sealed class AgentConnection(AgentConfig config, string token, CommandR
         }
         if (requestId is null) return;
 
-        _ = Task.Run(() => ExecuteAsync(socket, requestId, message, stop), stop);
+        _ = Task.Run(() => Text(message, "type") == "upload" ? UploadAsync(socket, requestId, message, stop) : ExecuteAsync(socket, requestId, message, stop), stop);
+    }
+
+    /// <summary>
+    /// Le serveur demande les octets d'un fichier déjà accordé à un file_get signé. L'envoi a sa propre
+    /// connexion : il continue même si celle-ci tombe.
+    /// </summary>
+    private async Task UploadAsync(ClientWebSocket socket, string requestId, JsonElement message, CancellationToken stop)
+    {
+        if (Text(message, "transfer_id") is not { } transferId || !message.TryGetProperty("offset", out var value) || !value.TryGetInt64(out var offset)) return;
+        try
+        {
+            await _uploads.SendAsync(requestId, transferId, offset, stop);
+        }
+        catch (OperationCanceledException)
+        {
+            // L'agent s'arrête.
+        }
+        catch (Exception error)
+        {
+            Log.Error($"file_get: cannot send the file: {(error is CommandError ? error.Message : error)}");
+            await TrySendAsync(socket, new
+            {
+                type = "upload_failed", request_id = requestId, transfer_id = transferId,
+                message = error is CommandError ? error.Message : "The PC could not read this file.",
+            });
+        }
     }
 
     private async Task ExecuteAsync(ClientWebSocket socket, string requestId, JsonElement message, CancellationToken stop)
@@ -269,7 +296,9 @@ internal sealed class AgentConnection(AgentConfig config, string token, CommandR
         await TrySendAsync(socket, new { type = "running", request_id = requestId });
         try
         {
-            var outcome = await command.RunAsync(parameters, stop);
+            // stream : ce serveur viendra chercher le fichier lui-même. Non signé, il ne change que le chemin des octets.
+            var streamed = cmdId == CommandIds.FileGet && message.TryGetProperty("stream", out var stream) && stream.ValueKind == JsonValueKind.True;
+            var outcome = streamed ? _uploads.Describe(requestId, parameters) : await command.RunAsync(parameters, stop);
             var result = outcome is AfterReply deferred ? deferred.Result : outcome;
             await TrySendAsync(socket, new { type = "result", request_id = requestId, status = "done", result });
             Log.Info($"Done {cmdId}.");

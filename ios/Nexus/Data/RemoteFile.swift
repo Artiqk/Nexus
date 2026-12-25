@@ -5,8 +5,8 @@ enum Limits {
     static let kb = 1024
     static let mb = 1024 * 1024
     static let gb = 1024 * 1024 * 1024
-    /// Un fichier de TRANSFER.
-    static let download = 100 * mb
+    /// Un fichier de TRANSFER. Un agent d'avant 1.3.0 refuse au-delà de 100 Mo (FILE_TOO_BIG).
+    static let download = gb
     static let imagePreview = 10 * mb
     static let textPreview = mb
 }

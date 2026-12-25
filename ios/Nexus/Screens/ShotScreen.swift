@@ -64,7 +64,7 @@ struct ShotScreen: View {
 
     var body: some View {
         let def = Session.shared.catalogue?.command(command.cmdId)
-        let category = Session.shared.catalogue?.categories.first { $0.id == def?.category }?.label ?? ""
+        let category = Session.shared.catalogue?.category(command.cmdId)?.label ?? ""
         let diamond = SaveZone.top(layout)
         ZStack(alignment: .top) {
             // La pointe basse d'une case touche le haut du losange

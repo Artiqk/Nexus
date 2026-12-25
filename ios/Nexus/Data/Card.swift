@@ -7,15 +7,16 @@ struct Card: Identifiable {
     let label: String
     /// Sans les barres : « NET_SCAN », ou le nom de l'application.
     let tag: String
-    let category: Catalogue.Category
+    /// Celle du catalogue, ou celle où on l'a rangée.
+    var category: Catalogue.Category
     let preset: Json
     /// CLIPBOARD, TRANSFER : la commande du sens inverse, du PC vers le téléphone.
     let toPhone: String?
 
-    /// Les commandes utilisables sur ce PC, dans l'ordre du catalogue.
-    static func build(_ catalogue: Catalogue?, _ agent: Agent) -> [Card] {
+    /// Les commandes utilisables sur ce PC, dans l'ordre du catalogue puis dans celui choisi.
+    static func build(_ catalogue: Catalogue?, _ agent: Agent, _ order: CardOrder = [:]) -> [Card] {
         guard let catalogue else { return [] }
-        return catalogue.categories.flatMap { category in
+        let cards = catalogue.categories.flatMap { category in
             catalogue.commands
                 .filter { $0.category == category.id && !$0.hidden && !$0.planned && agent.commands.contains($0.id) }
                 .flatMap { def -> [Card] in
@@ -28,6 +29,7 @@ struct Card: Identifiable {
                     }
                 }
         }
+        return order.sort(cards, catalogue.categories)
     }
 
     private static func reverse(_ cmdId: String, _ agent: Agent) -> String? {

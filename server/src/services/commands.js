@@ -27,21 +27,27 @@ const LIVE = new Set(['process_list', 'eavesdrop'])
 /** @param {string} code @param {string} message @returns {Outcome} */
 const failure = (code, message) => ({ status: 'failed', error: { code, message } })
 
-/** @typedef {{ name: string, bytes: Buffer }} DownloadedFile */
+/** Le contenu gardé en mémoire (bytes), ou resté sur le PC, qui l'enverra à la demande (services/transfers.js). */
+/** @typedef {{ name: string, size: number, bytes: Buffer | null }} DownloadedFile */
 /** @typedef {{ result: unknown, file: DownloadedFile | null, size: number, expires_at: number }} KeptResult */
 
 /**
  * Sépare le contenu d'un fichier (« data », en base64) du reste du résultat : le JSON
- * reste léger, les octets sont servis à part.
+ * reste léger, les octets sont servis à part. Avec « stream », il n'y a que la description :
+ * le fichier est resté sur le PC.
  * @param {unknown} result
  * @returns {{ result: unknown, file: DownloadedFile | null }}
  */
 function splitFile(result) {
   const fields = /** @type {Record<string, unknown> | null} */ (result && typeof result === 'object' ? result : null)
+  if (fields?.stream === true && Number.isSafeInteger(fields.size) && Number(fields.size) >= 0) {
+    const { stream, ...rest } = fields
+    return { result: { ...rest, download: stream }, file: { name: String(rest.name ?? 'file'), size: Number(rest.size), bytes: null } }
+  }
   if (typeof fields?.data !== 'string') return { result, file: null }
   const { data, ...rest } = fields
   const bytes = Buffer.from(/** @type {string} */ (data), 'base64')
-  return { result: { ...rest, download: true }, file: { name: String(rest.name ?? 'file'), bytes } }
+  return { result: { ...rest, download: true }, file: { name: String(rest.name ?? 'file'), size: bytes.length, bytes } }
 }
 
 /**
@@ -82,7 +88,7 @@ function createCommands({ table, devices, hub, journal, changes, volatileTtl, vo
 
   /** Garde un résultat en mémoire, en retirant les plus anciens s'il n'y a plus la place. @param {string} id @param {ReturnType<typeof splitFile>} kept */
   function keep(id, kept) {
-    const size = (kept.file?.bytes.length ?? 0) + Buffer.byteLength(JSON.stringify(kept.result) ?? '')
+    const size = (kept.file?.bytes?.length ?? 0) + Buffer.byteLength(JSON.stringify(kept.result) ?? '')
     volatileResults.set(id, { ...kept, size, expires_at: Date.now() + volatileTtl })
     volatileBytes += size
     for (const oldest of volatileResults.keys()) {
@@ -140,8 +146,8 @@ function createCommands({ table, devices, hub, journal, changes, volatileTtl, vo
 
   /** @param {string} agentId @param {AgentMessage} message */
   function receive(agentId, message) {
-    // Les événements de session sont l'affaire de services/alerts.js
-    if (message.type === 'session_event') return
+    // L'affaire de services/alerts.js et de services/transfers.js
+    if (message.type === 'session_event' || message.type === 'upload_failed') return
     const command = typeof message.request_id === 'string' ? table.find(message.request_id) : null
     // Un agent ne peut répondre qu'à ses propres commandes.
     if (!command || command.agent_id !== agentId) {
@@ -209,8 +215,9 @@ function createCommands({ table, devices, hub, journal, changes, volatileTtl, vo
       publish(command.request_id)
 
       const { request_id } = command
-      // sender n'est pas signé : l'agent ne s'en sert que pour un traceroute sans hôte
-      if (!hub.send(agent.device_id, { type: 'command', request_id, ...signed, sender })) {
+      // Ni sender ni stream ne sont signés : l'un ne sert qu'à un traceroute sans hôte, l'autre dit
+      // que ce serveur sait demander un fichier à part (« upload »)
+      if (!hub.send(agent.device_id, { type: 'command', request_id, ...signed, sender, stream: true })) {
         finish(mustFind(request_id), failure('SEND_FAILED', 'The command could not be sent.'))
       }
       return mustFind(request_id)
@@ -235,7 +242,7 @@ function createCommands({ table, devices, hub, journal, changes, volatileTtl, vo
     },
 
     /**
-     * Les octets du fichier rendu par une commande « download ».
+     * Le fichier rendu par une commande « download ».
      *
      * @param {string} id
      * @param {string} [issuedBy]
@@ -246,6 +253,14 @@ function createCommands({ table, devices, hub, journal, changes, volatileTtl, vo
       const file = volatileResults.get(id)?.file
       if (!file) throw new NexusError('FILE_NOT_AVAILABLE', 'This file is no longer available. Ask for it again.')
       return file
+    },
+
+    /** Un fichier qui part encore reste disponible, comme s'il venait d'être lu. @param {string} id */
+    touch(id) {
+      const kept = volatileResults.get(id)
+      if (!kept) return
+      volatileResults.delete(id) // remis en dernier : les plus anciens partent d'abord
+      volatileResults.set(id, { ...kept, expires_at: Date.now() + volatileTtl })
     },
 
     list: (limit = 200) => table.list(limit),

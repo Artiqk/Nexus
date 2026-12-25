@@ -130,6 +130,12 @@ function createUnlocks({ table, devices, journal, idle }) {
       open.set(pair, Date.now() + idle)
     },
 
+    /** Un fichier part vers ce téléphone : le PC reste ouvert, mais ne se rouvre jamais. @param {string} deviceId @param {string} agentId */
+    touch(deviceId, agentId) {
+      const pair = pairOf(deviceId, agentId)
+      if ((open.get(pair) ?? 0) >= Date.now()) open.set(pair, Date.now() + idle)
+    },
+
     /** Oublie ce qui a expiré. */
     sweep() {
       const now = Date.now()

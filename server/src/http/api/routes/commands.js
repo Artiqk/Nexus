@@ -5,7 +5,21 @@ const { clientAddress } = require('../../../shared/address')
 const { NexusError } = require('../../../shared/errors')
 const { readSigned } = require('../../../shared/signed')
 const { createThrottle } = require('../../../shared/limiter')
-const { COMMANDS_BURST, COMMANDS_PER_SECOND, MESSAGE_BYTES_MAX } = require('../../../shared/limits')
+const { COMMANDS_BURST, COMMANDS_PER_SECOND, MESSAGE_BYTES_MAX, SECOND } = require('../../../shared/limits')
+
+/** Pendant un gros fichier, de quoi tenir ouverts le PC et le résultat. */
+const KEEP_ALIVE = 10 * SECOND
+
+/**
+ * Le premier octet demandé par un téléchargement qui reprend (« Range: bytes=1048576- »), sinon 0.
+ * Toute autre forme est ignorée : répondre le fichier entier est toujours permis.
+ * @param {import('express').Request} req @param {string} etag @param {number} size
+ */
+function resumeAt(req, etag, size) {
+  const from = Number(/^bytes=(\d+)-$/.exec(req.get('range') ?? '')?.[1] ?? 0)
+  const same = (req.get('if-range') ?? etag) === etag
+  return same && from < size ? from : 0
+}
 
 /** Au plus autant de derniers lancements par requête filtrée. */
 const LAST_RUNS_MAX = 10
@@ -17,9 +31,10 @@ const LAST_RUNS_MAX = 10
  * @param {{
  *   commands: import('../../../services/commands').Commands,
  *   unlocks: import('../../../services/unlocks').Unlocks,
+ *   transfers: import('../../../services/transfers').Transfers,
  * }} deps
  */
-function commandRoutes({ commands, unlocks }) {
+function commandRoutes({ commands, unlocks, transfers }) {
   const router = Router()
   const take = createThrottle({ burst: COMMANDS_BURST, perSecond: COMMANDS_PER_SECOND })
 
@@ -59,11 +74,37 @@ function commandRoutes({ commands, unlocks }) {
 
   // Le fichier rendu par TRANSFER ou FILES, en octets : sa taille est connue d'avance,
   // l'application peut afficher la progression. Le type réel est dans le résultat.
-  router.get('/:id/file', (req, res) => {
+  router.get('/:id/file', async (req, res) => {
+    const { id } = req.params
     const deviceId = currentDevice(res).device_id
-    unlocks.check(deviceId, commands.get(req.params.id, deviceId).agent_id)
-    const file = commands.file(req.params.id, deviceId)
-    res.attachment(file.name).type('application/octet-stream').set('X-Content-Type-Options', 'nosniff').send(file.bytes)
+    const agentId = commands.get(id, deviceId).agent_id
+    unlocks.check(deviceId, agentId)
+    const { name, size, bytes } = commands.file(id, deviceId)
+    const head = () => res.attachment(name).type('application/octet-stream').set('X-Content-Type-Options', 'nosniff')
+    if (bytes) {
+      head().send(bytes)
+      return
+    }
+
+    // Resté sur le PC : il part sans être gardé ici. L'ETag permet de reprendre après une coupure ;
+    // l'agent refuse si le fichier a changé entre-temps.
+    const etag = `"${id}"`
+    const offset = resumeAt(req, etag, size)
+    const begin = () => {
+      head().set({ ETag: etag, 'Accept-Ranges': 'bytes', 'Content-Length': String(size - offset) })
+      if (offset) res.status(206).set('Content-Range', `bytes ${offset}-${size - 1}/${size}`)
+    }
+    const alive = setInterval(() => { commands.touch(id); unlocks.touch(deviceId, agentId) }, KEEP_ALIVE)
+    try {
+      await transfers.deliver({ requestId: id, deviceId, agentId, offset, size }, res, begin)
+      commands.touch(id)
+    } catch (error) {
+      // Coupé en route : les en-têtes sont partis, le téléphone reprendra où il en est.
+      if (res.headersSent || res.destroyed) res.destroy()
+      else throw error
+    } finally {
+      clearInterval(alive)
+    }
   })
 
   return router

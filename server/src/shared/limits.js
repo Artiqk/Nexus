@@ -9,7 +9,7 @@ const MB = 1024 * KB
 
 /** Un fichier envoyé du téléphone vers le PC (drop_file), une fois décodé. */
 const FILE_BYTES_MAX = 25 * MB
-/** Un fichier lu sur le PC pour le téléphone (file_get), une fois décodé. */
+/** Le même avec un agent d'avant 1.3.0, qui l'envoie en base64. Depuis, 1 Go (Limits.cs), sans passer par la mémoire. */
 const DOWNLOAD_BYTES_MAX = 100 * MB
 /** Le même en base64 : 4 caractères pour 3 octets. */
 const FILE_BASE64_MAX = Math.ceil(FILE_BYTES_MAX / 3) * 4

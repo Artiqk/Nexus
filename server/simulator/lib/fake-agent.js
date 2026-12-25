@@ -2,8 +2,12 @@
  * Faux agent Windows. Il parle le vrai protocole (docs/PROTOCOLE.md), mais ne touche
  * jamais à la machine. Il sert aussi de modèle pour écrire l'agent C#.
  */
+const http = require('node:http')
+const https = require('node:https')
+const { pipeline, Readable } = require('node:stream')
 const { WebSocket } = require('ws')
 const { createFakeCommands } = require('./fake-commands')
+const { contentOf } = require('./fake-files')
 const { isSigned } = require('./phone-key')
 
 /** Une commande signée il y a plus longtemps est refusée, comme par le vrai agent. */
@@ -40,6 +44,18 @@ function startFakeAgent({ url, token, hostname = 'PC-SIMULE', os = 'Windows 11 (
     if (cmd_id === 'traceroute' && !parameters.host) parameters.host = sender
     return { cmd_id, run: commands[cmd_id], parameters }
   }
+  /** Les fichiers décrits par file_get, que le serveur peut venir chercher. */
+  const offers = new Map()
+  /** Envoie un fichier depuis offset, sur une connexion à part (FileUploads.cs). */
+  function upload({ request_id, transfer_id, offset }) {
+    const file = offers.get(request_id)
+    if (!file) return
+    const target = new URL(`/api/v1/uploads/${transfer_id}`, url)
+    const request = (target.protocol === 'https:' ? https : http).request(target, {
+      method: 'PUT', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/octet-stream', 'content-length': file.size - offset },
+    }, (response) => response.resume())
+    pipeline(Readable.from(contentOf(file, offset)), request, (error) => onLog(error ? `Stopped sending ${file.name}` : `Sent ${file.name}`))
+  }
   let socket
   let stopped = false
   let retry = 1000
@@ -62,6 +78,7 @@ function startFakeAgent({ url, token, hostname = 'PC-SIMULE', os = 'Windows 11 (
 
     socket.on('message', async (data) => {
       const message = JSON.parse(data)
+      if (message.type === 'upload') return upload(message)
       if (message.type !== 'command') return
       const { request_id } = message
       let cmd_id = 'command'
@@ -71,7 +88,9 @@ function startFakeAgent({ url, token, hostname = 'PC-SIMULE', os = 'Windows 11 (
         cmd_id = command.cmd_id
         onLog(`Received  ${cmd_id} ${Object.keys(parameters).length ? JSON.stringify(parameters) : ''}`)
         send({ type: 'running', request_id })
-        send({ type: 'result', request_id, status: 'done', result: await run(parameters) })
+        const result = await run(parameters)
+        if (result?.stream) offers.set(request_id, result)
+        send({ type: 'result', request_id, status: 'done', result })
         onLog(`Fini  ${cmd_id}`)
       } catch (error) {
         send({ type: 'result', request_id, status: 'failed', error: { code: error.code ?? 'AGENT_ERROR', message: error.message } })

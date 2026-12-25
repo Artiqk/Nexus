@@ -8,6 +8,10 @@ struct HexMenu: View {
     private static let side: CGFloat = 8
     private static let top: CGFloat = 10
     private static let gridTop: CGFloat = 8
+    /// La touche de tri et son écart, au bout du titre.
+    static let sortRoom = SortHex.size + 8
+    /// Une case tenue aussi près du bord de la page la fait défiler.
+    private static let sortEdge: CGFloat = 44
     private static let noise = Array("#%&@$*/<>01X")
 
     /// Une case telle qu'elle est à l'écran : d'où part le trajet, et où il revient.
@@ -50,14 +54,35 @@ struct HexMenu: View {
             title + HexMenu.top + (model.isMedia(tab) ? 10 + NowPlaying.height(model.track) : 0)
         }
 
+        /// Le centre de la première ligne, là où le défilement la met.
+        private func start(_ model: CommandModel, _ tab: Int, _ layout: ScreenLayout) -> CGFloat {
+            let first = top(model, tab) + HexMenu.gridTop + Grid(layout.size.width).radius
+            return first + HexMenu.rowShift(first, layout.center.y, Hex.tile) - (scrolls[tab] ?? 0)
+        }
+
+        /// Le rang de la place la plus proche d'un point, même au-delà de la dernière case.
+        fileprivate func slot(_ model: CommandModel, _ tab: Int, _ layout: ScreenLayout, _ point: CGPoint) -> Int {
+            let grid = Grid(layout.size.width)
+            let column = min(HexMenu.columns - 1, max(0, Int((point.x - grid.left) / grid.column)))
+            return max(0, Int(((point.y - start(model, tab, layout)) / grid.row).rounded())) * HexMenu.columns + column
+        }
+
         func cell(_ model: CommandModel, _ index: Int, _ tab: Int, _ layout: ScreenLayout) -> Cell? {
             guard title > 0, let at = model.positions(tab).firstIndex(of: index) else { return nil }
             let grid = Grid(layout.size.width)
-            let first = top(model, tab) + HexMenu.gridTop + grid.radius
-            let y = first + HexMenu.rowShift(first, layout.center.y, Hex.tile) + CGFloat(at / HexMenu.columns) * grid.row - (scrolls[tab] ?? 0)
+            let y = start(model, tab, layout) + CGFloat(at / HexMenu.columns) * grid.row
             let x = grid.left + (CGFloat(at % HexMenu.columns) + 0.5) * grid.column
             return Cell(center: CGPoint(x: x, y: y), radius: grid.radius, name: model.cards[index].def.icon, icon: grid.icon, accent: model.accent(index, .now) != nil)
         }
+    }
+
+    /// La case tenue pendant le tri : elle suit le doigt, par-dessus tout.
+    private struct Lifted {
+        let id: String
+        var finger: CGPoint
+        /// Du doigt au centre de la case.
+        let grip: CGSize
+        var center: CGPoint { CGPoint(x: finger.x + grip.width, y: finger.y + grip.height) }
     }
 
     let model: CommandModel
@@ -78,6 +103,14 @@ struct HexMenu: View {
     /// Un onglet touché : sa page arrive de ce côté.
     @State private var jump = 0
     @State private var jumps = 0
+    @State private var sorting = false
+    @State private var lifted: Lifted?
+    /// L'onglet sous la case tenue, et de quel côté elle fait défiler la page.
+    @State private var hovered: Int?
+    @State private var push = 0
+    @State private var opening: Task<Void, Never>?
+    /// Les pages plus longues que l'écran.
+    @State private var long: Set<Int> = []
     @Environment(\.layout) private var layout
 
     /// De combien descendre la première ligne (son centre est en natural) pour qu'elle tombe sur
@@ -91,8 +124,12 @@ struct HexMenu: View {
     var body: some View {
         let bar = TabBar.height + TabBar.under(layout.insets.bottom)
         VStack(spacing: 0) {
-            AgentLine(title: model.agent.name, info: model.info, trouble: model.trouble).modifier(Trail(p: p, part: .menu, moving: traveling))
+            AgentLine(title: model.agent.name, info: sorting ? "drag to move" : model.info, trouble: !sorting && model.trouble).modifier(Trail(p: p, part: .menu, moving: traveling))
             heading
+                .padding(.trailing, sortable ? Self.sortRoom : 0)
+                .overlay(alignment: .trailing) {
+                    if sortable { SortHex(isOn: sorting) { sort(!sorting) } }
+                }
                 .padding(.horizontal, 20)
                 // La page de la commande dessine l'étiquette pendant le trajet
                 .opacity(traveling ? 0 : 1)
@@ -103,14 +140,26 @@ struct HexMenu: View {
             if model.isMedia(tab) {
                 NowPlaying(track: model.track).padding(EdgeInsets(top: 10, leading: 20, bottom: 0, trailing: 20)).modifier(Trail(p: p, part: .menu, moving: traveling))
             }
-            pager.padding(.top, Self.top).modifier(Trail(p: p, part: .menu, moving: traveling)).opacity(shown)
-            TabBar(items: items, selected: tab, width: layout.size.width, inset: layout.insets.bottom) { show($0) }
+            pager
+                .contentShape(Rectangle())
+                .gesture(SortPress(isOn: sorting, delay: long.contains(tab) ? Timing.sortHold : 0, onChange: drag))
+                .padding(.top, Self.top).modifier(Trail(p: p, part: .menu, moving: traveling)).opacity(shown)
+            // Sous la page, pas dedans : le tri y prend tous les touchers
+            if sorting { ToolTag(name: "RESET ALL", icon: "reboot", wide: false, action: reset).padding(.vertical, 8) }
+            TabBar(items: items, selected: tab, width: layout.size.width, inset: layout.insets.bottom, hovered: hovered) { show($0) }
                 .modifier(Trail(p: p, part: .menu, moving: traveling, drop: bar))
                 .offset(y: bar * (1 - shown))
         }
         .padding(.top, layout.insets.top)
-        .onChange(of: tab, initial: true) { model.showTab(tab) }
-        .onChange(of: model.menuOpen) { model.showTab(tab) }
+        .overlay(alignment: .topLeading) { liftedCell }
+        .onChange(of: tab, initial: true) {
+            model.showTab(tab)
+            if !sortable { sort(false) }
+        }
+        .onChange(of: model.menuOpen) {
+            model.showTab(tab)
+            if !model.menuOpen { sort(false) }
+        }
     }
 
     /// « \\POWER » ; à l'ouverture, ses lettres se posent de gauche à droite.
@@ -153,6 +202,7 @@ struct HexMenu: View {
         }
         .scrollTargetBehavior(.paging)
         .scrollPosition(id: swiped)
+        .scrollDisabled(sorting)
         .scrollIndicators(.hidden)
         .keyframeAnimator(initialValue: CGFloat.zero, trigger: jumps) { view, x in
             view.offset(x: x)
@@ -183,7 +233,12 @@ struct HexMenu: View {
                 .padding(.bottom, 12)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { places.scrolls[i] = $1 }
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: {
+            places.scrolls[i] = $1
+            if i == tab { settle() }
+        }
+        .onScrollGeometryChange(for: Bool.self) { $0.contentSize.height > $0.containerSize.height + 1 } action: { if $1 { long.insert(i) } else { long.remove(i) } }
+        .modifier(Pushed(by: i == tab ? push : 0))
     }
 
     @ViewBuilder
@@ -192,16 +247,19 @@ struct HexMenu: View {
         if positions.isEmpty {
             Text("nothing here on this PC").font(Typeface.mono(13).font).foregroundStyle(Palette.brume).padding(.top, 48)
         } else {
-            rows(positions) { index, links in
+            rows(positions, id: { model.cards[$0].id }) { index, links in
                 let card = model.cards[index], instant = model.isInstant(card)
                 TimelineView(.periodic(from: .now, by: model.hasAccents ? 0.5 : 3600)) { time in
-                    MenuCell(face: .init(name: card.tag, spoken: card.label, icon: card.def.icon, grid: Grid(layout.size.width), links: links,
-                             accent: model.accent(index, time.date), failed: model.outcome(card), instant: instant, shot: model.shots[card.id], filled: picked == index && !traveling,
-                             away: traveling && (picked ?? model.index) == index, opens: "\(index)"), onHold: instant ? { onPick(index) } : nil) { if instant { onShoot(index) } else { onPick(index) } }
+                    MenuCell(face: .init(name: card.tag, spoken: card.label, icon: card.def.icon, grid: Grid(layout.size.width), links: sorting ? [] : links,
+                             accent: sorting ? nil : model.accent(index, time.date), failed: model.outcome(card), instant: instant, shot: model.shots[card.id], filled: picked == index && !traveling,
+                             away: traveling && (picked ?? model.index) == index, opens: "\(index)", sort: !sorting ? nil : lifted?.id == card.id ? .hole : .rest), onHold: instant ? { onPick(index) } : nil) { if instant { onShoot(index) } else { onPick(index) } }
                         .equatable()
                 }
+                // Pendant le tri, le doigt déplace les cases ; VoiceOver a ses actions
+                .allowsHitTesting(!sorting)
+                .accessibilityActions { if sorting { moves(card, i) } }
             }
-            if positions.contains(where: { model.isInstant(model.cards[$0]) }) {
+            if !sorting, positions.contains(where: { model.isInstant(model.cards[$0]) }) {
                 Text("bright edge: runs at once\nhold: opens its page")
                     .font(Typeface.mono(Typeface.sp(12)).font)
                     .foregroundStyle(Palette.brume)
@@ -213,7 +271,7 @@ struct HexMenu: View {
 
     /// Les routines s'ouvrent dans leur page ; NEW ouvre l'éditeur.
     private var routines: some View {
-        rows(Array(0...model.routines.count)) { at, links in
+        rows(Array(0...model.routines.count), id: { "\($0)" }) { at, links in
             let routine = at < model.routines.count ? model.routines[at] : nil
             MenuCell(face: .init(name: Format.tagName(routine?.name ?? "New"), spoken: routine?.name ?? "New routine", icon: routine == nil ? "plus_circled" : "routine",
                      grid: Grid(layout.size.width), links: links, held: routine?.isHeld == true, opens: routine.map { "\($0.id) \($0.fingerprint)" } ?? "")) {
@@ -223,18 +281,122 @@ struct HexMenu: View {
         }
     }
 
-    private func rows(_ positions: [Int], @ViewBuilder _ cell: @escaping (Int, Set<HorizontalEdge>) -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(stride(from: 0, to: positions.count, by: Self.columns)), id: \.self) { start in
-                HStack(spacing: 0) {
-                    ForEach(start..<min(start + Self.columns, positions.count), id: \.self) { at in
-                        let left: Set<HorizontalEdge> = at > start ? [.leading] : []
-                        cell(positions[at], at < min(start + Self.columns, positions.count) - 1 ? left.union([.trailing]) : left)
-                    }
-                }
+    /// La grille. Une case déplacée glisse jusqu'à sa nouvelle place.
+    private func rows(_ positions: [Int], id: (Int) -> String, @ViewBuilder _ cell: @escaping (Int, Set<HorizontalEdge>) -> some View) -> some View {
+        let grid = Grid(layout.size.width)
+        let slots = positions.enumerated().map { Slot(id: id($1), at: $0, position: $1) }
+        return ZStack(alignment: .topLeading) {
+            ForEach(slots) { slot in
+                let column = slot.at % Self.columns
+                let left: Set<HorizontalEdge> = column > 0 ? [.leading] : []
+                cell(slot.position, column < Self.columns - 1 && slot.at < slots.count - 1 ? left.union([.trailing]) : left)
+                    .offset(x: CGFloat(column) * grid.column, y: CGFloat(slot.at / Self.columns) * grid.row)
+                    .animation(sorting && !calm ? .easeOut(duration: Timing.sortMove) : nil, value: slot.at)
             }
         }
-        .frame(width: Grid(layout.size.width).column * CGFloat(Self.columns), alignment: .leading)
+        .frame(width: grid.column * CGFloat(Self.columns), height: CGFloat((slots.count + Self.columns - 1) / Self.columns) * grid.row, alignment: .topLeading)
+    }
+
+    private struct Slot: Identifiable {
+        let id: String
+        let at: Int
+        /// Le rang de sa carte, ou de sa routine.
+        let position: Int
+    }
+
+    // MARK: - Le tri
+
+    private var sortable: Bool { model.tabs[tab].kind == .commands }
+
+    private func sort(_ on: Bool) {
+        drop()
+        sorting = on
+    }
+
+    private func reset() {
+        drop()
+        model.resetOrder()
+    }
+
+    private func drag(_ state: UIGestureRecognizer.State, _ finger: CGPoint) {
+        switch state {
+        case .began:
+            let cells = model.positions(tab), at = places.slot(model, tab, layout, finger)
+            guard sorting, cells.indices.contains(at), let cell = places.cell(model, cells[at], tab, layout) else { return }
+            Haptics.tap()
+            lifted = Lifted(id: model.cards[cells[at]].id, finger: finger, grip: CGSize(width: cell.center.x - finger.x, height: cell.center.y - finger.y))
+        case .changed:
+            guard lifted != nil else { return }
+            lifted?.finger = finger
+            let page = title + Self.top, bar = layout.size.height - TabBar.height - TabBar.under(layout.insets.bottom)
+            hover(finger.y > bar ? Int(finger.x / layout.size.width * CGFloat(model.tabs.count)) : nil)
+            push = finger.y > bar ? 0 : finger.y > bar - 2 * Self.sortEdge ? 1 : finger.y < page + Self.sortEdge ? -1 : 0
+            settle()
+        default:
+            if lifted != nil { Haptics.tap() }
+            drop()
+        }
+    }
+
+    private func drop() {
+        lifted = nil
+        push = 0
+        hover(nil)
+    }
+
+    /// La place sous la case tenue devient la sienne.
+    private func settle() {
+        guard let lifted, lifted.finger.y <= layout.size.height - TabBar.height - TabBar.under(layout.insets.bottom) else { return }
+        let cells = model.positions(tab)
+        guard let now = cells.firstIndex(where: { model.cards[$0].id == lifted.id }) else { return }
+        let next = min(cells.count - 1, places.slot(model, tab, layout, lifted.center))
+        guard next != now else { return }
+        Haptics.tick()
+        model.place(lifted.id, tab, next)
+    }
+
+    /// Tenue sur un onglet de commandes, la case y passe : la page s'ouvre sous le doigt.
+    private func hover(_ next: Int?) {
+        let next = next.flatMap { model.tabs.indices.contains($0) && model.tabs[$0].kind == .commands && $0 != tab ? $0 : nil }
+        guard next != hovered else { return }
+        opening?.cancel()
+        hovered = next
+        guard let next else { return }
+        opening = Task {
+            guard (try? await Task.sleep(for: .seconds(Timing.sortTab))) != nil, let lifted else { return }
+            Haptics.tap()
+            model.place(lifted.id, next, .max)
+            show(next)
+            hovered = nil
+        }
+    }
+
+    @ViewBuilder
+    private var liftedCell: some View {
+        if let lifted, let card = model.cards.first(where: { $0.id == lifted.id }) {
+            let grid = Grid(layout.size.width)
+            let small = lifted.finger.y > layout.size.height - TabBar.height - TabBar.under(layout.insets.bottom)
+            MenuCell(face: .init(name: card.tag, spoken: card.label, icon: card.def.icon, grid: grid, links: [], filled: true, sort: .lifted)) {}
+                .scaleEffect(small ? 0.8 : 1.12, anchor: UnitPoint(x: 0.5, y: grid.radius / grid.row))
+                .animation(calm ? nil : .easeOut(duration: Timing.sortMove), value: small)
+                .opacity(0.95)
+                .offset(x: lifted.center.x - grid.column / 2, y: lifted.center.y - grid.radius)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// Le tri sans glisser, pour VoiceOver.
+    @ViewBuilder
+    private func moves(_ card: Card, _ i: Int) -> some View {
+        let cells = model.positions(i)
+        if let at = cells.firstIndex(where: { model.cards[$0].id == card.id }) {
+            if at > 0 { Button("Move earlier") { model.place(card.id, i, at - 1) } }
+            if at < cells.count - 1 { Button("Move later") { model.place(card.id, i, at + 1) } }
+        }
+        ForEach(model.tabs.indices.filter { $0 != i && model.tabs[$0].kind == .commands }, id: \.self) { other in
+            Button("Move to " + model.tabs[other].label) { model.place(card.id, other, .max) }
+        }
     }
 
     // MARK: - Les onglets
@@ -244,6 +406,59 @@ struct HexMenu: View {
             let ends = model.positions(i).compactMap { model.outcome(model.cards[$0]) }
             return TabBar.Item(id: i, label: Format.tagName(model.tabs[i].label), icon: model.tabs[i].icon, failed: ends.isEmpty ? nil : ends.contains(true))
         }
+    }
+}
+
+/// Le doigt posé sur une case pendant le tri. Un geste d'UIKit : le même du début à la fin, même quand
+/// la page change dessous, et il laisse une longue page défiler si le doigt glisse tout de suite.
+private struct SortPress: UIGestureRecognizerRepresentable {
+    let isOn: Bool
+    let delay: Double
+    let onChange: (UIGestureRecognizer.State, CGPoint) -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let press = UILongPressGestureRecognizer()
+        press.minimumPressDuration = delay
+        press.isEnabled = isOn
+        return press
+    }
+
+    func updateUIGestureRecognizer(_ press: UILongPressGestureRecognizer, context: Context) {
+        if press.minimumPressDuration != delay { press.minimumPressDuration = delay }
+        if press.isEnabled != isOn { press.isEnabled = isOn }
+    }
+
+    func handleUIGestureRecognizerAction(_ press: UILongPressGestureRecognizer, context: Context) {
+        onChange(press.state, context.converter.location(in: CommandsScreen.space))
+    }
+}
+
+/// Fait défiler une page tant qu'une case est tenue près de son bord : by vaut -1, 0 ou 1.
+private struct Pushed: ViewModifier {
+    let by: Int
+    @State private var position = ScrollPosition()
+    @State private var reach = Reach()
+
+    @MainActor
+    private final class Reach {
+        var y: CGFloat = 0
+        var end: CGFloat = 0
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .scrollPosition($position)
+            .onScrollGeometryChange(for: [CGFloat].self) { [$0.contentOffset.y, $0.contentSize.height - $0.containerSize.height] } action: {
+                reach.y = $1[0]
+                reach.end = max(0, $1[1])
+            }
+            .task(id: by) {
+                while by != 0, !Task.isCancelled {
+                    let next = min(reach.end, max(0, reach.y + CGFloat(by) * 6))
+                    if next != reach.y { position.scrollTo(y: next) }
+                    try? await Task.sleep(for: .milliseconds(16))
+                }
+            }
     }
 }
 
@@ -269,7 +484,11 @@ private struct MenuCell: View, Equatable {
         var away = false
         /// Ce que l'action ouvre : == ne peut pas comparer l'action elle-même.
         var opens = ""
+        var sort: Sort?
     }
+
+    /// Pendant le tri : rest, à déplacer ; hole, la place de la case tenue ; lifted, sous le doigt.
+    enum Sort { case rest, hole, lifted }
 
     let face: Face
     /// Tenue 0,5 s.
@@ -297,7 +516,11 @@ private struct MenuCell: View, Equatable {
                     let hex = Hex.outline(c, r)
                     if white || done { context.fill(hex, with: .color(done ? Palette.cyan : Palette.craie)) }
                     if done { context.stroke(Hex.check(c, r), with: .color(Palette.noir), style: StrokeStyle(lineWidth: r * Hex.markLine / Hex.tile, lineCap: .square, lineJoin: .miter)) }
-                    if !face.away {
+                    if face.sort == .hole {
+                        context.stroke(hex, with: .color(Palette.cyan), style: StrokeStyle(lineWidth: Hex.line, dash: [5, 6]))
+                    } else if face.sort != nil {
+                        context.stroke(hex, with: .color(face.sort == .lifted ? Palette.cyan : Palette.brume), lineWidth: face.sort == .lifted ? 3 : Hex.line)
+                    } else if !face.away {
                         let edge = done || face.accent != nil && !white ? Palette.cyan : face.instant ? Palette.brume : Palette.acier
                         context.stroke(hex, with: .color(edge), lineWidth: face.instant ? 3 : Hex.line)
                     }
@@ -308,7 +531,7 @@ private struct MenuCell: View, Equatable {
                 }
                 .frame(width: face.grid.column, height: 2 * r + 4)
                 .offset(y: -2)
-                if !face.away {
+                if !face.away, face.sort != .hole {
                     PixelIcon(name: face.icon, size: face.grid.icon, onLight: white).opacity(done ? 0 : 1).position(x: face.grid.column / 2, y: r)
                     badge.offset(x: half)
                 }
@@ -320,6 +543,7 @@ private struct MenuCell: View, Equatable {
                     .frame(width: width, height: 19, alignment: .leading)
                     .background(Palette.craie)
                     .offset(x: face.grid.column / 2 - half, y: 2 * r + 8)
+                    .opacity(face.sort == .hole ? 0 : 1)
             }
             .frame(width: face.grid.column, height: face.grid.row, alignment: .topLeading)
             .contentShape(Rectangle())

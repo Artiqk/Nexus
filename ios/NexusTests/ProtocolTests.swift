@@ -122,6 +122,32 @@ final class ProtocolTests: XCTestCase {
         XCTAssertTrue(cards[2].def.isHeld)
     }
 
+    /// Le tri du menu : dans un onglet, vers un autre, et ce que ce PC n'a pas garde sa place.
+    @MainActor
+    func testCardOrder() {
+        let catalogue = Catalogue(["categories": [["id": "power", "label": "Power"], ["id": "intel", "label": "Intel"], ["id": "media", "label": "Media"]], "commands":
+            [["cmd_id": "sleep", "category": "power"], ["cmd_id": "lock", "category": "power"], ["cmd_id": "bsod", "category": "power"],
+             ["cmd_id": "files", "category": "intel"], ["cmd_id": "shell", "category": "intel"]]])
+        let desk = Agent(["device_id": "desk", "commands": ["sleep", "lock", "bsod", "files", "shell"]])
+        let laptop = Agent(["device_id": "laptop", "commands": ["sleep", "lock", "files"]])
+        func ids(_ agent: Agent, _ order: CardOrder) -> [String] { Card.build(catalogue, agent, order).map { $0.category.id + "/" + $0.id } }
+
+        var order: CardOrder = [:]
+        XCTAssertEqual(ids(desk, order), ["power/sleep", "power/lock", "power/bsod", "intel/files", "intel/shell"])
+        order = order.moving("bsod", to: "power", at: 0, in: Card.build(catalogue, desk, order))
+        XCTAssertEqual(ids(desk, order), ["power/bsod", "power/sleep", "power/lock", "intel/files", "intel/shell"])
+        order = order.moving("bsod", to: "intel", at: 1, in: Card.build(catalogue, desk, order))
+        XCTAssertEqual(ids(desk, order), ["power/sleep", "power/lock", "intel/files", "intel/bsod", "intel/shell"])
+        // Un onglet vide prend une case, au rang qu'on veut
+        XCTAssertEqual(ids(desk, order.moving("lock", to: "media", at: .max, in: Card.build(catalogue, desk, order))).last, "media/lock")
+        // Rangé depuis l'autre PC, qui n'a ni bsod ni shell : ils gardent leur place
+        order = order.moving("sleep", to: "intel", at: 1, in: Card.build(catalogue, laptop, order))
+        XCTAssertEqual(ids(laptop, order), ["power/lock", "intel/files", "intel/sleep"])
+        XCTAssertEqual(ids(desk, order), ["power/lock", "intel/files", "intel/sleep", "intel/bsod", "intel/shell"])
+        // Une commande que l'ordre ne connaît pas finit son onglet ; une catégorie disparue ne cache rien
+        XCTAssertEqual(ids(desk, ["power": ["lock"], "gone": ["files"]]), ["power/lock", "power/sleep", "power/bsod", "intel/files", "intel/shell"])
+    }
+
     /// La première ligne du menu tombe sur une rangée du pavage, ou garde sa place si elle est trop loin.
     func testMenuRow() {
         XCTAssertEqual(HexMenu.rowShift(200, 422, 130), 27, accuracy: 0.01)

@@ -11,7 +11,7 @@ struct PageHead: View {
 
     var body: some View {
         let def = Session.shared.catalogue?.command(cmdId)
-        let category = Session.shared.catalogue?.categories.first { $0.id == def?.category }?.label ?? ""
+        let category = Session.shared.catalogue?.category(cmdId)?.label ?? ""
         VStack(spacing: 0) {
             AgentLine(title: agent.name, info: info ?? Format.status(agent), trouble: info == nil && !agent.isOnline)
             HStack(spacing: 12) {

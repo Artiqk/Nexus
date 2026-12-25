@@ -86,6 +86,13 @@ enum Runner {
         do { return try await api.download(requestId, onProgress: onProgress) } catch let error as ApiError { throw refusal(error, agent) }
     }
 
+    /// Le même, rangé dans le dossier Nexus de l'app Fichiers. Une CocoaError si l'iPhone n'a pas pu l'enregistrer.
+    @MainActor
+    static func save(_ agent: Agent, _ requestId: String, as name: String, onProgress: @escaping @MainActor (Int, Int) -> Void) async throws {
+        guard let api = Session.shared.api else { throw CancellationError() }
+        do { try await api.save(requestId, as: name, onProgress: onProgress) } catch let error as ApiError { throw refusal(error, agent) }
+    }
+
     @MainActor
     private static func refusal(_ error: ApiError, _ agent: Agent) -> Error {
         Router.shared.handle(error, agent) ? CancellationError() : Refusal(code: error.code, why: error.message)

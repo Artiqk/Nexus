@@ -45,6 +45,12 @@ enum Timing {
     static let menuBack = 0.16
     /// Un onglet touché : sa page arrive de côté.
     static let menuJump = 0.12
+    /// Une case rangée : les autres font place.
+    static let sortMove = 0.16
+    /// Tenue sur un onglet, avant qu'il ne s'ouvre.
+    static let sortTab = 0.5
+    /// Sur une page qui défile, le doigt reste posé un instant avant de prendre une case.
+    static let sortHold = 0.15
     static let intro = 0.25
 
     // D'une page à l'autre

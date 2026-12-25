@@ -22,6 +22,8 @@ struct TabBar: View {
     let width: CGFloat
     /// La marge du bas de l'écran.
     let inset: CGFloat
+    /// Une case tenue au-dessus de cet onglet va l'ouvrir.
+    var hovered: Int?
     let action: (Int) -> Void
 
     var body: some View {
@@ -51,6 +53,9 @@ struct TabBar: View {
                     .frame(width: part, height: Self.height)
                     .overlay(alignment: .top) {
                         if on { Rectangle().fill(Palette.cyan).frame(height: 3).padding(.horizontal, 8) }
+                    }
+                    .overlay {
+                        if item.id == hovered { Rectangle().strokeBorder(Palette.cyan, style: StrokeStyle(lineWidth: 2, dash: [5, 5])).padding(2) }
                     }
                     .contentShape(Rectangle())
                 }

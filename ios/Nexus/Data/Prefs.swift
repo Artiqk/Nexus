@@ -21,6 +21,11 @@ enum Prefs {
         get { store.object(forKey: "opening_style") as? Int ?? 1 }
         set { store.set(newValue, forKey: "opening_style") }
     }
+    /// Le menu, rangé par la touche de tri.
+    static var cardOrder: CardOrder {
+        get { store.dictionary(forKey: "card_order") as? CardOrder ?? [:] }
+        set { store.set(newValue, forKey: "card_order") }
+    }
     static var titleFont: TitleFont {
         get { TitleFont(rawValue: store.integer(forKey: "title_font")) ?? .pixel }
         set { store.set(newValue.rawValue, forKey: "title_font") }
