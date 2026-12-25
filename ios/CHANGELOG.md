@@ -5,6 +5,7 @@
 - SETTINGS and LOGS scroll inside the same frame as SHELL.
 - Agent map: the rail sits lower, clear of the block above it.
 - Command wave: it now visibly starts from the main hexagon. Its edge lights up first, then the light leaves from it. The wave also waits until the screen is no longer inverted. It lasts 0.82 s instead of 0.74 s.
+- New icons: POWER tab (thinner), BLACKOUT, SMAP, DISCOVER and PING. Mockup: `nexus/maquettes-icones/icons-v2/`.
 
 ## 1.4.0 — 2026-12-25
 Needs server 1.2.0 and agent 1.3.0. With an older one, files stay limited to 100 MB.
