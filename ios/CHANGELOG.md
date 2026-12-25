@@ -1,5 +1,12 @@
 # Changelog — Nexus iPhone app
 
+## 1.7.0 — 2026-12-25
+Mockup: `nexus/maquettes-views/`, choice A.
+- **Agent map and PROFILER: swipe left or right to change page.** The page follows the finger, and so does the white block of the rail. Let go before half way and it comes back.
+- A tap on the rail slides the pages too, in 0.24 s, instead of changing at once.
+- Agent map: the rail is now MAP | SETTINGS | LOGS. With many PCs, the names above the logs scroll sideways: LOGS is last, so no page is hidden behind them.
+- Each page keeps its place in its list when you come back to it.
+
 ## 1.6.0 — 2026-12-25
 Needs server 1.4.0 and agent 1.4.0. With an older one, LAUNCH stays one hexagon per app of `config.json`. Mockups: `nexus/maquettes-launch/`.
 - **LAUNCH: every app of the PC.** One hexagon in INTEL opens the list of the Start menu. Type a few letters to filter, tap an app to start it. The list stays open, and the last three are on top.

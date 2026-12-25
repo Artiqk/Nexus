@@ -61,6 +61,8 @@ enum Timing {
     static let menuPicked = 0.18
     static let pageOpen = 0.3
     static let pageBack = 0.2
+    /// Un rail touché : les deux pages glissent.
+    static let pageSlide = 0.24
     /// Départ et arrivée en douceur.
     static let inOut = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.65, y: 0), endControlPoint: UnitPoint(x: 0.35, y: 1))
     static let inOutLayer = CAMediaTimingFunction(controlPoints: 0.65, 0, 0.35, 1)

@@ -84,7 +84,8 @@ struct RootView: View {
                     PictureHost(picture: router.picture)
                     ToastHost(toast: router.toast)
                     Scanlines()
-                    EdgeBack(bottom: layout.insets.bottom)
+                    // Sur la carte, rien où revenir : le bord sert aussi à changer de page
+                    if router.pages.count > 1 || router.panel != nil || router.picture != nil { EdgeBack(bottom: layout.insets.bottom) }
                 }
                 .zIndex(1000)
             }

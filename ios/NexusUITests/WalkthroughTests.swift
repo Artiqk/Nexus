@@ -243,7 +243,13 @@ final class WalkthroughTests: XCTestCase {
     }
 
     private func settings() {
-        rail("View", 0.5)
+        // Les pages de la carte, en glissant
+        for (page, left) in [("SETTINGS", true), ("LOGS", true), ("SETTINGS", false), ("MAP", false)] {
+            if left { app.swipeLeft() } else { app.swipeRight() }
+            sleep(2)
+            XCTAssertEqual(app.buttons["View"].firstMatch.value as? String, page, "the swipe did not change the page")
+        }
+        rail("View", 0.85)
         sleep(4)
         shoot("map-logs")
         app.buttons.matching(NSPredicate(format: "label CONTAINS ':'")).firstMatch.tap()
@@ -254,7 +260,7 @@ final class WalkthroughTests: XCTestCase {
         rail("PC", 0.35)
         sleep(2)
         shoot("map-logs-one-pc")
-        rail("View", 0.85)
+        rail("View", 0.5)
         sleep(1)
         shoot("settings")
         rail("Opening animation", 0.5)

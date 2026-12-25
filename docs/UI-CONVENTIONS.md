@@ -82,7 +82,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 |---|---|
 | **Tap** | Short touch: runs or toggles |
 | **Hold** | Touch kept 0.5 s (`Timing.HOLD_MS`), with rising sound and vibration |
-| **Swipe** | Left/right between commands, up/down for the panel |
+| **Swipe** | Left/right between commands and between the pages of a rail, up/down for the panel |
 | **Tick** | Light vibration (swipe, rail switch) |
 | **Granted** | ACCESS GRANTED sound + strong vibration |
 
@@ -166,8 +166,9 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 - Switching: the block stretches to the new side, spans both, labels swap halfway, then the tail snaps in (about 160 ms), light tick, no sound.
 - iPhone 1.2.0: where a result opens is one choice for all commands, in SETTINGS: `Show results in` SCREEN | PANEL and `Open the panel by itself` OFF | ON. The command page has no bottom row. On Android, until it is ported:
 - PAGE | DETAILS becomes **`RESULT IN` SCREEN | PANEL**: where a command's result opens. When PANEL is chosen, an **AUTO** check hex shows at the right end of the bottom row, its text on the same line as SCREEN and PANEL (the panel slides up by itself). Commands without a result screen show AUTO PANEL there.
-- Settings live in one place: behind the gear on the Agent map (Android), in its rail MAP | LOGS | SETTINGS (iPhone 1.2.0). The menu's last tab is `\\LOGS` on Android; on iPhone (1.5.0) the logs are only on the Agent map, with a rail ALL | one choice per PC that slides sideways when it is too long.
+- Settings live in one place: behind the gear on the Agent map (Android), in its rail MAP | SETTINGS | LOGS (iPhone 1.7.0). The menu's last tab is `\\LOGS` on Android; on iPhone (1.5.0) the logs are only on the Agent map, with a rail ALL | one choice per PC that slides sideways when it is too long.
 - The command counter (`08/24`) ends the agent line, after the status.
+- A rail that changes the whole page (Agent map, PROFILER) also changes with a swipe (iPhone 1.7.0, `RailPager`): the page and the white block follow the finger, and a tap slides the pages in 0.24 s. Title, backdrop and rail stay still.
 - Same rail for `\\LIVE | \\PROCESSES | \\LOGS` (Profiler; no PROCESSES on Android, where it has its own page) and ↓ PHONE | ↑ PC (Transfer).
 
 ## 6. Feedback

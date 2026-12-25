@@ -67,6 +67,7 @@ struct ProfilerScreen: View {
     @State private var log: EventLogModel
     @State private var processes: ProcessesModel
     @State private var page = Page.live
+    @State private var position = RailPosition()
     @Environment(\.layout) private var layout
     @Environment(\.front) private var front
 
@@ -82,6 +83,8 @@ struct ProfilerScreen: View {
 
     private var pages: [Page] { model.agent.commands.contains(CommandIds.processList) ? [.live, .processes, .logs] : [.live, .logs] }
 
+    private var choice: Binding<Int> { Binding(get: { pages.firstIndex(of: page) ?? 0 }, set: { page = pages[$0] }) }
+
     private var info: String? {
         switch page {
         case .live: nil
@@ -96,17 +99,13 @@ struct ProfilerScreen: View {
             VStack(spacing: 0) {
                 PageHead(agent: model.agent, cmdId: CommandIds.profile, info: info)
                 RailSwitch(caption: "Page", labels: pages.map { "\\\\" + $0.rawValue.uppercased() },
-                           choice: Binding(get: { pages.firstIndex(of: page) ?? 0 }, set: { page = pages[$0] }), width: layout.size.width - 2 * Self.side, showsCaption: false)
-                if page == .processes {
-                    ProcessesPage(model: processes)
-                } else {
-                    ScrollView {
-                        Group { if page == .live { live } else { EventLogView(model: log) } }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(EdgeInsets(top: 4, leading: Self.side, bottom: 32 + layout.insets.bottom, trailing: Self.side))
+                           choice: choice, width: layout.size.width - 2 * Self.side, showsCaption: false, follows: position)
+                RailPager(count: pages.count, choice: choice, position: position, locked: processes.holdStart != nil) { i in
+                    switch pages[i] {
+                    case .live: column { live }
+                    case .processes: ProcessesPage(model: processes)
+                    case .logs: column { EventLogView(model: log) }
                     }
-                    // Chaque page commence en haut
-                    .id(page)
                 }
             }
             .padding(.top, layout.insets.top)
@@ -122,6 +121,14 @@ struct ProfilerScreen: View {
         .onChange(of: page) {
             processes.close()
             if page == .logs { log.load() }
+        }
+    }
+
+    private func column(@ViewBuilder _ content: () -> some View) -> some View {
+        ScrollView {
+            content()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(EdgeInsets(top: 4, leading: Self.side, bottom: 32 + layout.insets.bottom, trailing: Self.side))
         }
     }
 
