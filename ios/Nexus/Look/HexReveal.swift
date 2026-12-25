@@ -189,7 +189,8 @@ final class HexRevealController<Content: View>: UIViewController {
         // La nouvelle page se voit dans les triangles passés : le masque en gagne à chaque image
         let steps = Int(run.length * 60), change = CAKeyframeAnimation(keyPath: "path")
         let shown = (0..<steps).map { step in
-            var passed = Path()
+            // Jamais vide : avec un tracé vide au départ, le masque ne jouait pas et la page se voyait d'un coup
+            var passed = Path(CGRect(x: -4000, y: -4000, width: 1, height: 1))
             for part in parts where part.at + white <= Double(step) / 60 { passed.addPath(part.path) }
             return opening ? passed.cgPath : around(passed)
         }
