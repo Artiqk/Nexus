@@ -294,12 +294,12 @@ private struct FileList: View {
 
     var body: some View {
         // Mesurées une fois, pas à chaque image du passage
-        let sizes = FileRows(model.items), before = model.passage.map { FileRows($0.items) }
+        let items = model.items, sizes = FileRows(items), before = model.passage.map { FileRows($0.items) }
         TimelineView(.animation(paused: model.passage == nil)) { time in
             let q = part(model.passage, time.date), shift = model.passage?.up == true ? -Self.shift : Self.shift
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    rows(model.items, sizes, CGFloat(notch) * Self.step)
+                    rows(items, sizes, CGFloat(notch) * Self.step)
                     if !model.note.text.isEmpty {
                         Text(verbatim: model.note.text)
                             .font(Typeface.mono(Typeface.sp(12)).font)
