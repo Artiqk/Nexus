@@ -1,10 +1,18 @@
 # Changelog — Nexus iPhone app
 
-## Next version: JAMMER icons
-Mockup: `9-icons-same-size.png` (`nexus/maquettes-jammer/`).
+## 1.11.0 — 2026-12-26
+ABORT needs server 1.8.0 and agent 1.9.0; with an older agent the button does not show. Mockups: `1-abort-v1.png` (`nexus/maquettes-abort/`), `9-icons-same-size.png` (`nexus/maquettes-jammer/`), `transfer-arrows-v2.mp4` (`nexus/maquettes-transfer/arrows/`), `opening-wave-v2.mp4`, choice A (`nexus/maquettes-opening-wave/`).
+- **ABORT: stop a command that is still running.** After 1 s, a red diamond comes with the timer bar on every command page. Hold it 0.5 s and the PC really stops the command. If it was too late, or if the command cannot be cut, the page shows its real result. For UPDATE, it only works during the download.
+- In the SHELL console, the send button turns into a red stop after 1 s: one tap closes the program and everything it started.
+- An aborted command is not a failure: no red, no sound, STOP in LOGS.
+- **CIPHER is now SEC_CHAT, in NETWORK**, after SMAP.
+- SEC_CHAT no longer opens after you leave its page while the line was opening, and closing LINE CUT no longer opens the chat again.
+- The SHELL and SEC_CHAT icons are solid: the lines of the hexagon no longer show through them.
+- KILL, ABORT, DELETE (routine) and TRUST: the hold is now meant to start the moment the finger lands. iOS could keep the touch for a moment first, most of all in PROCESSES since its pages slide sideways.
 - JAMMER shows the X eyes in the menu, like its BLACKOUT mode. The icon no longer changes when the page opens.
 - The screen has the same size and the same stand in the three JAMMER icons.
-- KILL, ABORT, DELETE (routine) and TRUST: the hold is now meant to start the moment the finger lands. iOS could keep the touch for a moment first, most of all in PROCESSES since its pages slide sideways.
+- TRANSFER: the bottom arrow moves by 3 pixels instead of 1.
+- WAVE is faster (0.75 s) and no longer opens a circle in the black: each hexagon lights up, and the menu fades in inside it, over the previous page.
 
 ## 1.10.0 — 2026-12-26
 Needs server 1.7.0 and agent 1.8.0. With an older one, nothing changes. Mockups: `2-phone-v2.png` and `6-icon-v3.png`, choice K (`nexus/maquettes-chat/`).

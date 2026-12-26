@@ -1,5 +1,11 @@
 # Changelog — Nexus agent (Windows)
 
+## 1.9.0 — 2026-12-26
+Needs server 1.8.0 and iPhone app 1.11.0 for ABORT. Mockup: `1-abort-v1.png` (`nexus/maquettes-abort/`).
+- **The phone can stop a running command.** DISCOVER, TRACEROUTE, PING and the download of UPDATE stop on the way. SHELL closes the program and everything it started. What a command had already done is not undone.
+- A command that cannot be cut, such as SCREENSHOT, SCREAMER or LAUNCH once Windows has been asked, ends normally and gives its real result.
+- CIPHER is now SEC_CHAT, in the window too. A line cut during the opening animation no longer shows the window.
+
 ## 1.8.0 — 2026-12-26
 Needs server 1.7.0 and iPhone app 1.10.0. Mockups: `3-pc-v2.png` and `6-icon-v3.png`, choice K (`nexus/maquettes-chat/`).
 - **CIPHER: an encrypted chat with an approved phone.** The phone opens it, and a window appears on the PC with nothing to accept. Enter sends. The red cross or Alt+F4 cuts the line on both sides, and so do 2 minutes without the phone.

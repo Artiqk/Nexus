@@ -93,7 +93,7 @@ Une application peut envoyer 60 commandes d'un coup, puis 3 par seconde. Au-del�
 
 `cmd_id` désigne le type de commande, `request_id` un envoi précis.
 
-### Arrêter une commande
+### Arrêter une commande (serveur 1.8.0, agent 1.9.0)
 
 `POST /api/v1/commands/:request_id/abort`, sans corps, par le téléphone qui l'a envoyée. Seulement si `can_abort` vaut `true` dans `/agents` ; sinon `409 AGENT_OUTDATED`. La réponse dit que la demande est partie, pas que la commande est arrêtée : continuer à lire `GET /api/v1/commands/:request_id`. Elle finit `failed` avec `ABORTED` si le PC l'a arrêtée, ou avec son vrai résultat si c'était trop tard ou si elle ne peut pas être coupée. Ce qu'elle avait déjà fait n'est pas annulé.
 

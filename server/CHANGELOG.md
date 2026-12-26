@@ -1,6 +1,10 @@
 # Changelog — Nexus server
 
-## Next version: JAMMER icon
+## 1.8.0 — 2026-12-26
+Update the server first, then the agents (1.9.0), then the iPhone app (1.11.0). Older agents and apps keep working. No migration.
+- **A phone can stop a command it sent**: `POST /api/v1/commands/:id/abort`. The server passes the request to the agent, which answers `ABORTED`, or the real result if it was too late. `GET /api/v1/agents` says in `can_abort` whether a PC can do it.
+- An aborted command is a normal line in the journal, not an error.
+- `cipher` is now called SEC_CHAT and is in NETWORK. Its command ids do not change.
 - The `jammer` icon is the black screen with X eyes, like on the iPhone. `blackout.png`, not used any more, is gone.
 
 ## 1.7.0 — 2026-12-26
