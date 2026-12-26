@@ -1,5 +1,8 @@
 # Changelog — Nexus iPhone app
 
+## 1.11.1 — 2026-12-26
+- The app no longer crashes after ABORT or KILL. The red diamond could disappear while the finger was still on it, and the app then read the position of a button that was gone. DELETE and TRUST use the same button.
+
 ## 1.11.0 — 2026-12-26
 ABORT needs server 1.8.0 and agent 1.9.0; with an older agent the button does not show. Mockups: `1-abort-v1.png` (`nexus/maquettes-abort/`), `9-icons-same-size.png` (`nexus/maquettes-jammer/`), `transfer-arrows-v2.mp4` (`nexus/maquettes-transfer/arrows/`), `opening-wave-v2.mp4`, choice A (`nexus/maquettes-opening-wave/`).
 - **ABORT: stop a command that is still running.** After 1 s, a red diamond comes with the timer bar on every command page. Hold it 0.5 s and the PC really stops the command. If it was too late, or if the command cannot be cut, the page shows its real result. For UPDATE, it only works during the download.

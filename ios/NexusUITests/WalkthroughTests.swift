@@ -73,6 +73,24 @@ final class WalkthroughTests: XCTestCase {
         shoot("chat-closed")
     }
 
+    /// ABORT et KILL : le losange disparaît alors que le doigt est encore posé, et l'app continue.
+    func testHolds() throws {
+        _ = try enter()
+        open("Shut down")
+        app.buttons["TIMER"].tap()
+        sleep(1)
+        hex("Shut down").press(forDuration: 1)
+        let abort = app.buttons["Abort the power timer"]
+        XCTAssertTrue(abort.waitForExistence(timeout: 45), "holding did not start the timer")
+        sleep(1)
+        abort.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 3)
+        XCTAssertTrue(app.buttons["Run Shut down"].waitForExistence(timeout: 20), "the page is gone after ABORT")
+        XCTAssertFalse(abort.exists, "abort did not stop the timer")
+        closePage()
+        tab("INTEL")
+        processes()
+    }
+
     func testFiles() throws {
         _ = try enter()
         tab("INTEL")
@@ -642,7 +660,7 @@ final class WalkthroughTests: XCTestCase {
         program.tap()
         sleep(1)
         shoot("processes-chosen")
-        app.buttons["Kill chrome.exe"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1)
+        app.buttons["Kill chrome.exe"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 2)
         see("closed · ")
         shoot("processes-killed")
         back()
