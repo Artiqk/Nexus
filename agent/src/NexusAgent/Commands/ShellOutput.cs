@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Nexus.Agent.Commands;
 
@@ -41,16 +42,21 @@ internal sealed class OutputTail(int max)
 }
 
 /// <summary>Ce que l'agent ajoute à la ligne tapée, et retire de la sortie.</summary>
-internal static class ShellText
+internal static partial class ShellText
 {
     /// <summary>Ligne ajoutée par l'agent en fin de sortie : le dossier après la commande.</summary>
     public const string CwdMarker = "::NEXUS-CWD::";
 
     /// <summary>
     /// !CD! et !ERRORLEVEL! se lisent après la commande (expansion retardée, « /v:on »), pas à la lecture de la ligne.
+    /// Après « for » ou « if », la suite de la ligne ferait partie de la boucle : des parenthèses la gardent dehors.
+    /// Pas toujours : une « ) » tapée seule (« echo :) ») les fermerait.
     /// </summary>
     public static string Cmd(string command) =>
-        $"{command} & set NEXUS_EXIT=!ERRORLEVEL! & echo.{CwdMarker}!CD! & exit !NEXUS_EXIT!";
+        $"{(Block().IsMatch(command) ? $"({command})" : command)} & set NEXUS_EXIT=!ERRORLEVEL! & echo.{CwdMarker}!CD! & exit !NEXUS_EXIT!";
+
+    [GeneratedRegex(@"(^|[&|(])[\s@]*(for|if)\s", RegexOptions.IgnoreCase)]
+    private static partial Regex Block();
 
     /// <summary>
     /// La commande est seule sur ses lignes : un commentaire à la fin n'avale pas la suite. Out-Default finit

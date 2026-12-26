@@ -7,6 +7,7 @@ Update the server first (1.11.0). The iPhone app 1.13.0 shows the new parts.
 - A command can run for 10 minutes instead of 55 seconds. It goes on if the connection drops, for 10 minutes at most.
 - A very long output keeps its end instead of its start.
 - Fixed: a command that leaves a program open, such as `start notepad`, answered only once that program was closed.
+- Fixed: in the console, a `for` loop stopped after its first turn.
 
 ## 1.11.2 — 2026-12-26
 Server and app unchanged.

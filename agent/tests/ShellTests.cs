@@ -63,6 +63,10 @@ internal static class ShellTests
         check("cmd, accents", a.Out.Trim() == "déjà");
         a = await Run("for /l %i in (1,1,30000) do @echo line %i", "~");
         check("cmd, a flood keeps its end and the folder", a.Out.StartsWith("[earlier output cut]\nline ") && a.Out.TrimEnd().EndsWith("line 30000") && a.Out.Length < 100_100 && a.Cwd == Home);
+        a = await Run("if exist C:\\nope echo no", "~");
+        check("cmd, an if that is false still gives the folder", a is { Exit: 0, Out: "" } && a.Cwd == Home);
+        a = await Run("echo :)", "~");
+        check("cmd, a lone parenthesis", a.Out.Trim() == ":)" && a.Cwd == Home);
         a = await Run("start /b waitfor /t 15 NexusTest", "~");
         check("cmd, a program left behind does not hold the answer", a is { Exit: 0 } && a.Seconds < 10);
         a = await Run("echo hi", null);
