@@ -9,3 +9,5 @@ data/
 # Agent Windows à télécharger (environ 37 Mo, déposé à la main, voir agent/README.md)
 agent/*.exe
 agent/*.exe.json
+# App iPhone, envoyée par ios.yml
+agent/*.ipa

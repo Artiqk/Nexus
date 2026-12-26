@@ -36,6 +36,19 @@ test('agent : téléchargé avec l’adresse publique, et le code s’il est don
   assert.equal((await fetch(`${adminUrl}/api/agent/download?code=nope`)).status, 400)
 })
 
+test('app iPhone : servie telle quelle au tableau de bord seulement, 404 tant qu’elle n’est pas là', async (t) => {
+  const agentExe = fakeExe(t)
+  const { adminUrl, apiUrl } = await setup(t, { agentExe })
+  assert.equal((await fetch(`${adminUrl}/api/agent/ios-app`)).status, 404)
+
+  fs.writeFileSync(path.join(path.dirname(agentExe), 'Nexus.ipa'), 'PK fake app')
+  const response = await fetch(`${adminUrl}/api/agent/ios-app`)
+  assert.equal(response.status, 200)
+  assert.match(response.headers.get('content-disposition') ?? '', /Nexus\.ipa/)
+  assert.equal(await response.text(), 'PK fake app')
+  assert.notEqual((await fetch(`${apiUrl}/api/agent/ios-app`)).status, 200)
+})
+
 test('agent : 404 tant que l’exécutable n’est pas déposé', async (t) => {
   const { adminUrl } = await setup(t, { agentExe: path.join(os.tmpdir(), 'absent', 'NexusAgent.exe') })
   const response = await fetch(`${adminUrl}/api/agent/download`)

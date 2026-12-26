@@ -18,7 +18,9 @@ Depuis 0.8.0, l'agent est une application sans fenêtre : il tourne en arrière-
 
 Le serveur (0.9.4 et plus) propose l'agent au téléchargement : un seul `NexusAgent.exe` d'environ 37 Mo, .NET inclus, rien d'autre à installer. Il contient déjà l'adresse du serveur, et le code d'appairage s'il a été téléchargé depuis la fenêtre d'un code agent.
 
-1. Dans le tableau de bord : **Add a device** > Agent > **Download the agent with this code** (ou **Download the Windows agent** sur la fiche du serveur, le code sera alors demandé).
+1. Dans le tableau de bord : **Add a device** > Agent > **Download the agent with this code** (ou **Downloads** sur la fiche du serveur, le code sera alors demandé).
+
+   Sans accès au tableau de bord : https://github.com/Artiqk/Nexus/releases/download/agent/NexusAgent.exe, qui demande l'adresse du serveur et le code.
 2. Double-cliquer sur le fichier. Une fenêtre appaire le PC, copie l'agent dans `%LOCALAPPDATA%\Nexus\bin`, l'ajoute au démarrage de Windows et le lance. Le fichier téléchargé peut ensuite être supprimé.
 3. SmartScreen (« Éditeur inconnu ») : **Informations complémentaires** > **Exécuter quand même**. L'exécutable n'est pas signé ; Defender peut aussi demander une exclusion.
 

@@ -1,6 +1,7 @@
 name: Deploy
 
 # Chaque fusion dans testing met à jour le VPS : le serveur, et l'agent si sa version a augmenté.
+# L'agent signé est aussi publié dans la release « agent », dont le lien ne change jamais.
 # Réglages et risques : server/docs/DEPLOIEMENT.md.
 on:
   push:
@@ -22,6 +23,8 @@ jobs:
     runs-on: windows-latest # l'agent se signe lui-même, donc il doit pouvoir démarrer
     timeout-minutes: 30
     environment: production # les secrets n'existent que là, et que pour testing
+    permissions:
+      contents: write # la release « agent »
     defaults:
       run:
         shell: bash
@@ -51,12 +54,17 @@ jobs:
         id: agent
         env:
           VPS: ${{ secrets.VPS }} # ssh://utilisateur@adresse:port
+          GH_TOKEN: ${{ github.token }}
         run: |
           version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' agent/src/NexusAgent/NexusAgent.csproj)
           deployed=$(ssh -o BatchMode=yes "$VPS" agent-version)
-          echo "Agent $version, on the VPS: ${deployed:-none}"
-          if [ "$version" != "$deployed" ] && [ "$(printf '%s\n' "$version" "$deployed" | sort -V | tail -1)" = "$version" ]; then
+          published=$(gh release view agent -R "$GITHUB_REPOSITORY" --json name -q .name || true)
+          echo "Agent $version, on the VPS: ${deployed:-none}, on GitHub: ${published:-none}"
+          # Même version des deux côtés : rien. Une publication ratée se rattrape ici.
+          if { [ "$version" != "$deployed" ] || [ "$published" != "Agent $version" ]; } &&
+            [ "$(printf '%s\n' "$version" "$deployed" | sort -V | tail -1)" = "$version" ]; then
             echo "build=true" >> "$GITHUB_OUTPUT"
+            echo "version=$version" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Build the agent
@@ -88,3 +96,16 @@ jobs:
             : > agent.tar
           fi
           ssh -o BatchMode=yes "$VPS" deploy "$GITHUB_SHA" < agent.tar
+
+      # Le titre change en dernier : c'est lui qui dit, plus haut, que la publication est faite.
+      - name: Publish the agent on GitHub
+        if: steps.agent.outputs.build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.agent.outputs.version }}
+        run: |
+          gh release view agent > /dev/null 2>&1 ||
+            gh release create agent --latest=false --title "Agent" --notes "Being published."
+          gh release upload agent "$RUNNER_TEMP/agent/NexusAgent.exe" --clobber
+          gh release edit agent --title "Agent $VERSION" --notes "The Windows agent, built from $GITHUB_SHA. It asks for the address of your Nexus server and a pairing code."

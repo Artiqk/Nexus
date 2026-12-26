@@ -49,6 +49,9 @@ Chaque fusion dans `testing` met à jour le VPS (`../.github/workflows/deploy.ym
 3. Il se connecte en SSH à `deploy/nexus-deploy`, qui prend le commit sur GitHub, installe les dépendances et relance `nexus.service`.
 4. Si `/health` ne répond pas en 30 s, l'ancien code revient et le déploiement échoue. La base ne revient pas en arrière : après une migration, reprendre une copie de `data/backups/`.
 5. Le nouvel agent est déposé en dernier. Les PC attendent toujours UPDATE dans l'app.
+6. Le même agent est publié sur GitHub, dans la release `agent`. Son lien ne change jamais : https://github.com/Artiqk/Nexus/releases/download/agent/NexusAgent.exe. Il ne contient ni adresse ni code.
+
+L'app iPhone suit un autre chemin : « iOS app », lancé à la main sur `testing`, envoie `Nexus.ipa` au VPS, et seul le tableau de bord la donne.
 
 `.env` et `data/` ne sont jamais touchés. Une modification faite à la main sur le VPS dans un fichier suivi par git peut bloquer le déploiement, sans être écrasée.
 
@@ -71,4 +74,4 @@ Le port SSH doit être ouvert à toutes les adresses : celles de GitHub changent
 
 ### Ce que ça risque
 
-La clé SSH ne donne pas de session : elle ne peut que déployer un commit déjà dans `testing` et déposer un agent, que les PC refusent s'il est mal signé. Un compte GitHub volé peut en revanche modifier `testing`, donc prendre le serveur, et signer un agent. Garder la double authentification sur GitHub. En cas de doute, `sudo nexus-deploy setup` remplace la clé SSH, et `sudo userdel nexus-deploy` coupe tout.
+La clé SSH ne donne pas de session : elle ne peut que déployer un commit déjà dans `testing` et déposer un agent, que les PC refusent s'il est mal signé, ou une app iPhone, que rien ne signe : une clé volée pourrait en déposer une fausse. Un compte GitHub volé peut en revanche modifier `testing`, donc prendre le serveur, et signer un agent. Garder la double authentification sur GitHub. En cas de doute, `sudo nexus-deploy setup` remplace la clé SSH, et `sudo userdel nexus-deploy` coupe tout.

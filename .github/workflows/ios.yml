@@ -22,6 +22,7 @@ jobs:
     # xcode-27 et macos-26 n'ont souvent aucun Mac libre ; celui-ci arrive tout de suite.
     runs-on: macos-26-intel
     timeout-minutes: 60
+    environment: ${{ github.ref == 'refs/heads/testing' && 'production' || '' }} # l'accès au VPS, que pour testing
     steps:
       - uses: actions/checkout@v7
       # L'app sans signature : AltStore la signe sur le PC avec le compte Apple d'Antoine.
@@ -34,11 +35,24 @@ jobs:
           mkdir -p out/Payload
           cp -R build/Build/Products/Release-iphoneos/Nexus.app out/Payload/
           cd out && zip -qry Nexus.ipa Payload
-      - uses: actions/upload-artifact@v7
-        with:
-          name: Nexus-ipa
-          path: ios/out/Nexus.ipa
-          if-no-files-found: error
+      # Pas d'artefact : dans un dépôt public, tout compte GitHub pourrait le télécharger.
+      - name: Send the app to the dashboard
+        if: github.ref == 'refs/heads/testing'
+        env:
+          VPS: ${{ secrets.VPS }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          # Comme dans deploy.yml : une erreur de ssh montrerait l'adresse seule, dans un journal public.
+          host=${VPS#*@}
+          echo "::add-mask::${host%:*}"
+          mkdir -p ~/.ssh
+          printf '%s\n' "$VPS_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+          eval "$(ssh-agent -s)" > /dev/null
+          trap 'ssh-agent -k > /dev/null' EXIT
+          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' | ssh-add -q -
+          tar -C ios/out -cf "$RUNNER_TEMP/app.tar" Nexus.ipa
+          ssh -o BatchMode=yes "$VPS" deploy ios-app < "$RUNNER_TEMP/app.tar"
 
       # Tests, puis captures des écrans face au réseau simulé du serveur (npm run demo).
       # Par défaut, seulement les tests unitaires, qui se passent du serveur ; avec « all », tout, en une demi-heure.

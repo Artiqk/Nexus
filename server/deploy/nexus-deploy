@@ -4,6 +4,8 @@
 #   nexus-deploy agent-version    version de l'agent proposé aux PC
 #   nexus-deploy deploy <commit>  installe ce commit de la branche BRANCH ; NexusAgent.exe et son .json arrivent
 #                                 dans un tar sur l'entrée standard, vide si l'agent n'a pas changé
+#   nexus-deploy deploy ios-app   Nexus.ipa, pour le tableau de bord, arrive de la même façon. Sous « deploy » parce que
+#                                 sudo l'autorise déjà : une commande à part demanderait de refaire setup, donc la clé
 #   nexus-deploy setup            à lancer une fois à la main : compte, droits et clé SSH
 set -euo pipefail
 umask 022
@@ -73,6 +75,17 @@ deploy() {
   fi
 }
 
+ios_app() {
+  work=$(mktemp -d "$REPO/.deploy-XXXXXX")
+  trap 'rm -rf "$work"' EXIT
+  head -c 200M > "$work/app.tar"
+  # Un envoi coupé fait échouer tar : l'app en place reste.
+  tar -xOf "$work/app.tar" Nexus.ipa > "$work/Nexus.ipa"
+  [ -s "$work/Nexus.ipa" ]
+  mv "$work/Nexus.ipa" "$AGENT/Nexus.ipa"
+  echo "The iPhone app is in the dashboard."
+}
+
 agent_version() {
   [ ! -f "$AGENT/NexusAgent.exe.json" ] || node -p "JSON.parse(fs.readFileSync('$AGENT/NexusAgent.exe.json', 'utf8')).version"
 }
@@ -113,7 +126,7 @@ END
 
 case ${1:-} in
   agent-version) agent_version ;;
-  deploy) deploy "${2:-}" ;;
+  deploy) if [ "${2:-}" = ios-app ]; then ios_app; else deploy "${2:-}"; fi ;;
   setup) setup ;;
-  *) echo "Usage: nexus-deploy agent-version | deploy <commit> | setup"; exit 2 ;;
+  *) echo "Usage: nexus-deploy agent-version | deploy <commit> | deploy ios-app | setup"; exit 2 ;;
 esac

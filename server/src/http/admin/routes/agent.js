@@ -8,9 +8,12 @@
  *
  * Format de la fin : JSON en UTF-8, puis sa longueur (4 octets, petit-boutiste), puis « NEXUSCFG ».
  * L'agent lit la même chose dans Embedded.cs.
+ *
+ * L'app iPhone (Nexus.ipa), posée à côté de l'agent, est servie telle quelle.
  */
 
 const fs = require('node:fs/promises')
+const path = require('node:path')
 const { Router } = require('express')
 const { NexusError } = require('../../../shared/errors')
 
@@ -50,6 +53,13 @@ function agentRoutes({ agentExe, publicUrl }) {
       'Cache-Control': 'no-store',
     })
     res.send(body)
+  })
+
+  router.get('/ios-app', (req, res, next) => {
+    res.set('Cache-Control', 'no-store')
+    res.download(path.join(path.dirname(agentExe), 'Nexus.ipa'), 'Nexus.ipa', { dotfiles: 'allow', cacheControl: false }, (error) => {
+      if (error && !res.headersSent) next(new NexusError('NOT_FOUND', 'No iPhone app on this server yet.'))
+    })
   })
 
   return router
