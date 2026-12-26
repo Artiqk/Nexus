@@ -23,13 +23,16 @@ struct HexMenu: View {
 
     /// Où sont les choses, sans redessiner quand elles bougent.
     @MainActor
+    @Observable
     final class Places {
         /// La disposition choisie dans les réglages, la même tant que ce PC reste ouvert.
-        let style = Prefs.menuLayout
+        @ObservationIgnored let style = Prefs.menuLayout
+        /// CORE : de combien d'arrêts chaque page a tourné.
+        var turns: [Int: Double] = [:]
         /// Le bas du titre.
-        var title: CGFloat = 0
+        @ObservationIgnored var title: CGFloat = 0
         /// Le défilement de chaque page.
-        var scrolls: [Int: CGFloat] = [:]
+        @ObservationIgnored var scrolls: [Int: CGFloat] = [:]
 
         /// Le haut des cases d'une page : sous le titre, et sous le bandeau de MEDIA.
         fileprivate func top(_ model: CommandModel, _ tab: Int) -> CGFloat {
@@ -37,7 +40,7 @@ struct HexMenu: View {
         }
 
         /// Le haut des cases, là où le défilement le met.
-        private func start(_ model: CommandModel, _ tab: Int, _ layout: ScreenLayout) -> CGFloat {
+        fileprivate func start(_ model: CommandModel, _ tab: Int, _ layout: ScreenLayout) -> CGFloat {
             let first = top(model, tab) + HexMenu.gridTop
             return first + grid(layout).shift(first, layout.center.y) - (scrolls[tab] ?? 0)
         }
@@ -57,7 +60,8 @@ struct HexMenu: View {
         func cell(_ model: CommandModel, _ index: Int, _ tab: Int, _ layout: ScreenLayout) -> Cell? {
             let positions = model.positions(tab)
             guard title > 0, let at = positions.firstIndex(of: index) else { return nil }
-            let grid = self.grid(layout), center = grid.center(at, of: positions.count)
+            let grid = self.grid(layout), count = positions.count
+            let center = at < grid.turning(count) ? grid.turned(Double(at) + (turns[tab] ?? 0), of: count) : grid.center(at, of: count)
             return Cell(center: CGPoint(x: center.x, y: start(model, tab, layout) + center.y), radius: grid.radius, name: model.cards[index].def.icon, icon: grid.icon, accent: model.accent(index, .now) != nil)
         }
     }
@@ -69,6 +73,16 @@ struct HexMenu: View {
         /// Du doigt au centre de la case.
         let grip: CGSize
         var center: CGPoint { CGPoint(x: finger.x + grip.width, y: finger.y + grip.height) }
+    }
+
+    /// L'anneau de CORE lâché : d'où il part, où il s'arrête.
+    private struct Spin {
+        let from: Double
+        let to: Double
+        let start: Date
+        let length: Double
+
+        var now: Double { from + (to - from) * Timing.outCurve.value(at: min(1, Date.now.timeIntervalSince(start) / length)) }
     }
 
     let model: CommandModel
@@ -95,6 +109,9 @@ struct HexMenu: View {
     @State private var hovered: Int?
     @State private var push = 0
     @State private var opening: Task<Void, Never>?
+    /// CORE : l'élan en cours, et ses vibrations.
+    @State private var spin: Spin?
+    @State private var ticks: Task<Void, Never>?
     /// Les pages plus longues que l'écran.
     @State private var long: Set<Int> = []
     @Environment(\.layout) private var layout
@@ -273,16 +290,53 @@ struct HexMenu: View {
     private func rows(_ i: Int, _ positions: [Int], id: (Int) -> String, @ViewBuilder _ cell: @escaping (Int, Set<HorizontalEdge>) -> some View) -> some View {
         let grid = self.grid, count = positions.count
         let slots = positions.enumerated().map { Slot(id: id($1), at: $0, position: $1) }
+        let shift = places.turns[i] ?? 0
         return ZStack(alignment: .topLeading) {
             if grid.layout == .core { MenuCore(icon: model.tabs[i].icon, grid: grid, count: count) }
             ForEach(slots) { slot in
                 let origin = grid.origin(slot.at, of: count)
                 cell(slot.position, grid.layout == .grid ? links(slot.at, count) : [])
-                    .offset(x: origin.x, y: origin.y)
+                    .modifier(Seat(grid: grid, count: count, at: slot.at, u: Double(slot.at) + shift))
                     .animation(sorting && !calm ? .easeOut(duration: Timing.sortMove) : nil, value: origin)
             }
         }
         .frame(width: grid.width, height: grid.height(count), alignment: .topLeading)
+        .contentShape(Rectangle())
+        .gesture(RingDrag(isOn: grid.layout == .core && !sorting && count > 1, holds: { grid.onRing(CGPoint(x: $0.x, y: $0.y - places.start(model, i, layout)), of: count) }) { state, point, move, speed in
+            turn(i, grid.turn(point, move, of: count), speed: state == .ended ? grid.turn(point, speed, of: count) : 0, state, Double(grid.turning(count)))
+        })
+    }
+
+    /// CORE : l'anneau suit le doigt ; lâché, il court sur son élan et s'arrête sur une place.
+    private func turn(_ i: Int, _ step: Double, speed: Double, _ state: UIGestureRecognizer.State, _ count: Double) {
+        if state == .began {
+            // Rattrapé en pleine course : il repart d'où on le voit
+            ticks?.cancel()
+            if let spin { places.turns[i] = spin.now }
+            spin = nil
+        }
+        let old = places.turns[i] ?? 0, now = old + step
+        if now.rounded() != old.rounded() { Haptics.tick() }
+        places.turns[i] = now
+        guard state != .began, state != .changed else { return }
+        // La course d'une seconde de cette courbe : la vitesse de départ est celle du doigt
+        let run = max(-count, min(count, speed * Timing.ringSpin / 3))
+        let to = (now + run).rounded()
+        if calm || to == now { return places.turns[i] = to }
+        let next = Spin(from: now, to: to, start: .now, length: abs(run) > 0.5 ? Timing.ringSpin : Timing.ringSettle)
+        spin = next
+        withAnimation(Timing.out(next.length)) { places.turns[i] = to }
+        ticks = Task {
+            let way: Double = to > now ? 1 : -1
+            var place = now.rounded()
+            while place != to {
+                // La vibration tombe à mi-chemin entre deux arrêts, comme sous le doigt
+                let at = Timing.outCurve.inverse.value(at: (place + way / 2 - now) / (to - now)) * next.length
+                guard (try? await Task.sleep(for: .seconds(max(0, at - Date.now.timeIntervalSince(next.start))))) != nil else { return }
+                Haptics.tick()
+                place += way
+            }
+        }
     }
 
     /// Les côtés où un trait rejoint la case voisine.
@@ -316,6 +370,12 @@ struct HexMenu: View {
 
     private func sort(_ on: Bool) {
         drop()
+        // Le tri part de la première place, en haut
+        if on {
+            ticks?.cancel()
+            spin = nil
+            places.turns = [:]
+        }
         sorting = on
     }
 
@@ -437,6 +497,79 @@ private struct SortPress: UIGestureRecognizerRepresentable {
 
     func handleUIGestureRecognizerAction(_ press: UILongPressGestureRecognizer, context: Context) {
         onChange(press.state, context.converter.location(in: CommandsScreen.space))
+    }
+}
+
+/// La place d'une case. Dans CORE, u la mène le long de l'anneau, d'un arrêt à l'autre.
+private struct Seat: ViewModifier, Animatable {
+    let grid: MenuGrid
+    let count: Int
+    let at: Int
+    var u: Double
+
+    var animatableData: Double {
+        get { u }
+        set { u = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        let origin = grid.origin(at, of: count)
+        if at < grid.turning(count) {
+            let center = grid.turned(u, of: count)
+            return content.offset(x: center.x - grid.column / 2, y: center.y - grid.radius)
+        }
+        return content.offset(x: origin.x, y: origin.y)
+    }
+}
+
+/// Le doigt qui tourne l'anneau de CORE. Un geste d'UIKit : il passe avant les onglets et le défilement
+/// s'il part de l'anneau, et les laisse faire ailleurs.
+private struct RingDrag: UIGestureRecognizerRepresentable {
+    /// Le retour part du bord gauche de l'écran.
+    private static let edge: CGFloat = 24
+
+    let isOn: Bool
+    /// Vrai si le geste part de l'anneau, en ce point de l'écran.
+    let holds: (CGPoint) -> Bool
+    /// Où est le doigt dans la page, de combien il vient d'avancer, et sa vitesse.
+    let onChange: (UIGestureRecognizer.State, CGPoint, CGPoint, CGPoint) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = context.coordinator
+        update(pan, context)
+        return pan
+    }
+
+    func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) { update(pan, context) }
+
+    private func update(_ pan: UIPanGestureRecognizer, _ context: Context) {
+        if pan.isEnabled != isOn { pan.isEnabled = isOn }
+        context.coordinator.holds = holds
+    }
+
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+        let point = context.converter.localLocation, move = pan.translation(in: pan.view), speed = pan.velocity(in: pan.view)
+        pan.setTranslation(.zero, in: pan.view)
+        guard pan.state != .possible, pan.state != .failed else { return }
+        onChange(pan.state, point, move, speed)
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var holds: (CGPoint) -> Bool = { _ in false }
+
+        func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+            guard let pan = gesture as? UIPanGestureRecognizer else { return false }
+            let now = pan.location(in: nil), moved = pan.translation(in: nil)
+            let start = CGPoint(x: now.x - moved.x, y: now.y - moved.y)
+            return start.x > RingDrag.edge && holds(start)
+        }
+
+        func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool { other.view is UIScrollView }
     }
 }
 
@@ -666,9 +799,12 @@ private struct MenuCore: View {
                 context.fill(hex, with: .color(Palette.noir))
                 context.stroke(Hex.diagonals(c, Hex.tile), with: .color(Palette.pavage), lineWidth: Hex.line)
                 var lines = hex
-                for at in 0..<count {
+                // Le chemin de l'anneau, puis celles qui restent dessous
+                let turning = grid.turning(count)
+                if turning > 6 { lines.addLines((0...turning).map { grid.turned(Double($0), of: count) }) }
+                for at in turning..<count {
                     let to = grid.center(at, of: count)
-                    if to.y > c.y + Hex.tile { lines.addLines([CGPoint(x: to.x, y: to.y - Hex.tile), to]) }
+                    lines.addLines([CGPoint(x: to.x, y: to.y - Hex.tile), to])
                 }
                 context.stroke(lines, with: .color(Palette.trait), lineWidth: 3)
             }

@@ -81,6 +81,21 @@ final class WalkthroughTests: XCTestCase {
                 tab(page)
                 shoot("menu-" + name + "-" + page)
             }
+            if name == "core" {
+                // L'anneau tourne d'une place : sans ouvrir la case sous le doigt, ni changer d'onglet
+                tab("INTEL")
+                let first = app.buttons["Profiler"], second = app.buttons["Clipboard"], seat = second.frame
+                let middle = CGVector(dx: 0.5, dy: 0.4)
+                first.coordinate(withNormalizedOffset: middle).press(forDuration: 0.05, thenDragTo: second.coordinate(withNormalizedOffset: middle), withVelocity: .slow, thenHoldForDuration: 0.5)
+                sleep(1)
+                shoot("menu-core-turned")
+                XCTAssertTrue(app.buttons["Tab INTEL"].isSelected, "turning changed the tab")
+                XCTAssertEqual(first.frame.midX, seat.midX, accuracy: 2, "the ring did not turn")
+                XCTAssertEqual(first.frame.midY, seat.midY, accuracy: 2, "the ring did not turn")
+                open("Profiler")
+                closePage()
+                shoot("menu-core-back")
+            }
             tab("POWER")
             app.buttons["Sort commands"].tap()
             sleep(1)

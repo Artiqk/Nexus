@@ -1,5 +1,12 @@
 # Changelog — Nexus iPhone app
 
+## 1.15.0 — 2026-12-26
+Mockup: `4-core-turn-v1.mp4` (`nexus/maquettes-menu/`).
+- **CORE turns under the finger.** Drag the ring: every command moves along it, with a tick at each place. Let go and it settles on the nearest place; flick it and it spins on, then stops on a place.
+- The seventh and eighth commands turn with the others. From the ninth, they stay below.
+- On the ring, a swipe turns it instead of changing tab: tap the tab, or swipe above or below the ring.
+- Turning does not change the sorted order. Sorting puts the ring back to its first place.
+
 ## 1.14.0 — 2026-12-26
 Mockups: `2-core-and-setting-v1.png` and `3-strips-v1.png` (`nexus/maquettes-menu/`).
 - **SETTINGS › Menu layout: GRID | CORE | STRIPS**, for every PC and every tab, ROUTINES too. GRID is the menu as it was, and stays the default.
