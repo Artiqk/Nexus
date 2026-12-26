@@ -655,6 +655,8 @@ final class CommandModel {
         }
         iconGlitch += 1
         blink(4, after: Timing.failureBlinkFirst)
+        // Le PC est peut-être parti : l'éclair n'attend pas la prochaine lecture
+        later(Timing.afterResultRefresh) { self.refresh() }
     }
 
     /// Arrêtée exprès : ni rouge ni son d'échec.
@@ -921,11 +923,11 @@ final class CommandModel {
         }
     }
 
-    private func update(_ fresh: Agent) {
+    func update(_ fresh: Agent) {
         if fresh.isOnline != agent.isOnline || fresh.commands != agent.commands || fresh.apps != agent.apps || fresh.update != agent.update { stale = true }
         agent = fresh
-        // On ne touche pas à la page pendant un envoi ou un résultat affiché
-        guard stale, phase == .idle || menuOpen else { return }
+        // On ne touche pas à la page pendant un envoi ou un résultat affiché, sauf si le PC est parti après ce résultat
+        guard stale, phase == .idle || menuOpen || phase == .result && !fresh.isOnline else { return }
         stale = false
         let open = card?.id
         cards = Card.build(Session.shared.catalogue, fresh, Prefs.cardOrder)
@@ -1210,3 +1212,15 @@ extension CommandModel {
         if menuOpen, isMedia(tab) { readTrack() }
     }
 }
+
+#if DEBUG
+extension CommandModel {
+    /// Un résultat affiché, sans passer par le serveur.
+    static func finished(_ agent: Agent) -> CommandModel {
+        let model = CommandModel(agent)
+        model.menuOpen = false
+        model.phase = .result
+        return model
+    }
+}
+#endif

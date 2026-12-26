@@ -17,6 +17,13 @@ final class StateScreenshots: XCTestCase {
         try await shoot("hack-approved", HackScreen(model: .approvedNow(desktop)))
         let off = Agent(["device_id": "pc", "name": "Laptop", "status": "offline", "last_seen": Int(Date.now.timeIntervalSince1970 - 3600) * 1000, "agent_version": "1.2.1"])
         try await shoot("hack-offline", HackScreen(agent: off))
+        // Touchée, toujours hors ligne : l'éclair clignote et doit revenir
+        let tapped = HackModel(off)
+        Task {
+            try await Task.sleep(for: .seconds(0.3))
+            tapped.check()
+        }
+        try await shoot("hack-still-offline", HackScreen(model: tapped), after: 1.5)
     }
 
     /// Le doigt posé, puis levé aussitôt : l'écran est encore en négatif, et ne le reste pas.

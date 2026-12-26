@@ -1,5 +1,10 @@
 # Changelog — Nexus iPhone app
 
+## 1.11.2 — 2026-12-26
+- PC offline: the red lightning no longer disappears after a tap. It blinks once, then stays.
+- PC offline: the lightning now also shows when the PC leaves while a result is on the page (after SHUT_DOWN, for example). Before, it waited for a tap.
+- After a command or an UNLOCK that fails, the app checks at once if the PC is still there, instead of up to 4 s later.
+
 ## 1.11.1 — 2026-12-26
 - The app no longer crashes after ABORT or KILL. The red diamond could disappear while the finger was still on it, and the app then read the position of a button that was gone. DELETE and TRUST use the same button.
 
