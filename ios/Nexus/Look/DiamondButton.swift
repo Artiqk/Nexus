@@ -84,6 +84,11 @@ struct HoldDiamond: View {
 private struct TouchDown: UIGestureRecognizerRepresentable {
     let onChange: (UIGestureRecognizer.State, CGPoint) -> Void
 
+    /// Où le doigt s'est posé, dans le losange et dans la fenêtre.
+    final class Coordinator { var local = CGPoint.zero, window = CGPoint.zero }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
     func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
         let press = UILongPressGestureRecognizer()
         press.minimumPressDuration = 0
@@ -91,7 +96,11 @@ private struct TouchDown: UIGestureRecognizerRepresentable {
     }
 
     func handleUIGestureRecognizerAction(_ press: UILongPressGestureRecognizer, context: Context) {
-        onChange(press.state, context.converter.localLocation)
+        let start = context.coordinator, finger = press.location(in: nil)
+        // Le converter n'est lu qu'ici : le losange peut disparaître sous le doigt (ABORT, KILL), et le
+        // lire quand le doigt se lève ferait planter l'app
+        if press.state == .began { (start.local, start.window) = (context.converter.localLocation, finger) }
+        onChange(press.state, CGPoint(x: start.local.x + finger.x - start.window.x, y: start.local.y + finger.y - start.window.y))
     }
 }
 
