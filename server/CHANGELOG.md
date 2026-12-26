@@ -1,5 +1,11 @@
 # Changelog — Nexus server
 
+## 1.10.0 — 2026-12-26
+Only the server changes: agents and apps keep working. No migration. On the VPS, once: `sudo install -m 755 /opt/nexus/server/deploy/nexus-deploy /usr/local/sbin/`. Mockup: `2-downloads-v2.png` (`nexus/maquettes-downloads/`).
+- **Downloads, on the server page of the dashboard**: the Windows agent and the iPhone app.
+- **The agent has a public link that never changes**, to download it from any PC: "Copy link". That file holds no address and no code, so it asks for both.
+- The iPhone app is only in the dashboard. The "iOS app" run on `testing` sends it to the VPS, and no longer leaves a copy on GitHub.
+
 ## 1.9.0 — 2026-12-26
 Only the server changes: agents and apps keep working. Migration 007 runs at the first start. Mockup: `1-rights-v1.png`, without the PC windows (`nexus/maquettes-rights/`).
 - **Rights for each phone, on each PC, in the dashboard.** Click a phone, choose "All PCs" or "Chosen PCs", then tick the commands it may use on each PC. A change applies at once, and cuts a file being downloaded if its right is gone.

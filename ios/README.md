@@ -7,7 +7,7 @@ The Android app, in Swift: same screens, same values, same protocol (`server/doc
 No Mac and no paid Apple account. Apple asks for a new signature every 7 days with a free account.
 
 1. Install [AltServer](https://altstore.io) on the PC, then AltStore on the iPhone (AltServer icon, Install AltStore). On the iPhone, turn on Settings, Privacy & Security, Developer Mode.
-2. On GitHub, open the last green "iOS app" run (Actions), and download the `Nexus-ipa` file at the bottom of its page. Unzip it: `Nexus.ipa` is inside.
+2. In the dashboard, click the server, then Downloads, iPhone app: `Nexus.ipa`. The "iOS app" run (Actions), started by hand on `testing`, puts each new version there.
 3. Send `Nexus.ipa` to the iPhone, then AltStore, My Apps, **+**, and pick the file.
 
 Every 7 days, with the PC on and AltServer running on the same Wi-Fi: AltStore, My Apps, Refresh All. The pairing stays. Always sign with the same Apple account: another one cannot read the keys, and the iPhone would have to be paired again.
