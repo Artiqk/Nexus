@@ -491,7 +491,6 @@ final class ProtocolTests: XCTestCase {
         XCTAssertNil(broken)
     }
 
-    @MainActor
     func testAborted() {
         let stopped = Command(["status": "failed", "error": ["code": "ABORTED", "message": "Stopped from the phone."]])
         XCTAssertTrue(stopped.isAborted && stopped.isFinished)
@@ -500,6 +499,7 @@ final class ProtocolTests: XCTestCase {
         XCTAssertFalse(Agent(["device_id": "pc"]).canAbort, "an agent from before ABORT")
     }
 
+    @MainActor
     func testConsoleIsForgotten() {
         let pc = Agent(["device_id": "pc", "name": "Desktop PC"])
         let before = ShellSession.of(pc)
