@@ -2,10 +2,12 @@ import SwiftUI
 
 /// Une ouverture en onde, à la place de l'hexagone ; la valeur est celle du réglage.
 enum OpeningWave: Int {
-    /// Un disque s'ouvre dans le noir ; les cases qu'il passe s'allument, puis pâlissent.
+    /// Les cases s'allument du centre vers les bords, et la nouvelle page paraît dans chacune.
     case tiles = 2
     /// Les triangles du pavage, du centre vers les bords : blancs, cyan, puis la nouvelle page.
     case triangles
+
+    var length: Double { self == .tiles ? Timing.openingWave : Timing.openingTriangles }
 }
 
 /// Un hexagone qui s'ouvre ou se referme sur une page. Core Animation le joue hors du fil principal :
@@ -151,26 +153,21 @@ final class HexRevealController<Content: View>: UIViewController {
     }
 
     private func tiles(_ run: HexRun, in lights: CALayer) {
-        let c = run.center, reach = hypot(c.x, c.y) + Hex.tile
-        // Une page qui s'en va disparaît d'un coup sous le noir
-        host.view.layer.opacity = run.to > run.from ? 1 : 0
-        let cover = shape(around(circle(c, reach)), in: lights), open = CABasicAnimation(keyPath: "path")
-        cover.fillRule = .evenOdd
-        cover.fillColor = UIColor(Palette.noir).cgColor
-        open.fromValue = around(circle(c, 1))
-        open.duration = run.length
-        cover.add(open, forKey: "path")
-        // Vitesse constante : ralentie à la fin, l'onde traversait l'écran trop vite pour être vue
-        let life = run.length * Double(Hex.tile / reach)
+        let c = run.center, opening = run.to > run.from, life = 0.3, far = hypot(c.x, c.y)
+        // Dans chaque case, la nouvelle page paraît en fondu pendant que la lumière pâlit
+        let cells = CALayer()
         HexBackdrop.forEachCell(origin: c, size: view.bounds.size) { _, _, at in
-            flash(Hex.outline(at, Hex.tile), at: run.length * Double(hypot(at.x - c.x, at.y - c.y) / reach), life, [(0, Palette.cyan.opacity(26 / 255)), (1, Palette.cyan.opacity(0))], run, lights)
+            let start = (run.length - life) * Double(min(1, hypot(at.x - c.x, at.y - c.y) / far))
+            // Un peu plus grande que la case, pour ne pas laisser de fente entre deux
+            let cell = shape(Hex.outline(at, Hex.tile + 0.6).cgPath, in: cells), fade = CAKeyframeAnimation(keyPath: "opacity")
+            cell.opacity = opening ? 1 : 0
+            fade.values = opening ? [0, 0, 1, 1] : [1, 1, 0, 0]
+            fade.keyTimes = [0, start, start + life * 0.7, run.length].map { NSNumber(value: $0 / run.length) }
+            fade.duration = run.length
+            cell.add(fade, forKey: "fade")
+            flash(Hex.outline(at, Hex.tile), at: start, life, [(0, Palette.cyan.opacity(0.32)), (1, Palette.cyan.opacity(0))], run, lights).lineWidth = 3
         }
-        // L'hexagone qui part du centre avec l'onde
-        let pulse = flash(Hex.outline(c, 140), at: 0, 0.16, [], run, lights), grow = CABasicAnimation(keyPath: "path")
-        pulse.lineWidth = 3
-        grow.fromValue = Hex.outline(c, 20).cgPath
-        grow.duration = 0.16
-        pulse.add(grow, forKey: "path")
+        host.view.layer.mask = cells
     }
 
     private func triangles(_ run: HexRun, in lights: CALayer) {
@@ -222,7 +219,7 @@ final class HexRevealController<Content: View>: UIViewController {
             part.duration = life
         }
         let both = CAAnimationGroup()
-        both.animations = fills.isEmpty ? [line] : [fill, line]
+        both.animations = [fill, line]
         both.duration = run.length
         face.add(both, forKey: "flash")
         return face
@@ -236,8 +233,6 @@ final class HexRevealController<Content: View>: UIViewController {
         lights.addSublayer(shape)
         return shape
     }
-
-    private func circle(_ c: CGPoint, _ r: CGFloat) -> Path { Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)) }
 
     private func clear() {
         CATransaction.begin()

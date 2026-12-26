@@ -62,8 +62,9 @@ enum Timing {
     /// Sur une page qui défile, le doigt reste posé un instant avant de prendre une case.
     static let sortHold = 0.15
     static let intro = 0.25
-    /// L'ouverture en onde, WAVE ou TRIANGLES.
-    static let openingWave = 1.1
+    /// Les ouvertures WAVE et TRIANGLES.
+    static let openingWave = 0.75
+    static let openingTriangles = 1.1
 
     // D'une page à l'autre
     static let menuPicked = 0.18
