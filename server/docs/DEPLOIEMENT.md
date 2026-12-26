@@ -42,7 +42,7 @@ Le serveur fait aussi lui-même une copie cohérente de la base une fois par jou
 
 ## Mises à jour automatiques
 
-Chaque fusion dans `testing` met à jour le VPS (`.github/workflows/deploy.yml`) :
+Chaque fusion dans `testing` met à jour le VPS (`../.github/workflows/deploy.yml`) :
 
 1. GitHub lance les tests du serveur et ceux de l'agent. Un échec arrête tout.
 2. Si la version de l'agent dépasse celle du VPS, il compile et signe `NexusAgent.exe`.
