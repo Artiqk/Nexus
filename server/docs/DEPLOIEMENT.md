@@ -1,7 +1,5 @@
 # Déploiement sur le VPS
 
-> Cette procédure n'a pas encore été testée sur un vrai VPS.
-
 Node n'est jamais exposé directement : il reste sur `127.0.0.1`, et Caddy s'occupe du HTTPS.
 
 ## Réglages
@@ -41,3 +39,36 @@ Puis http://127.0.0.1:3001, tant que la connexion SSH reste ouverte.
 Tout est dans le dossier `data/`. Arrête le serveur avant de le copier : SQLite y garde plusieurs fichiers qui vont ensemble.
 
 Le serveur fait aussi lui-même une copie cohérente de la base une fois par jour (au démarrage, puis il vérifie chaque heure), dans `data/backups/nexus-AAAA-MM-JJ.db`, et garde les 7 dernières. `BACKUP_DIR` choisit un autre dossier (un disque à part, c'est mieux), `BACKUP_KEEP` le nombre gardé (0 les arrête). Pour revenir à une copie : arrête le serveur, remplace `data/nexus.db` par elle (et supprime `nexus.db-wal` et `nexus.db-shm`), relance.
+
+## Mises à jour automatiques
+
+Chaque fusion dans `testing` met à jour le VPS (`../.github/workflows/deploy.yml`) :
+
+1. GitHub lance les tests du serveur et ceux de l'agent. Un échec arrête tout.
+2. Si la version de l'agent dépasse celle du VPS, il compile et signe `NexusAgent.exe`.
+3. Il se connecte en SSH à `deploy/nexus-deploy`, qui prend le commit sur GitHub, installe les dépendances et relance `nexus.service`.
+4. Si `/health` ne répond pas en 30 s, l'ancien code revient et le déploiement échoue. La base ne revient pas en arrière : après une migration, reprendre une copie de `data/backups/`.
+5. Le nouvel agent est déposé en dernier. Les PC attendent toujours UPDATE dans l'app.
+
+`.env` et `data/` ne sont jamais touchés. Une modification faite à la main sur le VPS dans un fichier suivi par git peut bloquer le déploiement, sans être écrasée.
+
+### Mise en place, une seule fois
+
+Le script attend le dépôt dans `/opt/nexus` (à root, branche `testing`) et un service `nexus`.
+
+1. Sur le VPS :
+   ```
+   sudo git -C /opt/nexus pull
+   sudo install -m 755 /opt/nexus/server/deploy/nexus-deploy /usr/local/sbin/
+   sudo nexus-deploy setup
+   ```
+   Une modification de ce script demande de refaire la ligne `install` : un déploiement ne le remplace pas.
+2. Sur GitHub, Settings > Environments : créer `production`, avec « Selected branches » limité à `testing`.
+3. Y ajouter cinq secrets : `VPS`, `VPS_KNOWN_HOSTS` et `VPS_SSH_KEY`, affichés par `setup`, puis `UPDATE_KEY` (tout le contenu du `.pem`) et `UPDATE_KEY_PASSWORD`.
+4. Actions > Deploy > Re-run all jobs, ou la prochaine fusion.
+
+Le port SSH doit être ouvert à toutes les adresses : celles de GitHub changent.
+
+### Ce que ça risque
+
+La clé SSH ne donne pas de session : elle ne peut que déployer un commit déjà dans `testing` et déposer un agent, que les PC refusent s'il est mal signé. Un compte GitHub volé peut en revanche modifier `testing`, donc prendre le serveur, et signer un agent. Garder la double authentification sur GitHub. En cas de doute, `sudo nexus-deploy setup` remplace la clé SSH, et `sudo userdel nexus-deploy` coupe tout.

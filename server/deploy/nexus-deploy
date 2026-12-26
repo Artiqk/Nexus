@@ -1,0 +1,119 @@
+#!/bin/bash
+# Côté VPS du déploiement automatique (.github/workflows/deploy.yml, docs/DEPLOIEMENT.md).
+# Installé dans /usr/local/sbin. La clé SSH de GitHub ne peut lancer que les deux premières commandes :
+#   nexus-deploy agent-version    version de l'agent proposé aux PC
+#   nexus-deploy deploy <commit>  installe ce commit de la branche BRANCH ; NexusAgent.exe et son .json arrivent
+#                                 dans un tar sur l'entrée standard, vide si l'agent n'a pas changé
+#   nexus-deploy setup            à lancer une fois à la main : compte, droits et clé SSH
+set -euo pipefail
+umask 022
+
+BRANCH=testing
+REPO=/opt/nexus
+SERVER=$REPO/server
+AGENT=$SERVER/agent
+SELF=/usr/local/sbin/nexus-deploy
+ACCOUNT=nexus-deploy
+
+# Enchaîné par && : « set -e » ne vaut pas dans une fonction appelée par « if ».
+# $1 : le commit ; $2 : son node_modules ; $3 : où ranger celui qu'il remplace.
+activate() {
+  git -C "$REPO" checkout -q -B "$BRANCH" "$1" &&
+    mv "$SERVER/node_modules" "$3" &&
+    mv "$2" "$SERVER/node_modules" &&
+    systemctl restart nexus &&
+    healthy
+}
+
+healthy() {
+  local port
+  port=$(sed -n 's/^PORT=\([0-9]*\).*/\1/p' "$SERVER/.env" 2>/dev/null || true)
+  for _ in {1..30}; do
+    sleep 1
+    curl -fs -m 2 -o /dev/null "http://127.0.0.1:${port:-3000}/health" && return
+  done
+  return 1
+}
+
+deploy() {
+  local commit=$1 before
+  [[ $commit =~ ^[0-9a-f]{40}$ ]] || { echo "Not a commit"; exit 2; }
+  exec 9> /run/nexus-deploy.lock
+  flock -w 300 9
+  work=$(mktemp -d "$REPO/.deploy-XXXXXX") # sur le même disque : node_modules se déplace d'un coup
+  trap 'rm -rf "$work"' EXIT
+  head -c 200M > "$work/agent.tar"
+
+  git -C "$REPO" fetch -q origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
+  # Une clé SSH volée ne peut donc installer que du code déjà fusionné.
+  git -C "$REPO" merge-base --is-ancestor "$commit" "origin/$BRANCH" || { echo "$commit is not on $BRANCH"; exit 2; }
+
+  # Installé à part : si npm échoue, le serveur en place n'a pas bougé.
+  git -C "$REPO" show "$commit:server/package.json" > "$work/package.json"
+  git -C "$REPO" show "$commit:server/package-lock.json" > "$work/package-lock.json"
+  npm --prefix "$work" ci --omit=dev --ignore-scripts --no-audit --no-fund
+
+  before=$(git -C "$REPO" rev-parse HEAD)
+  if ! activate "$commit" "$work/node_modules" "$work/old"; then
+    journalctl -u nexus -n 20 --no-pager -o cat || true
+    echo "The new server did not start. Going back to $before."
+    if activate "$before" "$work/old" "$work/failed"; then echo "The previous server is running again."; else echo "THE PREVIOUS SERVER DID NOT START EITHER."; fi
+    exit 1
+  fi
+  echo "Server $(node -p "require('$SERVER/package.json').version") is running."
+
+  if [ -s "$work/agent.tar" ]; then
+    # -O n'écrit que du contenu : un lien glissé dans le tar ne mène nulle part.
+    tar -xOf "$work/agent.tar" NexusAgent.exe > "$AGENT/new.exe"
+    tar -xOf "$work/agent.tar" NexusAgent.exe.json > "$AGENT/new.exe.json"
+    [ -s "$AGENT/new.exe" ] && [ -s "$AGENT/new.exe.json" ]
+    mv "$AGENT/new.exe" "$AGENT/NexusAgent.exe"
+    mv "$AGENT/new.exe.json" "$AGENT/NexusAgent.exe.json"
+    echo "Agent $(agent_version) is ready. PCs update when you hold UPDATE in the app."
+  fi
+}
+
+agent_version() {
+  [ ! -f "$AGENT/NexusAgent.exe.json" ] || node -p "JSON.parse(fs.readFileSync('$AGENT/NexusAgent.exe.json', 'utf8')).version"
+}
+
+setup() {
+  local home=/var/lib/$ACCOUNT key address port host
+  id "$ACCOUNT" > /dev/null 2>&1 || useradd --system --create-home --home-dir "$home" --shell /bin/sh "$ACCOUNT"
+  echo "$ACCOUNT ALL=(root) NOPASSWD: $SELF agent-version, $SELF deploy *" > "/etc/sudoers.d/$ACCOUNT"
+  chmod 440 "/etc/sudoers.d/$ACCOUNT"
+  visudo -cqf "/etc/sudoers.d/$ACCOUNT"
+
+  key=$(mktemp -d)
+  trap 'rm -rf "'"$key"'"' EXIT
+  ssh-keygen -q -t ed25519 -N '' -C github-deploy -f "$key/id"
+  mkdir -p "$home/.ssh"
+  # Remplace l'ancienne clé : relancer setup la révoque. Le fichier reste à root, le compte ne peut pas s'en ajouter.
+  echo "restrict,command=\"sudo $SELF \$SSH_ORIGINAL_COMMAND\" $(cat "$key/id.pub")" > "$home/.ssh/authorized_keys"
+  chmod 755 "$home" "$home/.ssh"
+
+  address=$(hostname -I | cut -d' ' -f1)
+  port=$(sshd -T | sed -n 's/^port //p' | head -1)
+  host=$address
+  [ "$port" = 22 ] || host="[$address]:$port"
+  cat <<END
+
+Three secrets for GitHub (environment "production"). Never paste them in a chat.
+
+--- VPS (check that this is the public address) ---
+ssh://$ACCOUNT@$address:$port
+
+--- VPS_KNOWN_HOSTS ---
+$host $(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)
+
+--- VPS_SSH_KEY (shown only once) ---
+$(cat "$key/id")
+END
+}
+
+case ${1:-} in
+  agent-version) agent_version ;;
+  deploy) deploy "${2:-}" ;;
+  setup) setup ;;
+  *) echo "Usage: nexus-deploy agent-version | deploy <commit> | setup"; exit 2 ;;
+esac
