@@ -7,7 +7,11 @@ final class WalkthroughTests: XCTestCase {
 
     private let app = XCUIApplication()
 
-    override func setUp() { continueAfterFailure = false }
+    override func setUp() {
+        continueAfterFailure = false
+        // L'app remplit le champ avec le dernier serveur appairé : l'adresse tapée viendrait après
+        app.launchArguments = ["-last_server", ""]
+    }
 
     /// Les pages ajoutées après la première version, en parcours séparés : relancer l'un ne refait pas
     /// les autres. Un écran manqué n'arrête pas un parcours : les suivants sont quand même capturés.
