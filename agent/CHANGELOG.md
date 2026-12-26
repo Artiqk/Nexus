@@ -1,5 +1,9 @@
 # Changelog — Nexus agent (Windows)
 
+## 1.11.2 — 2026-12-26
+Server and app unchanged.
+- SEC_CHAT: once the line is cut, the red cross closes the window at once instead of doing nothing until the countdown ends.
+
 ## 1.11.1 — 2026-12-26
 Server and app unchanged.
 - **Fixed for real: SEC_CHAT opens above the window you are typing in.** The fix of 1.11.0 did not work on Windows. The window that approves a new phone gets the same correction.
