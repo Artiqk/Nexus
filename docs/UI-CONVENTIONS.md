@@ -21,7 +21,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 |---|---|---|
 | **HACK screen** | The lock of a PC: bullet info, the UNLOCK diamond, then the phone's fingerprint or PIN (unless the lock is off for that PC). First unlock of a PC: the code of the phone replaces the bullet info until the PC approves it. Skipped when the PC was used less than 5 min ago (iPhone 1.2.0) | TargetActivity, BulletInfo |
 | **Pairing screen** | Server (found on the local network, or typed), code, the PAIR diamond | PairingActivity |
-| **Menu** | Category pages with the small hexagons | SimpleMenu, HexMenuView |
+| **Menu** | Category pages with the small hexagons. On iPhone (1.14.0), SETTINGS › Menu layout: **GRID** (three columns), **CORE** or **STRIPS** | SimpleMenu, HexMenuView; HexMenu, MenuGrid |
 | **Command page** | One command at a time, swipe left/right to the next | SimpleActivity, CommandStage |
 | **Result screen** | Full screen opened by a command (Port scan, Profiler, Screens…) | one Activity per tool |
 | **Tool screen** | A result screen you work in (Files, Transfer, Processes, Console, the routine editor): the only kind with a close hex | FilesActivity, RoutineEditActivity… |
@@ -96,6 +96,8 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 - **Active**: cyan edge as long as the state lasts (Jammer on, Eavesdrop listening, timer). Tap the hex again to stop. A command that is active keeps its **menu hex** cyan too, and so does a command left while it runs, with its elapsed time.
 - **Runs at once** (iPhone 1.2.0): Previous, Play / Pause, Next and Mute run with a tap on their menu hex, marked by a brighter edge. White while the PC answers, then the done check. Hold opens the page.
 - **Sorting the menu** (iPhone 1.4.0): the sort hexagon at the end of the menu title, white with a check while sorting. Edges are lighter and nothing runs; the command under the finger is white with a cyan edge, its place a dashed cyan hex. Held half a second over a tab, it moves there. ROUTINES takes no command.
+- **CORE** (iPhone 1.14.0): the category icon in grey on the centre tile, which is not a button, and the menu hexes on its six corners, clockwise from the top. Fewer than six spread out; more go on down the grid.
+- **STRIPS** (iPhone 1.14.0): one row per command with a cut corner, black icon on a white square, name, then a grey note of a few words (`MenuNotes`: a new command needs one). Running: cyan square, edge and note. Under the finger: the whole row is white.
 - **Opens a list** (iPhone 1.6.0): LAUNCH has no page of its own in the menu, a tap opens its list. There, a tap on a row starts the app at once: white row while the PC answers, then `✓ started` in cyan. Swiping between command pages still shows its main hex, which opens the list.
 - **Left, then finished**: nothing opens by itself. The menu hex keeps a `DONE` mark (cyan) or `FAILED` (red) until it is opened, and its tab a small square of the same colour.
 - **A new agent version waits**: the PC on the Agent map gets a white edge, the UPDATE icon in black on a white square at its top right corner, and `update 1.6.0` in white. UPDATE shows in POWER only then, and that tab gets a white square.

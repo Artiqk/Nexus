@@ -321,6 +321,29 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual((["intel": ["bsod"], "media": ["open_url", "mute"]] as CardOrder).adoptingPrank(), ["intel": ["bsod"], "media": ["open_url", "mute"]])
     }
 
+    /// Dans chaque disposition, une case se retrouve depuis son centre, et deux cases ne se touchent pas.
+    func testMenuGrid() {
+        for layout in [MenuLayout.grid, .core, .strips] {
+            let grid = MenuGrid(390, layout)
+            for count in 1...14 {
+                let centers = (0..<count).map { grid.center($0, of: count) }
+                for (i, a) in centers.enumerated() {
+                    XCTAssertEqual(grid.slot(a, of: count), i, "\(layout) \(i)/\(count)")
+                    XCTAssertLessThanOrEqual(grid.origin(i, of: count).y + grid.row, grid.height(count))
+                    for b in centers[..<i] { XCTAssertGreaterThan(hypot(a.x - b.x, a.y - b.y), 2 * grid.radius) }
+                }
+            }
+        }
+        let core = MenuGrid(390, .core)
+        // L'icône du milieu n'est pas une case
+        XCTAssertFalse(core.holds(0, of: 6, core.core))
+        // La grande case tombe au centre de l'écran, même sous le lecteur de MEDIA ; sur un petit écran, elle garde sa place
+        XCTAssertEqual(core.shift(153, 422), 92, accuracy: 0.01)
+        XCTAssertEqual(core.shift(247, 422), -2, accuracy: 0.01)
+        XCTAssertEqual(core.shift(200, 333), 0, accuracy: 0.01)
+        XCTAssertEqual(MenuGrid(390, .strips).shift(153, 422), 0)
+    }
+
     /// La première ligne du menu tombe sur une rangée du pavage, ou garde sa place si elle est trop loin.
     func testMenuRow() {
         XCTAssertEqual(HexMenu.rowShift(200, 422, 130), 27, accuracy: 0.01)

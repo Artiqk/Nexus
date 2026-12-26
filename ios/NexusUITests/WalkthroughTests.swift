@@ -7,7 +7,11 @@ final class WalkthroughTests: XCTestCase {
 
     private let app = XCUIApplication()
 
-    override func setUp() { continueAfterFailure = false }
+    override func setUp() {
+        continueAfterFailure = false
+        // L'app remplit le champ avec le dernier serveur appairé : l'adresse tapée viendrait après
+        app.launchArguments = ["-last_server", ""]
+    }
 
     /// Les pages ajoutées après la première version, en parcours séparés : relancer l'un ne refait pas
     /// les autres. Un écran manqué n'arrête pas un parcours : les suivants sont quand même capturés.
@@ -51,6 +55,50 @@ final class WalkthroughTests: XCTestCase {
         tab("POWER")
         XCTAssertTrue(app.buttons["Lock"].isHittable, "RESET ALL did not bring Lock back")
         shoot("sort-reset")
+    }
+
+    /// CORE et STRIPS, choisis dans les réglages : une page et son retour, puis le tri.
+    func testMenuLayouts() throws {
+        let pc = try enter()
+        for (name, x) in [("core", 0.5), ("strips", 0.83)] {
+            back()
+            XCTAssertTrue(pc.waitForExistence(timeout: 20))
+            sleep(1)
+            rail("View", 0.5)
+            sleep(2)
+            rail("Menu layout", x)
+            shoot("settings-" + name)
+            rail("View", 0.17)
+            sleep(2)
+            // Ouvert il y a moins de 5 min : sans Face ID
+            pc.tap()
+            XCTAssertTrue(app.buttons["Tab POWER"].waitForExistence(timeout: 20))
+            sleep(2)
+            shoot("menu-" + name)
+            open("Lock")
+            closePage()
+            for page in ["INTEL", "MEDIA", "ROUTINES"] {
+                tab(page)
+                shoot("menu-" + name + "-" + page)
+            }
+            tab("POWER")
+            app.buttons["Sort commands"].tap()
+            sleep(1)
+            let lock = app.buttons["Lock"], first = app.buttons["Shut down"], corner = first.frame
+            let from = lock.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)), to = first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+            from.press(forDuration: 0.3, thenDragTo: to)
+            sleep(1)
+            shoot("sort-" + name)
+            XCTAssertEqual(lock.frame.minX, corner.minX, accuracy: 2, "Lock did not take the first place")
+            XCTAssertEqual(lock.frame.minY, corner.minY, accuracy: 2, "Lock did not take the first place")
+            app.buttons["Reset All"].tap()
+            app.buttons["Done sorting"].tap()
+        }
+        back()
+        XCTAssertTrue(pc.waitForExistence(timeout: 20))
+        rail("View", 0.5)
+        sleep(2)
+        rail("Menu layout", 0.17)
     }
 
     /// SEC_CHAT : la croix coupe la ligne, puis ferme la page, et rien ne se rouvre.
@@ -143,6 +191,8 @@ final class WalkthroughTests: XCTestCase {
         let code = try pairingCode().filter { $0 != "-" }
         app.textFields["code"].typeText(String(code.prefix(4)))
         sleep(1)
+        // Sur le Mac de GitHub, le clavier se ferme parfois entre les deux
+        if !app.keyboards.firstMatch.exists { app.textFields["code"].tap() }
         app.textFields["code"].typeText(String(code.dropFirst(4)) + "\n")
         let pc = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'DESKTOP_PC'")).firstMatch
         XCTAssertTrue(pc.waitForExistence(timeout: 20))

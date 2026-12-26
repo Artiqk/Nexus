@@ -13,6 +13,7 @@ struct OptionsPanel: View {
     @State private var sounds = Prefs.sounds
     @State private var opening = openings.firstIndex(of: Prefs.openingStyle) ?? 0
     @State private var wave = waves.firstIndex(of: Prefs.waveStyle) ?? 0
+    @State private var menu = Prefs.menuLayout.rawValue
     @State private var result = Prefs.openPage ? 0 : 1
     @State private var autoPanel = Prefs.autoPanel
     @State private var style = TitleStyle.shared
@@ -28,6 +29,9 @@ struct OptionsPanel: View {
             }
             .onChange(of: result) { Prefs.openPage = result == 0 }
             OptionToggle(name: "Open the panel by itself", description: "When a command ends", isOn: $autoPanel).onChange(of: autoPanel) { Prefs.autoPanel = autoPanel }
+            OptionRow(name: "Menu layout", description: "How a PC shows its commands") {}
+            RailSwitch(caption: "Menu layout", labels: ["GRID", "CORE", "STRIPS"], choice: $menu, width: whole, showsCaption: false)
+                .onChange(of: menu) { Prefs.menuLayout = MenuLayout(rawValue: menu) ?? .grid }
             OptionRow(name: "Opening animation", description: "From UNLOCK to the menu") {}
             RailSwitch(caption: "Opening animation", labels: ["IRIS", "WAVE", "TRIANGLES", "OFF"], choice: $opening, width: whole, showsCaption: false)
                 .onChange(of: opening) { Prefs.openingStyle = Self.openings[opening] }

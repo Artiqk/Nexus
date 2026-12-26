@@ -1,5 +1,12 @@
 # Changelog — Nexus iPhone app
 
+## 1.14.0 — 2026-12-26
+Mockups: `2-core-and-setting-v1.png` and `3-strips-v1.png` (`nexus/maquettes-menu/`).
+- **SETTINGS › Menu layout: GRID | CORE | STRIPS**, for every PC and every tab, ROUTINES too. GRID is the menu as it was, and stays the default.
+- **CORE**: the icon of the category in the center, its commands on the corners of the big hexagon. From the seventh, they go on down the background, then the page scrolls.
+- **STRIPS**: one row per command, with its name in large and what it does. The second line also says which ones run at once, the time of a command that runs, and the number of steps of a routine.
+- The order you sorted is the same in the three layouts, and sorting works in each.
+
 ## 1.13.0 — 2026-12-26
 Needs server 1.11.0 and agent 1.12.0; with an older agent, SHELL stays as it was. Mockup: `1-shell-live-v1.png` (`nexus/maquettes-shell-live/`).
 - **SHELL console: the output shows while the command runs**, with the time counting under it. If you stop the command or it fails, what had arrived stays.

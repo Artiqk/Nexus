@@ -5,6 +5,7 @@
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
+const { DatabaseSync } = require('node:sqlite')
 const { createNexus } = require('../src/nexus')
 const { startFakeAgent } = require('./lib/fake-agent')
 const { createKey, unlock, signCommand } = require('./lib/phone-key')
@@ -19,6 +20,10 @@ async function main() {
   fs.writeFileSync(`${agentExe}.json`, JSON.stringify({ version: '1.6.0' }))
   const nexus = createNexus({ dbPath: path.join(folder, 'demo.db'), heartbeatInterval: 3000, agentExe })
   const { apiUrl, adminUrl } = await nexus.start()
+  // Un téléphone appairé ici voit tous les PC, sans passer par le tableau de bord : les tests de l'iPhone en ont besoin.
+  const db = new DatabaseSync(path.join(folder, 'demo.db'))
+  db.exec("CREATE TRIGGER demo_rights AFTER INSERT ON devices WHEN NEW.type = 'application' BEGIN UPDATE devices SET all_pcs = 1 WHERE device_id = NEW.device_id; END")
+  db.close()
 
   const request = async (url, body, headers = {}) => {
     const response = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) })

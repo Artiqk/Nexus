@@ -115,6 +115,29 @@ final class StateScreenshots: XCTestCase {
         try await shoot("logs-rail", AllLogs().padding(.vertical, 100))
     }
 
+    /// Les dispositions CORE et STRIPS : une page courte, une longue, et MEDIA avec ses cases qui partent d'un toucher.
+    func testMenuLayouts() async throws {
+        defer {
+            Session.shared.catalogue = nil
+            UserDefaults.standard.removeObject(forKey: "menu_layout")
+        }
+        let pages: [(String, String, [[String]])] = [
+            ("intel", "spider", [["profile", "Profiler", "profiler"], ["eavesdrop", "Eavesdrop", "microphone"], ["clipboard_set", "Clipboard", "clipboard"], ["file_list", "Files", "files"],
+                                 ["shell", "Shell", "cmd"], ["screenshot", "Screenshot", "screenshot"], ["lock", "Lock", "lock"]]),
+            ("prank", "prank", [["message_box", "Whisper", "popup"], ["open_url", "Open_url", "open_url"], ["screamer", "Screamer", "screamer"]]),
+            ("media", "play", [["media_previous", "Previous", "media_previous"], ["media_play_pause", "Play_pause", "media_play_pause"], ["media_next", "Next", "media_next"],
+                               ["mute", "Mute", "audio_mute"], ["volume_set", "Volume", "audio_high"], ["audio_output_set", "Output", "audio_output"]]),
+        ]
+        for (layout, name) in [(MenuLayout.core, "core"), (.strips, "strips")] {
+            Prefs.menuLayout = layout
+            for (id, icon, commands) in pages {
+                Session.shared.catalogue = Catalogue(["categories": [["id": id, "label": id.capitalized, "icon": icon]],
+                                                      "commands": commands.map { ["cmd_id": $0[0], "category": id, "label": $0[1], "icon": $0[2]] }])
+                try await shoot("menu-\(name)-\(id)", CommandsScreen(model: CommandModel(Agent(["device_id": "pc", "name": "Desktop PC", "status": "online", "commands": commands.map { $0[0] }]))))
+            }
+        }
+    }
+
     private func processes(_ model: ProcessesModel) -> some View { ProcessesPage(model: model).padding(.top, 170).background(Palette.noir) }
 
     func testServerUnreachable() async throws {
