@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: 'Tests to run: unit tests by default, all (30 min), or one, e.g. NexusUITests/WalkthroughTests/testRoutinesAndSettings'
+        description: 'Tests to run: unit tests by default, all (30 min), or some, separated by spaces, e.g. NexusUITests/WalkthroughTests/testRoutinesAndSettings'
         default: 'NexusTests/ProtocolTests'
 
 permissions:
@@ -69,7 +69,7 @@ jobs:
           xcrun simctl spawn "$SIMULATOR" notifyutil -s com.apple.BiometricKit.enrollmentChanged 1
           xcrun simctl spawn "$SIMULATOR" notifyutil -p com.apple.BiometricKit.enrollmentChanged
           xcodebuild test -project Nexus.xcodeproj -scheme Nexus -destination "id=$SIMULATOR" \
-            -derivedDataPath build -resultBundlePath out/tests.xcresult -quiet ${ONLY:+"-only-testing:$ONLY"}
+            -derivedDataPath build -resultBundlePath out/tests.xcresult -quiet ${ONLY:+$(printf -- '-only-testing:%s ' $ONLY)}
       - name: Screenshots
         if: always() && inputs.only != 'NexusTests/ProtocolTests'
         working-directory: ios
