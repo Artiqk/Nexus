@@ -182,6 +182,13 @@ final class CommandModel {
     private var jamShown: Bool { jam != nil && agent.isOnline && isJammer }
     var jamLive: Bool { jamShown && phase != .result }
     var onMedia: Bool { card.map { CommandIds.media.contains($0.def.id) } ?? false }
+    /// La commande en cours qu'ABORT peut arrêter : dès que son chargeur est là, si l'agent sait le faire.
+    private var abortable: Runs.Entry? {
+        guard phase == .running, agent.canAbort, let entry = stage.waiting, entry.requestId != nil, !entry.aborting else { return nil }
+        return entry
+    }
+    /// ABORT sous l'hexagone : pour une minuterie, ou pour la commande en cours.
+    var showsAbort: Bool { countdown != nil || abortable != nil }
     private var isUpdate: Bool { card?.def.id == CommandIds.agentUpdate }
     /// UPDATE tourne sur cette page : le PC part puis revient, son titre reste.
     var updating: Bool { isUpdate && phase == .running }
@@ -245,6 +252,7 @@ final class CommandModel {
         missing = false
         invert(false)
         endHold()
+        endAbort()
     }
 
     private func say(_ text: String, _ color: Color = Palette.brume) {
@@ -623,6 +631,7 @@ final class CommandModel {
         phase = .result
         lastCommand = entry.command
         if let error = entry.error, Router.shared.handle(error, agent) { return }
+        if let command = entry.command, command.isAborted { return aborted(command, held: entry.def.isHeld) }
         Sfx.failure()
         reset()
         if entry.error?.code == AgentUpdate.failed {
@@ -642,6 +651,15 @@ final class CommandModel {
         }
         iconGlitch += 1
         blink(4, after: Timing.failureBlinkFirst)
+    }
+
+    /// Arrêtée exprès : ni rouge ni son d'échec.
+    private func aborted(_ command: Command, held: Bool) {
+        remember(command)
+        reset()
+        iconGlitch += 1
+        stage.lines = [Line(text: "\\\\ABORTED · " + Format.duration(command.took), color: Palette.craie),
+                       Line(text: (held ? "hold" : "tap") + " the icon to run it again", color: Palette.brume)]
     }
 
     /// L'icône rouge clignote deux fois.
@@ -741,7 +759,7 @@ final class CommandModel {
     }
 
     private func lastRun(_ card: Card, _ command: Command) {
-        stage.handle = Handle(title: command.isFailed ? "LAST RUN · FAILED" : "LAST RUN", failed: command.isFailed)
+        stage.handle = Handle(title: "LAST RUN" + (command.isAborted ? " · ABORTED" : command.isFailed ? " · FAILED" : ""), failed: command.isFailed && !command.isAborted)
         // La dernière saisie revient dans le champ ; ce qu'on a déjà tapé gagne
         if drafts[card.id] == nil, !typing, let value = card.lastTyped(command.parameters) {
             drafts[card.id] = value
@@ -1002,23 +1020,32 @@ final class CommandModel {
 
     /// ABORT : le losange tenu 0,5 s ; lâché ou quitté avant, rien ne part.
     func startAbort() {
-        guard phase != .running, abortStart == nil else { return }
-        let start = Date.now
+        guard showsAbort, abortStart == nil else { return }
+        let start = Date.now, entry = abortable
         abortStart = start
         stopSound = Sfx.hold()
         Task {
             try? await Task.sleep(for: .seconds(Timing.hold))
             guard abortStart == start, !closed else { return }
             stopSound = nil
-            await abort()
+            if let entry { await abort(entry) } else { await abort() }
         }
     }
 
     func endAbort() {
-        guard abortStart != nil, phase != .running else { return }
+        guard abortStart != nil else { return }
         abortStart = nil
         stopSound?()
         stopSound = nil
+    }
+
+    /// La commande en cours. La page attend ce que dit le PC : arrêtée, ou finie avant.
+    private func abort(_ entry: Runs.Entry) async {
+        abortStart = nil
+        Haptics.granted()
+        do { try await Runs.shared.abort(entry) } catch let error as ApiError {
+            if entry === current, !closed { refused(error) }
+        } catch {}
     }
 
     private func abort() async {

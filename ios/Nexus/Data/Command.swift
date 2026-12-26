@@ -36,6 +36,8 @@ struct Command {
     }
 
     var isFailed: Bool { status == "failed" }
+    /// Arrêtée par ABORT : un échec pour le serveur, pas pour celui qui l'a demandé.
+    var isAborted: Bool { isFailed && errorCode == "ABORTED" }
     var isFinished: Bool { isFailed || status == "done" }
     /// Durée totale en millisecondes, ou 0 si la commande n'est pas finie.
     var took: Int { finishedAt > 0 && createdAt > 0 ? finishedAt - createdAt : 0 }

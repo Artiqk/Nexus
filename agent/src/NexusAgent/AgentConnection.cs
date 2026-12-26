@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.WebSockets;
 using System.Reflection;
@@ -32,6 +33,9 @@ internal sealed class AgentConnection(AgentConfig config, string token, CommandR
 
     private readonly SignedCommands _signed = new(config);
     private readonly FileUploads _uploads = new(config, token);
+
+    /// <summary>Les commandes en cours, par request_id : « abort » en arrête une.</summary>
+    private readonly ConcurrentDictionary<string, CancellationTokenSource> _running = new(StringComparer.Ordinal);
 
     // Événements de session survenus hors connexion : envoyés après le prochain « hello ».
     private const int MaxPendingEvents = 20;
@@ -138,6 +142,7 @@ internal sealed class AgentConnection(AgentConfig config, string token, CommandR
                 os = SystemDescription.WindowsVersion(),
                 commands = commands.Ids.Prepend(CommandIds.TrustPhone),
                 apps = config.Apps.Select(app => new { id = app.Id, name = app.Name }),
+                can_abort = true,
             });
             object[] pending;
             lock (_eventsLock)
@@ -237,7 +242,7 @@ internal sealed class AgentConnection(AgentConfig config, string token, CommandR
         {
             using var document = JsonDocument.Parse(bytes);
             var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object || Text(root, "type") is not ("command" or "upload")) return; // Rien d'autre n'est attendu.
+            if (root.ValueKind != JsonValueKind.Object || Text(root, "type") is not ("command" or "upload" or "abort")) return; // Rien d'autre n'est attendu.
             requestId = Text(root, "request_id");
             message = root.Clone();
         }
@@ -247,8 +252,22 @@ internal sealed class AgentConnection(AgentConfig config, string token, CommandR
             return;
         }
         if (requestId is null) return;
+        if (Text(message, "type") == "abort")
+        {
+            Abort(requestId);
+            return;
+        }
 
         _ = Task.Run(() => Text(message, "type") == "upload" ? UploadAsync(socket, requestId, message, stop) : ExecuteAsync(socket, requestId, message, stop), stop);
+    }
+
+    /// <summary>Non signé : il ne peut qu'arrêter une commande, jamais en lancer une. Déjà finie : sans effet.</summary>
+    private void Abort(string requestId)
+    {
+        if (!_running.TryGetValue(requestId, out var running)) return;
+        Log.Info($"Abort asked ({requestId}).");
+        // À part : l'annulation peut faire tourner la suite de la commande sur ce fil, celui de la réception.
+        _ = running.CancelAsync();
     }
 
     /// <summary>
@@ -306,12 +325,15 @@ internal sealed class AgentConnection(AgentConfig config, string token, CommandR
         }
 
         Log.Info($"Received {cmdId} ({requestId}).");
+        // Pas de Dispose : Abort peut encore la tenir, et sans minuteur elle ne garde rien.
+        var abort = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        _running[requestId] = abort;
         await TrySendAsync(socket, new { type = "running", request_id = requestId });
         try
         {
             // stream : ce serveur viendra chercher le fichier lui-même. Non signé, il ne change que le chemin des octets.
             var streamed = cmdId == CommandIds.FileGet && message.TryGetProperty("stream", out var stream) && stream.ValueKind == JsonValueKind.True;
-            var outcome = streamed ? _uploads.Describe(requestId, parameters) : await command.RunAsync(parameters, stop);
+            var outcome = streamed ? _uploads.Describe(requestId, parameters) : await command.RunAsync(parameters, abort.Token);
             var result = outcome is AfterReply deferred ? deferred.Result : outcome;
             await TrySendAsync(socket, new { type = "result", request_id = requestId, status = "done", result });
             Log.Info($"Done {cmdId}.");
@@ -334,15 +356,22 @@ internal sealed class AgentConnection(AgentConfig config, string token, CommandR
             await TrySendAsync(socket, Failed(requestId, error.Code, error.Message));
             Log.Info($"Failed {cmdId}: {error.Code} {error.Message}");
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (abort.IsCancellationRequested)
         {
-            // L'agent s'arrête : le serveur marquera la commande AGENT_DISCONNECTED.
+            // Sinon l'agent s'arrête : le serveur marquera la commande AGENT_DISCONNECTED.
+            if (stop.IsCancellationRequested) return;
+            await TrySendAsync(socket, Failed(requestId, "ABORTED", "Stopped from the phone."));
+            Log.Info($"Aborted {cmdId}.");
         }
         catch (Exception error)
         {
             // Une erreur imprévue ne doit jamais faire tomber l'agent.
             await TrySendAsync(socket, Failed(requestId, "AGENT_ERROR", "Unexpected error in the agent."));
             Log.Error($"Unexpected error in {cmdId}: {error}");
+        }
+        finally
+        {
+            _running.TryRemove(requestId, out _);
         }
     }
 

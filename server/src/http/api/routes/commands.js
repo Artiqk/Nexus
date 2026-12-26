@@ -72,6 +72,13 @@ function commandRoutes({ commands, unlocks, transfers }) {
     res.json(command)
   })
 
+  // 202 : la demande est partie. La commande dit elle-même comment elle a fini.
+  router.post('/:id/abort', (req, res) => {
+    const deviceId = currentDevice(res).device_id
+    unlocks.check(deviceId, commands.get(req.params.id, deviceId).agent_id)
+    res.status(202).json(commands.abort(req.params.id, deviceId))
+  })
+
   // Le fichier rendu par TRANSFER ou FILES, en octets : sa taille est connue d'avance,
   // l'application peut afficher la progression. Le type réel est dans le résultat.
   router.get('/:id/file', async (req, res) => {

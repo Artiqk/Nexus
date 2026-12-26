@@ -19,7 +19,7 @@ const ROUTINES_PER_AGENT = 30
 const NOTE_MAX = 40
 
 /** @type {AgentInfo} */
-const NO_INFO = { hostname: null, os: null, agent_version: null, commands: [], apps: [] }
+const NO_INFO = { hostname: null, os: null, agent_version: null, commands: [], apps: [], can_abort: false }
 
 /** @param {string} message */
 const invalid = (message) => new NexusError('INVALID_PARAMETER', message)

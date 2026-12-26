@@ -107,6 +107,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 
 - Two grid triangles under the main hex bottom tip. **One diamond per screen, max.** Files is the one exception: its **action hex** groups four actions.
 - The main hex is the command; the diamond is the one extra action (UNLOCK, ABORT, GET, KILL, DELETE, REC).
+- **ABORT** (iPhone): comes with the timer bar, after 1 s, on every Command page whose command still runs, and stops it on the PC. Held 0.5 s. In the SHELL console, the send hex turns into a red stop, one tap. An aborted command is never red: `\\ABORTED · 6.4 s`, STOP in LOGS. If the PC could not stop it in time, its real result shows.
 - **Rest**: filled. White = normal, red = dangerous (ABORT, KILL, DELETE), steel grey = something is still missing, the hint line says what (PAIR).
 - Only UNLOCK has the **edge**: a V inside, along the two bottom sides, in the color of the word (`DiamondButton.showEdge()`).
 - **Held or busy**: outline only. Holding fills the **main hex**, never the diamond.

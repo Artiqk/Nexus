@@ -85,6 +85,34 @@ test('délai dépassé : failed, et la réponse tardive est ignorée', async (t)
   assert.equal((await read(id)).status, 'failed')
 })
 
+test('arrêter une commande : le PC répond ABORTED, ou son vrai résultat si c’est trop tard', async (t) => {
+  const { api, app, agentDevice, connect, command, read, pair } = await scene(t)
+  const hello = { commands: ['trust_phone', 'ping'] }
+  const abort = (id, token = app.token) => api(`/commands/${id}/abort`, { method: 'POST', token })
+
+  const old = (await command('ping')).body.request_id
+  assert.equal((await abort(old)).body.error.code, 'AGENT_OUTDATED')
+
+  const agent = await connect(agentDevice.token, { hello: { ...hello, can_abort: true } })
+  const send = () => until(async () => (await command('ping')).body.request_id)
+  const id = await send()
+  assert.equal((await abort(id, (await pair('application', 'Autre')).token)).status, 404)
+  const asked = await until(async () => { const answer = await abort(id); return answer.status === 202 && answer })
+  assert.equal(asked.body.status, 'waiting')
+  const received = await until(() => agent.inbox.find((message) => message.type === 'abort'))
+  assert.equal(received.request_id, id)
+  agent.send({ type: 'result', request_id: id, status: 'failed', error: { code: 'ABORTED', message: 'Stopped from the phone.' } })
+  const stopped = await until(async () => { const c = await read(id); return c.status === 'failed' && c })
+  assert.equal(stopped.error.code, 'ABORTED')
+  assert.equal((await abort(id)).body.status, 'failed')
+  assert.equal(agent.inbox.filter((message) => message.type === 'abort').length, 1)
+
+  const late = await send()
+  await abort(late)
+  agent.send({ type: 'result', request_id: late, status: 'done', result: { reply: 'pong' } })
+  await until(async () => (await read(late)).status === 'done')
+})
+
 test('capture d’écran : lisible, mais jamais écrite en base', async (t) => {
   const { command, read, agent } = await scene(t, { volatileTtl: 1 })
   const id = (await command('screenshot')).body.request_id

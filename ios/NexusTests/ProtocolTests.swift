@@ -492,6 +492,14 @@ final class ProtocolTests: XCTestCase {
     }
 
     @MainActor
+    func testAborted() {
+        let stopped = Command(["status": "failed", "error": ["code": "ABORTED", "message": "Stopped from the phone."]])
+        XCTAssertTrue(stopped.isAborted && stopped.isFinished)
+        XCTAssertFalse(Command(["status": "failed", "error": ["code": "TIMEOUT"]]).isAborted)
+        XCTAssertTrue(Agent(["device_id": "pc", "can_abort": true]).canAbort)
+        XCTAssertFalse(Agent(["device_id": "pc"]).canAbort, "an agent from before ABORT")
+    }
+
     func testConsoleIsForgotten() {
         let pc = Agent(["device_id": "pc", "name": "Desktop PC"])
         let before = ShellSession.of(pc)

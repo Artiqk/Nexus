@@ -87,15 +87,17 @@ struct LogLine: View {
         let mono = Typeface.mono(Typeface.sp(12))
         let time = Format.time(command.createdAt)
         let catalogue = Session.shared.catalogue
+        // Arrêtée exprès : pas de rouge
+        let failed = command.isFailed && !command.isAborted
         Button(action: action) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 8) {
                     Text(time).foregroundStyle(Palette.brume)
                     Text(word)
                         .bold()
-                        .foregroundStyle(command.isFailed ? Palette.noir : command.isFinished ? Palette.brume : Palette.craie)
+                        .foregroundStyle(failed ? Palette.noir : command.isFinished ? Palette.brume : Palette.craie)
                         .padding(.horizontal, 3)
-                        .background(command.isFailed ? Palette.alerte : .clear)
+                        .background(failed ? Palette.alerte : .clear)
                     PixelIcon(name: catalogue?.icon(command.cmdId) ?? "info_circled", size: 16)
                     Text(catalogue?.label(command.cmdId) ?? command.cmdId)
                         .font(Typeface.text(Typeface.sp(15)).font)
@@ -105,7 +107,7 @@ struct LogLine: View {
                 }
                 if !detail.isEmpty {
                     // Aligné sous le nom de la commande
-                    Text(verbatim: detail).foregroundStyle(command.isFailed ? Palette.alerteTexte : Palette.brume).padding(.leading, mono.width(time) + mono.width("WAIT") + 6 + 16 + 3 * 8)
+                    Text(verbatim: detail).foregroundStyle(failed ? Palette.alerteTexte : Palette.brume).padding(.leading, mono.width(time) + mono.width("WAIT") + 6 + 16 + 3 * 8)
                 }
             }
             .font(mono.font)
@@ -124,7 +126,7 @@ struct LogLine: View {
 
     /// Quatre lettres, pour garder les colonnes alignées.
     private var word: String {
-        ["waiting": "WAIT", "running": "RUN ", "done": "DONE", "failed": "FAIL"][command.status] ?? command.status.uppercased()
+        command.isAborted ? "STOP" : ["waiting": "WAIT", "running": "RUN ", "done": "DONE", "failed": "FAIL"][command.status] ?? command.status.uppercased()
     }
 
     private struct Row: ButtonStyle {

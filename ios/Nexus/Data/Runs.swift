@@ -22,6 +22,10 @@ final class Runs {
         let started = Date.now
         fileprivate(set) var phase = "sending"
         fileprivate(set) var over = false
+        /// Connu du serveur et pas encore fini : ce qu'ABORT peut arrêter.
+        fileprivate(set) var requestId: String?
+        /// ABORT est parti : on attend ce que dit le PC.
+        fileprivate(set) var aborting = false
         fileprivate(set) var command: Command?
         /// L'erreur du serveur ou de la liaison, sans commande.
         fileprivate(set) var error: ApiError?
@@ -37,6 +41,7 @@ final class Runs {
         }
 
         var isFailed: Bool { command?.isFailed ?? true }
+        var isAborted: Bool { command?.isAborted ?? false }
 
         /// JAMMER, minuterie : la case du menu montre déjà l'état du PC, pas de DONE en plus.
         var isState: Bool {
@@ -62,12 +67,24 @@ final class Runs {
         entries.append(entry)
         entry.task = Task {
             do {
-                let command = try await Runner.run(agentId: entry.agentId, cmdId: entry.def.id, parameters: entry.parameters) { entry.phase = $0 }
+                let command = try await Runner.run(agentId: entry.agentId, cmdId: entry.def.id, parameters: entry.parameters, onPhase: { entry.phase = $0 }, onSent: { entry.requestId = $0 })
+                // UPDATE : le PC redémarre, plus rien à arrêter
+                entry.requestId = nil
                 if command.cmdId == CommandIds.agentUpdate, !command.isFailed { try await AgentUpdate.follow(entry.before) }
                 end(entry, command, nil)
             } catch let error as ApiError {
                 end(entry, nil, error)
             } catch {}
+        }
+    }
+
+    /// ABORT : le PC arrête la commande, dont la fin arrive comme les autres. Une ApiError si la demande n'est pas partie.
+    func abort(_ entry: Entry) async throws {
+        guard let id = entry.requestId, let api = Session.shared.api else { return }
+        entry.aborting = true
+        do { try await api.abort(id) } catch {
+            entry.aborting = false
+            throw error
         }
     }
 
@@ -83,7 +100,8 @@ final class Runs {
         entry.error = error
         entry.over = true
         let seen = screen?.agent.id == entry.agentId && screen?.ended(entry) == true
-        if entry.isState { remove(entry) }
-        else if !seen { Router.shared.notify(entry.name + (entry.isFailed ? " failed" : " finished")) }
+        // Arrêtée exprès : pas de marque FAILED dans le menu
+        if entry.isState || entry.isAborted { remove(entry) }
+        if !entry.isState, !seen { Router.shared.notify(entry.name + (entry.isAborted ? " aborted" : entry.isFailed ? " failed" : " finished")) }
     }
 }
