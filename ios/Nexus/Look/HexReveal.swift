@@ -98,7 +98,8 @@ final class HexRevealController<Content: View>: UIViewController {
 
     /// Part avec la première image de la page : son horloge ne commence qu'une fois la page dessinée.
     private func start() {
-        guard waiting, let run, view.window != nil else { return }
+        // Sans taille, l'onde ne couvrirait que le coin de l'écran : la mise en page rappelle start
+        guard waiting, let run, view.window != nil, !view.bounds.isEmpty else { return }
         waiting = false
         if let wave = run.wave { return light(run, wave) }
         let content = host.view.layer, from = path(run, run.from), to = path(run, run.to)
