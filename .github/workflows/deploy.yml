@@ -1,10 +1,10 @@
 name: Deploy
 
-# Chaque fusion dans main met à jour le VPS : le serveur, et l'agent si sa version a augmenté.
+# Chaque fusion dans testing met à jour le VPS : le serveur, et l'agent si sa version a augmenté.
 # Réglages et risques : server/docs/DEPLOIEMENT.md.
 on:
   push:
-    branches: [main]
+    branches: [testing]
 
 permissions:
   contents: read
@@ -21,7 +21,7 @@ jobs:
     needs: tests
     runs-on: windows-latest # l'agent se signe lui-même, donc il doit pouvoir démarrer
     timeout-minutes: 30
-    environment: production # les secrets n'existent que là, et que pour main
+    environment: production # les secrets n'existent que là, et que pour testing
     defaults:
       run:
         shell: bash
@@ -72,14 +72,15 @@ jobs:
           printf '%s\n' "$UPDATE_KEY_PASSWORD" | ./NexusAgent.exe sign ../update.pem | cat
           test -s NexusAgent.exe.json
 
-      - name: Send to the VPS
+      - name: Update the VPS
         env:
           VPS: ${{ secrets.VPS }}
         run: |
-          # Seulement les fichiers suivis par git, sans les fins de ligne de Windows.
-          git -c core.autocrlf=false archive -o "$RUNNER_TEMP/server.tar" HEAD:server
           cd "$RUNNER_TEMP"
+          # Le VPS prend le code sur GitHub ; seul l'agent passe par ici.
           if [ -f agent/NexusAgent.exe.json ]; then
-            tar -rf server.tar agent/NexusAgent.exe agent/NexusAgent.exe.json
+            tar -C agent -cf agent.tar NexusAgent.exe NexusAgent.exe.json
+          else
+            : > agent.tar
           fi
-          gzip -c server.tar | ssh -o BatchMode=yes "$VPS" deploy
+          ssh -o BatchMode=yes "$VPS" deploy "$GITHUB_SHA" < agent.tar
