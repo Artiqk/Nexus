@@ -4,6 +4,7 @@
 Mockup: `9-icons-same-size.png` (`nexus/maquettes-jammer/`).
 - JAMMER shows the X eyes in the menu, like its BLACKOUT mode. The icon no longer changes when the page opens.
 - The screen has the same size and the same stand in the three JAMMER icons.
+- KILL, ABORT, DELETE (routine) and TRUST: the hold is now meant to start the moment the finger lands. iOS could keep the touch for a moment first, most of all in PROCESSES since its pages slide sideways.
 
 ## 1.10.0 — 2026-12-26
 Needs server 1.7.0 and agent 1.8.0. With an older one, nothing changes. Mockups: `2-phone-v2.png` and `6-icon-v3.png`, choice K (`nexus/maquettes-chat/`).
