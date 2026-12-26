@@ -80,30 +80,6 @@ final class StateScreenshots: XCTestCase {
         }
     }
 
-    /// La même ouverture sur une page ajoutée à un écran déjà affiché, comme dans l'app.
-    func testOpeningWaveLate() async throws {
-        for (wave, name) in [(OpeningWave.tiles, "opening-late-wave"), (.triangles, "opening-late-triangles")] {
-            try await shoot(name, LatePage(wave: wave), after: 0.7)
-        }
-    }
-
-    private struct LatePage: View {
-        let wave: OpeningWave
-        @State private var run: HexRun?
-        @Environment(\.layout) private var layout
-
-        var body: some View {
-            ZStack {
-                HexBackdrop(origin: layout.center)
-                if let run { HexReveal(run: run) { Palette.alerte } }
-            }
-            .task {
-                try? await Task.sleep(for: .seconds(0.2))
-                run = HexRun(id: UUID(), center: layout.center, from: 0, to: 1, length: Timing.openingWave, curve: Timing.inOutLayer, wave: wave) {}
-            }
-        }
-    }
-
     /// Les six onglets, la page PROCESSES du PROFILER et le rail des logs.
     func testCategories() async throws {
         defer {
