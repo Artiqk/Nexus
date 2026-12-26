@@ -15,7 +15,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AssemblyName>NexusAgent</AssemblyName>
     <RootNamespace>Nexus.Agent</RootNamespace>
-    <Version>1.9.0</Version>
+    <Version>1.10.0</Version>
     <Product>Nexus Agent</Product>
   </PropertyGroup>
 

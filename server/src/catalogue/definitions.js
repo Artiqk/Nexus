@@ -133,7 +133,7 @@ const commands = [
 
   // Écoute en direct du micro du PC, interrogée en continu par l'application (comme live_stats) :
   // chaque appel rend un court extrait. volatile : l'audio n'est jamais écrit dans l'historique
-  // du serveur. L'agent affiche lui-même un avis sur le PC au début de l'écoute.
+  // du serveur.
   {
     cmd_id: 'eavesdrop', sensitive: true, category: 'intel', label: 'Eavesdrop', icon: 'microphone', timeout: 10 * SECOND, volatile: true,
   },
