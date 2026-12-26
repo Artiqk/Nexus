@@ -181,6 +181,8 @@ struct OfflineHex: View {
                         MoveKeyframe(0.0)
                         LinearKeyframe(0.0, duration: Timing.failureBlink)
                         MoveKeyframe(1.0)
+                        // Une étape qui dure, pour finir visible : terminée par un simple saut, l'icône pouvait rester à 0
+                        LinearKeyframe(1.0, duration: 0.01)
                     }
                 }
         }

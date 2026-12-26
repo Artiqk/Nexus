@@ -325,6 +325,8 @@ final class HackModel {
         restStatus = status
         restHint = hint
         Sfx.failure()
+        // Le PC est peut-être parti : l'éclair n'attend pas la prochaine lecture
+        Task { await refresh() }
     }
 
     /// Le serveur et le PC ont dit oui : la coche, puis le menu.

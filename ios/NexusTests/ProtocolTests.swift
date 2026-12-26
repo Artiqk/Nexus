@@ -25,6 +25,19 @@ final class ProtocolTests: XCTestCase {
         XCTAssertFalse(session.isOpen(pc))
     }
 
+    /// Le PC part pendant qu'un résultat est affiché : l'éclair paraît sans attendre un toucher.
+    @MainActor
+    func testOfflineShowsOverAResult() {
+        func pc(_ status: String) -> Agent { Agent(["device_id": "pc", "name": "PC", "status": status]) }
+        let model = CommandModel.finished(pc("online"))
+        model.update(pc("online"))
+        XCTAssertEqual(model.phase, .result)
+        model.update(pc("offline"))
+        XCTAssertEqual(model.stage.center, .down)
+        XCTAssertEqual(model.phase, .idle)
+        XCTAssertFalse(model.menuOpen)
+    }
+
     func testUnlockText() {
         XCTAssertEqual(UnlockKey.signedText(deviceId: "phone", agentId: "pc", challenge: "abc"), "nexus-unlock:1:phone:pc:abc")
         XCTAssertEqual(UnlockKey.signedText(.lockOff, deviceId: "phone", agentId: "pc", challenge: "abc"), "nexus-lock-off:1:phone:pc:abc")
