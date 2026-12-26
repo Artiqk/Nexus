@@ -6,7 +6,9 @@ enum JamMode: String, CaseIterable {
 
     var icon: String {
         switch self {
-        case .blackout, .bsod: rawValue
+        // La même que JAMMER dans le menu
+        case .blackout: "jammer"
+        case .bsod: "bsod"
         case .update: "fake_update"
         }
     }

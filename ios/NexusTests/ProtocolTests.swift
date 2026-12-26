@@ -282,7 +282,7 @@ final class ProtocolTests: XCTestCase {
             model.swipe(1)
             seen.append(model.icon)
         }
-        XCTAssertEqual(seen, ["blackout", "bsod", "fake_update", "lock"])
+        XCTAssertEqual(seen, ["jammer", "bsod", "fake_update", "lock"])
         XCTAssertEqual(model.modes, [])
         model.swipe(-1)
         XCTAssertEqual(model.icon, "fake_update", "the page keeps its mode")

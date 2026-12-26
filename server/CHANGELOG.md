@@ -1,5 +1,8 @@
 # Changelog — Nexus server
 
+## Next version: JAMMER icon
+- The `jammer` icon is the black screen with X eyes, like on the iPhone. `blackout.png`, not used any more, is gone.
+
 ## 1.7.0 — 2026-12-26
 Update the server first, then the agents (1.8.0), then the iPhone app (1.10.0). Older agents and apps keep working. No migration.
 - New command `cipher` in INTEL, and `cipher_wait`, `cipher_send`, `cipher_close`: an encrypted chat between a phone and the person at the PC. The server only passes sealed messages along and has no key to read them; see PROTOCOLE.md. It still sees when a message passes, and its length.
