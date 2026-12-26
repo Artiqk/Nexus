@@ -205,7 +205,16 @@ internal sealed class CipherForm : Form
 
     protected override void OnMouseDown(MouseEventArgs e)
     {
-        if (OnCross(e.Location)) _chat.Close();
+        if (OnCross(e.Location))
+        {
+            // Une fois la ligne coupée, la croix n'attend pas la fin du décompte.
+            if (_cut is not null)
+            {
+                Close();
+                return;
+            }
+            _chat.Close();
+        }
         base.OnMouseDown(e);
         _input.Focus();
     }
