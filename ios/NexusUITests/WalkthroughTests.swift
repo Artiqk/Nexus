@@ -191,6 +191,8 @@ final class WalkthroughTests: XCTestCase {
         let code = try pairingCode().filter { $0 != "-" }
         app.textFields["code"].typeText(String(code.prefix(4)))
         sleep(1)
+        // Sur le Mac de GitHub, le clavier se ferme parfois entre les deux
+        if !app.keyboards.firstMatch.exists { app.textFields["code"].tap() }
         app.textFields["code"].typeText(String(code.dropFirst(4)) + "\n")
         let pc = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'DESKTOP_PC'")).firstMatch
         XCTAssertTrue(pc.waitForExistence(timeout: 20))
