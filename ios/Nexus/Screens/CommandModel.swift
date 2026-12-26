@@ -197,6 +197,8 @@ final class CommandModel {
     var isShell: Bool { card?.def.id == CommandIds.shell }
     /// SHELL en mode CONSOLE : l'icône ouvre la console au lieu d'envoyer.
     var console: Bool { isShell && shellConsole }
+    /// RUN choisit aussi son interpréteur ; en CONSOLE, le choix est dans la console.
+    var choosesShell: Bool { isShell && !shellConsole && agent.canPowerShell }
     /// L'icône ouvre une page (la console, la liste de LAUNCH) : rien ne change sur le PC, un simple toucher suffit.
     private var opensPage: Bool { console || card?.opensApps == true || card?.isCipher == true }
     /// SEC_CHAT : une ligne est ouverte avec ce PC.
@@ -428,6 +430,12 @@ final class CommandModel {
         show()
     }
 
+    func setPowerShell(_ on: Bool) {
+        guard phase != .running else { return }
+        ShellChoice.shared.set(on)
+        show()
+    }
+
     /// Toucher une sortie la choisit ; c'est l'icône qui bascule.
     func choose(_ output: Output) {
         guard phase != .running else { return }
@@ -534,6 +542,7 @@ final class CommandModel {
         var parameters = card.preset
         // HOWLER ne s'envoie pas : c'est le visage par défaut, et un ancien agent refuse « face »
         if let face = card.def.parameter(.face), smiler { parameters[face.name] = "smiler" }
+        if isShell, ShellChoice.shared.applies(to: agent) { parameters["shell"] = "powershell" }
         if let mode = card.def.parameter(.jam) { parameters[mode.name] = jamMode.rawValue }
         if let input = card.input {
             switch input.kind {

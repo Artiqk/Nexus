@@ -17,6 +17,8 @@ struct Command {
     let result: Any?
     /// Le résultat était temporaire (capture d'écran) et a déjà été effacé.
     let resultExpired: Bool
+    /// La fin de ce que SHELL a déjà écrit, pendant qu'il tourne : { stdout, stderr }.
+    let output: Json?
     /// Le rang des clés dans la réponse ; vide si la commande vient d'une liste.
     let order: [String: Int]
 
@@ -32,6 +34,7 @@ struct Command {
         finishedAt = json.int("finished_at") ?? 0
         result = json["result"] is NSNull ? nil : json["result"]
         resultExpired = json.bool("result_expired") ?? false
+        output = json.object("output")
         self.order = order
     }
 

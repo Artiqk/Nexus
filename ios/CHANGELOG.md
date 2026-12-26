@@ -1,5 +1,12 @@
 # Changelog — Nexus iPhone app
 
+## 1.13.0 — 2026-12-26
+Needs server 1.11.0 and agent 1.12.0; with an older agent, SHELL stays as it was. Mockup: `1-shell-live-v1.png` (`nexus/maquettes-shell-live/`).
+- **SHELL console: the output shows while the command runs**, with the time counting under it. If you stop the command or it fails, what had arrived stays.
+- **CMD | POWERSHELL**, in the console and in RUN. It is one choice for both, remembered. In the console, the folder and the history stay when you switch.
+- A command can run for 10 minutes instead of 1. The red stop ends it at any time.
+- A long output shows its last 200 lines instead of its first ones, and a progress bar shows only its last state.
+
 ## 1.12.0 — 2026-12-26
 Mockup: `media-wave-v1.mp4`, A and B (`nexus/maquettes-media-wave/`).
 - MEDIA: PREVIOUS, PLAY_PAUSE, NEXT and MUTE now send the command wave from their hexagon in the menu, behind the text. It follows SETTINGS › Command wave (LINES, TRIANGLES or OFF), like the other commands. The cyan check stays. A new tap restarts the wave.
