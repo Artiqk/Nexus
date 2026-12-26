@@ -515,7 +515,11 @@ final class CommandModel {
             return Router.shared.push(.shell(agent))
         }
         if card.opensApps { return Router.shared.push(.launch(agent)) }
-        if card.isCipher { return Router.shared.push(.cipher(agent)) }
+        if card.isCipher {
+            // Ici, pas quand la page paraît : iOS peut le redire en la fermant, et la ligne coupée se rouvrait
+            CipherSession.of(agent).start()
+            return Router.shared.push(.cipher(agent))
+        }
         if card.def.isHeld, !held { return iconGlitch += 1 }
         if toPhone, let id = card.toPhone, let def = Session.shared.catalogue?.command(id) { return send(card, def, [:]) }
 

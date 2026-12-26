@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// SEC_CHAT : la discussion avec la personne au PC (maquette 2-phone-v2). Ouvrir la page ouvre la ligne ;
+/// SEC_CHAT : la discussion avec la personne au PC (maquette 2-phone-v2). Le toucher qui ouvre la page ouvre la ligne ;
 /// la quitter la laisse ouverte, le bouton rouge la coupe.
 struct CipherScreen: View {
     let agent: Agent
@@ -9,7 +9,6 @@ struct CipherScreen: View {
 
     @State private var draft = ""
     @State private var keyboard: CGFloat = 0
-    @State private var started = false
     @State private var position = ScrollPosition(edge: .bottom)
     @State private var holdStart: Date?
     @State private var stopSound: (() -> Void)?
@@ -32,11 +31,6 @@ struct CipherScreen: View {
             }
         }
         .readsKeyboard($keyboard)
-        .onAppear {
-            guard !started else { return }
-            started = true
-            session.start()
-        }
         .onChange(of: front, initial: true) { session.visible = front }
         .onChange(of: session.isOpen) { if !session.isOpen { draft = "" } }
         .onBack {

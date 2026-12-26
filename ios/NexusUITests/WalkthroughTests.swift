@@ -53,6 +53,26 @@ final class WalkthroughTests: XCTestCase {
         shoot("sort-reset")
     }
 
+    /// SEC_CHAT : la croix coupe la ligne, puis ferme la page, et rien ne se rouvre.
+    func testSecretChat() throws {
+        _ = try enter()
+        tab("NETWORK")
+        open("Secure chat")
+        tapHex("Secure chat")
+        XCTAssertTrue(app.buttons["Cut the line"].waitForExistence(timeout: 30), "the chat did not open")
+        app.textFields["cipher"].tap()
+        app.textFields["cipher"].typeText("hello\n")
+        sleep(3)
+        shoot("chat")
+        app.buttons["Cut the line"].tap()
+        XCTAssertTrue(app.staticTexts["LINE CUT."].waitForExistence(timeout: 10), "the line was not cut")
+        shoot("chat-cut")
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertFalse(app.buttons["Cut the line"].waitForExistence(timeout: 8), "the chat opened again")
+        XCTAssertTrue(app.buttons["Run Secure chat"].isHittable, "the command page did not come back")
+        shoot("chat-closed")
+    }
+
     func testFiles() throws {
         _ = try enter()
         tab("INTEL")
