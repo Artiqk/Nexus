@@ -1,5 +1,8 @@
 # Changelog — Nexus iPhone app
 
+## Unreleased
+- KILL, ABORT, DELETE (routine) and TRUST: the hold is now meant to start the moment the finger lands. iOS could keep the touch for a moment first, most of all in PROCESSES since its pages slide sideways.
+
 ## 1.10.0 — 2026-12-26
 Needs server 1.7.0 and agent 1.8.0. With an older one, nothing changes. Mockups: `2-phone-v2.png` and `6-icon-v3.png`, choice K (`nexus/maquettes-chat/`).
 - **CIPHER, in INTEL: a chat with the person at the PC.** A window opens on the PC as soon as you open the line, with nothing to accept there. Hold a message to copy it.
