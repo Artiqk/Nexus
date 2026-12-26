@@ -1,0 +1,85 @@
+name: Deploy
+
+# Chaque fusion dans main met à jour le VPS : le serveur, et l'agent si sa version a augmenté.
+# Réglages et risques : server/docs/DEPLOIEMENT.md.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Jamais deux à la fois, et jamais coupé au milieu.
+concurrency: deploy
+
+jobs:
+  tests:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Build, sign, send
+    needs: tests
+    runs-on: windows-latest # l'agent se signe lui-même, donc il doit pouvoir démarrer
+    timeout-minutes: 30
+    environment: production # les secrets n'existent que là, et que pour main
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Agent tests
+        run: dotnet run --project agent/tests
+
+      - name: Connect to the VPS
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$VPS_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+          eval "$(ssh-agent -s)" > /dev/null
+          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' | ssh-add -q -
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+
+      # La version déjà sur le VPS, pas celle du commit d'avant : un déploiement raté se rattrape au suivant.
+      - name: Is the agent newer?
+        id: agent
+        env:
+          VPS: ${{ secrets.VPS }} # ssh://utilisateur@adresse:port
+        run: |
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' agent/src/NexusAgent/NexusAgent.csproj)
+          deployed=$(ssh -o BatchMode=yes "$VPS" agent-version)
+          echo "Agent $version, on the VPS: ${deployed:-none}"
+          if [ "$version" != "$deployed" ] && [ "$(printf '%s\n' "$version" "$deployed" | sort -V | tail -1)" = "$version" ]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build the agent
+        if: steps.agent.outputs.build
+        run: dotnet publish agent/src/NexusAgent -c Release -r win-x64 -o "$RUNNER_TEMP/agent"
+
+      - name: Sign the agent
+        if: steps.agent.outputs.build
+        env:
+          UPDATE_KEY: ${{ secrets.UPDATE_KEY }}
+          UPDATE_KEY_PASSWORD: ${{ secrets.UPDATE_KEY_PASSWORD }}
+        run: |
+          cd "$RUNNER_TEMP/agent"
+          trap 'rm -f ../update.pem' EXIT
+          printf '%s\n' "$UPDATE_KEY" > ../update.pem
+          # « | cat » : l'agent est une application fenêtrée, bash ne l'attendrait pas sans cela.
+          printf '%s\n' "$UPDATE_KEY_PASSWORD" | ./NexusAgent.exe sign ../update.pem | cat
+          test -s NexusAgent.exe.json
+
+      - name: Send to the VPS
+        env:
+          VPS: ${{ secrets.VPS }}
+        run: |
+          # Seulement les fichiers suivis par git, sans les fins de ligne de Windows.
+          git -c core.autocrlf=false archive -o "$RUNNER_TEMP/server.tar" HEAD:server
+          cd "$RUNNER_TEMP"
+          if [ -f agent/NexusAgent.exe.json ]; then
+            tar -rf server.tar agent/NexusAgent.exe agent/NexusAgent.exe.json
+          fi
+          gzip -c server.tar | ssh -o BatchMode=yes "$VPS" deploy
