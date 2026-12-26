@@ -33,9 +33,13 @@ jobs:
 
       - name: Connect to the VPS
         env:
+          VPS: ${{ secrets.VPS }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
         run: |
+          # GitHub ne cache que le secret entier ; une erreur de ssh montrerait l'adresse seule, dans un journal public.
+          host=${VPS#*@}
+          echo "::add-mask::${host%:*}"
           mkdir -p ~/.ssh
           printf '%s\n' "$VPS_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
           eval "$(ssh-agent -s)" > /dev/null
