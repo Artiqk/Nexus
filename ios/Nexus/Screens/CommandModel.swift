@@ -199,7 +199,7 @@ final class CommandModel {
     var console: Bool { isShell && shellConsole }
     /// L'icône ouvre une page (la console, la liste de LAUNCH) : rien ne change sur le PC, un simple toucher suffit.
     private var opensPage: Bool { console || card?.opensApps == true || card?.isCipher == true }
-    /// CIPHER : une ligne est ouverte avec ce PC.
+    /// SEC_CHAT : une ligne est ouverte avec ce PC.
     var lineOpen: Bool { card?.isCipher == true && agent.isOnline && CipherSession.of(agent).isOpen }
 
     /// Rien à régler hors ligne, ni pendant qu'un état du PC est affiché.
@@ -523,7 +523,11 @@ final class CommandModel {
             return Router.shared.push(.shell(agent))
         }
         if card.opensApps { return Router.shared.push(.launch(agent)) }
-        if card.isCipher { return Router.shared.push(.cipher(agent)) }
+        if card.isCipher {
+            // Ici, pas quand la page paraît : iOS peut le redire en la fermant, et la ligne coupée se rouvrait
+            CipherSession.of(agent).start()
+            return Router.shared.push(.cipher(agent))
+        }
         if card.def.isHeld, !held { return iconGlitch += 1 }
         if toPhone, let id = card.toPhone, let def = Session.shared.catalogue?.command(id) { return send(card, def, [:]) }
 
@@ -1122,7 +1126,7 @@ final class CommandModel {
         return [Line(text: "\\\\" + jam.mode.label + " · " + time, color: Palette.cyan), Line(text: "tap to stop", color: Palette.brume)]
     }
 
-    /// Sous l'hexagone, en cyan : la ligne de CIPHER, restée ouverte.
+    /// Sous l'hexagone, en cyan : la ligne de SEC_CHAT, restée ouverte.
     func cipherLines(_ now: Date) -> [Line] {
         let line = CipherSession.of(agent)
         return [Line(text: "\\\\LINE OPEN · " + Format.elapsed(max(0, now.timeIntervalSince(line.opened))), color: Palette.cyan),

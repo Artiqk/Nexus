@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// CIPHER : la discussion avec la personne au PC (maquette 2-phone-v2). Ouvrir la page ouvre la ligne ;
+/// SEC_CHAT : la discussion avec la personne au PC (maquette 2-phone-v2). Le toucher qui ouvre la page ouvre la ligne ;
 /// la quitter la laisse ouverte, le bouton rouge la coupe.
 struct CipherScreen: View {
     let agent: Agent
@@ -9,7 +9,6 @@ struct CipherScreen: View {
 
     @State private var draft = ""
     @State private var keyboard: CGFloat = 0
-    @State private var started = false
     @State private var position = ScrollPosition(edge: .bottom)
     @State private var holdStart: Date?
     @State private var stopSound: (() -> Void)?
@@ -32,13 +31,12 @@ struct CipherScreen: View {
             }
         }
         .readsKeyboard($keyboard)
-        .onAppear {
-            guard !started else { return }
-            started = true
-            session.start()
-        }
         .onChange(of: front, initial: true) { session.visible = front }
         .onChange(of: session.isOpen) { if !session.isOpen { draft = "" } }
+        .onBack {
+            session.abandon()
+            return false
+        }
         .onClose { session.visible = false }
     }
 
@@ -46,8 +44,12 @@ struct CipherScreen: View {
         VStack(spacing: 0) {
             AgentLine(title: agent.name, info: info, live: live)
             HStack(spacing: 12) {
-                PathTag(category: Session.shared.catalogue?.category(CommandIds.cipher)?.label ?? "", name: Session.shared.catalogue?.command(CommandIds.cipher)?.tag ?? "CIPHER", p: 1, size: 30)
-                CloseHex { if session.isOpen { session.close() } else { Router.shared.close() } }
+                PathTag(category: Session.shared.catalogue?.category(CommandIds.cipher)?.label ?? "", name: Session.shared.catalogue?.command(CommandIds.cipher)?.tag ?? "SEC_CHAT", p: 1, size: 30)
+                CloseHex {
+                    if session.isOpen { return session.close() }
+                    session.abandon()
+                    Router.shared.close()
+                }
                     .accessibilityLabel(session.isOpen ? "Cut the line" : "Close")
             }
             .padding(EdgeInsets(top: 0, leading: Self.side, bottom: 8, trailing: Self.side))
@@ -339,7 +341,7 @@ private struct Bubble: View {
     }
 }
 
-/// La tête de CIPHER, en gros pixels : des lignes décalées, et la moitié droite qui se défait
+/// La tête de SEC_CHAT, en gros pixels : des lignes décalées, et la moitié droite qui se défait
 /// (CipherSkull dans CipherForm.cs, sur le PC).
 struct CipherSkull: View {
     private static let rows = [

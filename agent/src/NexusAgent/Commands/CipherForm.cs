@@ -7,7 +7,7 @@ using System.Windows.Forms;
 namespace Nexus.Agent.Commands;
 
 /// <summary>
-/// La fenêtre de CIPHER sur le PC (maquette 3-pc-v2). Elle s'ouvre devant les autres sans prendre le
+/// La fenêtre de SEC_CHAT sur le PC (maquette 3-pc-v2). Elle s'ouvre devant les autres sans prendre le
 /// clavier : ce que la personne tapait ailleurs n'arrive pas ici. On la déplace en la tirant, on clique
 /// dedans pour répondre. Elle ne garde rien : la ligne coupée, les messages deviennent du bruit et elle
 /// se ferme seule.
@@ -57,7 +57,8 @@ internal sealed class CipherForm : Form
             {
                 using var pixel = ApprovalForm.LoadPixel();
                 var screen = Screen.FromPoint(Cursor.Position);
-                using (var opening = new CipherOpening(screen.Bounds, chat.PhoneName, pixel.Families[0])) Application.Run(opening);
+                using (var opening = new CipherOpening(screen.Bounds, chat, pixel.Families[0])) Application.Run(opening);
+                if (chat.Closed) return; // Coupée pendant l'ouverture : pas de fenêtre à montrer.
                 using var form = new CipherForm(chat, pixel, screen);
                 Application.Run(form);
             }
@@ -235,7 +236,7 @@ internal sealed class CipherForm : Form
 
         var pixel = _pixel.Families[0];
         g.FillRectangle(ink, 24, 22, 272, 40);
-        WhisperScene.DrawText(g, @"\\CIPHER", pixel, false, 34, Brushes.Black, 30, 53);
+        WhisperScene.DrawText(g, @"\\SEC_CHAT", pixel, false, 34, Brushes.Black, 30, 53);
         var open = TimeSpan.FromSeconds(_cut ?? t);
         Fact(g, small, mono, 400, "L I N E  T O", _chat.PhoneName, mist, ink);
         Fact(g, small, mono, 450, _cut is null ? "O P E N  F O R" : "W A S  O P E N  F O R", open.TotalHours >= 1 ? open.ToString(@"h\:mm\:ss") : open.ToString(@"m\:ss"), mist, _cut is null ? cyan : ink);
@@ -430,10 +431,10 @@ internal sealed class CipherOpening : Form
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 30 };
 
-    public CipherOpening(Rectangle bounds, string phone, FontFamily pixel)
+    public CipherOpening(Rectangle bounds, CipherChat chat, FontFamily pixel)
     {
         _scene = new WhisperScene(MessageBoxCommand.Capture(bounds), "", pixel);
-        _from = "from " + phone;
+        _from = "from " + chat.PhoneName;
         _pixel = pixel;
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
@@ -444,7 +445,7 @@ internal sealed class CipherOpening : Form
         DoubleBuffered = true;
         _timer.Tick += (_, _) =>
         {
-            if (_clock.Elapsed.TotalSeconds > Length) Close();
+            if (chat.Closed || _clock.Elapsed.TotalSeconds > Length) Close();
             else Invalidate();
         };
         Shown += (_, _) =>
@@ -511,7 +512,7 @@ internal sealed class CipherOpening : Form
     }
 }
 
-/// <summary>La tête de CIPHER, en gros pixels : des lignes décalées, et la moitié droite qui se défait.</summary>
+/// <summary>La tête de SEC_CHAT, en gros pixels : des lignes décalées, et la moitié droite qui se défait.</summary>
 internal static class CipherSkull
 {
     private static readonly string[] Rows =

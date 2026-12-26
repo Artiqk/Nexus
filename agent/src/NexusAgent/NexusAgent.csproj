@@ -10,7 +10,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <!-- Fenêtres du jammer, du screamer, de l'approbation d'un téléphone et de CIPHER. -->
+    <!-- Fenêtres du jammer, du screamer, de l'approbation d'un téléphone et de SEC_CHAT. -->
     <UseWindowsForms>true</UseWindowsForms>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AssemblyName>NexusAgent</AssemblyName>

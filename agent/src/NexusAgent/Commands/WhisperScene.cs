@@ -98,7 +98,7 @@ internal sealed class WhisperScene : IDisposable
     }
 
     /// <summary>
-    /// L'ouverture de CIPHER : la même déchirure, et des triangles qui ne prennent que le centre, puis
+    /// L'ouverture de SEC_CHAT : la même déchirure, et des triangles qui ne prennent que le centre, puis
     /// se referment. <paramref name="center"/> dessine par-dessus, avec l'échelle de l'écran.
     /// </summary>
     public void DrawCenter(Graphics screen, double t, double length, Action<Graphics, float> center)

@@ -122,7 +122,7 @@ Tout est dans `%LOCALAPPDATA%\Nexus` :
 |---|---|
 | `config.json` | Adresse du serveur, identité de l'appareil, applications, shell |
 | `token.bin` | Le jeton, chiffré avec DPAPI : illisible depuis un autre compte Windows ou un autre PC |
-| `cipher.bin` | La clé d'identité du PC pour CIPHER, chiffrée avec DPAPI ; effacée, le téléphone demande s'il faut croire la nouvelle |
+| `cipher.bin` | La clé d'identité du PC pour SEC_CHAT, chiffrée avec DPAPI ; effacée, le téléphone demande s'il faut croire la nouvelle |
 | `bin\` | L'agent installé, et un dossier par version reçue |
 | `update.json` | La dernière mise à jour reçue |
 | `agent.log` | Le journal, remplacé par `agent.log.old` au-delà de 1 Mo |
@@ -172,7 +172,7 @@ Tout est dans `%LOCALAPPDATA%\Nexus` :
 | `AgentConnection.cs` | WebSocket : `hello`, réception des commandes, réponses, reconnexion |
 | `Commands/` | Une classe par commande (ou par famille : alimentation, audio, média), et `CommandRegistry`, la liste fermée annoncée au serveur |
 | `SignedCommands.cs` | Vérifie la signature de chaque commande, et garde les téléphones approuvés |
-| `CipherLine.cs`, `CipherIdentity.cs` | CIPHER : chiffrement de la discussion, clé d'identité du PC (`cipher.bin`, DPAPI) |
+| `CipherLine.cs`, `CipherIdentity.cs` | SEC_CHAT : chiffrement de la discussion, clé d'identité du PC (`cipher.bin`, DPAPI) |
 | `Native.cs` | Les fonctions Windows appelées directement |
 | `SessionWatcher.cs` | Événements de session Windows envoyés au serveur |
 | `Autostart.cs` | Démarrage avec la session, par la clé `Run` de l'utilisateur |

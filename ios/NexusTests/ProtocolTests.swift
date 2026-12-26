@@ -94,14 +94,14 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(CipherLine.cut("a" + String(repeating: "😀", count: 1000)).utf16.count, 1999)
     }
 
-    /// CIPHER est cachée dans le catalogue, mais cette app a sa page : elle la montre, sans champ à remplir.
+    /// SEC_CHAT est cachée dans le catalogue, mais cette app a sa page : elle la montre, sans champ à remplir.
     func testCipherCard() {
-        let catalogue = Catalogue(["categories": [["id": "intel", "label": "Intel"]], "commands": [
-            ["cmd_id": "cipher", "category": "intel", "label": "Cipher", "hidden": true, "parameters": [["name": "offer", "type": "string", "required": true]]],
-            ["cmd_id": "cipher_wait", "category": "intel", "label": "Cipher wait", "hidden": true],
+        let catalogue = Catalogue(["categories": [["id": "network", "label": "Network"]], "commands": [
+            ["cmd_id": "cipher", "category": "network", "label": "Secure chat", "tag": "SEC_CHAT", "hidden": true, "parameters": [["name": "offer", "type": "string", "required": true]]],
+            ["cmd_id": "cipher_wait", "category": "network", "label": "Secure chat, waiting", "hidden": true],
         ]])
         let cards = Card.build(catalogue, Agent(["device_id": "pc", "commands": ["cipher", "cipher_wait"]]))
-        XCTAssertEqual(cards.map(\.id), ["cipher"])
+        XCTAssertEqual(cards.map(\.tag), ["SEC_CHAT"])
         XCTAssertNil(cards[0].input)
     }
 

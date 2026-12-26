@@ -38,7 +38,7 @@ struct Card: Identifiable {
     /// Le PC donne la liste de ses applications : une seule case, LAUNCH.
     static func listsApps(_ catalogue: Catalogue, _ agent: Agent) -> Bool { agent.commands.contains(CommandIds.appList) && catalogue.command(CommandIds.appList) != nil }
 
-    /// CIPHER, cachée dans le catalogue : les apps sans page pour elle ne la montrent pas.
+    /// SEC_CHAT, cachée dans le catalogue : les apps sans page pour elle ne la montrent pas.
     var isCipher: Bool { def.id == CommandIds.cipher }
 
     /// La case LAUNCH, qui ouvre la liste.
