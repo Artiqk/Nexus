@@ -112,6 +112,15 @@ export interface CommandDefinition {
   download: boolean
   /** Peut servir d'étape de routine : rien à lire au retour (pas de page de résultat). */
   routine: boolean
+  /**
+   * Les droits dont un seul suffit pour l'envoyer (services/rights.js) : elle-même par défaut, ou la
+   * commande visible qu'elle sert. Vide : permise à tout téléphone qui a un accès au PC.
+   */
+  rights: string[]
+  /** L'application la montre dans la page de cette autre commande : l'une ne va pas sans l'autre. */
+  inside?: string
+  /** Lit des choses privées ou lance des programmes : signalée dans les droits du tableau de bord. */
+  sensitive: boolean
 }
 
 export interface Category {
@@ -244,6 +253,8 @@ export interface ChangeMap {
   device: string
   /** device_id d'un appareil révoqué */
   revoked: string
+  /** device_id d'un téléphone dont les droits ont changé */
+  rights: string
   /** device_id d'un appareil qui vient d'être appairé */
   paired: string
   command: Command

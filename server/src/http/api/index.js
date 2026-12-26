@@ -25,12 +25,13 @@ const REQUEST_MAX = 5 * 60_000
  *   views: import('../../services/views').Views,
  *   alerts: import('../../services/alerts').Alerts,
  *   routines: import('../../services/routines').Routines,
+ *   rights: import('../../services/rights').Rights,
  *   unlocks: import('../../services/unlocks').Unlocks,
  *   transfers: import('../../services/transfers').Transfers,
  *   agentExe: string,
  * }} deps
  */
-function createApi({ devices, pairing, commands, views, alerts, routines, unlocks, transfers, agentExe }) {
+function createApi({ devices, pairing, commands, views, alerts, routines, rights, unlocks, transfers, agentExe }) {
   const app = express()
   app.disable('x-powered-by')
   app.set('trust proxy', 'loopback') // vraie adresse IP du client derrière Caddy
@@ -57,11 +58,11 @@ function createApi({ devices, pairing, commands, views, alerts, routines, unlock
   v1.use('/agent-update', agentUpdateRoutes({ agentExe })) // réservée aux agents
   v1.use(requireApplication)
   v1.use('/catalogue', catalogueRoutes())
-  v1.use('/agents', agentRoutes({ devices, views, unlocks }))
-  v1.use('/commands', commandRoutes({ commands, unlocks, transfers }))
-  v1.use('/alerts', alertRoutes({ alerts }))
-  v1.use('/routines', routineRoutes({ routines, unlocks }))
-  v1.use('/unlock', unlockRoutes({ unlocks }))
+  v1.use('/agents', agentRoutes({ devices, views, rights, unlocks }))
+  v1.use('/commands', commandRoutes({ commands, rights, unlocks, transfers }))
+  v1.use('/alerts', alertRoutes({ alerts, rights }))
+  v1.use('/routines', routineRoutes({ routines, rights, unlocks }))
+  v1.use('/unlock', unlockRoutes({ unlocks, rights }))
 
   app.use('/api/v1', v1)
   app.use(notFound)

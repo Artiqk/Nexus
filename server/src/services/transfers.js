@@ -127,11 +127,9 @@ function createTransfers({ hub, arrivalMax, stallMax }) {
       await end
     },
 
-    /** Coupe tout ce qui concerne un appareil révoqué. @param {string} deviceId */
-    cut(deviceId) {
-      for (const { delivery, stop } of [...running.values()]) {
-        if (delivery.deviceId === deviceId || delivery.agentId === deviceId) stop.abort()
-      }
+    /** Coupe les envois choisis (appareil révoqué, droit retiré). @param {(delivery: Delivery) => boolean} chosen */
+    cut(chosen) {
+      for (const { delivery, stop } of [...running.values()]) if (chosen(delivery)) stop.abort()
     },
 
     close() {

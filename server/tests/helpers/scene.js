@@ -26,10 +26,13 @@ async function setup(t, overrides = {}) {
   const api = (route, options) => call(`${apiUrl}/api/v1${route}`, options)
   const admin = (route, options) => call(`${adminUrl}/api${route}`, { headers: { 'x-nexus-admin': '1' }, ...options })
 
-  const pair = async (type, name = 'Test') => {
+  /** Un téléphone reçoit tous les PC, sauf pour tester les droits. */
+  const pair = async (type, name = 'Test', { allPcs = true } = {}) => {
     const { body: { code } } = await admin('/pairing-codes', { method: 'POST', body: { type, name } })
     const key = createKey()
-    return { ...(await api('/pairing', { method: 'POST', body: { code, unlock_key: key.publicKey } })).body, private_key: key.privateKey }
+    const { body: device } = await api('/pairing', { method: 'POST', body: { code, unlock_key: key.publicKey } })
+    if (type === 'application' && allPcs) await admin(`/devices/${device.device_id}/all-pcs`, { method: 'PUT', body: { on: true } })
+    return { ...device, private_key: key.privateKey }
   }
   /** HACK : ouvre un PC à un téléphone. */
   const hack = (app, agentId) => unlock(async (route, body) => (await api(route, { method: 'POST', token: app.token, body })).body, app, agentId)

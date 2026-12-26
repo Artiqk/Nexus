@@ -1,5 +1,9 @@
 # Changelog — Nexus agent (Windows)
 
+## 1.10.0 — 2026-12-26
+Server and app unchanged. No rebuild needed on a PC unless you want this cleanup.
+- **Eavesdrop listens silently, on purpose.** The notice the docs promised never actually showed (the code that drew it was never called). Removed that dead code and corrected the docs. A phone with the Eavesdrop right can open the mic with nothing shown on the PC.
+
 ## 1.9.0 — 2026-12-26
 Needs server 1.8.0 and iPhone app 1.11.0 for ABORT. Mockup: `1-abort-v1.png` (`nexus/maquettes-abort/`).
 - **The phone can stop a running command.** DISCOVER, TRACEROUTE, PING and the download of UPDATE stop on the way. SHELL closes the program and everything it started. What a command had already done is not undone.

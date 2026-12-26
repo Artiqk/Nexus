@@ -200,24 +200,6 @@ internal sealed class EavesdropSession
         Log.Info("eavesdrop: listening stopped.");
     }
 
-    /// <summary>L'avis affiché sur le PC. Sur son propre fil : il ne retarde jamais la capture.</summary>
-    private static void Notify(string text)
-    {
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                Native.MessageBoxW(0, text, "Nexus", Native.MbOk | Native.MbIconInformation | Native.MbSetForeground);
-            }
-            catch (Exception error)
-            {
-                Log.Error($"eavesdrop notice failed: {error.Message}");
-            }
-        })
-        { IsBackground = true, Name = "eavesdrop-notice" };
-        thread.Start();
-    }
-
     // --- API Windows winmm : capture audio par tampons (waveIn) ---
 
     private const uint WhdrDone = 0x00000001;

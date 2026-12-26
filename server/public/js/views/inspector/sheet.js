@@ -1,4 +1,4 @@
-/** Volet en bas du panneau : suivi d'une commande, renommage ou révocation. */
+/** Volet en bas du panneau : suivi d'une commande, droits, renommage ou révocation. */
 import { request } from '../../core/api.js'
 import { h, icon } from '../../core/dom.js'
 import { clock, duration, now } from '../../core/format.js'
@@ -6,6 +6,7 @@ import { state, closeSheet, definitionOf, isActive, nameOf } from '../../core/st
 import { statusOf } from '../../components/commands.js'
 import { toast } from '../../components/toast.js'
 import { resultView } from './result.js'
+import { rightsSheet } from './rights.js'
 
 const head = (iconName, title) => h('header', {}, icon(iconName), h('h3', {}, title),
   h('button', { class: 'close', 'aria-label': 'Close', onclick: closeSheet }, icon('cross_circled')))
@@ -73,5 +74,6 @@ export function sheetView(device) {
   if (!sheet) return null
   if (sheet.kind === 'command') return commandSheet(sheet)
   if (!device) return null
+  if (sheet.kind === 'rights') return rightsSheet(device, sheet)
   return { rename: renameSheet, revoke: revokeSheet }[sheet.kind](device)
 }

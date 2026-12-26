@@ -26,6 +26,7 @@ test('redémarrage : les jetons restent valables, les commandes en cours échoue
   const pair = async (type) => post(`${apiUrl}/api/v1/pairing`, { unlock_key: key.publicKey, code: (await post(`${first.adminUrl}/api/pairing-codes`, { type, name: type })).code })
   const agent = await pair('agent')
   const app = await pair('application')
+  await fetch(`${first.adminUrl}/api/devices/${app.device_id}/rights/${agent.device_id}`, { method: 'PUT', headers: json, body: '{"commands":["ping"]}' })
   const auth = { authorization: `Bearer ${app.token}` }
   const hack = () => unlock((route, body) => post(`${apiUrl}/api/v1${route}`, body, auth), { ...app, private_key: key.privateKey }, agent.device_id)
   await hack()

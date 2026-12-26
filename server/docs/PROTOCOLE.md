@@ -93,6 +93,17 @@ Une application peut envoyer 60 commandes d'un coup, puis 3 par seconde. Au-del�
 
 `cmd_id` désigne le type de commande, `request_id` un envoi précis.
 
+### Droits d'un téléphone (serveur 1.9.0)
+
+Réglés dans le tableau de bord : tous les PC, ou une liste de commandes PC par PC. Un téléphone qui vient d'être appairé n'a aucun droit. L'application n'a rien à vérifier elle-même :
+
+- Un PC sans aucun droit n'est pas dans `GET /api/v1/agents`, et répond `404 AGENT_NOT_FOUND` partout ailleurs. Ses alertes, ses routines et les commandes déjà envoyées ne sont plus données.
+- Pour un PC permis, `commands` ne contient que les commandes accordées. Les autres sont refusées avec `409 COMMAND_NOT_ALLOWED`, pour les envoyer comme pour lire un ancien résultat. `apps` est vide sans `launch_app`, `update` est `null` sans `agent_update`.
+- Une routine n'est donnée que si chacune de ses étapes est permise ; sinon `404 ROUTINE_NOT_FOUND`.
+- Dans le catalogue, `rights` donne les droits dont un seul suffit pour une commande cachée (`timer_status` suit `shutdown`, `restart` ou `sleep`). `inside` et `sensitive` ne servent qu'au tableau de bord.
+
+L'agent ne connaît pas ces droits : il obéit à tout téléphone approuvé sur le PC.
+
 ### Arrêter une commande (serveur 1.8.0, agent 1.9.0)
 
 `POST /api/v1/commands/:request_id/abort`, sans corps, par le téléphone qui l'a envoyée. Seulement si `can_abort` vaut `true` dans `/agents` ; sinon `409 AGENT_OUTDATED`. La réponse dit que la demande est partie, pas que la commande est arrêtée : continuer à lire `GET /api/v1/commands/:request_id`. Elle finit `failed` avec `ABORTED` si le PC l'a arrêtée, ou avec son vrai résultat si c'était trop tard ou si elle ne peut pas être coupée. Ce qu'elle avait déjà fait n'est pas annulé.
@@ -148,9 +159,9 @@ GET /api/v1/alerts?after=41&wait=25
 → { "cursor": 42, "alerts": [{ "id": 42, "at": 1765890000000, "kind": "session", "agent_id": "AGENT-001", "agent_name": "Desktop PC", "detail": { "event": "unlock", "user": "antoine", "session_id": 1 } }] }
 ```
 
-Sans `after`, la réponse est immédiate et donne le curseur actuel : on écoute à partir de maintenant. Avec `after`, le serveur répond dès qu'une alerte arrive, ou au bout de `wait` secondes (25 au plus) avec une liste vide. Relancer aussitôt avec le nouveau `cursor`.
+Sans `after`, la réponse est immédiate et donne le curseur actuel : on écoute à partir de maintenant. Avec `after`, le serveur répond dès qu'une alerte arrive, ou au bout de `wait` secondes (25 au plus) avec une liste vide. Relancer aussitôt avec le nouveau `cursor` : il peut avancer même si la liste est vide.
 
-`kind` vaut `online`, `offline`, `session` ou `paired`. Pour `paired`, un appareil vient d'être appairé : `agent_id` et `agent_name` sont les siens, même si c'est un téléphone, et `detail` vaut `{ "type": "application" }` ou `{ "type": "agent" }`. Ignorer un `kind` inconnu. Une coupure de moins de 20 secondes ne produit aucune alerte, ni au départ ni au retour. Après un redémarrage du serveur, un PC déjà signalé en ligne revient sans alerte.
+`kind` vaut `online`, `offline`, `session` ou `paired`. Pour `paired`, un appareil vient d'être appairé : `agent_id` et `agent_name` sont les siens, même si c'est un téléphone, et `detail` vaut `{ "type": "application" }` ou `{ "type": "agent" }`. Seuls les téléphones qui ont tous les PC la reçoivent. Ignorer un `kind` inconnu. Une coupure de moins de 20 secondes ne produit aucune alerte, ni au départ ni au retour. Après un redémarrage du serveur, un PC déjà signalé en ligne revient sans alerte.
 
 ### Routines
 
@@ -451,4 +462,4 @@ Une seule discussion par PC : le même téléphone remplace la sienne, un autre 
 
 **Screamer** : `screamer` montre un visage et joue un cri sur tous les écrans du PC pendant 2,6 s, puis se ferme seul (Échap ou Alt+F4 avant). Il répond dès l'affichage `{ shown: true, screens, sound }` (`sound` : `false` sans sortie audio). Le son du PC est rétabli et mis à 60 % pendant le cri, puis remis comme avant. `face` choisit le visage (agent 0.17.0). Session verrouillée : `SESSION_LOCKED` ; déjà à l'écran : `SCREAMER_BUSY`. Au plus 3 éclairs par seconde (épilepsie photosensible).
 
-**Eavesdrop** : `eavesdrop` est interrogée en continu par l'application. Le premier appel démarre l'écoute du micro du PC (l'agent affiche un avis sur le PC) ; chaque appel rend l'audio capté depuis le précédent : `{ sample_rate, channels, bits, pcm, levels }` (`pcm` en base64, 16 bits mono ; `levels` : une valeur par barre de l'onde). Sans appel pendant 3 s, l'agent rend le micro. Volatile : rien n'est gardé dans l'historique du serveur.
+**Eavesdrop** : `eavesdrop` est interrogée en continu par l'application. Le premier appel démarre l'écoute du micro du PC ; chaque appel rend l'audio capté depuis le précédent : `{ sample_rate, channels, bits, pcm, levels }` (`pcm` en base64, 16 bits mono ; `levels` : une valeur par barre de l'onde). Sans appel pendant 3 s, l'agent rend le micro. Volatile : rien n'est gardé dans l'historique du serveur.

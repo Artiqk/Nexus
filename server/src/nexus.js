@@ -24,6 +24,7 @@ const { createDiscovery } = require('./services/discovery')
 const { createJournal } = require('./services/journal')
 const { startMaintenance } = require('./services/maintenance')
 const { createPairing } = require('./services/pairing')
+const { createRights } = require('./services/rights')
 const { createTransfers } = require('./services/transfers')
 const { createUnlocks } = require('./services/unlocks')
 const { createViews } = require('./services/views')
@@ -76,6 +77,7 @@ function createNexus(overrides = {}) {
   const changes = createChanges()
   const journal = createJournal({ events: database.events, changes })
   const devices = createDevices({ table: database.devices, journal, changes })
+  const rights = createRights({ table: database.rights, devices, journal, changes })
   const pairing = createPairing({ devices, journal, changes, ttl: options.pairingTtl })
   const hub = createHub({ devices, journal, heartbeatInterval: options.heartbeatInterval, helloTimeout: options.helloTimeout })
   const commands = createCommands({ table: database.commands, devices, hub, journal, changes, volatileTtl: options.volatileTtl, volatileBytesMax: options.volatileBytesMax })
@@ -84,10 +86,10 @@ function createNexus(overrides = {}) {
   const transfers = createTransfers({ hub, arrivalMax: options.transferArrivalMax, stallMax: options.transferStallMax })
   const discovery = createDiscovery({ journal, answer: () => ({ url: reachableUrl(), port: apiPort }) })
   const routines = createRoutines({ table: database.routines, devices, journal })
-  const views = createViews({ devices, pairing, commands, journal, hub, publicUrl: () => publicUrl, addresses, agentVersion: createAgentVersion(options.agentExe) })
+  const views = createViews({ devices, pairing, commands, journal, hub, publicUrl: () => publicUrl, addresses, rights, agentVersion: createAgentVersion(options.agentExe) })
 
-  const admin = createAdmin({ devices, pairing, commands, views, changes, agentExe: options.agentExe, publicUrl: () => publicUrl })
-  const apiServer = http.createServer(createApi({ devices, pairing, commands, views, alerts, routines, unlocks, transfers, agentExe: options.agentExe }))
+  const admin = createAdmin({ devices, pairing, commands, views, rights, changes, agentExe: options.agentExe, publicUrl: () => publicUrl })
+  const apiServer = http.createServer(createApi({ devices, pairing, commands, views, alerts, routines, rights, unlocks, transfers, agentExe: options.agentExe }))
   apiServer.requestTimeout = 0 // un gros fichier peut mettre plus de 5 minutes ; voir http/api/index.js
   const adminServer = http.createServer(admin.app)
   hub.attach(apiServer)
@@ -97,9 +99,10 @@ function createNexus(overrides = {}) {
     hub.on(event, (id) => changes.publish('device', id))
   }
   changes.subscribe((type, data) => {
+    if (type === 'rights') transfers.cut(({ deviceId, agentId }) => !rights.allows(deviceId, agentId, 'file_get'))
     if (type !== 'revoked') return
     hub.disconnect(/** @type {string} */ (data))
-    transfers.cut(/** @type {string} */ (data))
+    transfers.cut(({ deviceId, agentId }) => deviceId === data || agentId === data)
   })
 
   // Pas de sauvegarde pour une base en mémoire (tests) ni si BACKUP_KEEP vaut 0

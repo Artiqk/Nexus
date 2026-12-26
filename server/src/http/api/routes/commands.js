@@ -30,11 +30,12 @@ const LAST_RUNS_MAX = 10
  *
  * @param {{
  *   commands: import('../../../services/commands').Commands,
+ *   rights: import('../../../services/rights').Rights,
  *   unlocks: import('../../../services/unlocks').Unlocks,
  *   transfers: import('../../../services/transfers').Transfers,
  * }} deps
  */
-function commandRoutes({ commands, unlocks, transfers }) {
+function commandRoutes({ commands, rights, unlocks, transfers }) {
   const router = Router()
   const take = createThrottle({ burst: COMMANDS_BURST, perSecond: COMMANDS_PER_SECOND })
 
@@ -44,9 +45,18 @@ function commandRoutes({ commands, unlocks, transfers }) {
     next()
   }
 
+  // Un droit retiré ferme aussi les commandes déjà envoyées : résultat, fichier, arrêt.
+  router.param('id', (req, res, next, id) => {
+    const deviceId = currentDevice(res).device_id
+    const { agent_id, cmd_id } = commands.get(id, deviceId)
+    rights.check(deviceId, agent_id, cmd_id)
+    next()
+  })
+
   // 202 : « accepté, pas encore terminé ». Location indique où lire le résultat.
   router.post('/', throttle, express.json({ limit: MESSAGE_BYTES_MAX }), (req, res) => {
     const request = readSigned(req.body)
+    rights.check(currentDevice(res).device_id, request.agentId, request.cmdId)
     unlocks.check(currentDevice(res).device_id, request.agentId)
     const command = commands.create({ ...request, issuedBy: currentDevice(res).device_id, sender: clientAddress(req.ip) })
     res.status(202).location(`/api/v1/commands/${command.request_id}`).json(command)
@@ -58,12 +68,13 @@ function commandRoutes({ commands, unlocks, transfers }) {
     const deviceId = currentDevice(res).device_id
     const { agent_id, cmd_id, limit } = req.query
     if (typeof agent_id === 'string' && typeof cmd_id === 'string') {
+      rights.check(deviceId, agent_id, cmd_id)
       unlocks.check(deviceId, agent_id)
       const count = Math.min(LAST_RUNS_MAX, Math.max(1, Number.parseInt(String(limit ?? '1'), 10) || 1))
       res.json({ commands: commands.lastRuns(deviceId, agent_id, cmd_id, count) })
       return
     }
-    res.json({ commands: commands.listBy(deviceId, typeof agent_id === 'string' ? agent_id : undefined) })
+    res.json({ commands: commands.listBy(deviceId, (agentId) => rights.sees(deviceId, agentId), typeof agent_id === 'string' ? agent_id : undefined) })
   })
 
   router.get('/:id', (req, res) => {

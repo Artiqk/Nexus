@@ -16,7 +16,7 @@ async function main([first, cmdId, ...rest]) {
   if (!cmdId) {
     console.log(`\n  ${name} (${device_id})\n`)
     const { agents } = await call('/agents', { token })
-    if (!agents.length) console.log('  No agents registered yet.')
+    if (!agents.length) console.log('  This phone sees no PC yet: give it rights in the dashboard.')
     for (const agent of agents) console.log(`  ${agent.device_id}  ${agent.status.padEnd(8)} ${agent.name}`)
     return
   }

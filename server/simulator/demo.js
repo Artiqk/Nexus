@@ -28,7 +28,11 @@ async function main() {
   const pair = async (type, name) => {
     const { code } = await request(`${adminUrl}/api/pairing-codes`, { type, name }, { 'x-nexus-admin': '1' })
     const key = createKey()
-    return { ...await request(`${apiUrl}/api/v1/pairing`, { code, unlock_key: key.publicKey }), private_key: key.privateKey }
+    const device = await request(`${apiUrl}/api/v1/pairing`, { code, unlock_key: key.publicKey })
+    if (type === 'application') {
+      await fetch(`${adminUrl}/api/devices/${device.device_id}/all-pcs`, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-nexus-admin': '1' }, body: '{"on":true}' })
+    }
+    return { ...device, private_key: key.privateKey }
   }
 
   const agents = []

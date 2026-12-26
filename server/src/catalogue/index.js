@@ -7,7 +7,7 @@ const { checkParameters, storedParameters } = require('./parameters')
 
 const { SECOND } = require('../shared/limits')
 
-const DEFAULTS = { timeout: 10 * SECOND, parameters: [], confirm: false, volatile: false, planned: false, hidden: false, download: false, routine: false }
+const DEFAULTS = { timeout: 10 * SECOND, parameters: [], confirm: false, volatile: false, planned: false, hidden: false, download: false, routine: false, sensitive: false }
 
 /**
  * L'étiquette courte affichée par l'application (« \\DISCOVER ») : le libellé en
@@ -17,7 +17,7 @@ const DEFAULTS = { timeout: 10 * SECOND, parameters: [], confirm: false, volatil
 const tagOf = (label) => label.toUpperCase().replace(/ /g, '_')
 
 /** @type {CommandDefinition[]} */
-const commands = definitions.commands.map((command) => ({ ...DEFAULTS, tag: tagOf(command.label), ...command }))
+const commands = definitions.commands.map((command) => ({ ...DEFAULTS, tag: tagOf(command.label), rights: [command.cmd_id], ...command }))
 const byId = new Map(commands.map((command) => [command.cmd_id, command]))
 
 /**
