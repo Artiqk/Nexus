@@ -20,6 +20,8 @@ struct Agent: Identifiable, Equatable {
     let apps: [App]
     /// Il sait arrêter une commande en cours.
     let canAbort: Bool
+    /// SHELL sait aussi passer par PowerShell.
+    let canPowerShell: Bool
 
     struct App: Equatable {
         let id: String
@@ -40,6 +42,7 @@ struct Agent: Identifiable, Equatable {
         commands = Set(json["commands"] as? [String] ?? [])
         apps = json.list("apps").compactMap { app in app.text("id").map { App(id: $0, name: app.text("name") ?? $0) } }
         canAbort = json.bool("can_abort") ?? false
+        canPowerShell = json.bool("can_powershell") ?? false
     }
 
     static func list(_ body: Json) -> [Agent] { body.list("agents").map(Agent.init) }

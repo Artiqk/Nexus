@@ -75,6 +75,10 @@ struct CommandPage: View {
                         .id(model.card?.id)
                         .padding(EdgeInsets(top: 12, leading: Self.side, bottom: 0, trailing: Self.side))
                 }
+                if model.hasSettings, model.choosesShell {
+                    RailSwitch(caption: "SHELL", labels: ShellChoice.labels, choice: Binding { ShellChoice.shared.isPowerShell ? 1 : 0 } set: { model.setPowerShell($0 == 1) }, width: layout.size.width - 2 * Self.side)
+                        .padding(EdgeInsets(top: 8, leading: Self.side, bottom: 0, trailing: Self.side))
+                }
                 if model.onMedia, model.agent.isOnline {
                     NowPlaying(track: model.track).padding(EdgeInsets(top: 10, leading: Self.side, bottom: 0, trailing: Self.side)).allowsHitTesting(false)
                 }

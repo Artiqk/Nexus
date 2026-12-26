@@ -1,5 +1,22 @@
 import SwiftUI
 
+/// CMD ou POWERSHELL : un seul choix pour RUN et CONSOLE, gardé d'un lancement à l'autre.
+@MainActor @Observable
+final class ShellChoice {
+    static let shared = ShellChoice()
+    static let labels = ["CMD", "POWERSHELL"]
+
+    private(set) var isPowerShell = Prefs.powerShell
+
+    func set(_ on: Bool) {
+        isPowerShell = on
+        Prefs.powerShell = on
+    }
+
+    /// Un agent d'avant 1.12.0 n'a que cmd, et refuse le paramètre « shell ».
+    func applies(to agent: Agent) -> Bool { isPowerShell && agent.canPowerShell }
+}
+
 /// La session SHELL d'un PC : son dossier et ses commandes. Elle vit tant que l'app tourne, et une
 /// commande finit même si on a quitté la console.
 @MainActor @Observable
@@ -11,14 +28,17 @@ final class ShellSession {
         let command: String
         /// Le dossier où elle a été lancée.
         let cwd: String
+        let powerShell: Bool
+        let start = Date.now
         var out = ""
         var err = ""
+        var isPending = true
         /// nil : pas de code (échec avant le PC, ou en cours).
         var exit: Int?
         var seconds = 0.0
         var aborted = false
 
-        var isPending: Bool { exit == nil && err.isEmpty && !aborted }
+        var prompt: String { ShellSession.prompt(cwd, powerShell) }
     }
 
     private static var sessions: [String: ShellSession] = [:]
@@ -52,21 +72,26 @@ final class ShellSession {
         }
     }
 
+    nonisolated static func prompt(_ cwd: String, _ powerShell: Bool) -> String { (powerShell ? "PS " : "") + cwd + ">" }
+
     func run(_ command: String, on agent: Agent) {
         guard !command.isEmpty, !running else { return }
         running = true
-        let entry = Entry(command: command, cwd: cwd)
+        let entry = Entry(command: command, cwd: cwd, powerShell: ShellChoice.shared.applies(to: agent))
         entries.append(entry)
         Task {
+            var parameters: Json = ["command": entry.command, "cwd": entry.cwd]
+            if entry.powerShell { parameters["shell"] = "powershell" }
             var answer = entry
+            answer.isPending = false
             do {
-                let done = try await Runner.run(agentId: agent.id, cmdId: CommandIds.shell, parameters: ["command": command, "cwd": cwd], onSent: { id in
+                let done = try await Runner.run(agentId: agent.id, cmdId: CommandIds.shell, parameters: parameters, onSent: { id in
                     guard agent.canAbort else { return }
                     Task {
                         try? await Task.sleep(for: .seconds(Timing.loaderAfter))
                         if running, entries.last?.id == entry.id { stoppable = id }
                     }
-                })
+                }, onOutput: { show($0, in: entry.id) })
                 if done.isAborted {
                     answer.aborted = true
                     answer.seconds = Double(done.took) / 1000
@@ -83,18 +108,37 @@ final class ShellSession {
                 _ = Router.shared.handle(error, agent)
                 answer.err = error.message
             } catch { answer.err = "no answer" }
-            if let at = entries.firstIndex(where: { $0.id == entry.id }) { entries[at] = answer }
+            if let at = entries.firstIndex(where: { $0.id == entry.id }) {
+                // Arrêtée ou perdue en route : ce qui était déjà arrivé reste, l'échec se lit dessous
+                if answer.exit == nil {
+                    answer.out = entries[at].out
+                    answer.err = [entries[at].err, answer.err].filter { !$0.isEmpty }.joined(separator: "\n")
+                }
+                entries[at] = answer
+            }
             running = false
             stoppable = nil
         }
     }
 
-    /// Les premières lignes, puis « … N more lines » : le texte entier reste dans LOGS, 5 minutes.
+    /// Ce que la commande en cours a déjà écrit remplace ce qui était montré.
+    private func show(_ output: Json, in id: UUID) {
+        guard let at = entries.firstIndex(where: { $0.id == id }) else { return }
+        let out = Self.cut(output.text("stdout") ?? ""), err = Self.cut(output.text("stderr") ?? "")
+        // Rien de neuf : la page ne se redessine pas
+        if out != entries[at].out { entries[at].out = out }
+        if err != entries[at].err { entries[at].err = err }
+    }
+
+    /// Les dernières lignes, sous « … N earlier lines » : le texte entier reste dans LOGS, 5 minutes.
+    /// Une barre de progression réécrit sa ligne (« \r » seul) : seul son dernier état se montre.
     nonisolated static func cut(_ text: String, to most: Int = 200) -> String {
-        var lines = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "").split(separator: "\n", omittingEmptySubsequences: false)
+        var lines = text.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false).map { line in
+            line.split(separator: "\r").last.map { String($0) } ?? ""
+        }
         while lines.last?.isEmpty == true { lines.removeLast() }
-        let shown = lines.prefix(most).joined(separator: "\n")
-        return lines.count > most ? shown + "\n… \(lines.count - most) more lines" : shown
+        let shown = lines.suffix(most).joined(separator: "\n")
+        return lines.count > most ? "… \(lines.count - most) earlier lines\n" + shown : shown
     }
 }
 
@@ -104,7 +148,8 @@ final class ShellSession {
 struct ShellScreen: View {
     let agent: Agent
 
-    private static let chips = ["ipconfig", "tasklist", "systeminfo", "dir"]
+    private static let cmdChips = ["ipconfig", "tasklist", "systeminfo", "dir"]
+    private static let powerShellChips = ["Get-Process", "Get-Service", "dir"]
     private static let last = "↑ last"
     private static let side: CGFloat = 20
     private static let pad: CGFloat = 14
@@ -118,6 +163,7 @@ struct ShellScreen: View {
     @Environment(\.layout) private var layout
 
     private var session: ShellSession { .of(agent) }
+    private var powerShell: Bool { ShellChoice.shared.applies(to: agent) }
     private var command: String { line.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var stops: Bool { session.stoppable != nil }
     private var ready: Bool { !session.running && !command.isEmpty }
@@ -127,11 +173,13 @@ struct ShellScreen: View {
             HexBackdrop(origin: layout.center).equatable()
             VStack(alignment: .leading, spacing: 0) {
                 PageHead(agent: agent, cmdId: CommandIds.shell, info: "", closes: true)
-                Text(verbatim: "cmd.exe · \(agent.name) · folder kept")
-                    .font(Typeface.mono(Typeface.sp(11)).font)
-                    .foregroundStyle(Palette.brume)
-                    .lineLimit(1)
-                    .padding(EdgeInsets(top: 0, leading: Self.side, bottom: 6, trailing: Self.side))
+                if agent.canPowerShell { choice } else {
+                    Text(verbatim: "cmd.exe · \(agent.name) · folder kept")
+                        .font(Typeface.mono(Typeface.sp(11)).font)
+                        .foregroundStyle(Palette.brume)
+                        .lineLimit(1)
+                        .padding(EdgeInsets(top: 0, leading: Self.side, bottom: 6, trailing: Self.side))
+                }
                 terminal
                 foot
             }
@@ -146,6 +194,14 @@ struct ShellScreen: View {
     }
 
     private func toEnd() { position.scrollTo(edge: .bottom) }
+
+    /// Le dossier et l'historique restent d'un interpréteur à l'autre. Une commande tourne : elle finit d'abord.
+    private var choice: some View {
+        RailSwitch(caption: "SHELL", labels: ShellChoice.labels, choice: Binding { powerShell ? 1 : 0 } set: { ShellChoice.shared.set($0 == 1) }, width: layout.size.width - 2 * Self.side)
+            .disabled(session.running)
+            .opacity(session.running ? 0.45 : 1)
+            .padding(EdgeInsets(top: 4, leading: Self.side, bottom: 10, trailing: Self.side))
+    }
 
     private var terminal: some View {
         ScrollView {
@@ -170,7 +226,7 @@ struct ShellScreen: View {
     /// Pendant qu'une commande tourne, la ligne se cache mais reste là : le clavier ne se ferme pas.
     private var prompt: some View {
         let type = Typeface.mono(Typeface.sp(12))
-        let head = session.cwd + "> "
+        let head = ShellSession.prompt(session.cwd, powerShell) + " "
         return HStack(spacing: 0) {
             Text(verbatim: head).foregroundStyle(Palette.cyan).lineLimit(1).truncationMode(.head)
                 .frame(width: min(type.width(head) + 1, layout.size.width / 2), alignment: .leading)
@@ -197,7 +253,7 @@ struct ShellScreen: View {
         HStack(spacing: 0) {
             ScrollView(.horizontal) {
                 HStack(spacing: 6) {
-                    ForEach(Self.chips + [Self.last], id: \.self) { name in
+                    ForEach((powerShell ? Self.powerShellChips : Self.cmdChips) + [Self.last], id: \.self) { name in
                         Button { fill(name == Self.last ? session.entries.last?.command ?? "" : name) } label: {
                             Text(verbatim: name)
                                 .font(Typeface.mono(Typeface.sp(12)).font)
@@ -259,11 +315,18 @@ private struct EntryView: View {
         let small = Typeface.mono(Typeface.sp(11)).font
         let ok = entry.exit == 0
         VStack(alignment: .leading, spacing: 0) {
-            Text("\(Text(verbatim: entry.cwd + ">").foregroundStyle(Palette.cyan)) \(Text(verbatim: entry.command).foregroundStyle(Palette.craie))").font(Typeface.mono(Typeface.sp(12)).font)
-            if entry.isPending { Text("running…").foregroundStyle(Palette.brume) }
+            Text("\(Text(verbatim: entry.prompt).foregroundStyle(Palette.cyan)) \(Text(verbatim: entry.command).foregroundStyle(Palette.craie))").font(Typeface.mono(Typeface.sp(12)).font)
             if !entry.out.isEmpty { Text(verbatim: entry.out).foregroundStyle(Palette.brume) }
             if !entry.err.isEmpty { Text(verbatim: entry.err).foregroundStyle(Palette.alerteTexte) }
-            if !entry.isPending {
+            if entry.isPending {
+                TimelineView(.periodic(from: entry.start, by: 0.1)) { time in
+                    HStack(spacing: 6) {
+                        Rectangle().fill(Palette.cyan).frame(width: 10, height: 10)
+                        Text(verbatim: "running · " + Format.tenths(max(0, time.date.timeIntervalSince(entry.start)))).foregroundStyle(Palette.cyan)
+                    }
+                }
+                .padding(.top, 4)
+            } else {
                 HStack(spacing: 6) {
                     Rectangle().fill(entry.aborted ? Palette.brume : ok ? Palette.cyan : Palette.alerte).frame(width: 10, height: 10)
                     Text(entry.aborted ? "aborted · " + Format.tenths(entry.seconds) : entry.exit.map { "exit \($0) · " + Format.tenths(entry.seconds) } ?? "failed")

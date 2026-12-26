@@ -376,8 +376,15 @@ final class ProtocolTests: XCTestCase {
 
     func testShellOutput() {
         XCTAssertEqual(ShellSession.cut("a\r\nb\r\n\r\n"), "a\nb")
-        XCTAssertEqual(ShellSession.cut("1\n2\n3\n4", to: 2), "1\n2\n… 2 more lines")
+        XCTAssertEqual(ShellSession.cut("1\n2\n3\n4", to: 2), "… 2 earlier lines\n3\n4")
+        XCTAssertEqual(ShellSession.cut("10 %\r50 %\r100 %\r\r\ndone\r"), "100 %\ndone", "a progress bar keeps its last state")
         XCTAssertEqual(ShellSession.cut("\n"), "")
+        XCTAssertEqual(ShellSession.prompt("C:\\", true), "PS C:\\>")
+        let running = Command(["status": "running", "output": ["stdout": "one\r\n", "stderr": ""]])
+        XCTAssertEqual(running.output?.text("stdout"), "one\r\n")
+        XCTAssertNil(Command(["status": "running", "output": NSNull()]).output)
+        XCTAssertTrue(Agent(["device_id": "pc", "can_powershell": true]).canPowerShell)
+        XCTAssertFalse(Agent(["device_id": "pc"]).canPowerShell, "an agent from before PowerShell")
     }
 
     /// Le programme choisi reste choisi quand l'ordre change ; Windows ne se choisit pas.

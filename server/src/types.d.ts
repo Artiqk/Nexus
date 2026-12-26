@@ -27,6 +27,8 @@ export interface AgentInfo {
   apps: AgentApp[]
   /** Il sait arrêter une commande en cours (« abort »). */
   can_abort: boolean
+  /** SHELL sait aussi passer par Windows PowerShell (paramètre « shell »). */
+  can_powershell: boolean
 }
 
 export interface Device {
@@ -72,9 +74,10 @@ export interface ParameterDefinition {
    * path : un chemin relatif au dossier de l'utilisateur sur le PC (« Downloads/NEXUS »), sans « .. ».
    * url : un lien http ou https, sans espace.
    * face : le visage du screamer, « howler » ou « smiler ».
+   * shell : l'interpréteur de SHELL, « cmd » ou « powershell ».
    * jam : ce que montre le jammer, « blackout », « bsod » ou « update » ; « off » l'arrête.
    */
-  type: 'string' | 'host' | 'app' | 'percent' | 'file' | 'screens' | 'path' | 'url' | 'minutes' | 'audio_device' | 'face' | 'jam'
+  type: 'string' | 'host' | 'app' | 'percent' | 'file' | 'screens' | 'path' | 'url' | 'minutes' | 'audio_device' | 'face' | 'jam' | 'shell'
   label: string
   required: boolean
   max?: number
@@ -152,10 +155,18 @@ export interface Command {
 }
 
 /** Une commande avec son résultat, parfois volumineux : fournie seulement sur demande. */
+/** La fin de ce qu'une commande en cours a écrit, telle que l'agent l'envoie au fur et à mesure. */
+export interface LiveOutput {
+  stdout: string
+  stderr: string
+}
+
 export interface CommandDetail extends Command {
   result: unknown
   /** Vrai si le résultat était temporaire et a déjà été effacé. */
   result_expired: boolean
+  /** Seulement pendant qu'elle tourne (SHELL), jamais écrit sur le disque ; sinon null. */
+  output: LiveOutput | null
 }
 
 /** Ce que le téléphone a signé, transmis tel quel à l'agent, qui seul le vérifie. */

@@ -143,6 +143,7 @@ internal sealed class AgentConnection(AgentConfig config, string token, CommandR
                 commands = commands.Ids.Prepend(CommandIds.TrustPhone),
                 apps = config.Apps.Select(app => new { id = app.Id, name = app.Name }),
                 can_abort = true,
+                can_powershell = true,
             });
             object[] pending;
             lock (_eventsLock)
@@ -317,6 +318,9 @@ internal sealed class AgentConnection(AgentConfig config, string token, CommandR
         // L'agent garde sa propre liste : même un téléphone approuvé ne peut pas la contourner.
         var command = cmdId == CommandIds.TrustPhone ? new TrustPhoneCommand(_signed, key) : commands.Find(cmdId);
         if (command is CipherCommand cipher) command = cipher.For(config.DeviceId, key);
+        // Coupé, le direct se tait : l'erreur de chaque envoi remplirait le journal.
+        if (command is ShellCommand shell)
+            command = shell.For((stdout, stderr) => socket.State == WebSocketState.Open ? TrySendAsync(socket, new { type = "output", request_id = requestId, stdout, stderr }) : Task.CompletedTask);
         if (command is null)
         {
             Log.Info($"Refused {cmdId}: not accepted by this agent.");

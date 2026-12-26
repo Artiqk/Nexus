@@ -81,6 +81,12 @@ enum Prefs {
         set { store.set(newValue, forKey: "shell.console") }
     }
 
+    /// SHELL : le rail SHELL sur POWERSHELL.
+    static var powerShell: Bool {
+        get { flag("shell.powershell", false) }
+        set { store.set(newValue, forKey: "shell.powershell") }
+    }
+
     /// PROCESSES : sans Windows ni ses services.
     static var userProgramsOnly: Bool {
         get { flag("processes.user_only", true) }

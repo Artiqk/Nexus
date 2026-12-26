@@ -8,11 +8,12 @@
  * C'est le request_id qui relie la réponse de l'agent à la demande d'origine.
  */
 
-/** @import { AgentMessage, Command, CommandDetail, Outcome, SignedCommand } from '../types' */
+/** @import { AgentMessage, Command, CommandDetail, LiveOutput, Outcome, SignedCommand } from '../types' */
 
 const crypto = require('node:crypto')
 const catalogue = require('../catalogue')
 const { NexusError } = require('../shared/errors')
+const { LIVE_CHARS_MAX } = require('../shared/limits')
 
 const HOUR = 60 * 60 * 1000
 /** Un agent qui ne l'annonce pas ne vérifie pas les signatures : il exécuterait n'importe quoi. */
@@ -29,6 +30,9 @@ const LIVE = new Set(['process_list', 'eavesdrop'])
 
 /** @param {string} code @param {string} message @returns {Outcome} */
 const failure = (code, message) => ({ status: 'failed', error: { code, message } })
+
+/** La fin d'un texte reçu d'un agent. @param {unknown} text */
+const tail = (text) => (typeof text === 'string' ? text.slice(-LIVE_CHARS_MAX) : '')
 
 /** Le contenu gardé en mémoire (bytes), ou resté sur le PC, qui l'enverra à la demande (services/transfers.js). */
 /** @typedef {{ name: string, size: number, bytes: Buffer | null }} DownloadedFile */
@@ -82,6 +86,8 @@ function createCommands({ table, devices, hub, journal, changes, volatileTtl, vo
   /** @type {Map<string, KeptResult>} résultats jamais écrits en base */
   const volatileResults = new Map()
   let volatileBytes = 0
+  /** @type {Map<string, LiveOutput>} ce que les commandes en cours ont déjà écrit, en mémoire seulement */
+  const liveOutputs = new Map()
 
   /** @param {string} id */
   function forget(id) {
@@ -135,6 +141,7 @@ function createCommands({ table, devices, hub, journal, changes, volatileTtl, vo
 
     const stored = volatile ? { status: /** @type {const} */ ('done'), result: null } : outcome
     if (!table.finish(command.request_id, stored, Date.now())) return false
+    liveOutputs.delete(command.request_id)
 
     if (volatile) {
       keep(command.request_id, definition.download ? splitFile(outcome.result) : { result: outcome.result, file: null })
@@ -160,6 +167,9 @@ function createCommands({ table, devices, hub, journal, changes, volatileTtl, vo
     }
     if (message.type === 'running') {
       if (table.start(command.request_id, Date.now())) publish(command.request_id)
+    } else if (message.type === 'output') {
+      // Arrivé après la fin (délai dépassé) : plus personne ne le lit.
+      if (command.status === 'running') liveOutputs.set(command.request_id, { stdout: tail(message.stdout), stderr: tail(message.stderr) })
     } else if (message.type === 'result') {
       if (!finish(command, readOutcome(message))) journal.warning('Reply arrived too late, ignored', agentId)
     }
@@ -260,6 +270,7 @@ function createCommands({ table, devices, hub, journal, changes, volatileTtl, vo
         ...command,
         result: kept ? kept.result : table.findResult(id),
         result_expired: command.status === 'done' && volatile && !kept,
+        output: liveOutputs.get(id) ?? null,
       }
     },
 

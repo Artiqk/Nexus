@@ -28,8 +28,9 @@ struct Patience {
 enum Runner {
 
     /// onPhase : « waiting », « running », ou la liaison perdue. onSent : son request_id, une fois acceptée.
+    /// onOutput : ce qu'elle a déjà écrit (SHELL), à chaque lecture.
     @MainActor
-    static func run(agentId: String, cmdId: String, parameters: Json = [:], onPhase: (String) -> Void = { _ in }, onSent: (String) -> Void = { _ in }) async throws -> Command {
+    static func run(agentId: String, cmdId: String, parameters: Json = [:], onPhase: (String) -> Void = { _ in }, onSent: (String) -> Void = { _ in }, onOutput: (Json) -> Void = { _ in }) async throws -> Command {
         // Gardé pour toute la commande : l'appairage peut être oublié entre deux lectures
         guard let api = Session.shared.api else { throw CancellationError() }
         let timeout = Session.shared.catalogue?.command(cmdId)?.timeout ?? Catalogue.Command.defaultTimeout
@@ -46,6 +47,7 @@ enum Runner {
                 if command.isFinished { return command }
                 if late { throw ApiError(code: "NO_ANSWER", message: "No final answer yet. See Logs later.") }
                 onPhase(command.status)
+                if let output = command.output { onOutput(output) }
             } catch let error as ApiError {
                 if error.isUnauthorized || error.isLocked || late { throw error }
                 pause = Timing.pollRetry

@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Nexus.Agent;
 
-// Ce que l'agent doit accepter et refuser : une mise à jour, puis un message de SEC_CHAT.
+// Ce que l'agent doit accepter et refuser : une mise à jour, puis un message de SEC_CHAT. Et SHELL : ShellTests.cs.
 
 using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
 using var otherKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
@@ -54,6 +54,8 @@ using (var line = NewLine())
 }
 Check("cipher, an offer that is not a key: refused", Refused(() => new CipherLine(identity, "pc-1", Phone, "AAAA", "chat-1").Dispose()));
 Check("cipher, an offer that is not base64: refused", Refused(() => new CipherLine(identity, "pc-1", Phone, "!", "chat-1").Dispose()));
+
+await ShellTests.RunAsync(Check);
 
 Console.WriteLine(failures == 0 ? "All checks pass." : $"{failures} check(s) failed.");
 return failures;

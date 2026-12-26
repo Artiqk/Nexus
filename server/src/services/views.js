@@ -9,7 +9,7 @@ const catalogue = require('../catalogue')
 const { version } = require('../../package.json')
 
 /** @type {AgentInfo} */
-const NO_INFO = { hostname: null, os: null, agent_version: null, commands: [], apps: [], can_abort: false }
+const NO_INFO = { hostname: null, os: null, agent_version: null, commands: [], apps: [], can_abort: false, can_powershell: false }
 
 /**
  * @param {{
