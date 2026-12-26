@@ -59,6 +59,7 @@ final class Session {
         CommandKey.delete()
         Runs.shared.clear()
         ShellSession.clear()
+        CipherSession.clear()
         openings = [:]
         pairing = nil
         api = nil

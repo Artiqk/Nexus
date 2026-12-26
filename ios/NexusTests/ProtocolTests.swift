@@ -48,6 +48,63 @@ final class ProtocolTests: XCTestCase {
         XCTAssertNotNil(sent.text("nonce"))
     }
 
+    /// Le même échange, calculé à part avec node:crypto : le PC s'ouvre à ces clés, et elles seules.
+    private func cipherLine(_ changes: Json = [:], agentId: String = "pc-1") throws -> CipherLine {
+        let mine = try P256.KeyAgreement.PrivateKey(rawRepresentation: Data(base64Encoded: "/Ylyo5nnfv2oltugyrtLYV1XYPbsjY3Rl8NP2k+3ouc=")!)
+        let answer: Json = [
+            "chat": "chat-1",
+            "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEoX/VvMBqBs8M5T7tFgWJ7+3la+4yffgr6grsi2fMUB8thACPLFP0am382e7L+0Si7SqXuLRtBBTPR8dtrlLplQ==",
+            "ephemeral": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE99IQlA5pHErQ/w1QqKxmnueAOdepquMzRpDA41mHmFQCvxF3MOekvG9vZXpui3VXwRItiWE6m1X++n4/7k+ajg==",
+            "signature": "MEQCIDsvo4yEiPR++1j9SPDNYdDDmBSvHIlscs5M05tyzqPPAiAl/JsWbXWeYFc1GdACJQ3X8NUVNzlkRbgmYYjcthswIQ==",
+        ]
+        return try CipherLine(mine: mine, agentId: agentId,
+                              phoneKey: "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE/5ARhBvAIE4NIebB2dA5+WcN4y0ipUrCwZHfvA+VTMJKdkP4i/sywccDin2dS8fMzYeGsJ3VxOWfk9K923qhsg==",
+                              answer: answer.merging(changes) { $1 })
+    }
+
+    func testCipherMatchesTheAgent() throws {
+        var line = try cipherLine()
+        XCTAssertEqual(line.chat, "chat-1")
+        let sent = try line.seal("Knock knock.")
+        XCTAssertEqual(sent.n, 1)
+        XCTAssertEqual(sent.sealed, "5fd5ar15hfF2jxCdk9oqDNGhNfjaAaTcunvIAQ==")
+        XCTAssertEqual(try line.seal("Knock knock.").n, 2)
+
+        let sealed = "bQrUpSoYqn30ppO78JthpglAiMCntkFJyaaHWe+PZpY="
+        XCTAssertThrowsError(try line.open(2, sealed), "a message is missing")
+        XCTAssertThrowsError(try line.open(0, sealed))
+        XCTAssertThrowsError(try line.open(1, "A" + sealed.dropFirst()), "altered on the way")
+        XCTAssertThrowsError(try line.open(1, sent.sealed), "our own message, sent back")
+        XCTAssertEqual(try line.open(1, sealed), "Who is this?? é")
+        XCTAssertNil(try line.open(1, sealed), "already received")
+    }
+
+    /// Le serveur ne peut pas se faire passer pour le PC : la signature couvre tout l'échange.
+    func testCipherRefusesAnotherPc() throws {
+        XCTAssertThrowsError(try cipherLine(agentId: "pc-2"))
+        XCTAssertThrowsError(try cipherLine(["chat": "chat-2"]))
+        XCTAssertThrowsError(try cipherLine(["ephemeral": CipherLine.offer(P256.KeyAgreement.PrivateKey())]))
+        XCTAssertThrowsError(try cipherLine(["key": P256.Signing.PrivateKey().publicKey.derRepresentation.base64EncodedString()]))
+        XCTAssertThrowsError(try cipherLine(["signature": "nonsense"]))
+    }
+
+    /// 2000 caractères comptés comme sur le PC, sans couper un emoji en deux.
+    func testCipherLength() {
+        XCTAssertEqual(CipherLine.cut(String(repeating: "a", count: 2001)).count, 2000)
+        XCTAssertEqual(CipherLine.cut("a" + String(repeating: "😀", count: 1000)).utf16.count, 1999)
+    }
+
+    /// CIPHER est cachée dans le catalogue, mais cette app a sa page : elle la montre, sans champ à remplir.
+    func testCipherCard() {
+        let catalogue = Catalogue(["categories": [["id": "intel", "label": "Intel"]], "commands": [
+            ["cmd_id": "cipher", "category": "intel", "label": "Cipher", "hidden": true, "parameters": [["name": "offer", "type": "string", "required": true]]],
+            ["cmd_id": "cipher_wait", "category": "intel", "label": "Cipher wait", "hidden": true],
+        ]])
+        let cards = Card.build(catalogue, Agent(["device_id": "pc", "commands": ["cipher", "cipher_wait"]]))
+        XCTAssertEqual(cards.map(\.id), ["cipher"])
+        XCTAssertNil(cards[0].input)
+    }
+
     func testClearTextOnlyOnTheLocalNetwork() {
         for local in ["http://192.168.1.20:3000", "http://10.0.0.1", "http://172.31.2.3", "http://127.0.0.1:3000", "http://desktop:3000",
                       "http://nas.local", "http://nas.lan", "http://a.home.arpa", "http://[::1]:3000", "http://[fd00::1]", "http://[fe80::1]", "https://nexus.example.com"] {

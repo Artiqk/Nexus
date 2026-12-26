@@ -60,7 +60,7 @@ struct Slab: ViewModifier {
 }
 
 /// Un rectangle au coin du bas à droite coupé.
-private struct CutCorner: Shape {
+struct CutCorner: Shape {
     let cut: CGFloat
 
     func path(in rect: CGRect) -> Path {
@@ -107,6 +107,8 @@ struct AgentLine: View {
     var info = ""
     /// Hors ligne, ou serveur injoignable : la puce et l'état passent au rouge.
     var trouble = false
+    /// Une ligne ouverte (CIPHER) : l'état en cyan.
+    var live = false
     @Environment(\.layout) private var layout
 
     var body: some View {
@@ -121,7 +123,7 @@ struct AgentLine: View {
             // Le nom garde toujours le début de la ligne
             Text(info)
                 .font(small.font)
-                .foregroundStyle(trouble ? Palette.alerteTexte : Palette.brume)
+                .foregroundStyle(trouble ? Palette.alerteTexte : live ? Palette.cyan : Palette.brume)
                 .frame(width: min(small.width(info) + 1, layout.size.width * 0.62), alignment: .trailing)
                 .padding(.leading, 12)
         }

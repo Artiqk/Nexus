@@ -116,6 +116,10 @@ internal static partial class Native
     public static partial nint SendMessage(nint window, uint message, nint wParam, nint lParam);
 
     [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SetLayeredWindowAttributes(nint window, uint key, byte alpha, uint flags);
+
+    [LibraryImport("user32.dll")]
     public static partial void mouse_event(uint flags, int dx, int dy, uint data, nuint extraInfo);
 
     [LibraryImport("user32.dll")]

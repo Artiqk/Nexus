@@ -15,6 +15,9 @@ internal static class AgentPaths
     /// <summary>Le jeton, chiffré avec DPAPI.</summary>
     public static string Token => Path.Combine(Folder, "token.bin");
 
+    /// <summary>La clé d'identité de CIPHER, chiffrée avec DPAPI.</summary>
+    public static string CipherIdentity => Path.Combine(Folder, "cipher.bin");
+
     public static string Log => Path.Combine(Folder, "agent.log");
 
     /// <summary>NexusAgent.exe lui-même : relancé par la surveillance et par la clé Run.</summary>

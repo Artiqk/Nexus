@@ -1,5 +1,11 @@
 # Changelog — Nexus server
 
+## 1.7.0 — 2026-12-26
+Update the server first, then the agents (1.8.0), then the iPhone app (1.10.0). Older agents and apps keep working. No migration.
+- New command `cipher` in INTEL, and `cipher_wait`, `cipher_send`, `cipher_close`: an encrypted chat between a phone and the person at the PC. The server only passes sealed messages along and has no key to read them; see PROTOCOLE.md. It still sees when a message passes, and its length.
+- `cipher` is hidden from the catalogue, so that apps without a chat page do not show it. The logs show one line per chat, never a message.
+- New icon `cipher`.
+
 ## 1.6.0 — 2026-12-25
 Update the server first, then the agents (1.7.0), then the iPhone app (1.9.0). Until its agent is updated, a PC has neither BLIND nor BSOD. No migration.
 - New command `jammer` in POWER: covers every screen of the PC with `blackout`, `bsod` or `update`, for `duration` minutes or until `off`. Hidden `jammer_status` gives its state and is never written to disk.

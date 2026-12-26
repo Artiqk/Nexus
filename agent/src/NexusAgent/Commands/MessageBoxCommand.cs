@@ -87,13 +87,13 @@ internal sealed class MessageBoxCommand : ICommand
         }
     }
 
-    private static Bitmap Capture(Rectangle bounds)
+    internal static Bitmap Capture(Rectangle bounds)
     {
         var image = new Bitmap(bounds.Width, bounds.Height, PixelFormat.Format32bppPArgb);
         using var g = Graphics.FromImage(image);
         g.Clear(Color.Black);
         try { g.CopyFromScreen(bounds.Location, Point.Empty, bounds.Size); }
-        catch (Exception error) { Log.Error($"message_box without the screen image: {error.Message}"); } // Le message passe avant l'effet.
+        catch (Exception error) { Log.Error($"Without the screen image: {error.Message}"); } // Le message passe avant l'effet.
         return image;
     }
 }

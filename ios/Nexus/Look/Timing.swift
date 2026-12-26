@@ -95,6 +95,13 @@ enum Timing {
     static let eavesdropPoll = 0.45
     static let eavesdropFlash = 0.16
 
+    // CIPHER
+    /// Un message du PC arrive en bruit, puis se déchiffre.
+    static let cipherDecode = 0.5
+    static let cipherRetry = 1.0
+    /// Sans réponse, la ligne est coupée : le PC fait de même.
+    static let cipherLost = 120.0
+
     // DISCOVER
     /// La liste se replie et la carte s'étale.
     static let listFold = 0.22

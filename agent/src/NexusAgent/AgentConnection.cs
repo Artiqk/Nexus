@@ -297,6 +297,7 @@ internal sealed class AgentConnection(AgentConfig config, string token, CommandR
 
         // L'agent garde sa propre liste : même un téléphone approuvé ne peut pas la contourner.
         var command = cmdId == CommandIds.TrustPhone ? new TrustPhoneCommand(_signed, key) : commands.Find(cmdId);
+        if (command is CipherCommand cipher) command = cipher.For(config.DeviceId, key, SignedCommands.NameOf(key));
         if (command is null)
         {
             Log.Info($"Refused {cmdId}: not accepted by this agent.");

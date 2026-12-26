@@ -16,6 +16,7 @@ enum Screen {
     /// La console de SHELL.
     case shell(Agent)
     case eavesdrop(Agent)
+    case cipher(Agent)
     /// Les applications du PC. onPick : le choix d'une étape de routine, rien ne se lance.
     case launch(Agent, onPick: ((LaunchModel.App) -> Void)? = nil)
     case profiler(Agent, Command)
