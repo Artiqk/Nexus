@@ -290,13 +290,14 @@ function createCommands({ table, devices, hub, journal, changes, volatileTtl, vo
      * Ce que l'application a demandé pour son utilisateur, sans ses relectures automatiques.
      *
      * @param {string} deviceId
+     * @param {(agentId: string) => boolean} sees Les PC que cette application a le droit de voir.
      * @param {string} [agentId] Seulement vers ce PC.
      */
-    listBy(deviceId, agentId, limit = 50) {
+    listBy(deviceId, sees, agentId, limit = 50) {
       /** @type {Command[]} */
       const chosen = []
       for (const command of table.eachByIssuer(deviceId)) {
-        if (agentId !== undefined && command.agent_id !== agentId) continue
+        if ((agentId !== undefined && command.agent_id !== agentId) || !sees(command.agent_id)) continue
         const last = chosen.at(-1)
         const repeated = LIVE.has(command.cmd_id) && last?.cmd_id === command.cmd_id && last.agent_id === command.agent_id
         if (!AUTOMATIC.has(command.cmd_id) && !repeated && chosen.push(command) === limit) break

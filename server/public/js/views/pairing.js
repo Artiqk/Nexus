@@ -56,7 +56,8 @@ export function renderPairing(force = false) {
     h('header', {}, h('h2', { id: 'pairing-title' }, joined ? `${joined.name} joined Nexus` : `Code for ${pending.name}`), close),
     joined ? [
       h('p', { class: 'joined' }, icon('check_circled', 3), 'The code was exchanged for a token. The device will now connect on its own.'),
-      h('button', { class: 'primary wide', onclick: () => { dialog.close(); select(joined.device_id) } }, 'View device'),
+      joined.type === 'application' && !joined.all_pcs && h('p', {}, 'This phone sees no PC yet. Choose its rights on its page.'),
+      h('button', { class: 'primary wide', onclick: () => { dialog.close(); select(joined.device_id) } }, joined.type === 'application' ? 'Choose its rights' : 'View device'),
     ] : waiting ? [
       h('p', { class: 'code' }, pending.code),
       h('p', {}, `Enter this code on the device. It expires in ${Math.floor(left / 60)} min ${String(left % 60).padStart(2, '0')} s.`),

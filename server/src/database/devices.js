@@ -8,7 +8,7 @@
  */
 function toDevice(row) {
   if (!row) return null
-  const { token_hash, unlock_key, info, ...device } = row // l'empreinte du jeton ne sort pas d'ici
+  const { token_hash, unlock_key, all_pcs, info, ...device } = row // l'empreinte du jeton ne sort pas d'ici
   return { ...device, info: info ? JSON.parse(info) : null }
 }
 

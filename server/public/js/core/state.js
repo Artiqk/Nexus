@@ -18,6 +18,7 @@ export const state = {
   /**
    * Volet en bas du panneau, ou null s'il est fermé :
    *   { kind: 'command', id, detail }    suivi d'une commande
+   *   { kind: 'rights', agent, choosing } droits du téléphone choisi sur ce PC
    *   { kind: 'rename' } | { kind: 'revoke' }
    */
   sheet: null,

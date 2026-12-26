@@ -22,3 +22,16 @@ test('migration 004 : garde les alertes, et leur compteur même si la table est 
     db.close()
   }
 })
+
+test('migration 007 : les téléphones déjà appairés gardent tous les PC', () => {
+  const db = new DatabaseSync(':memory:')
+  for (const file of fs.readdirSync(folder).sort().filter((name) => name < '007')) db.exec(fs.readFileSync(path.join(folder, file), 'utf8'))
+  const insert = db.prepare("INSERT INTO devices (device_id, type, name, token_hash, created_at) VALUES (?, ?, 'x', ?, 0)")
+  insert.run('APP-001', 'application', 'a')
+  insert.run('AGENT-001', 'agent', 'b')
+  db.exec('PRAGMA user_version = 6')
+  migrate(db)
+  insert.run('APP-002', 'application', 'c')
+  assert.deepEqual(db.prepare('SELECT all_pcs FROM devices ORDER BY device_id').all().map((row) => row.all_pcs), [0, 1, 0])
+  db.close()
+})

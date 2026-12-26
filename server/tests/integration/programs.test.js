@@ -40,7 +40,13 @@ test('serveur, agent et application simulés dialoguent de bout en bout', async 
   const agent = run('simulator/agent.js', await code('agent'))
   await until(() => agent.output.includes('Connected'))
 
-  const list = run('simulator/app.js', await code('application'))
+  const paired = run('simulator/app.js', await code('application'))
+  assert.equal(await paired.exited, 0, paired.output)
+  assert.match(paired.output, /sees no PC/)
+  await fetch(`${adminUrl}/api/devices/APP-001/rights/AGENT-001`, {
+    method: 'PUT', headers: { 'content-type': 'application/json', 'x-nexus-admin': '1' }, body: JSON.stringify({ commands: ['ping'] }),
+  })
+  const list = run('simulator/app.js')
   assert.equal(await list.exited, 0, list.output)
   assert.match(list.output, /AGENT-001\s+online/)
 

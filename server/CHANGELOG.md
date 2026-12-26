@@ -1,5 +1,14 @@
 # Changelog — Nexus server
 
+## 1.9.0 — 2026-12-26
+Only the server changes: agents and apps keep working. Migration 007 runs at the first start. Mockup: `1-rights-v1.png`, without the PC windows (`nexus/maquettes-rights/`).
+- **Rights for each phone, on each PC, in the dashboard.** Click a phone, choose "All PCs" or "Chosen PCs", then tick the commands it may use on each PC. A change applies at once, and cuts a file being downloaded if its right is gone.
+- **A new phone sees no PC until it gets a right.** Phones already paired keep every PC. If one of them belongs to someone else, change it after the update.
+- A PC without rights does not exist for that phone: no name, status, alert, log or routine. On a PC with some rights, the other commands disappear from the app and are refused. A routine shows only if every step is allowed.
+- With chosen commands, a command added in a later version stays off until it is ticked.
+- The alert for a newly paired device goes only to phones with "All PCs".
+- The server alone applies these rights. Someone who hacks it could lift them, but only on a PC that already approved the phone.
+
 ## 1.8.0 — 2026-12-26
 Update the server first, then the agents (1.9.0), then the iPhone app (1.11.0). Older agents and apps keep working. No migration.
 - **A phone can stop a command it sent**: `POST /api/v1/commands/:id/abort`. The server passes the request to the agent, which answers `ABORTED`, or the real result if it was too late. `GET /api/v1/agents` says in `can_abort` whether a PC can do it.

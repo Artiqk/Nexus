@@ -20,10 +20,11 @@ const NO_INFO = { hostname: null, os: null, agent_version: null, commands: [], a
  *   hub: import('../websocket/hub').Hub,
  *   publicUrl: () => string,
  *   addresses: () => string[],
+ *   rights: import('./rights').Rights,
  *   agentVersion: import('./agent-version').AgentVersion,
  * }} deps
  */
-function createViews({ devices, pairing, commands, journal, hub, publicUrl, addresses, agentVersion }) {
+function createViews({ devices, pairing, commands, journal, hub, publicUrl, addresses, rights, agentVersion }) {
   const startedAt = Date.now()
 
   /** @param {Device} device @returns {AgentView} */
@@ -49,7 +50,7 @@ function createViews({ devices, pairing, commands, journal, hub, publicUrl, addr
     const found = devices.get(id)
     if (!found) return null
     const { device_id, type, name, created_at, last_seen } = found
-    if (type === 'application') return { device_id, type, name, created_at, last_seen }
+    if (type === 'application') return { device_id, type, name, created_at, last_seen, ...rights.of(id) }
     return { ...agent(found), type, created_at, latency_history: hub.status(id).latency_history }
   }
 

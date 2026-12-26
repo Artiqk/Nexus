@@ -23,12 +23,13 @@ const PUBLIC_FOLDER = path.join(__dirname, '..', '..', '..', 'public')
  *   pairing: import('../../services/pairing').Pairing,
  *   commands: import('../../services/commands').Commands,
  *   views: import('../../services/views').Views,
+ *   rights: import('../../services/rights').Rights,
  *   changes: import('../../services/changes').Changes,
  *   agentExe: string,
  *   publicUrl: () => string,
  * }} deps
  */
-function createAdmin({ devices, pairing, commands, views, changes, agentExe, publicUrl }) {
+function createAdmin({ devices, pairing, commands, views, rights, changes, agentExe, publicUrl }) {
   const app = express()
   app.disable('x-powered-by')
   app.use(localOnly)
@@ -38,7 +39,7 @@ function createAdmin({ devices, pairing, commands, views, changes, agentExe, pub
   const stream = streamRoutes({ views, changes })
   app.use('/api/stream', stream.router)
   app.use('/api/pairing-codes', pairingCodeRoutes({ pairing }))
-  app.use('/api/devices', deviceRoutes({ devices, views }))
+  app.use('/api/devices', deviceRoutes({ devices, views, rights }))
   app.use('/api/commands', adminCommandRoutes({ commands }))
   app.use('/api/agent', agentRoutes({ agentExe, publicUrl }))
 

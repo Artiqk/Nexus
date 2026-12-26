@@ -33,6 +33,30 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .inspector .content .primary { background: var(--noir); color: var(--craie); }
 .inspector .content .primary:hover { background: var(--acier); }
 
+/* Droits d'un téléphone */
+.rail { display: flex; border: 2px solid currentColor; }
+.rail button { flex: 1; text-align: center; padding: 6px 0; font-weight: 650; }
+.rail [aria-pressed='true'] { background: var(--noir); color: var(--craie); }
+.sheet .rail { border-color: var(--brume); }
+.sheet .rail [aria-pressed='true'] { background: var(--craie); color: var(--noir); }
+.why { margin: 8px 0 14px; font-size: 14px; color: #4d565c; }
+.pcs { list-style: none; padding: 0; }
+.pcs li { display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 0; border-top: 1px solid #c5cbce; }
+.pcs li.open { background: #dde1e3; }
+.pcs span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pcs button, .rights header button { text-decoration: underline; text-underline-offset: 3px; }
+.rights header { justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--acier); }
+.sheet .rights h4 { font: 400 20px/1.1 var(--pixel); }
+.rights header button { font-size: 14px; color: var(--brume); }
+.rights div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px 8px; margin-top: 4px; }
+.rights [role='checkbox'] { display: flex; align-items: center; gap: 7px; padding: 2px 0; font-size: 15px; white-space: nowrap; color: var(--brume); }
+.rights [role='checkbox'] i { flex: none; width: 16px; height: 16px; border: 2px solid; display: grid; place-items: center; }
+.rights [aria-checked='true'] { color: var(--craie); }
+.rights [aria-checked='true'] i { background: var(--craie); }
+.rights [aria-checked='true'] i::after { content: ''; width: 5px; height: 9px; margin-top: -2px; border: solid var(--noir); border-width: 0 2px 2px 0; rotate: 45deg; }
+.rights .off { text-decoration: line-through; }
+.rights b, .note b { font: 700 14px/1 var(--mono); color: var(--alerte-texte); }
+
 /* Volet du bas : résultat d'une commande, ou formulaire de l'appareil */
 .sheet { flex: none; position: sticky; bottom: 0; background: var(--noir); color: var(--craie); padding: 16px 28px 20px; max-height: 70vh; overflow-y: auto; display: grid; gap: 12px; scrollbar-color: var(--acier) var(--noir); }
 .sheet header { display: flex; align-items: center; gap: 12px; }

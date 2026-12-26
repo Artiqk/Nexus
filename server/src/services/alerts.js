@@ -51,16 +51,32 @@ function readSessionEvent(message) {
 function createAlerts({ table, devices, journal, changes, hub, offlineGrace }) {
   /** @type {Map<string, NodeJS.Timeout>} */
   const pendingOffline = new Map()
-  /** @type {Set<{ after: number, deliver: (alerts: Alert[]) => void }>} */
+  /** @type {Set<{ after: number, hears: (alert: Alert) => boolean, deliver: (alerts: Alert[]) => void }>} */
   const waiters = new Set()
   /** @type {Map<string, { minute: number, count: number }>} */
   const rates = new Map()
+
+  /**
+   * Les prochaines alertes que ce téléphone a le droit d'entendre. Le curseur passe aussi les
+   * autres : sinon, elles finiraient par remplir toutes les lectures.
+   * @param {number} after @param {(alert: Alert) => boolean} hears
+   * @returns {{ cursor: number, alerts: Alert[] }}
+   */
+  function read(after, hears) {
+    for (let cursor = after; ;) {
+      const batch = table.after(cursor, MAX_BATCH)
+      cursor = batch.at(-1)?.id ?? cursor
+      const heard = batch.filter(hears)
+      if (heard.length || !batch.length) return { cursor, alerts: heard }
+    }
+  }
 
   /** @param {Alert['kind']} kind @param {string} agentId @param {Alert['detail']} [detail] */
   function add(kind, agentId, detail = null) {
     table.insert({ at: Date.now(), kind, agent_id: agentId, detail })
     for (const waiter of [...waiters]) {
-      const alerts = table.after(waiter.after, MAX_BATCH)
+      const { cursor, alerts } = read(waiter.after, waiter.hears)
+      waiter.after = cursor
       if (alerts.length) waiter.deliver(alerts)
     }
   }
@@ -118,22 +134,24 @@ function createAlerts({ table, devices, journal, changes, hub, offlineGrace }) {
      * qu'il en arrive. cancel() libère l'attente si le client part avant.
      * @param {number} after
      * @param {number} wait
-     * @returns {{ result: Promise<Alert[]>, cancel: () => void }}
+     * @param {(alert: Alert) => boolean} hears
+     * @returns {{ result: Promise<{ cursor: number, alerts: Alert[] }>, cancel: () => void }}
      */
-    wait(after, wait) {
-      const ready = table.after(after, MAX_BATCH)
-      if (ready.length || wait <= 0) return { result: Promise.resolve(ready), cancel: () => {} }
+    wait(after, wait, hears) {
+      const ready = read(after, hears)
+      if (ready.alerts.length || wait <= 0) return { result: Promise.resolve(ready), cancel: () => {} }
 
       /** @type {() => void} */
       let cancel = () => {}
       const result = new Promise((resolve) => {
         const waiter = {
-          after,
+          after: ready.cursor,
+          hears,
           /** @param {Alert[]} alerts */
           deliver(alerts) {
             clearTimeout(timer)
             waiters.delete(waiter)
-            resolve(alerts)
+            resolve({ cursor: waiter.after, alerts })
           },
         }
         const timer = setTimeout(() => waiter.deliver([]), Math.min(wait, MAX_WAIT))
