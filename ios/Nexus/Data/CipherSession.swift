@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-/// La discussion CIPHER avec un PC. Elle vit tant que l'app tourne, même si on a quitté sa page : la
+/// La discussion SEC_CHAT avec un PC. Elle vit tant que l'app tourne, même si on a quitté sa page : la
 /// ligne reste ouverte jusqu'à ce qu'un des deux la coupe. Les messages ne sont qu'en mémoire.
 @MainActor @Observable
 final class CipherSession {
@@ -53,6 +53,8 @@ final class CipherSession {
     /// Les messages chiffrés que le PC n'a pas encore reçus, dans l'ordre.
     @ObservationIgnored private var outgoing: [(id: UUID, n: Int, sealed: String)] = []
     @ObservationIgnored private var sending = false
+    /// L'ouverture en cours. Une réponse d'une autre, abandonnée, ne compte plus.
+    @ObservationIgnored private var attempt = UUID()
 
     private init(_ agent: Agent) { self.agent = agent }
 
@@ -79,7 +81,16 @@ final class CipherSession {
         open()
     }
 
+    /// Page quittée avant la réponse du PC : la ligne ne doit pas s'ouvrir toute seule après.
+    func abandon() {
+        guard state == .opening else { return }
+        attempt = UUID()
+        state = .idle
+    }
+
     private func open() {
+        let attempt = UUID()
+        self.attempt = attempt
         state = .opening
         messages = []
         listening = Task {
@@ -88,6 +99,7 @@ final class CipherSession {
                 let phoneKey = try CommandKey.publicKey()
                 let answer = try await run(CommandIds.cipher, ["offer": CipherLine.offer(mine)])
                 let line = try CipherLine(mine: mine, agentId: agent.id, phoneKey: phoneKey, answer: answer)
+                guard self.attempt == attempt else { return hangUp(line) }
                 let known = try PcKeys.known(agent.id)
                 if let known, known != line.pcKey {
                     state = .keyChanged(line.pcKey)
@@ -99,6 +111,8 @@ final class CipherSession {
                 opened = .now
                 state = .open
                 await listen()
+            } catch _ where self.attempt != attempt {
+                return
             } catch is CancellationError {
                 if state == .opening { state = .idle }
             } catch let error as Runner.Refusal {

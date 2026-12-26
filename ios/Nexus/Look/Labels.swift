@@ -107,7 +107,7 @@ struct AgentLine: View {
     var info = ""
     /// Hors ligne, ou serveur injoignable : la puce et l'état passent au rouge.
     var trouble = false
-    /// Une ligne ouverte (CIPHER) : l'état en cyan.
+    /// Une ligne ouverte (SEC_CHAT) : l'état en cyan.
     var live = false
     @Environment(\.layout) private var layout
 
@@ -179,6 +179,9 @@ struct PixelIcon: View {
         let key = (aliases[name] ?? name).replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "-", with: "_")
         return UIImage(named: "px_" + key) ?? UIImage(named: "px_info_circled")!
     }
+
+    /// Les creux d'une icône pleine (SHELL, SEC_CHAT), en noir : la croix de l'hexagone ne passe pas à travers.
+    static func holes(_ name: String) -> UIImage? { UIImage(named: "px_\(name)_holes") }
 }
 
 /// Bouton principal (blanc), action dangereuse (rouge) ou lien souligné.

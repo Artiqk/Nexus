@@ -5,7 +5,7 @@ using System.Text;
 namespace Nexus.Agent;
 
 /// <summary>
-/// Le chiffrement d'une discussion CIPHER, côté PC (PROTOCOLE.md, « Discussion chiffrée »). Les clés
+/// Le chiffrement d'une discussion SEC_CHAT, côté PC (PROTOCOLE.md, « Discussion chiffrée »). Les clés
 /// ne servent qu'à cette discussion et ne quittent pas la mémoire. Le serveur ne peut ni lire, ni
 /// changer, ni rejouer un message : tout écart lève une <see cref="CryptographicException"/>.
 /// </summary>

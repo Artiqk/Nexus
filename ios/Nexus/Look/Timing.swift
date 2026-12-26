@@ -95,7 +95,7 @@ enum Timing {
     static let eavesdropPoll = 0.45
     static let eavesdropFlash = 0.16
 
-    // CIPHER
+    // SEC_CHAT
     /// Un message du PC arrive en bruit, puis se déchiffre.
     static let cipherDecode = 0.5
     static let cipherRetry = 1.0

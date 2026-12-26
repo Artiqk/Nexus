@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace Nexus.Agent.Commands;
 
 /// <summary>
-/// Une discussion CIPHER : ce qui arrive du téléphone, ce que le PC a écrit et que le téléphone n'a pas
+/// Une discussion SEC_CHAT : ce qui arrive du téléphone, ce que le PC a écrit et que le téléphone n'a pas
 /// encore reçu. La fenêtre (CipherForm) lit et écrit ici. Rien ne va sur le disque ni dans le journal.
 /// </summary>
 internal sealed class CipherChat
@@ -159,7 +159,7 @@ internal sealed class CipherChat
     private static CommandError Gone() => new("CHAT_CLOSED", "This chat is closed.");
 }
 
-/// <summary>Les quatre commandes de CIPHER. Elles ont besoin de savoir quel téléphone les a signées.</summary>
+/// <summary>Les quatre commandes de SEC_CHAT. Elles ont besoin de savoir quel téléphone les a signées.</summary>
 internal sealed class CipherCommand(string id) : ICommand
 {
     private string _deviceId = "", _phoneKey = "", _phoneName = "";

@@ -20,9 +20,14 @@ struct BigIcon: View {
                 _ = time.date
                 var icon = context.resolve(Image(uiImage: PixelIcon.image(name)).renderingMode(tint == nil ? .original : .template).interpolation(.none))
                 if let tint { icon.shading = .color(tint) }
+                let holes = PixelIcon.holes(name).map { context.resolve(Image(uiImage: $0).interpolation(.none)) }
                 let side = pixel * 16
                 let left = ((size.width - side) / 2 * scale).rounded() / scale, top = ((size.height - side) / 2 * scale).rounded() / scale
-                guard glitching else { return context.draw(icon, in: CGRect(x: left, y: top, width: side, height: side)) }
+                guard glitching else {
+                    let place = CGRect(x: left, y: top, width: side, height: side)
+                    if let holes { context.draw(holes, in: place) }
+                    return context.draw(icon, in: place)
+                }
                 // Des bandes d'une à quatre lignes, une sur trois décalée d'un ou deux pixels de l'icône
                 var row = 0
                 while row < 16 {
@@ -30,6 +35,7 @@ struct BigIcon: View {
                     let shift = Int.random(in: 0..<3) == 0 ? CGFloat(Int.random(in: -2...2)) * pixel : 0
                     context.drawLayer { band in
                         band.clip(to: Path(CGRect(x: 0, y: top + CGFloat(row) * pixel, width: size.width, height: CGFloat(end - row) * pixel)))
+                        if let holes { band.draw(holes, in: CGRect(x: left + shift, y: top, width: side, height: side)) }
                         band.draw(icon, in: CGRect(x: left + shift, y: top, width: side, height: side))
                     }
                     row = end

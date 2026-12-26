@@ -388,7 +388,7 @@ PUT /api/v1/uploads/:transfer_id        → 204 quand tout est passé
 
 **Presse-papiers** : `clipboard_set` remplace le texte du presse-papiers du PC et répond `{ "length" }`. Le texte n'est jamais gardé : l'historique ne garde que sa longueur (`"text": "27 characters"`). `clipboard_get` (cachée, temporaire comme une capture) répond `{ "text", "length", "truncated" }`, 100 000 caractères au plus ; sans texte dans le presse-papiers : `CLIPBOARD_EMPTY`.
 
-**Discussion chiffrée** (CIPHER ; serveur 1.7.0, agent 1.8.0, iPhone) : le téléphone et la personne au PC s'écrivent, le serveur fait passer des messages qu'il ne peut ni lire, ni changer, ni inventer. Les quatre commandes sont cachées : l'application iPhone montre `cipher` elle-même.
+**Discussion chiffrée** (SEC_CHAT ; serveur 1.7.0, agent 1.8.0, iPhone) : le téléphone et la personne au PC s'écrivent, le serveur fait passer des messages qu'il ne peut ni lire, ni changer, ni inventer. Les quatre commandes sont cachées : l'application iPhone montre `cipher` elle-même.
 
 1. Le téléphone crée une paire de clés P-256 pour cette seule discussion et envoie la clé publique dans `cipher` (`offer`). La commande est signée : l'agent sait de quel téléphone elle vient.
 2. L'agent crée la sienne, ouvre la fenêtre et répond `{ "chat", "key", "ephemeral", "signature" }` : `chat` est l'identifiant de la discussion, `key` la clé d'identité du PC (toujours la même, gardée dans son profil Windows), `ephemeral` la clé de cette discussion, `signature` celle du texte ci-dessous par la clé d'identité (ECDSA P-256, SHA-256, DER). Les clés sont en SPKI base64.
