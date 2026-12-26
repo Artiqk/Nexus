@@ -23,6 +23,9 @@ const AGENT_MESSAGE_BYTES_MAX = Math.ceil(DOWNLOAD_BYTES_MAX / 3) * 4 + ENVELOPE
 /** Résultats gardés en mémoire (fichiers, captures, shell), tous appareils confondus : les plus anciens partent d'abord. */
 const VOLATILE_BYTES_MAX = 200 * MB
 
+/** La sortie d'une commande en cours, stdout et stderr chacun : l'agent n'envoie que la fin (ShellCommand.cs). */
+const LIVE_CHARS_MAX = 20_000
+
 /** Commandes d'une application : d'un coup, puis par seconde (l'écoute du micro en envoie environ 2). */
 const COMMANDS_BURST = 60
 const COMMANDS_PER_SECOND = 3
@@ -40,6 +43,6 @@ module.exports = {
   SECOND, KB, MB,
   FILE_BYTES_MAX, FILE_BASE64_MAX, MESSAGE_BYTES_MAX,
   DOWNLOAD_BYTES_MAX, AGENT_MESSAGE_BYTES_MAX,
-  VOLATILE_BYTES_MAX, COMMANDS_BURST, COMMANDS_PER_SECOND,
+  VOLATILE_BYTES_MAX, LIVE_CHARS_MAX, COMMANDS_BURST, COMMANDS_PER_SECOND,
   CLIPBOARD_CHARS_MAX, CIPHER_SEALED_MAX, PATH_CHARS_MAX, PROCESS_NAME_CHARS_MAX,
 }

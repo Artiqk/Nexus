@@ -1,5 +1,13 @@
 # Changelog — Nexus agent (Windows)
 
+## 1.12.0 — 2026-12-26
+Update the server first (1.11.0). The iPhone app 1.13.0 shows the new parts.
+- **SHELL sends its output while the command runs**, twice a second at most.
+- **SHELL can use Windows PowerShell 5.1** instead of cmd. It follows the same `"shell": true` in `config.json`, and starts without your profile. `.ps1` scripts follow the execution policy of the PC.
+- A command can run for 10 minutes instead of 55 seconds. It goes on if the connection drops, for 10 minutes at most.
+- A very long output keeps its end instead of its start.
+- Fixed: a command that leaves a program open, such as `start notepad`, answered only once that program was closed.
+
 ## 1.11.2 — 2026-12-26
 Server and app unchanged.
 - SEC_CHAT: once the line is cut, the red cross closes the window at once instead of doing nothing until the countdown ends.

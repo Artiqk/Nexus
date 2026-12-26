@@ -113,6 +113,41 @@ test('arrêter une commande : le PC répond ABORTED, ou son vrai résultat si c�
   await until(async () => (await read(late)).status === 'done')
 })
 
+test('sortie en direct : la dernière reçue, à son seul demandeur, oubliée à la fin', async (t) => {
+  const { api, app, agentDevice, connect, command, read, pair } = await scene(t)
+  const agent = await connect(agentDevice.token, { hello: { commands: ['trust_phone', 'shell'], can_powershell: true } })
+  const send = (parameters) => command('shell', { command: 'ping -n 8 nexus', ...parameters })
+  const id = await until(async () => (await send({ cwd: '~', shell: 'powershell' })).body.request_id)
+  assert.equal((await send({ shell: 'bash' })).body.error.code, 'INVALID_PARAMETER')
+  const { body: { agents } } = await api('/agents', { token: app.token })
+  assert.equal(agents[0].can_powershell, true)
+
+  // Pas encore commencée : rien à montrer.
+  agent.send({ type: 'output', request_id: id, stdout: 'too early', stderr: '' })
+  agent.send({ type: 'running', request_id: id })
+  const started = await until(async () => { const c = await read(id); return c.status === 'running' && c })
+  assert.equal(started.output, null)
+
+  agent.send({ type: 'output', request_id: id, stdout: 'one\n', stderr: '' })
+  agent.send({ type: 'output', request_id: id, stdout: 'one\ntwo\n', stderr: 42 })
+  const live = await until(async () => { const c = await read(id); return c.output?.stdout.includes('two') && c })
+  assert.deepEqual(live.output, { stdout: 'one\ntwo\n', stderr: '' })
+  assert.equal(live.result, null)
+  const other = await pair('application', 'Autre')
+  assert.equal((await api(`/commands/${id}`, { token: other.token })).status, 404)
+
+  agent.send({ type: 'output', request_id: id, stdout: `${'x'.repeat(30_000)}end`, stderr: '' })
+  const long = await until(async () => { const c = await read(id); return c.output.stdout.endsWith('end') && c })
+  assert.equal(long.output.stdout.length, 20_000)
+
+  agent.send({ type: 'result', request_id: id, status: 'done', result: { exit_code: 0, stdout: 'all', stderr: '', cwd: 'C:\\' } })
+  agent.send({ type: 'output', request_id: id, stdout: 'too late', stderr: '' })
+  const done = await until(async () => { const c = await read(id); return c.status === 'done' && c })
+  await pause()
+  assert.equal(done.result.stdout, 'all')
+  assert.equal((await read(id)).output, null)
+})
+
 test('capture d’écran : lisible, mais jamais écrite en base', async (t) => {
   const { command, read, agent } = await scene(t, { volatileTtl: 1 })
   const id = (await command('screenshot')).body.request_id

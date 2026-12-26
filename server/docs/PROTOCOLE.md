@@ -108,6 +108,10 @@ L'agent ne connaît pas ces droits : il obéit à tout téléphone approuvé sur
 
 `POST /api/v1/commands/:request_id/abort`, sans corps, par le téléphone qui l'a envoyée. Seulement si `can_abort` vaut `true` dans `/agents` ; sinon `409 AGENT_OUTDATED`. La réponse dit que la demande est partie, pas que la commande est arrêtée : continuer à lire `GET /api/v1/commands/:request_id`. Elle finit `failed` avec `ABORTED` si le PC l'a arrêtée, ou avec son vrai résultat si c'était trop tard ou si elle ne peut pas être coupée. Ce qu'elle avait déjà fait n'est pas annulé.
 
+### Lire la sortie d'une commande en cours (serveur 1.11.0, agent 1.12.0)
+
+Pendant que `shell` tourne, `GET /api/v1/commands/:request_id` donne aussi `output` : `{ "stdout", "stderr" }`, la fin de ce qui est déjà écrit (16 000 caractères chacun). Chaque lecture remplace la précédente. `null` avant la première ligne, avec un agent plus ancien, et une fois la commande finie : `result` porte alors la sortie, ou l'échec sans elle.
+
 ### Commandes signées
 
 Le serveur transmet les commandes, il ne peut ni en créer ni en changer une : le téléphone signe chacune d'elles, et c'est l'agent qui vérifie.
@@ -233,11 +237,12 @@ Connexion à `/ws/agent`, avec l'en-tête `Authorization`. En C# : `ClientWebSoc
   "os": "Windows 11",
   "commands": ["trust_phone", "ping", "lock", "launch_app"],
   "apps": [{ "id": "firefox", "name": "Firefox" }],
-  "can_abort": true
+  "can_abort": true,
+  "can_powershell": true
 }
 ```
 
-`can_abort` : cet agent comprend « abort » (voir « Le serveur arrête une commande »).
+`can_abort` : cet agent comprend « abort » (voir « Le serveur arrête une commande »). `can_powershell` (agent 1.12.0) : `shell` accepte le paramètre `shell` ; sans lui, l'agent le refuse avec `INVALID_PARAMETER`.
 
 `commands` est la liste de ce que **ce PC** accepte. `apps` est la liste des applications lançables, définie dans la configuration locale de l'agent : le serveur ne transmet qu'un identifiant, jamais un chemin. Celles du menu Démarrer se lisent à part, avec `app_list`.
 
@@ -264,6 +269,12 @@ L'agent interrompt la commande et répond `failed` avec `ABORTED`. Finie entre-t
 ```
 { "type": "running", "request_id": "f55fe7e1-..." }
 { "type": "result", "request_id": "f55fe7e1-...", "status": "done", "result": { "reply": "pong" } }
+```
+
+Entre les deux, `shell` envoie ce qu'elle a déjà écrit, deux fois par seconde au plus et seulement si c'est nouveau. Chaque message porte la fin de la sortie entière, pas la suite du précédent ; le serveur en garde 20 000 caractères chacun, en mémoire, jusqu'au résultat :
+
+```
+{ "type": "output", "request_id": "f55fe7e1-...", "stdout": "Reply from 192.168.1.1…", "stderr": "" }
 ```
 
 En cas d'échec :
@@ -366,7 +377,7 @@ Un refus `401` à la connexion signifie que le jeton n'est plus valable : inutil
 | `process_list` | | 15 s |
 | `process_kill` | `name` : le nom d'un programme (`chrome.exe`), 260 caractères max | 15 s |
 | `message_box` | `text`, 500 caractères max | 10 s |
-| `shell` | `command`, 2000 caractères max ; `cwd` (facultatif, 260) : le dossier de départ, et le résultat porte alors `cwd`, le dossier après la commande (console de l'app). Ni la ligne, ni le dossier, ni la sortie ne sont écrits sur le disque du serveur : la sortie reste 5 minutes en mémoire | 60 s |
+| `shell` | `command`, 2000 caractères max ; `shell` facultatif : `cmd` ou `powershell` (Windows PowerShell 5.1), vide, `cmd`, seulement si `can_powershell` vaut `true` dans `/agents` ; `cwd` (facultatif, 260) : le dossier de départ, et le résultat porte alors `cwd`, le dossier après la commande (console de l'app). Ni la ligne, ni le dossier, ni la sortie ne sont écrits sur le disque du serveur : la sortie reste 5 minutes en mémoire. L'agent l'arrête au bout de 10 minutes (`TIMEOUT`) | 610 s |
 | `lock` | | 10 s |
 | `screamer` | `face` facultatif : `howler` ou `smiler` ; vide, `howler` | 10 s |
 | `jammer` | `duration` facultatif : minutes, 5 à 180 par pas de 5 ; vide, jusqu'à l'arrêt. `mode` facultatif : `blackout`, `bsod`, `update` ou `off` ; vide, bascule de `blackout` | 10 s |

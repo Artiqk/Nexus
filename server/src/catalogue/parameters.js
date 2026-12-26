@@ -66,6 +66,9 @@ const RULES = {
   jam(value, label) {
     if (!['blackout', 'bsod', 'update', 'off'].includes(value)) throw invalid(`“${label}” must be blackout, bsod, update or off.`)
   },
+  shell(value, label) {
+    if (value !== 'cmd' && value !== 'powershell') throw invalid(`“${label}” must be cmd or powershell.`)
+  },
   url(value, label) {
     let parsed
     try {

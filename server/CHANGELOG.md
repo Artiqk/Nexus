@@ -1,5 +1,11 @@
 # Changelog — Nexus server
 
+## 1.11.0 — 2026-12-26
+Update the server first, then the agents (1.12.0), then the iPhone app (1.13.0). Older agents and apps keep working. No migration. Mockup: `1-shell-live-v1.png` (`nexus/maquettes-shell-live/`).
+- **SHELL shows its output while it runs.** The agent sends it as it comes, and `GET /api/v1/commands/:id` gives the end of it in `output`. It stays in memory, for the phone that sent the command only, and is forgotten when the command ends.
+- **SHELL can use PowerShell**: `shell` is `cmd` or `powershell`. `can_powershell` in `GET /api/v1/agents` says whether a PC accepts it.
+- SHELL can run for 10 minutes instead of 1. The PC stops it.
+
 ## 1.10.0 — 2026-12-26
 Only the server changes: agents and apps keep working. No migration. On the VPS, once: `sudo install -m 755 /opt/nexus/server/deploy/nexus-deploy /usr/local/sbin/`. Mockup: `2-downloads-v2.png` (`nexus/maquettes-downloads/`).
 - **Downloads, on the server page of the dashboard**: the Windows agent and the iPhone app.
