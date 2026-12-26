@@ -41,7 +41,8 @@ internal sealed class CipherForm : Form
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = FrameMs };
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly List<Message> _messages = [];
-    private readonly string _them;
+    /// <summary>Le nom du téléphone ne s'affiche jamais.</summary>
+    private const string Them = "Anonymous";
     private readonly string _me = TagOf(Environment.MachineName);
     /// <summary>Quand la ligne a été coupée, ou null.</summary>
     private double? _cut;
@@ -84,10 +85,9 @@ internal sealed class CipherForm : Form
     {
         _chat = chat;
         _pixel = pixel;
-        _them = TagOf(FirstName(chat.PhoneName));
         _scale = DeviceDpi / BaseDpi;
         Text = "Nexus";
-        AccessibleDescription = $"Chat with {chat.PhoneName}";
+        AccessibleDescription = "Chat with " + Them;
         AutoScaleMode = AutoScaleMode.None;
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
@@ -121,22 +121,27 @@ internal sealed class CipherForm : Form
         _timer.Tick += (_, _) => Next();
         Shown += (_, _) =>
         {
-            Native.PutOnTop(Handle);
+            // Sans le clavier, pas de curseur : « click to answer » se voit jusqu'au premier clic.
+            if (ActiveForm != this) ActiveControl = null;
             _timer.Start();
         };
+        Activated += (_, _) => _input.Focus();
     }
 
     protected override bool ShowWithoutActivation => true;
 
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            var values = base.CreateParams;
+            values.ExStyle |= Native.WsExTopMost;
+            return values;
+        }
+    }
+
     private double Now => _clock.Elapsed.TotalSeconds;
     private int Px(float value) => (int)Math.Round(value * _scale);
-
-    /// <summary>« Antoine's iPhone » donne ANTOINE.</summary>
-    private static string FirstName(string phone)
-    {
-        var at = phone.IndexOfAny(['\'', '’']);
-        return at > 0 ? phone[..at] : phone;
-    }
 
     private static string TagOf(string name) => @"\\" + string.Join('_', name.ToUpperInvariant().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
@@ -164,11 +169,7 @@ internal sealed class CipherForm : Form
             Close();
             return;
         }
-        while (_chat.Incoming.TryDequeue(out var text))
-        {
-            Add(text, false);
-            Native.PutOnTop(Handle); // Une fenêtre elle aussi au premier plan a pu la couvrir.
-        }
+        while (_chat.Incoming.TryDequeue(out var text)) Add(text, false);
         if (_cut is null && _chat.PhoneLost) _chat.Close();
         if (_cut is null && _chat.Closed)
         {
@@ -206,6 +207,7 @@ internal sealed class CipherForm : Form
     {
         if (OnCross(e.Location)) _chat.Close();
         base.OnMouseDown(e);
+        _input.Focus();
     }
 
     /// <summary>Tout ce qui n'est ni la croix ni les messages déplace la fenêtre.</summary>
@@ -246,11 +248,11 @@ internal sealed class CipherForm : Form
         g.FillRectangle(ink, 24, 22, 272, 40);
         WhisperScene.DrawText(g, @"\\SEC_CHAT", pixel, false, 34, Brushes.Black, 30, 53);
         var open = TimeSpan.FromSeconds(_cut ?? t);
-        Fact(g, small, mono, 400, "L I N E  T O", _chat.PhoneName, mist, ink);
+        Fact(g, small, mono, 400, "L I N E  T O", Them, mist, ink);
         Fact(g, small, mono, 450, _cut is null ? "O P E N  F O R" : "W A S  O P E N  F O R", open.TotalHours >= 1 ? open.ToString(@"h\:mm\:ss") : open.ToString(@"m\:ss"), mist, _cut is null ? cyan : ink);
 
         g.FillRectangle(ink, 344, 33, 7, 7);
-        g.DrawString(_chat.PhoneName.ToUpperInvariant(), mono, ink, new RectangleF(358, 28, 400, 20), OneLine);
+        g.DrawString(Them.ToUpperInvariant(), mono, ink, new RectangleF(358, 28, 400, 20), OneLine);
         if (_cut is null) g.DrawString("line open", mono, cyan, 796, 28);
         DrawCross(g);
 
@@ -343,7 +345,7 @@ internal sealed class CipherForm : Form
 
             // Le nom et l'heure, au-dessus du premier message de chaque suite.
             if (i > 0 && _messages[i - 1].Mine == message.Mine && _messages[i - 1].Time == message.Time) continue;
-            var name = message.Mine ? _me : _them;
+            var name = message.Mine ? _me : TagOf(Them);
             var wide = g.MeasureString(name, tag, PointF.Empty, OneLine).Width + 4;
             y -= 19;
             if (_cut is null && y < bottom && y + 19 > top)
@@ -434,7 +436,6 @@ internal sealed class CipherOpening : Form
     private const int WsExNoActivate = 0x08000000;
 
     private readonly WhisperScene _scene;
-    private readonly string _from;
     private readonly FontFamily _pixel;
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 30 };
@@ -442,7 +443,6 @@ internal sealed class CipherOpening : Form
     public CipherOpening(Rectangle bounds, CipherChat chat, FontFamily pixel)
     {
         _scene = new WhisperScene(MessageBoxCommand.Capture(bounds), "", pixel);
-        _from = "from " + chat.PhoneName;
         _pixel = pixel;
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
@@ -458,7 +458,6 @@ internal sealed class CipherOpening : Form
         };
         Shown += (_, _) =>
         {
-            Native.PutOnTop(Handle);
             _clock.Restart(); // Préparer les images a pris du temps.
             _timer.Start();
         };
@@ -472,7 +471,7 @@ internal sealed class CipherOpening : Form
         get
         {
             var values = base.CreateParams;
-            values.ExStyle |= WsExTransparent | WsExToolWindow | WsExLayered | WsExNoActivate;
+            values.ExStyle |= Native.WsExTopMost | WsExTransparent | WsExToolWindow | WsExLayered | WsExNoActivate;
             return values;
         }
     }
@@ -506,7 +505,7 @@ internal sealed class CipherOpening : Form
         WhisperScene.DrawText(g, WhisperScene.Scramble("INCOMING LINE", WhisperScene.Part(t, 0.4, 0.75), step), _pixel, false, 66, Brushes.Black, -161, 87);
         g.FillRectangle(bar, 172, 32, 9, 69);
         g.FillRectangle(bar, 187, 32, 3, 69);
-        g.DrawString(_from, mono, mist, 0, 114, middle);
+        g.DrawString("from Anonymous", mono, mist, 0, 114, middle);
         g.Restore(state);
     }
 

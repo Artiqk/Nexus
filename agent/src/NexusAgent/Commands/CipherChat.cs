@@ -27,22 +27,20 @@ internal sealed class CipherChat
     private DateTime _seen = DateTime.UtcNow;
 
     public string Id { get; } = Guid.NewGuid().ToString();
-    public string PhoneName { get; }
     /// <summary>Les messages du téléphone que la fenêtre n'a pas encore montrés.</summary>
     public ConcurrentQueue<string> Incoming { get; } = new();
     public volatile bool Closed;
     /// <summary>Le même téléphone a rouvert une ligne : cette fenêtre laisse sa place à l'autre.</summary>
     public volatile bool Replaced;
 
-    private CipherChat(string deviceId, string phoneKey, string phoneName, string offer)
+    private CipherChat(string deviceId, string phoneKey, string offer)
     {
         using var identity = CipherIdentity.Load();
         _phoneKey = phoneKey;
-        PhoneName = phoneName;
         _line = new CipherLine(identity, deviceId, phoneKey, offer, Id);
     }
 
-    public static object Open(string deviceId, string phoneKey, string phoneName, string offer)
+    public static object Open(string deviceId, string phoneKey, string offer)
     {
         if (SessionInfoCommand.IsLocked()) throw new CommandError("SESSION_LOCKED", "The PC is locked: nobody can answer.");
         CipherChat chat;
@@ -56,7 +54,7 @@ internal sealed class CipherChat
             }
             try
             {
-                chat = new CipherChat(deviceId, phoneKey, phoneName, offer);
+                chat = new CipherChat(deviceId, phoneKey, offer);
             }
             catch (CryptographicException)
             {
@@ -162,7 +160,7 @@ internal sealed class CipherChat
 /// <summary>Les quatre commandes de SEC_CHAT. Elles ont besoin de savoir quel téléphone les a signées.</summary>
 internal sealed class CipherCommand(string id) : ICommand
 {
-    private string _deviceId = "", _phoneKey = "", _phoneName = "";
+    private string _deviceId = "", _phoneKey = "";
 
     public string Id => id;
 
@@ -170,15 +168,15 @@ internal sealed class CipherCommand(string id) : ICommand
         new[] { CommandIds.Cipher, CommandIds.CipherWait, CommandIds.CipherSend, CommandIds.CipherClose }.Select(id => new CipherCommand(id));
 
     /// <summary>La même commande, pour ce téléphone.</summary>
-    public CipherCommand For(string deviceId, string phoneKey, string phoneName) =>
-        new(id) { _deviceId = deviceId, _phoneKey = phoneKey, _phoneName = phoneName };
+    public CipherCommand For(string deviceId, string phoneKey) =>
+        new(id) { _deviceId = deviceId, _phoneKey = phoneKey };
 
     public async Task<object> RunAsync(JsonElement? parameters, CancellationToken cancel)
     {
         switch (id)
         {
             case CommandIds.Cipher:
-                return CipherChat.Open(_deviceId, _phoneKey, _phoneName, Need(Parameters.Read(parameters, "offer"), "offer", 200));
+                return CipherChat.Open(_deviceId, _phoneKey, Need(Parameters.Read(parameters, "offer"), "offer", 200));
             case CommandIds.CipherWait:
                 var wait = Parameters.Read(parameters, "chat", "after");
                 return await Chat(wait).WaitAsync(Number(wait, "after"), cancel);

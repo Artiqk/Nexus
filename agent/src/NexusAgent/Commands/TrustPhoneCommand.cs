@@ -139,7 +139,6 @@ internal sealed class ApprovalForm : Form
         };
         Shown += (_, _) =>
         {
-            Native.PutOnTop(Handle);
             _enable.Start();
             _answer.Start();
         };
@@ -147,6 +146,16 @@ internal sealed class ApprovalForm : Form
 
     /// <summary>S'ouvre sans prendre le clavier à la fenêtre en cours.</summary>
     protected override bool ShowWithoutActivation => true;
+
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            var values = base.CreateParams;
+            values.ExStyle |= Native.WsExTopMost;
+            return values;
+        }
+    }
 
     private int Px(float value) => (int)Math.Round(value * _scale);
 

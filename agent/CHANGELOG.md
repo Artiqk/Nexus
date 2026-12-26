@@ -1,5 +1,11 @@
 # Changelog — Nexus agent (Windows)
 
+## 1.11.1 — 2026-12-26
+Server and app unchanged.
+- **Fixed for real: SEC_CHAT opens above the window you are typing in.** The fix of 1.11.0 did not work on Windows. The window that approves a new phone gets the same correction.
+- The text field says `click to answer` until you click the chat. It showed a cursor although what you typed went to the other window.
+- **The phone's name no longer shows in SEC_CHAT.** The window, its messages and its opening say `Anonymous`.
+
 ## 1.11.0 — 2026-12-26
 Server and app unchanged.
 - **Fixed: SEC_CHAT could open behind other windows.** It now goes above all of them, still without taking the keyboard, and comes back on top when a message arrives. Its opening animation and the window that approves a new phone had the same flaw, and are fixed too.
