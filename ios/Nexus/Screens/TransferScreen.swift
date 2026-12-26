@@ -309,7 +309,7 @@ private struct TransferRow: View {
 }
 
 /// Pendant le transfert, à la place des puces : l'icône et DOWNLOADING... sur un bloc de barres
-/// obliques. La flèche du bas fait un pas d'un pixel à droite, et revient, en même temps que le
+/// obliques. La flèche du bas fait un pas de 3 pixels à droite, et revient, en même temps que le
 /// triangle du chargeur : un pas pour deux des siens.
 private struct Downloading: View {
     private static let pixel: CGFloat = 2
@@ -340,8 +340,9 @@ private struct Downloading: View {
             let icon = context.resolve(Image(uiImage: PixelIcon.image("transfer")).interpolation(.none))
             let dot = max(1, (64 * scale / 16).rounded()) / scale
             let top = ((size.height - 16 * dot) / 2 * scale).rounded() / scale
-            // La flèche du bas : à partir de la ligne 9 de la grille de 16
-            for (from, to, x) in [(0, 9, CGFloat(0)), (9, 16, step ? dot : 0)] {
+            // La flèche du bas : à partir de la ligne 9 de la grille de 16. Elle part 2 pixels plus à
+            // gauche que dans l'icône : le bout ne dépasse pas la grille, le mot est juste après
+            for (from, to, x) in [(0, 9, CGFloat(0)), (9, 16, step ? dot : -2 * dot)] {
                 context.drawLayer { half in
                     half.clip(to: Path(CGRect(x: 0, y: top + CGFloat(from) * dot, width: size.width, height: CGFloat(to - from) * dot)))
                     half.draw(icon, in: CGRect(x: x, y: top, width: 16 * dot, height: 16 * dot))
