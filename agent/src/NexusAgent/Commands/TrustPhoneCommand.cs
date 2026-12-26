@@ -139,6 +139,7 @@ internal sealed class ApprovalForm : Form
         };
         Shown += (_, _) =>
         {
+            Native.PutOnTop(Handle);
             _enable.Start();
             _answer.Start();
         };

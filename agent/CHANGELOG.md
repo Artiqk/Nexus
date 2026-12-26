@@ -1,5 +1,9 @@
 # Changelog — Nexus agent (Windows)
 
+## 1.11.0 — 2026-12-26
+Server and app unchanged.
+- **Fixed: SEC_CHAT could open behind other windows.** It now goes above all of them, still without taking the keyboard, and comes back on top when a message arrives. Its opening animation and the window that approves a new phone had the same flaw, and are fixed too.
+
 ## 1.10.0 — 2026-12-26
 Server and app unchanged. No rebuild needed on a PC unless you want this cleanup.
 - **Eavesdrop listens silently, on purpose.** The notice the docs promised never actually showed (the code that drew it was never called). Removed that dead code and corrected the docs. A phone with the Eavesdrop right can open the mic with nothing shown on the PC.

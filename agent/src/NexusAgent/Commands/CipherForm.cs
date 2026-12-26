@@ -119,7 +119,11 @@ internal sealed class CipherForm : Form
         };
         Controls.Add(_input);
         _timer.Tick += (_, _) => Next();
-        Shown += (_, _) => _timer.Start();
+        Shown += (_, _) =>
+        {
+            Native.PutOnTop(Handle);
+            _timer.Start();
+        };
     }
 
     protected override bool ShowWithoutActivation => true;
@@ -160,7 +164,11 @@ internal sealed class CipherForm : Form
             Close();
             return;
         }
-        while (_chat.Incoming.TryDequeue(out var text)) Add(text, false);
+        while (_chat.Incoming.TryDequeue(out var text))
+        {
+            Add(text, false);
+            Native.PutOnTop(Handle); // Une fenêtre elle aussi au premier plan a pu la couvrir.
+        }
         if (_cut is null && _chat.PhoneLost) _chat.Close();
         if (_cut is null && _chat.Closed)
         {
@@ -450,6 +458,7 @@ internal sealed class CipherOpening : Form
         };
         Shown += (_, _) =>
         {
+            Native.PutOnTop(Handle);
             _clock.Restart(); // Préparer les images a pris du temps.
             _timer.Start();
         };
