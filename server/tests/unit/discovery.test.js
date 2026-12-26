@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict')
 const dgram = require('node:dgram')
+const { once } = require('node:events')
 const test = require('node:test')
 const { createDiscovery } = require('../../src/services/discovery')
 const { isLocalAddress } = require('../../src/shared/address')
@@ -13,8 +14,12 @@ test('détection : le serveur répond à la bonne question, et à elle seule', a
   t.after(() => { phone.close(); discovery.stop() })
   const answers = []
   phone.on('message', (data) => answers.push(JSON.parse(data)))
+  // Une machine de test chargée peut mettre plus de 150 ms à répondre : on attend la réponse elle-même.
+  const answered = once(phone, 'message', { signal: AbortSignal.timeout(5000) })
   phone.send('bonjour', port, '127.0.0.1')
   phone.send('NEXUS?1', port, '127.0.0.1')
+  await answered
+  // Puis on laisse à une réponse de trop le temps d'arriver.
   await new Promise((resolve) => setTimeout(resolve, 150))
   assert.equal(answers.length, 1)
   assert.equal(answers[0].nexus, 1)
