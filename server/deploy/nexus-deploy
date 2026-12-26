@@ -16,9 +16,11 @@ SELF=/usr/local/sbin/nexus-deploy
 ACCOUNT=nexus-deploy
 
 # Enchaîné par && : « set -e » ne vaut pas dans une fonction appelée par « if ».
+# $1 : le commit ; $2 : son node_modules ; $3 : où ranger celui qu'il remplace.
 activate() {
   git -C "$REPO" checkout -q -B "$BRANCH" "$1" &&
-    npm --prefix "$SERVER" ci --omit=dev --ignore-scripts --no-audit --no-fund &&
+    mv "$SERVER/node_modules" "$3" &&
+    mv "$2" "$SERVER/node_modules" &&
     systemctl restart nexus &&
     healthy
 }
@@ -38,7 +40,7 @@ deploy() {
   [[ $commit =~ ^[0-9a-f]{40}$ ]] || { echo "Not a commit"; exit 2; }
   exec 9> /run/nexus-deploy.lock
   flock -w 300 9
-  work=$(mktemp -d)
+  work=$(mktemp -d "$REPO/.deploy-XXXXXX") # sur le même disque : node_modules se déplace d'un coup
   trap 'rm -rf "$work"' EXIT
   head -c 200M > "$work/agent.tar"
 
@@ -46,11 +48,16 @@ deploy() {
   # Une clé SSH volée ne peut donc installer que du code déjà fusionné.
   git -C "$REPO" merge-base --is-ancestor "$commit" "origin/$BRANCH" || { echo "$commit is not on $BRANCH"; exit 2; }
 
+  # Installé à part : si npm échoue, le serveur en place n'a pas bougé.
+  git -C "$REPO" show "$commit:server/package.json" > "$work/package.json"
+  git -C "$REPO" show "$commit:server/package-lock.json" > "$work/package-lock.json"
+  npm --prefix "$work" ci --omit=dev --ignore-scripts --no-audit --no-fund
+
   before=$(git -C "$REPO" rev-parse HEAD)
-  if ! activate "$commit"; then
+  if ! activate "$commit" "$work/node_modules" "$work/old"; then
     journalctl -u nexus -n 20 --no-pager -o cat || true
     echo "The new server did not start. Going back to $before."
-    if activate "$before"; then echo "The previous server is running again."; else echo "THE PREVIOUS SERVER DID NOT START EITHER."; fi
+    if activate "$before" "$work/old" "$work/failed"; then echo "The previous server is running again."; else echo "THE PREVIOUS SERVER DID NOT START EITHER."; fi
     exit 1
   fi
   echo "Server $(node -p "require('$SERVER/package.json').version") is running."
