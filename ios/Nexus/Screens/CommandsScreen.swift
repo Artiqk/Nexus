@@ -34,6 +34,8 @@ struct CommandsScreen: View {
     /// La case touchée, blanche un instant.
     @State private var picked: Int?
     @State private var places = HexMenu.Places()
+    /// La dernière case de MEDIA lancée sur place : la vague en part.
+    @State private var shot: (cell: HexMenu.Cell, start: Date)?
     /// Le centre de la case principale : celui de l'écran, si la page en a la place.
     @State private var center: CGPoint?
     /// L'ouverture IRIS : le noir, puis le menu qui paraît (0 à 1).
@@ -62,6 +64,7 @@ struct CommandsScreen: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             HexBackdrop(origin: pageShown ? center ?? layout.center : layout.center).equatable()
+            SendWave(origin: shot?.cell.center ?? layout.center, start: shot?.start, grid: layout.center, radius: shot?.cell.radius ?? Hex.tile).allowsHitTesting(false)
             if pageShown {
                 CommandPage(model: model, p: p, landed: trip == nil) { center = $0 }
                     // Au-dessus du menu, qui reste en vie dessous et garderait les touchers
@@ -106,6 +109,7 @@ struct CommandsScreen: View {
     private func shoot(_ index: Int) {
         guard model.menuOpen, trip == nil, picked == nil else { return }
         Haptics.tap()
+        if Prefs.waveStyle > 0, !calm, let cell = places.cell(model, index, tab, layout) { shot = (cell, .now) }
         model.shoot(model.cards[index])
     }
 

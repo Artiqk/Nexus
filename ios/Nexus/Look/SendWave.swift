@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// L'envoi d'une commande : le bord de la case principale s'allume, puis la lumière en part et court
+/// L'envoi d'une commande : le bord de la case de départ s'allume, puis la lumière en part et court
 /// sur les lignes du pavage, derrière les textes. Vite d'abord, puis elle ralentit et pâlit.
 /// À poser au-dessus de la case principale, dont le trait épais cacherait le départ.
 struct SendWave: UIViewRepresentable {
@@ -8,10 +8,14 @@ struct SendWave: UIViewRepresentable {
     let start: Date?
     /// L'écran est en négatif : la vague attend, son départ s'y perdrait.
     var inverted = false
+    /// Le centre du pavage, quand la case de départ n'y est pas alignée (le menu).
+    var grid: CGPoint?
+    /// Le rayon de la case de départ.
+    var radius = Hex.tile
 
     func makeUIView(context: Context) -> Wave { Wave() }
 
-    func updateUIView(_ view: Wave, context: Context) { view.play(origin, start, inverted) }
+    func updateUIView(_ view: Wave, context: Context) { view.play(origin, start, inverted, grid, radius) }
 
     /// Core Animation la joue : l'app ne redessine rien, et il n'en reste rien ensuite.
     final class Wave: UIView {
@@ -21,6 +25,8 @@ struct SendWave: UIViewRepresentable {
         private static let line: CGFloat = 2.5
 
         private var origin = CGPoint.zero
+        private var grid: CGPoint?
+        private var first = Hex.tile
         private var start: Date?
         private var waiting = false
         private var inverted = false
@@ -34,8 +40,10 @@ struct SendWave: UIViewRepresentable {
         @available(*, unavailable)
         required init?(coder: NSCoder) { fatalError() }
 
-        func play(_ origin: CGPoint, _ start: Date?, _ inverted: Bool) {
+        func play(_ origin: CGPoint, _ start: Date?, _ inverted: Bool, _ grid: CGPoint?, _ first: CGFloat) {
             self.origin = origin
+            self.grid = grid
+            self.first = first
             self.inverted = inverted
             if waiting { setNeedsLayout() }
             guard start != self.start else { return }
@@ -63,35 +71,42 @@ struct SendWave: UIViewRepresentable {
 
         private func fill(_ wave: CALayer, triangles: Bool) {
             let r = Hex.tile
-            // Les traits, par sixième d'écran ; les triangles, par distance à la case principale
+            // Hors du pavage, un trait traverse plusieurs sixièmes : coupé en morceaux, chacun va dans le sien
+            let parts = grid == nil ? 1 : 10
+            // Les traits, par sixième d'écran ; les triangles, par distance à la case de départ
             var lines = Array(repeating: Path(), count: 6), faces: [Int: Path] = [:]
-            HexBackdrop.forEachCell(origin: origin, size: bounds.size) { _, _, c in
+            HexBackdrop.forEachCell(origin: grid ?? origin, size: bounds.size) { _, _, c in
                 for k in 0..<6 {
                     let a = Hex.vertex(c, r, k), b = Hex.vertex(c, r, k + 1)
                     for (from, to) in [(c, a), (a, b)] {
-                        let middle = CGPoint(x: (from.x + to.x) / 2 - origin.x, y: (from.y + to.y) / 2 - origin.y)
-                        // Ni les diagonales de la case principale, ni rien d'autre en elle
-                        if Self.radius(middle) > r - 1 { lines[Self.sector(middle)].addLines([from, to]) }
+                        let step = CGVector(dx: (to.x - from.x) / CGFloat(parts), dy: (to.y - from.y) / CGFloat(parts))
+                        for part in 0..<parts {
+                            let start = CGPoint(x: from.x + step.dx * CGFloat(part), y: from.y + step.dy * CGFloat(part))
+                            let middle = CGPoint(x: start.x + step.dx / 2 - origin.x, y: start.y + step.dy / 2 - origin.y)
+                            // Ni les diagonales de la case de départ, ni rien d'autre en elle
+                            guard Self.radius(middle) > first - 1 else { continue }
+                            lines[Self.sector(middle)].addLines([start, CGPoint(x: start.x + step.dx, y: start.y + step.dy)])
+                        }
                     }
                     let h = Self.radius(CGPoint(x: (a.x + b.x + c.x) / 3 - origin.x, y: (a.y + b.y + c.y) / 3 - origin.y))
-                    if triangles, h > r { faces[Int((h / r * 3).rounded()), default: Path()].addPath(Hex.slice(c, r, k)) }
+                    if triangles, h > first { faces[Int((h / r * 12).rounded()), default: Path()].addPath(Hex.slice(c, r, k)) }
                 }
             }
-            for (third, path) in faces {
-                let h = CGFloat(third) * r / 3
+            for (twelfth, path) in faces {
+                let h = CGFloat(twelfth) * r / 12
                 let face = shape(path, in: wave)
                 face.fillColor = UIColor(Palette.craie).cgColor
                 face.opacity = 0
                 animate(face, "opacity") { t in
-                    let d = Self.front(t) - h + 30
+                    let d = self.front(t) - h + 30
                     guard d > 0, d < 190 else { return CGFloat(0) }
-                    return 0.2 * sin(.pi * d / 190) * Self.near(h) * Self.end(t)
+                    return 0.2 * sin(.pi * d / 190) * self.near(h) * Self.end(t)
                 }
             }
-            let edge = shape(Hex.outline(origin, r), in: wave)
+            let edge = shape(Hex.outline(origin, first), in: wave)
             edge.fillColor = nil
             edge.strokeColor = UIColor(Palette.craie).cgColor
-            edge.lineWidth = Hex.mainLine
+            edge.lineWidth = Hex.mainLine * first / r
             edge.opacity = 0
             animate(edge, "opacity") { t in CGFloat(max(0, min(1, (Timing.waveEdge - t) / Timing.waveEdgeFade))) }
             for (k, path) in lines.enumerated() where !path.isEmpty {
@@ -100,7 +115,7 @@ struct SendWave: UIViewRepresentable {
                 edges.strokeColor = UIColor(Palette.craie).cgColor
                 edges.lineWidth = Self.line
                 edges.opacity = 0
-                animate(edges, "opacity") { t in Self.near(Self.front(t)) * Self.end(t) }
+                animate(edges, "opacity") { t in self.near(self.front(t)) * Self.end(t) }
                 // Dans un sixième, le front est un trait droit : une bande en dégradé qui s'éloigne suffit
                 let angle = CGFloat(60 * k + 30) * .pi / 180, band = CAGradientLayer(), stops = 15
                 band.bounds = CGRect(x: 0, y: 0, width: 2 * Self.reach, height: Self.tail * Hex.halfWidth)
@@ -109,7 +124,7 @@ struct SendWave: UIViewRepresentable {
                 band.position = CGPoint(x: -4000, y: -4000)
                 edges.mask = band
                 animate(band, "position") { [origin] t in
-                    let d = (Self.front(t) - Self.tail / 2) * Hex.halfWidth
+                    let d = (self.front(t) - Self.tail / 2) * Hex.halfWidth
                     return NSValue(cgPoint: CGPoint(x: origin.x + d * sin(angle), y: origin.y - d * cos(angle)))
                 }
             }
@@ -140,11 +155,11 @@ struct SendWave: UIViewRepresentable {
             return Int(floor(turn < 0 ? turn + 6 : turn)) % 6
         }
 
-        private static func front(_ t: Double) -> CGFloat {
+        private func front(_ t: Double) -> CGFloat {
             let left = 1 - CGFloat(min(1, max(0, t - Timing.waveHold) / Timing.waveTravel))
-            return reach - (reach - Hex.tile) * pow(left, 2.2)
+            return Self.reach - (Self.reach - first) * pow(left, 2.2)
         }
-        private static func near(_ h: CGFloat) -> CGFloat { max(0, 1 - 0.7 * (h - Hex.tile) / (reach - Hex.tile)) }
+        private func near(_ h: CGFloat) -> CGFloat { max(0, 1 - 0.7 * (h - first) / (Self.reach - first)) }
         private static func end(_ t: Double) -> CGFloat { CGFloat(min(1, (Timing.wave - t) / Timing.waveFade)) }
     }
 }

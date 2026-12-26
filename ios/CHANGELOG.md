@@ -1,5 +1,9 @@
 # Changelog — Nexus iPhone app
 
+## 1.12.0 — 2026-12-26
+Mockup: `media-wave-v1.mp4`, A and B (`nexus/maquettes-media-wave/`).
+- MEDIA: PREVIOUS, PLAY_PAUSE, NEXT and MUTE now send the command wave from their hexagon in the menu, behind the text. It follows SETTINGS › Command wave (LINES, TRIANGLES or OFF), like the other commands. The cyan check stays. A new tap restarts the wave.
+
 ## 1.11.2 — 2026-12-26
 - PC offline: the red lightning no longer disappears after a tap. It blinks once, then stays.
 - PC offline: the lightning now also shows when the PC leaves while a result is on the page (after SHUT_DOWN, for example). Before, it waited for a tap.

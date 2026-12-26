@@ -69,6 +69,9 @@ final class StateScreenshots: XCTestCase {
             Prefs.waveStyle = style
             for moment in [0.05, 0.12, 0.28] {
                 try await shoot("\(name)-\(Int(moment * 1000))", ZStack { HexBackdrop(origin: c); MainHex().position(c); SendWave(origin: c, start: .now) }, frozenAt: moment)
+                // Depuis une petite case du menu, hors du pavage
+                let cell = CGPoint(x: c.x, y: 299)
+                try await shoot("\(name)-menu-\(Int(moment * 1000))", ZStack { HexBackdrop(origin: c); SendWave(origin: cell, start: .now, grid: c, radius: 52) }, frozenAt: moment)
             }
         }
     }
