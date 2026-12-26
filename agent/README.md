@@ -95,6 +95,8 @@ Depuis 1.6.0, l'agent se met à jour depuis le téléphone, si l'exécutable a �
 
 ### Publier une version
 
+Augmenter `<Version>` et fusionner dans `testing` suffit : GitHub compile, signe et dépose l'agent sur le VPS (`server/docs/DEPLOIEMENT.md`). La clé et son mot de passe y sont donc aussi, dans les secrets de l'environnement `production`. À la main :
+
 1. Augmenter `<Version>` dans `NexusAgent.csproj`, puis `dotnet publish -c Release -r win-x64 -o publish`.
 2. Sur le PC qui a la clé : `NexusAgent.exe sign E:\nexus-update.pem`, avec l'exécutable qui vient d'être compilé. Il écrit `NexusAgent.exe.json` à côté.
 3. Copier les deux fichiers dans le dossier `agent/` du serveur, le `.exe` puis le `.json`.

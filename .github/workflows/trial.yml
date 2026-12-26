@@ -30,9 +30,10 @@ jobs:
           sed -i "s|Public { get; } = \".*\"|Public { get; } = \"$pub\"|" agent/src/NexusAgent/UpdateKey.cs
           ssh-keygen -q -t ed25519 -N '' -f /tmp/id
           { echo "UPDATE_KEY<<X"; cat /tmp/k.pem; echo X; echo "VPS_SSH_KEY<<X"; cat /tmp/id; echo X; echo "UPDATE_KEY_PASSWORD=trial-password"; echo "VPS=ssh://nexus-deploy@192.0.2.1:22"; echo "VPS_KNOWN_HOSTS=x"; } >> "$GITHUB_ENV"
-          mkdir -p ~/bin
-          printf '%s\n' '#!/bin/bash' '[ "${@: -1}" = agent-version ] && { echo 1.8.0; exit; }' 'echo "ARGS $*" >&2; ssh-add -l >&2; tar -tvf - >&2' > ~/bin/ssh
-          chmod +x ~/bin/ssh; cygpath -w ~/bin >> "$GITHUB_PATH"
+          cat > /tmp/fake.sh <<'F'
+          ssh() { [ "${@: -1}" = agent-version ] && { echo 1.8.0; return; }; echo "ARGS $*" >&2; ssh-add -l >&2; tar -tvf - >&2; }
+          F
+          echo "BASH_ENV=/tmp/fake.sh" >> "$GITHUB_ENV"
 
       - name: Agent tests
         run: dotnet run --project agent/tests

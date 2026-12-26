@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    branches-ignore: [testing] # deploy.yml y lance ces mêmes tests
   pull_request:
   workflow_call: # par deploy.yml
 

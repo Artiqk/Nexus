@@ -1,5 +1,7 @@
 # Agent Windows à télécharger
 
+Sur le VPS, ces fichiers arrivent tout seuls à chaque nouvelle version (docs/DEPLOIEMENT.md, « Mises à jour automatiques »). À la main :
+
 Déposer ici `NexusAgent.exe`, l'exécutable autonome de l'agent (environ 37 Mo, .NET inclus).
 Le tableau de bord le propose alors au téléchargement (« Download the Windows agent »), avec
 l'adresse publique du serveur (`PUBLIC_URL`) ajoutée à la fin du fichier : au premier lancement,
