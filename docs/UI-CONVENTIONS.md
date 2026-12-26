@@ -185,6 +185,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 ## 6. Feedback
 
 - Five sounds only: launch (a command is sent, or released on its page), success confirmation, hold rise, failure, ACCESS GRANTED. Menu taps are silent.
+- **Command wave** (SETTINGS: LINES, TRIANGLES or OFF): it leaves the main hex when a command starts. MEDIA commands that run at once from the menu send the same wave from their own hexagon, with the cyan check (iPhone 1.12.0).
 - Vibrations follow the Sounds setting: tick on swipe and rail switch, rise on hold, double on failure, strong on granted, tap vibration.
 - A new sound needs a mockup round first.
 
