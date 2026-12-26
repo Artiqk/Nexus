@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Nexus.Agent;
 
-// Ce que l'agent doit accepter et refuser : une mise à jour, puis un message de CIPHER.
+// Ce que l'agent doit accepter et refuser : une mise à jour, puis un message de SEC_CHAT.
 
 using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
 using var otherKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
@@ -31,7 +31,7 @@ Check("the signed file: accepted", good.Matches(new MemoryStream(exe)));
 Check("changed file: refused", !good.Matches(new MemoryStream(Encoding.UTF8.GetBytes("MZ evil agent"))));
 Check("longer file: refused", !good.Matches(new MemoryStream([.. exe, 0])));
 
-// CIPHER : des valeurs calculées à part avec node:crypto (server/simulator/lib/fake-cipher.js), les mêmes que dans ProtocolTests.swift.
+// SEC_CHAT : des valeurs calculées à part avec node:crypto (server/simulator/lib/fake-cipher.js), les mêmes que dans ProtocolTests.swift.
 const string Phone = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE/5ARhBvAIE4NIebB2dA5+WcN4y0ipUrCwZHfvA+VTMJKdkP4i/sywccDin2dS8fMzYeGsJ3VxOWfk9K923qhsg==";
 const string Offer = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEGUgp8HjaSdO9JiidacXgNWzeVxi3rVJqCYzeyeUy0SWX4DVD0uKyGVAI/JIHvgT9GTtop8Qg8fV6oYyKVHfhvg==";
 using var identity = ECDsa.Create();

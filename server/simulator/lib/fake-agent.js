@@ -58,6 +58,8 @@ function startFakeAgent({ url, token, hostname = 'PC-SIMULE', os = 'Windows 11 (
   }
   /** Les fichiers décrits par file_get, que le serveur peut venir chercher. */
   const offers = new Map()
+  /** Les commandes en cours : request_id → de quoi les arrêter. */
+  const running = new Map()
   /** Envoie un fichier depuis offset, sur une connexion à part (FileUploads.cs). */
   function upload({ request_id, transfer_id, offset }) {
     const file = offers.get(request_id)
@@ -81,7 +83,7 @@ function startFakeAgent({ url, token, hostname = 'PC-SIMULE', os = 'Windows 11 (
     socket.on('open', () => {
       retry = 1000
       send({
-        type: 'hello', protocol_version: 1, agent_version: version, hostname, os,
+        type: 'hello', protocol_version: 1, agent_version: version, hostname, os, can_abort: true,
         commands: ['trust_phone', ...Object.keys(commands), ...Object.keys(cipher)],
         apps: [{ id: 'firefox', name: 'Firefox' }, { id: 'vscode', name: 'VS Code' }, { id: 'spotify', name: 'Spotify' }],
       })
@@ -91,6 +93,7 @@ function startFakeAgent({ url, token, hostname = 'PC-SIMULE', os = 'Windows 11 (
     socket.on('message', async (data) => {
       const message = JSON.parse(data)
       if (message.type === 'upload') return upload(message)
+      if (message.type === 'abort') return running.get(message.request_id)?.()
       if (message.type !== 'command') return
       const { request_id } = message
       let cmd_id = 'command'
@@ -100,13 +103,18 @@ function startFakeAgent({ url, token, hostname = 'PC-SIMULE', os = 'Windows 11 (
         cmd_id = command.cmd_id
         onLog(`Received  ${cmd_id} ${Object.keys(parameters).length ? JSON.stringify(parameters) : ''}`)
         send({ type: 'running', request_id })
-        const result = await run(parameters)
+        const aborted = new Promise((_, reject) => {
+          running.set(request_id, () => reject(Object.assign(new Error('Stopped from the phone.'), { code: 'ABORTED' })))
+        })
+        const result = await Promise.race([run(parameters), aborted])
         if (result?.stream) offers.set(request_id, result)
         send({ type: 'result', request_id, status: 'done', result })
         onLog(`Fini  ${cmd_id}`)
       } catch (error) {
         send({ type: 'result', request_id, status: 'failed', error: { code: error.code ?? 'AGENT_ERROR', message: error.message } })
         onLog(`Failed ${cmd_id}: ${error.message}`)
+      } finally {
+        running.delete(request_id)
       }
     })
 

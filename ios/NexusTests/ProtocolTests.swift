@@ -94,14 +94,14 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(CipherLine.cut("a" + String(repeating: "😀", count: 1000)).utf16.count, 1999)
     }
 
-    /// CIPHER est cachée dans le catalogue, mais cette app a sa page : elle la montre, sans champ à remplir.
+    /// SEC_CHAT est cachée dans le catalogue, mais cette app a sa page : elle la montre, sans champ à remplir.
     func testCipherCard() {
-        let catalogue = Catalogue(["categories": [["id": "intel", "label": "Intel"]], "commands": [
-            ["cmd_id": "cipher", "category": "intel", "label": "Cipher", "hidden": true, "parameters": [["name": "offer", "type": "string", "required": true]]],
-            ["cmd_id": "cipher_wait", "category": "intel", "label": "Cipher wait", "hidden": true],
+        let catalogue = Catalogue(["categories": [["id": "network", "label": "Network"]], "commands": [
+            ["cmd_id": "cipher", "category": "network", "label": "Secure chat", "tag": "SEC_CHAT", "hidden": true, "parameters": [["name": "offer", "type": "string", "required": true]]],
+            ["cmd_id": "cipher_wait", "category": "network", "label": "Secure chat, waiting", "hidden": true],
         ]])
         let cards = Card.build(catalogue, Agent(["device_id": "pc", "commands": ["cipher", "cipher_wait"]]))
-        XCTAssertEqual(cards.map(\.id), ["cipher"])
+        XCTAssertEqual(cards.map(\.tag), ["SEC_CHAT"])
         XCTAssertNil(cards[0].input)
     }
 
@@ -282,7 +282,7 @@ final class ProtocolTests: XCTestCase {
             model.swipe(1)
             seen.append(model.icon)
         }
-        XCTAssertEqual(seen, ["blackout", "bsod", "fake_update", "lock"])
+        XCTAssertEqual(seen, ["jammer", "bsod", "fake_update", "lock"])
         XCTAssertEqual(model.modes, [])
         model.swipe(-1)
         XCTAssertEqual(model.icon, "fake_update", "the page keeps its mode")
@@ -492,6 +492,14 @@ final class ProtocolTests: XCTestCase {
     }
 
     @MainActor
+    func testAborted() {
+        let stopped = Command(["status": "failed", "error": ["code": "ABORTED", "message": "Stopped from the phone."]])
+        XCTAssertTrue(stopped.isAborted && stopped.isFinished)
+        XCTAssertFalse(Command(["status": "failed", "error": ["code": "TIMEOUT"]]).isAborted)
+        XCTAssertTrue(Agent(["device_id": "pc", "can_abort": true]).canAbort)
+        XCTAssertFalse(Agent(["device_id": "pc"]).canAbort, "an agent from before ABORT")
+    }
+
     func testConsoleIsForgotten() {
         let pc = Agent(["device_id": "pc", "name": "Desktop PC"])
         let before = ShellSession.of(pc)

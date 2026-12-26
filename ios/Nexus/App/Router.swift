@@ -59,7 +59,7 @@ final class Router {
         let opening: Bool
         /// L'onde d'ouverture, à la place de l'hexagone.
         let wave: OpeningWave?
-        var length: Double { wave != nil ? Timing.openingWave : opening ? Timing.pageOpen : Timing.pageBack }
+        var length: Double { wave?.length ?? (opening ? Timing.pageOpen : Timing.pageBack) }
     }
 
     private(set) var pages = [Page(screen: .boot)]

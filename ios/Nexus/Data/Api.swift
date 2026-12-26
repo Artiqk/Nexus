@@ -64,6 +64,9 @@ final class Api: Sendable {
         try await post("/api/v1/commands", CommandKey.body(agentId: agentId, cmdId: cmdId, parameters: parameters))
     }
 
+    /// Demande au PC d'arrêter une commande. Elle finit ensuite d'elle-même : arrêtée, ou trop tard.
+    func abort(_ requestId: String) async throws { _ = try await post("/api/v1/commands/\(requestId)/abort", [:]) }
+
     /// Les octets d'une image ouverte dans FILES, dans un fichier temporaire : à l'appelant de
     /// l'effacer. onProgress : reçus et total, -1 si le total n'est pas connu.
     func download(_ requestId: String, onProgress: @escaping @MainActor (Int, Int) -> Void) async throws -> URL {

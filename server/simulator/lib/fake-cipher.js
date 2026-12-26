@@ -1,5 +1,5 @@
 /**
- * CIPHER côté PC, avec le vrai chiffrement (« Discussion chiffrée » dans docs/PROTOCOLE.md). La
+ * SEC_CHAT côté PC, avec le vrai chiffrement (« Discussion chiffrée » dans docs/PROTOCOLE.md). La
  * personne imaginaire répond en répétant ce qu'on lui écrit ; « bye » lui fait couper la ligne.
  */
 const crypto = require('node:crypto')

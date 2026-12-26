@@ -76,9 +76,9 @@ struct CommandPanel: View {
     /// « done · 143 ms · 21:52:10 · 2 h ago »
     private func summary(_ command: Command) {
         let at = command.finishedAt > 0 ? command.finishedAt : command.createdAt
-        let facts = [command.isFailed ? "FAILED · " + (command.errorCode ?? "?") : "done", command.took > 0 ? Format.duration(command.took) : nil,
+        let facts = [command.isAborted ? "ABORTED" : command.isFailed ? "FAILED · " + (command.errorCode ?? "?") : "done", command.took > 0 ? Format.duration(command.took) : nil,
                      at > 0 ? Format.time(at) + " · " + Format.ago(at) : nil]
-        say("  " + facts.compactMap { $0 }.joined(separator: " · "), command.isFailed ? Palette.alerteTexte : Palette.craie)
+        say("  " + facts.compactMap { $0 }.joined(separator: " · "), command.isFailed && !command.isAborted ? Palette.alerteTexte : Palette.craie)
     }
 
     /// « --host 1.1.1.1 ». Un paramètre privé (le texte de CLIPBOARD) n'est montré que par sa longueur.

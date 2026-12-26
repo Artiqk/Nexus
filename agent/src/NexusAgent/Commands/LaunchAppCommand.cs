@@ -72,8 +72,10 @@ internal sealed partial class LaunchAppCommand(IReadOnlyList<AppEntry> apps) : I
     {
         try
         {
-            // À part : Windows ne rend la main qu'après sa demande d'accord.
-            using var process = await Task.Run(() => Process.Start(start), CancellationToken.None).WaitAsync(cancel);
+            // À part : Windows ne rend la main qu'après sa demande d'accord. Sans « cancel » : une fois
+            // demandé, le programme peut encore s'ouvrir.
+            cancel.ThrowIfCancellationRequested();
+            using var process = await Task.Run(() => Process.Start(start), CancellationToken.None);
             Log.Info($"launch_app: {name}");
             return new { app_id = id, name, pid = process?.Id };
         }

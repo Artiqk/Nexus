@@ -56,9 +56,6 @@ struct HoldDiamond: View {
     let busy: Bool
     let onStart: () -> Void
     let onEnd: () -> Void
-    @GestureState private var touching = false
-    /// Ce toucher a déjà lancé le maintien : en sortir puis revenir ne reprend pas.
-    @State private var began = false
 
     var body: some View {
         let size = CGSize(width: Hex.tile * Hex.halfWidth * 2, height: DiamondButton.height)
@@ -69,24 +66,32 @@ struct HoldDiamond: View {
         }
         .frame(width: size.width, height: size.height)
         .contentShape(Diamond())
-        .gesture(
-            DragGesture(minimumDistance: 0)
-                .updating($touching) { _, on, _ in on = true }
-                .onChanged { drag in
-                    // iOS peut livrer le premier contact déjà un peu déplacé : il compte aussi
-                    if !Diamond().path(in: CGRect(origin: .zero, size: size)).contains(drag.location) { onEnd() }
-                    else if !began { onStart() }
-                    began = true
-                }
-        )
-        .onChange(of: touching) {
-            guard !touching else { return }
-            began = false
-            onEnd()
-        }
+        .gesture(TouchDown { state, finger in
+            switch state {
+            case .began: onStart()
+            case .changed: if !Diamond().path(in: CGRect(origin: .zero, size: size)).contains(finger) { onEnd() }
+            default: onEnd()
+            }
+        })
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { onStart() }
+    }
+}
+
+/// Le doigt, dès qu'il se pose. Un geste d'UIKit : un DragGesture de SwiftUI peut attendre un instant,
+/// surtout dans une page qui défile (KILL est dans celles du rail).
+private struct TouchDown: UIGestureRecognizerRepresentable {
+    let onChange: (UIGestureRecognizer.State, CGPoint) -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let press = UILongPressGestureRecognizer()
+        press.minimumPressDuration = 0
+        return press
+    }
+
+    func handleUIGestureRecognizerAction(_ press: UILongPressGestureRecognizer, context: Context) {
+        onChange(press.state, context.converter.localLocation)
     }
 }
 

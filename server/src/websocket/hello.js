@@ -21,6 +21,7 @@ function readHello(message) {
     apps: apps
       .filter((app) => typeof app?.id === 'string' && typeof app?.name === 'string')
       .map((app) => ({ id: app.id.slice(0, 60), name: app.name.slice(0, 60) })),
+    can_abort: message.can_abort === true,
   }
 }
 

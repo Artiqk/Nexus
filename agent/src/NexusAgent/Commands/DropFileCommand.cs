@@ -45,7 +45,7 @@ internal sealed class DropFileCommand : ICommand
         // CreateNew : si un fichier apparaît entre-temps sous ce nom, on échoue plutôt que d'écraser.
         await using (var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
         {
-            await file.WriteAsync(bytes, cancel);
+            await file.WriteAsync(bytes, CancellationToken.None); // Interrompu, il laisserait un fichier coupé.
         }
         Log.Info($"drop_file: {bytes.Length} bytes saved as {path}");
         var shown = relative is null ? $"Downloads\\{Folder}" : UserFolder.Relative(folder);

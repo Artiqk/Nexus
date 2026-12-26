@@ -18,6 +18,8 @@ struct Agent: Identifiable, Equatable {
     /// Ce que ce PC accepte d'exécuter.
     let commands: Set<String>
     let apps: [App]
+    /// Il sait arrêter une commande en cours.
+    let canAbort: Bool
 
     struct App: Equatable {
         let id: String
@@ -37,6 +39,7 @@ struct Agent: Identifiable, Equatable {
         connectedSince = json.int("connected_since")
         commands = Set(json["commands"] as? [String] ?? [])
         apps = json.list("apps").compactMap { app in app.text("id").map { App(id: $0, name: app.text("name") ?? $0) } }
+        canAbort = json.bool("can_abort") ?? false
     }
 
     static func list(_ body: Json) -> [Agent] { body.list("agents").map(Agent.init) }

@@ -78,6 +78,7 @@ internal sealed class NetworkDevicesCommand : ICommand
             vendor = Oui.Vendor(d.Mac),
             self = d.Ip.Equals(own),
         }));
+        cancel.ThrowIfCancellationRequested(); // NameOf rend null quand on l'interrompt.
 
         return new { subnet = Cidr(self, prefix), scanned = Cidr(self, scanPrefix), gateway = gateway.ToString(), devices, partial };
     }

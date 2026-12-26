@@ -33,7 +33,7 @@ struct CommandPage: View {
             SendWave(origin: c, start: model.waveStart, inverted: model.inverted).allowsHitTesting(false)
             touch(c)
             column
-            if model.countdown != nil, landed { AbortDiamond(model: model).position(x: c.x, y: c.y + Hex.tile + AbortDiamond.height / 2) }
+            if model.showsAbort, landed { AbortDiamond(model: model).position(x: c.x, y: c.y + Hex.tile + AbortDiamond.height / 2) }
             liveLines(c)
             // Tout l'écran passe en négatif sous le doigt
             if model.inverted { Rectangle().fill(Palette.craie).blendMode(.difference).allowsHitTesting(false).transition(.identity) }
@@ -237,7 +237,7 @@ struct CommandPage: View {
             return ("JAMMER", (jam.due.map { "stops at " + Format.hour($0) } ?? "until you stop it") + (jam.screens > 0 ? " · " + Format.plural(jam.screens, "screen") : ""), jam.since, true)
         }
         if let entry = model.stage.waiting, model.updating { return ("UPDATING...", model.agent.name.uppercased() + " · " + model.updateSpan, entry.started, false) }
-        if let entry = model.stage.waiting { return (Waiting.word(entry.def.id), Waiting.legend(entry.def, entry.parameters, entry.phase), entry.started, false) }
+        if let entry = model.stage.waiting { return (entry.aborting ? "ABORTING..." : Waiting.word(entry.def.id), Waiting.legend(entry.def, entry.parameters, entry.phase), entry.started, false) }
         return nil
     }
 
@@ -246,7 +246,8 @@ struct CommandPage: View {
     @ViewBuilder
     private func liveLines(_ c: CGPoint) -> some View {
         let jammed = model.jamLive && model.stage.notice == nil
-        let above = c.y + Hex.tile + (model.countdown != nil ? AbortDiamond.height : 0)
+        // La barre garde sa place pendant ABORTING..., sans le losange
+        let above = c.y + Hex.tile + (model.showsAbort || model.stage.waiting?.aborting == true ? AbortDiamond.height : 0)
         let below = layout.size.height - (keyboard > 0 ? keyboard : layout.insets.bottom)
         Group {
             if jammed {
@@ -358,7 +359,7 @@ private struct MainCase: View {
                 }
             }
             if let timer = model.countdown { clock(timer) }
-            else if stage.center == .loader { HexLoader() }
+            else if stage.center == .loader { if model.abortStart == nil { HexLoader() } }
             else if stage.center == .icon {
                 BigIcon(name: model.icon, tint: model.inverted ? Palette.craie : stage.red ? Palette.alerte : nil, glitch: model.iconGlitch)
                     .keyframeAnimator(initialValue: CGFloat.zero, trigger: model.slides) { icon, x in
@@ -413,7 +414,7 @@ private struct AbortDiamond: View {
 
     var body: some View {
         HoldDiamond(label: "ABORT", busy: model.abortStart != nil, onStart: { model.startAbort() }, onEnd: { model.endAbort() })
-            .accessibilityLabel("Abort the power timer")
+            .accessibilityLabel(model.countdown != nil ? "Abort the power timer" : "Abort the command")
     }
 }
 

@@ -17,6 +17,8 @@ const { NexusError } = require('../shared/errors')
 const HOUR = 60 * 60 * 1000
 /** Un agent qui ne l'annonce pas ne vérifie pas les signatures : il exécuterait n'importe quoi. */
 const TRUST_PHONE = 'trust_phone'
+/** L'échec d'une commande arrêtée par son téléphone : voulu, donc jamais une erreur du journal. */
+const ABORTED = 'ABORTED'
 /** Ce que l'application relit toute seule : absent de ses LOGS, où ces lignes cachaient les vraies commandes. */
 const AUTOMATIC = new Set([
   TRUST_PHONE, 'timer_status', 'jammer_status', 'now_playing', 'audio_outputs', 'volume_get', 'screen_list', 'live_stats', 'event_log',
@@ -138,8 +140,10 @@ function createCommands({ table, devices, hub, journal, changes, volatileTtl, vo
       keep(command.request_id, definition.download ? splitFile(outcome.result) : { result: outcome.result, file: null })
     }
     if (outcome.status === 'failed') {
-      const agent = devices.get(command.agent_id)
-      journal.error(`${definition?.label ?? command.cmd_id} failed on ${agent?.name ?? command.agent_id}: ${outcome.error.message}`, command.agent_id)
+      const what = definition?.label ?? command.cmd_id
+      const where = devices.get(command.agent_id)?.name ?? command.agent_id
+      if (outcome.error.code === ABORTED) journal.info(`${what} aborted on ${where}`, command.agent_id)
+      else journal.error(`${what} failed on ${where}: ${outcome.error.message}`, command.agent_id)
     }
     publish(command.request_id)
     return true
@@ -222,6 +226,23 @@ function createCommands({ table, devices, hub, journal, changes, volatileTtl, vo
         finish(mustFind(request_id), failure('SEND_FAILED', 'The command could not be sent.'))
       }
       return mustFind(request_id)
+    },
+
+    /**
+     * Demande à l'agent d'arrêter une commande en cours. C'est lui qui la termine : ABORTED s'il l'a
+     * arrêtée, son vrai résultat si c'était trop tard. Déjà finie : rien à faire.
+     *
+     * @param {string} id
+     * @param {string} issuedBy seul l'auteur de la commande peut l'arrêter
+     * @returns {Command}
+     */
+    abort(id, issuedBy) {
+      const command = readable(id, issuedBy)
+      if (command.status === 'done' || command.status === 'failed') return command
+      const agent = devices.get(command.agent_id)
+      if (!agent?.info?.can_abort) throw new NexusError('AGENT_OUTDATED', `Update the agent on ${agent?.name ?? command.agent_id}: it cannot stop a command.`)
+      if (!hub.send(command.agent_id, { type: 'abort', request_id: id })) throw new NexusError('AGENT_OFFLINE', `${agent.name} is offline.`)
+      return command
     },
 
     /**

@@ -68,6 +68,7 @@ internal sealed class ShellCommand : ICommand
         catch (OperationCanceledException)
         {
             process.Kill(entireProcessTree: true);
+            cancel.ThrowIfCancellationRequested(); // ABORT, pas un délai dépassé.
             throw new CommandError("TIMEOUT", $"The command was still running after {Timeout.TotalSeconds:0} s and was stopped.");
         }
 

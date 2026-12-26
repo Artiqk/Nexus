@@ -25,6 +25,8 @@ export interface AgentInfo {
   /** Les cmd_id que ce PC accepte d'exécuter. */
   commands: string[]
   apps: AgentApp[]
+  /** Il sait arrêter une commande en cours (« abort »). */
+  can_abort: boolean
 }
 
 export interface Device {

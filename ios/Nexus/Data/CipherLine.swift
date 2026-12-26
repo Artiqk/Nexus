@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-/// Le chiffrement d'une discussion CIPHER, côté téléphone (server/docs/PROTOCOLE.md, « Discussion
+/// Le chiffrement d'une discussion SEC_CHAT, côté téléphone (server/docs/PROTOCOLE.md, « Discussion
 /// chiffrée »). Les clés ne servent qu'à cette discussion et ne quittent pas la mémoire. Le serveur ne
 /// peut ni lire, ni changer, ni rejouer un message : tout écart lève une erreur, et la ligne est coupée.
 struct CipherLine {

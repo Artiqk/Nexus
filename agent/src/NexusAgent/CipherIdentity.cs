@@ -4,7 +4,7 @@ using System.Text;
 namespace Nexus.Agent;
 
 /// <summary>
-/// La clé d'identité de ce PC pour CIPHER : chaque téléphone la retient à sa première discussion et
+/// La clé d'identité de ce PC pour SEC_CHAT : chaque téléphone la retient à sa première discussion et
 /// refuse toute autre ensuite. Créée une seule fois, gardée comme le jeton (DPAPI, compte Windows de
 /// l'utilisateur) ; elle survit aux mises à jour et à un nouvel appairage.
 /// </summary>

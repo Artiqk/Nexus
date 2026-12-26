@@ -55,7 +55,7 @@ internal sealed class ScreamerCommand : ICommand
         };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
-        return shown.Task.WaitAsync(cancel);
+        return shown.Task; // Sans « cancel » : une fois lancé, rien ne l'arrête.
     }
 
     private static void Play(string name, TaskCompletionSource<object> shown)

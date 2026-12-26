@@ -62,6 +62,7 @@ N'importe quelle machine du réseau peut répondre à sa place. L'application mo
 | `PUT /api/v1/unlock/lock` | Coupe ou remet le verrou d'un PC pour ce téléphone |
 | `POST /api/v1/commands` | Envoie une commande, répond `202` tout de suite |
 | `GET /api/v1/commands/:request_id` | Son état, et son résultat une fois finie |
+| `POST /api/v1/commands/:request_id/abort` | Demande au PC d'arrêter cette commande, répond `202` (voir « Arrêter une commande ») |
 | `GET /api/v1/commands/:request_id/file` | Le fichier rendu par `file_get` ou `file_preview`, en octets (voir « Fichiers ») |
 | `GET /api/v1/commands[?agent_id=…]` | Les 50 dernières commandes de cette application (LOGS), vers tous les PC ou vers celui-là, sans ses relectures automatiques (`now_playing`, `timer_status`, `live_stats`, `cipher_wait`…). `process_list` et `eavesdrop`, relancées en continu par leur page, ne comptent qu'une fois par visite |
 | `GET /api/v1/commands?agent_id=…&cmd_id=…[&limit=1..10]` | Les derniers lancements de cette commande sur ce PC par cette application, résultats compris (LAST RUN) |
@@ -91,6 +92,10 @@ Puis interroger `GET /api/v1/commands/:request_id` (toutes les 300 à 500 ms) ju
 Une application peut envoyer 60 commandes d'un coup, puis 3 par seconde. Au-delà : `429 TOO_MANY_COMMANDS`, et la commande n'est pas enregistrée.
 
 `cmd_id` désigne le type de commande, `request_id` un envoi précis.
+
+### Arrêter une commande (serveur 1.8.0, agent 1.9.0)
+
+`POST /api/v1/commands/:request_id/abort`, sans corps, par le téléphone qui l'a envoyée. Seulement si `can_abort` vaut `true` dans `/agents` ; sinon `409 AGENT_OUTDATED`. La réponse dit que la demande est partie, pas que la commande est arrêtée : continuer à lire `GET /api/v1/commands/:request_id`. Elle finit `failed` avec `ABORTED` si le PC l'a arrêtée, ou avec son vrai résultat si c'était trop tard ou si elle ne peut pas être coupée. Ce qu'elle avait déjà fait n'est pas annulé.
 
 ### Commandes signées
 
@@ -198,7 +203,7 @@ Se fier à `code`, le texte peut changer.
 
 `INVALID_NAME`, `INVALID_TYPE` et `DEVICE_NOT_FOUND` ne concernent que l'API du tableau de bord.
 
-Une commande acceptée peut ensuite passer à `failed` avec : `TIMEOUT`, `AGENT_DISCONNECTED`, `SERVER_RESTARTED`, `SEND_FAILED`, ou un code choisi par l'agent.
+Une commande acceptée peut ensuite passer à `failed` avec : `TIMEOUT`, `AGENT_DISCONNECTED`, `SERVER_RESTARTED`, `SEND_FAILED`, `ABORTED`, ou un code choisi par l'agent.
 
 ## 3. WebSocket (agent)
 
@@ -216,9 +221,12 @@ Connexion à `/ws/agent`, avec l'en-tête `Authorization`. En C# : `ClientWebSoc
   "hostname": "PC-BUREAU",
   "os": "Windows 11",
   "commands": ["trust_phone", "ping", "lock", "launch_app"],
-  "apps": [{ "id": "firefox", "name": "Firefox" }]
+  "apps": [{ "id": "firefox", "name": "Firefox" }],
+  "can_abort": true
 }
 ```
+
+`can_abort` : cet agent comprend « abort » (voir « Le serveur arrête une commande »).
 
 `commands` est la liste de ce que **ce PC** accepte. `apps` est la liste des applications lançables, définie dans la configuration locale de l'agent : le serveur ne transmet qu'un identifiant, jamais un chemin. Celles du menu Démarrer se lisent à part, avec `app_list`.
 
@@ -231,6 +239,14 @@ Connexion à `/ws/agent`, avec l'en-tête `Authorization`. En C# : `ClientWebSoc
 `payload`, `signature` et `key` sont ceux du téléphone (voir « Commandes signées »). `request_id`, `sender` (l'adresse IP du téléphone, vue par le serveur) et `stream` ne sont pas signés : `sender` ne sert qu'à `traceroute` sans `host`, et `stream: true` dit que ce serveur sait demander un fichier à part (voir « Fichiers »).
 
 Refus de l'agent : `BAD_SIGNATURE`, `WRONG_PC`, `EXPIRED`, `REPLAYED`, `PHONE_NOT_APPROVED`, `NOT_ALLOWED`.
+
+### Le serveur arrête une commande
+
+```
+{ "protocol_version": 1, "type": "abort", "request_id": "f55fe7e1-..." }
+```
+
+L'agent interrompt la commande et répond `failed` avec `ABORTED`. Finie entre-temps ou inconnue, il ignore le message. Ce message n'est pas signé : un serveur peut déjà empêcher une commande d'arriver, et celui-ci ne peut rien lancer.
 
 ### L'agent répond
 
@@ -388,7 +404,7 @@ PUT /api/v1/uploads/:transfer_id        → 204 quand tout est passé
 
 **Presse-papiers** : `clipboard_set` remplace le texte du presse-papiers du PC et répond `{ "length" }`. Le texte n'est jamais gardé : l'historique ne garde que sa longueur (`"text": "27 characters"`). `clipboard_get` (cachée, temporaire comme une capture) répond `{ "text", "length", "truncated" }`, 100 000 caractères au plus ; sans texte dans le presse-papiers : `CLIPBOARD_EMPTY`.
 
-**Discussion chiffrée** (CIPHER ; serveur 1.7.0, agent 1.8.0, iPhone) : le téléphone et la personne au PC s'écrivent, le serveur fait passer des messages qu'il ne peut ni lire, ni changer, ni inventer. Les quatre commandes sont cachées : l'application iPhone montre `cipher` elle-même.
+**Discussion chiffrée** (SEC_CHAT ; serveur 1.7.0, agent 1.8.0, iPhone) : le téléphone et la personne au PC s'écrivent, le serveur fait passer des messages qu'il ne peut ni lire, ni changer, ni inventer. Les quatre commandes sont cachées : l'application iPhone montre `cipher` elle-même.
 
 1. Le téléphone crée une paire de clés P-256 pour cette seule discussion et envoie la clé publique dans `cipher` (`offer`). La commande est signée : l'agent sait de quel téléphone elle vient.
 2. L'agent crée la sienne, ouvre la fenêtre et répond `{ "chat", "key", "ephemeral", "signature" }` : `chat` est l'identifiant de la discussion, `key` la clé d'identité du PC (toujours la même, gardée dans son profil Windows), `ephemeral` la clé de cette discussion, `signature` celle du texte ci-dessous par la clé d'identité (ECDSA P-256, SHA-256, DER). Les clés sont en SPKI base64.

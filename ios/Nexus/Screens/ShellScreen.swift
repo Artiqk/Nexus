@@ -16,8 +16,9 @@ final class ShellSession {
         /// nil : pas de code (échec avant le PC, ou en cours).
         var exit: Int?
         var seconds = 0.0
+        var aborted = false
 
-        var isPending: Bool { exit == nil && err.isEmpty }
+        var isPending: Bool { exit == nil && err.isEmpty && !aborted }
     }
 
     private static var sessions: [String: ShellSession] = [:]
@@ -36,6 +37,20 @@ final class ShellSession {
     private(set) var cwd = "~"
     private(set) var entries: [Entry] = []
     private(set) var running = false
+    /// La commande en cours, une fois acceptée et passé 1 s : ce que le bouton rouge arrête.
+    private(set) var stoppable: String?
+
+    /// Comme Ctrl+C. La commande finit ensuite d'elle-même, arrêtée ou non.
+    func stop(on agent: Agent) {
+        guard let id = stoppable, let api = Session.shared.api else { return }
+        stoppable = nil
+        Task {
+            do { try await api.abort(id) } catch let error as ApiError {
+                if !Router.shared.handle(error, agent) { Router.shared.notify(error.message) }
+                if running { stoppable = id }
+            } catch {}
+        }
+    }
 
     func run(_ command: String, on agent: Agent) {
         guard !command.isEmpty, !running else { return }
@@ -45,8 +60,17 @@ final class ShellSession {
         Task {
             var answer = entry
             do {
-                let done = try await Runner.run(agentId: agent.id, cmdId: CommandIds.shell, parameters: ["command": command, "cwd": cwd])
-                if !done.isFailed, let result = done.object {
+                let done = try await Runner.run(agentId: agent.id, cmdId: CommandIds.shell, parameters: ["command": command, "cwd": cwd], onSent: { id in
+                    guard agent.canAbort else { return }
+                    Task {
+                        try? await Task.sleep(for: .seconds(Timing.loaderAfter))
+                        if running, entries.last?.id == entry.id { stoppable = id }
+                    }
+                })
+                if done.isAborted {
+                    answer.aborted = true
+                    answer.seconds = Double(done.took) / 1000
+                } else if !done.isFailed, let result = done.object {
                     answer.out = Self.cut(result.text("stdout") ?? "")
                     answer.err = Self.cut(result.text("stderr") ?? "")
                     answer.exit = result.int("exit_code") ?? 0
@@ -61,6 +85,7 @@ final class ShellSession {
             } catch { answer.err = "no answer" }
             if let at = entries.firstIndex(where: { $0.id == entry.id }) { entries[at] = answer }
             running = false
+            stoppable = nil
         }
     }
 
@@ -94,6 +119,7 @@ struct ShellScreen: View {
 
     private var session: ShellSession { .of(agent) }
     private var command: String { line.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var stops: Bool { session.stoppable != nil }
     private var ready: Bool { !session.running && !command.isEmpty }
 
     var body: some View {
@@ -188,20 +214,25 @@ struct ShellScreen: View {
                 .frame(height: Self.foot)
             }
             .scrollIndicators(.hidden)
-            // Blanc : prêt à envoyer. Contour gris : ligne vide, ou une commande tourne
-            Button { send() } label: {
+            // Blanc : prêt à envoyer. Rouge : arrêter la commande. Contour gris : ligne vide, ou une commande tourne
+            Button { if stops { session.stop(on: agent) } else { send() } } label: {
                 ZStack {
-                    if ready { HexShape().fill(Palette.craie) }
-                    HexShape().stroke(ready ? Palette.craie : Palette.trait, lineWidth: 1.5)
-                    PixelIcon(name: "play", size: 16, tint: ready ? Palette.noir : Palette.trait)
+                    if stops {
+                        HexShape().fill(Palette.alerte)
+                        Rectangle().fill(Palette.craie).frame(width: 12, height: 12)
+                    } else {
+                        if ready { HexShape().fill(Palette.craie) }
+                        HexShape().stroke(ready ? Palette.craie : Palette.trait, lineWidth: 1.5)
+                        PixelIcon(name: "play", size: 16, tint: ready ? Palette.noir : Palette.trait)
+                    }
                 }
                 .frame(width: 34, height: 34)
                 .frame(width: Self.foot, height: Self.foot)
                 .contentShape(Rectangle())
             }
             .buttonStyle(Still())
-            .disabled(!ready)
-            .accessibilityLabel("Send")
+            .disabled(!ready && !stops)
+            .accessibilityLabel(stops ? "Stop the command" : "Send")
         }
         .padding(.bottom, keyboard > 0 ? keyboard : layout.insets.bottom)
         .background(Palette.graphite)
@@ -234,8 +265,9 @@ private struct EntryView: View {
             if !entry.err.isEmpty { Text(verbatim: entry.err).foregroundStyle(Palette.alerteTexte) }
             if !entry.isPending {
                 HStack(spacing: 6) {
-                    Rectangle().fill(ok ? Palette.cyan : Palette.alerte).frame(width: 10, height: 10)
-                    Text(entry.exit.map { "exit \($0) · " + Format.tenths(entry.seconds) } ?? "failed").foregroundStyle(ok ? Palette.cyan : Palette.alerteTexte)
+                    Rectangle().fill(entry.aborted ? Palette.brume : ok ? Palette.cyan : Palette.alerte).frame(width: 10, height: 10)
+                    Text(entry.aborted ? "aborted · " + Format.tenths(entry.seconds) : entry.exit.map { "exit \($0) · " + Format.tenths(entry.seconds) } ?? "failed")
+                        .foregroundStyle(entry.aborted ? Palette.brume : ok ? Palette.cyan : Palette.alerteTexte)
                 }
                 .padding(.top, 4)
             }
