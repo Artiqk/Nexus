@@ -278,6 +278,21 @@ internal static partial class Native
     [LibraryImport("kernel32.dll")]
     public static partial uint GetFileType(nint file);
 
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
+
+    /// <summary>
+    /// Met une fenêtre déjà affichée devant toutes les autres, même celles qui restent au premier plan,
+    /// sans lui donner le clavier. TopMost seul ne suffit pas quand elle s'ouvre sans le prendre.
+    /// </summary>
+    public static void PutOnTop(nint window)
+    {
+        const nint topMost = -1;
+        const uint noSize = 0x1, noMove = 0x2, noActivate = 0x10, showWindow = 0x40;
+        SetWindowPos(window, topMost, 0, 0, 0, 0, noSize | noMove | noActivate | showWindow);
+    }
+
     public const uint MbIconWarning = 0x30;
 
     /// <summary>Remet à zéro le délai de mise en veille, sans garder l'écran allumé.</summary>
