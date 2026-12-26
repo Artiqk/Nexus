@@ -4,8 +4,6 @@ import SwiftUI
 /// glissant de côté ou avec les onglets du bas (ui/SimpleMenu.java, widget/HexMenuView.java).
 struct HexMenu: View {
 
-    private static let columns = 3
-    private static let side: CGFloat = 8
     private static let top: CGFloat = 10
     private static let gridTop: CGFloat = 8
     /// La touche de tri et son écart, au bout du titre.
@@ -23,27 +21,11 @@ struct HexMenu: View {
         let accent: Bool
     }
 
-    /// Les mesures de la grille, pour un écran de cette largeur.
-    struct Grid: Equatable {
-        let column: CGFloat
-        let radius: CGFloat
-        let left: CGFloat
-        var row: CGFloat { 2 * radius + 44 }
-        var icon: CGFloat { min(48, radius * 0.9) }
-
-        /// Une demi-case du pavage par colonne quand l'écran le permet : les colonnes de gauche et
-        /// de droite tombent alors au centre des grandes cases.
-        init(_ width: CGFloat) {
-            let inner = width - 2 * HexMenu.side
-            column = min(inner / CGFloat(HexMenu.columns), Hex.tile * Hex.halfWidth)
-            radius = min((column - 22) / 3.0.squareRoot(), 54)
-            left = (width - CGFloat(HexMenu.columns) * column) / 2
-        }
-    }
-
     /// Où sont les choses, sans redessiner quand elles bougent.
     @MainActor
     final class Places {
+        /// La disposition choisie dans les réglages, la même tant que ce PC reste ouvert.
+        let style = Prefs.menuLayout
         /// Le bas du titre.
         var title: CGFloat = 0
         /// Le défilement de chaque page.
@@ -54,25 +36,29 @@ struct HexMenu: View {
             title + HexMenu.top + (model.isMedia(tab) ? 10 + NowPlaying.height(model.track) : 0)
         }
 
-        /// Le centre de la première ligne, là où le défilement la met.
+        /// Le haut des cases, là où le défilement le met.
         private func start(_ model: CommandModel, _ tab: Int, _ layout: ScreenLayout) -> CGFloat {
-            let first = top(model, tab) + HexMenu.gridTop + Grid(layout.size.width).radius
-            return first + HexMenu.rowShift(first, layout.center.y, Hex.tile) - (scrolls[tab] ?? 0)
+            let first = top(model, tab) + HexMenu.gridTop
+            return first + grid(layout).shift(first, layout.center.y) - (scrolls[tab] ?? 0)
         }
+
+        fileprivate func grid(_ layout: ScreenLayout) -> MenuGrid { MenuGrid(layout.size.width, style) }
 
         /// Le rang de la place la plus proche d'un point, même au-delà de la dernière case.
         fileprivate func slot(_ model: CommandModel, _ tab: Int, _ layout: ScreenLayout, _ point: CGPoint) -> Int {
-            let grid = Grid(layout.size.width)
-            let column = min(HexMenu.columns - 1, max(0, Int((point.x - grid.left) / grid.column)))
-            return max(0, Int(((point.y - start(model, tab, layout)) / grid.row).rounded())) * HexMenu.columns + column
+            grid(layout).slot(CGPoint(x: point.x, y: point.y - start(model, tab, layout)), of: model.positions(tab).count)
+        }
+
+        /// Vrai si le doigt est sur la case de ce rang.
+        fileprivate func holds(_ model: CommandModel, _ tab: Int, _ layout: ScreenLayout, _ at: Int, _ point: CGPoint) -> Bool {
+            grid(layout).holds(at, of: model.positions(tab).count, CGPoint(x: point.x, y: point.y - start(model, tab, layout)))
         }
 
         func cell(_ model: CommandModel, _ index: Int, _ tab: Int, _ layout: ScreenLayout) -> Cell? {
-            guard title > 0, let at = model.positions(tab).firstIndex(of: index) else { return nil }
-            let grid = Grid(layout.size.width)
-            let y = start(model, tab, layout) + CGFloat(at / HexMenu.columns) * grid.row
-            let x = grid.left + (CGFloat(at % HexMenu.columns) + 0.5) * grid.column
-            return Cell(center: CGPoint(x: x, y: y), radius: grid.radius, name: model.cards[index].def.icon, icon: grid.icon, accent: model.accent(index, .now) != nil)
+            let positions = model.positions(tab)
+            guard title > 0, let at = positions.firstIndex(of: index) else { return nil }
+            let grid = self.grid(layout), center = grid.center(at, of: positions.count)
+            return Cell(center: CGPoint(x: center.x, y: start(model, tab, layout) + center.y), radius: grid.radius, name: model.cards[index].def.icon, icon: grid.icon, accent: model.accent(index, .now) != nil)
         }
     }
 
@@ -112,6 +98,8 @@ struct HexMenu: View {
     /// Les pages plus longues que l'écran.
     @State private var long: Set<Int> = []
     @Environment(\.layout) private var layout
+
+    private var grid: MenuGrid { places.grid(layout) }
 
     /// De combien descendre la première ligne (son centre est en natural) pour qu'elle tombe sur
     /// une rangée du pavage. 0 si la rangée suivante est trop loin : la grille garde sa place.
@@ -218,17 +206,17 @@ struct HexMenu: View {
     private func content(_ i: Int) -> some View {
         switch model.tabs[i].kind {
         case .commands: scroll(i) { commands(i) }
-        case .routines: scroll(i) { routines }
+        case .routines: scroll(i) { routines(i) }
         }
     }
 
     private func scroll(_ i: Int, @ViewBuilder _ cells: () -> some View) -> some View {
         // Le bandeau de MEDIA change la place des cases, pas les autres pages
-        let first = title + Self.top + (model.isMedia(i) ? 10 + NowPlaying.height(model.track) : 0) + Self.gridTop + Grid(layout.size.width).radius
+        let first = title + Self.top + (model.isMedia(i) ? 10 + NowPlaying.height(model.track) : 0) + Self.gridTop
         return ScrollView {
             cells()
                 .frame(maxWidth: .infinity)
-                .padding(.top, Self.gridTop + (title == 0 ? 0 : Self.rowShift(first, layout.center.y, Hex.tile)))
+                .padding(.top, Self.gridTop + (title == 0 ? 0 : grid.shift(first, layout.center.y)))
                 .padding(.bottom, 12)
         }
         .scrollBounceBehavior(.basedOnSize)
@@ -246,10 +234,10 @@ struct HexMenu: View {
         if positions.isEmpty {
             Text("nothing here on this PC").font(Typeface.mono(13).font).foregroundStyle(Palette.brume).padding(.top, 48)
         } else {
-            rows(positions, id: { model.cards[$0].id }) { index, links in
+            rows(i, positions, id: { model.cards[$0].id }) { index, links in
                 let card = model.cards[index], instant = model.isInstant(card)
                 TimelineView(.periodic(from: .now, by: model.hasAccents ? 0.5 : 3600)) { time in
-                    MenuCell(face: .init(name: card.tag, spoken: card.label, icon: card.def.icon, grid: Grid(layout.size.width), links: sorting ? [] : links,
+                    MenuCell(face: .init(name: card.tag, spoken: card.label, icon: card.def.icon, grid: grid, links: sorting ? [] : links, note: note(card, index, time.date),
                              accent: sorting ? nil : model.accent(index, time.date), failed: model.outcome(card), instant: instant, shot: model.shots[card.id], filled: picked == index && !traveling,
                              away: traveling && (picked ?? model.index) == index, opens: "\(index)", sort: !sorting ? nil : lifted?.id == card.id ? .hole : .rest), onHold: instant ? { onPick(index) } : nil) { if instant { onShoot(index) } else { onPick(index) } }
                         .equatable()
@@ -258,7 +246,8 @@ struct HexMenu: View {
                 .allowsHitTesting(!sorting)
                 .accessibilityActions { if sorting { moves(card, i) } }
             }
-            if !sorting, positions.contains(where: { model.isInstant(model.cards[$0]) }) {
+            // STRIPS le dit sur chaque ligne
+            if !sorting, grid.layout != .strips, positions.contains(where: { model.isInstant(model.cards[$0]) }) {
                 Text("bright edge: runs at once\nhold: opens its page")
                     .font(Typeface.mono(Typeface.sp(12)).font)
                     .foregroundStyle(Palette.brume)
@@ -269,31 +258,49 @@ struct HexMenu: View {
     }
 
     /// Les routines s'ouvrent dans leur page ; NEW ouvre l'éditeur.
-    private var routines: some View {
-        rows(Array(0...model.routines.count), id: { "\($0)" }) { at, links in
+    private func routines(_ i: Int) -> some View {
+        rows(i, Array(0...model.routines.count), id: { "\($0)" }) { at, links in
             let routine = at < model.routines.count ? model.routines[at] : nil
             MenuCell(face: .init(name: Format.tagName(routine?.name ?? "New"), spoken: routine?.name ?? "New routine", icon: routine == nil ? "plus_circled" : "routine",
-                     grid: Grid(layout.size.width), links: links, held: routine?.isHeld == true, opens: routine.map { "\($0.id) \($0.fingerprint)" } ?? "")) {
+                     grid: grid, links: links, note: routine.map { $0.steps.count == 1 ? "1 step" : "\($0.steps.count) steps" } ?? "make a routine", held: routine?.isHeld == true, opens: routine.map { "\($0.id) \($0.fingerprint)" } ?? "")) {
                 Haptics.tap()
                 Router.shared.push(routine.map { .routine(model.agent, $0) } ?? .routineEdit(model.agent, Routine(agentId: model.agent.id), onDone: { _ in }))
             }
         }
     }
 
-    /// La grille. Une case déplacée glisse jusqu'à sa nouvelle place.
-    private func rows(_ positions: [Int], id: (Int) -> String, @ViewBuilder _ cell: @escaping (Int, Set<HorizontalEdge>) -> some View) -> some View {
-        let grid = Grid(layout.size.width)
+    /// Les cases. Une case déplacée glisse jusqu'à sa nouvelle place.
+    private func rows(_ i: Int, _ positions: [Int], id: (Int) -> String, @ViewBuilder _ cell: @escaping (Int, Set<HorizontalEdge>) -> some View) -> some View {
+        let grid = self.grid, count = positions.count
         let slots = positions.enumerated().map { Slot(id: id($1), at: $0, position: $1) }
         return ZStack(alignment: .topLeading) {
+            if grid.layout == .core { MenuCore(icon: model.tabs[i].icon, grid: grid, count: count) }
             ForEach(slots) { slot in
-                let column = slot.at % Self.columns
-                let left: Set<HorizontalEdge> = column > 0 ? [.leading] : []
-                cell(slot.position, column < Self.columns - 1 && slot.at < slots.count - 1 ? left.union([.trailing]) : left)
-                    .offset(x: CGFloat(column) * grid.column, y: CGFloat(slot.at / Self.columns) * grid.row)
-                    .animation(sorting && !calm ? .easeOut(duration: Timing.sortMove) : nil, value: slot.at)
+                let origin = grid.origin(slot.at, of: count)
+                cell(slot.position, grid.layout == .grid ? links(slot.at, count) : [])
+                    .offset(x: origin.x, y: origin.y)
+                    .animation(sorting && !calm ? .easeOut(duration: Timing.sortMove) : nil, value: origin)
             }
         }
-        .frame(width: grid.column * CGFloat(Self.columns), height: CGFloat((slots.count + Self.columns - 1) / Self.columns) * grid.row, alignment: .topLeading)
+        .frame(width: grid.width, height: grid.height(count), alignment: .topLeading)
+    }
+
+    /// Les côtés où un trait rejoint la case voisine.
+    private func links(_ at: Int, _ count: Int) -> Set<HorizontalEdge> {
+        let column = at % MenuGrid.columns
+        let left: Set<HorizontalEdge> = column > 0 ? [.leading] : []
+        return column < MenuGrid.columns - 1 && at < count - 1 ? left.union([.trailing]) : left
+    }
+
+    /// STRIPS : ce que fait la commande, ou où elle en est.
+    private func note(_ card: Card, _ index: Int, _ now: Date) -> String {
+        guard grid.layout == .strips else { return "" }
+        if !sorting, let accent = model.accent(index, now) {
+            if accent.hasPrefix("ON_") { return "on · \(accent.dropFirst(3))" }
+            if accent.hasSuffix("_NEW") { return "\(accent.dropLast(4)) new" }
+            return (model.timer?.action == card.def.id ? "in " : "running · ") + accent
+        }
+        return model.isInstant(card) ? "runs at once" : MenuNotes.all[card.def.id] ?? ""
     }
 
     private struct Slot: Identifiable {
@@ -321,7 +328,7 @@ struct HexMenu: View {
         switch state {
         case .began:
             let cells = model.positions(tab), at = places.slot(model, tab, layout, finger)
-            guard sorting, cells.indices.contains(at), let cell = places.cell(model, cells[at], tab, layout) else { return }
+            guard sorting, cells.indices.contains(at), places.holds(model, tab, layout, at, finger), let cell = places.cell(model, cells[at], tab, layout) else { return }
             Haptics.tap()
             lifted = Lifted(id: model.cards[cells[at]].id, finger: finger, grip: CGSize(width: cell.center.x - finger.x, height: cell.center.y - finger.y))
         case .changed:
@@ -373,13 +380,13 @@ struct HexMenu: View {
     @ViewBuilder
     private var liftedCell: some View {
         if let lifted, let card = model.cards.first(where: { $0.id == lifted.id }) {
-            let grid = Grid(layout.size.width)
+            let grid = self.grid, strip = grid.layout == .strips
             let small = lifted.finger.y > layout.size.height - TabBar.height - TabBar.under(layout.insets.bottom)
-            MenuCell(face: .init(name: card.tag, spoken: card.label, icon: card.def.icon, grid: grid, links: [], filled: true, sort: .lifted)) {}
-                .scaleEffect(small ? 0.8 : 1.12, anchor: UnitPoint(x: 0.5, y: grid.radius / grid.row))
+            MenuCell(face: .init(name: card.tag, spoken: card.label, icon: card.def.icon, grid: grid, links: [], note: MenuNotes.all[card.def.id] ?? "", filled: true, sort: .lifted)) {}
+                .scaleEffect(small ? 0.8 : strip ? 1.03 : 1.12, anchor: UnitPoint(x: strip ? grid.radius / grid.column : 0.5, y: grid.radius / grid.row))
                 .animation(calm ? nil : .easeOut(duration: Timing.sortMove), value: small)
                 .opacity(0.95)
-                .offset(x: lifted.center.x - grid.column / 2, y: lifted.center.y - grid.radius)
+                .offset(x: lifted.center.x - (strip ? grid.radius : grid.column / 2), y: lifted.center.y - grid.radius)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
@@ -469,8 +476,10 @@ private struct MenuCell: View, Equatable {
         let name: String
         let spoken: String
         let icon: String
-        let grid: HexMenu.Grid
+        let grid: MenuGrid
         let links: Set<HorizontalEdge>
+        /// STRIPS : la ligne sous le nom.
+        let note: String
         /// Un état en cours : le bord cyan, et le temps à la place du nom.
         var accent: String?
         /// Une fin pas encore vue : vrai si elle a échoué.
@@ -500,51 +509,12 @@ private struct MenuCell: View, Equatable {
     nonisolated static func == (a: Self, b: Self) -> Bool { a.face == b.face }
 
     var body: some View {
-        let r = face.grid.radius, half = r * Hex.halfWidth
-        let type = Typeface.pixel(15)
-        let text = "\\\\" + (face.accent ?? face.name)
-        let width = max(2 * half, min(type.width(text) + 10 + Slab.smallBars, face.grid.column - 6))
-        let white = face.filled || face.shot == .sent, done = face.shot == .done
         Button {
             // Le doigt qui a ouvert la page se lève : ce n'est pas un toucher
             if !held { action() }
         } label: {
-            ZStack(alignment: .topLeading) {
-                Canvas { context, size in
-                    // Le trait du bord sort de la case d'un point
-                    let c = CGPoint(x: size.width / 2, y: size.height / 2)
-                    let hex = Hex.outline(c, r)
-                    if white || done { context.fill(hex, with: .color(done ? Palette.cyan : Palette.craie)) }
-                    if done { context.stroke(Hex.check(c, r), with: .color(Palette.noir), style: StrokeStyle(lineWidth: r * Hex.markLine / Hex.tile, lineCap: .square, lineJoin: .miter)) }
-                    if face.sort == .hole {
-                        context.stroke(hex, with: .color(Palette.cyan), style: StrokeStyle(lineWidth: Hex.line, dash: [5, 6]))
-                    } else if face.sort != nil {
-                        context.stroke(hex, with: .color(face.sort == .lifted ? Palette.cyan : Palette.brume), lineWidth: face.sort == .lifted ? 3 : Hex.line)
-                    } else if !face.away {
-                        let edge = done || face.accent != nil && !white ? Palette.cyan : face.instant ? Palette.brume : Palette.acier
-                        context.stroke(hex, with: .color(edge), lineWidth: face.instant ? 3 : Hex.line)
-                    }
-                    var lines = Path()
-                    if face.links.contains(.trailing) { lines.addLines([CGPoint(x: c.x + half + 3, y: c.y), CGPoint(x: size.width - 3, y: c.y)]) }
-                    if face.links.contains(.leading) { lines.addLines([CGPoint(x: 3, y: c.y), CGPoint(x: c.x - half - 3, y: c.y)]) }
-                    context.stroke(lines, with: .color(Palette.acier), lineWidth: Hex.line)
-                }
-                .frame(width: face.grid.column, height: 2 * r + 4)
-                .offset(y: -2)
-                if !face.away, face.sort != .hole {
-                    PixelIcon(name: face.icon, size: face.grid.icon, onLight: white).opacity(done ? 0 : 1).position(x: face.grid.column / 2, y: r)
-                    badge.offset(x: half)
-                }
-                Text(verbatim: text)
-                    .font(type.font)
-                    .foregroundStyle(Palette.noir)
-                    .lineLimit(1)
-                    .padding(.leading, 4)
-                    .padding(.trailing, 6)
-                    .frame(width: width - Slab.smallBars, height: 19, alignment: .leading)
-                    .modifier(Slab(small: true))
-                    .offset(x: face.grid.column / 2 - half, y: 2 * r + 8)
-                    .opacity(face.sort == .hole ? 0 : 1)
+            Group {
+                if face.grid.layout == .strips { strip } else { hexagon }
             }
             .frame(width: face.grid.column, height: face.grid.row, alignment: .topLeading)
             .contentShape(Rectangle())
@@ -557,6 +527,90 @@ private struct MenuCell: View, Equatable {
         .accessibilityValue(face.failed.map { $0 ? "failed" : "done" } ?? face.accent ?? (face.held ? "hold" : ""))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(.default, action)
+    }
+
+    private var hexagon: some View {
+        let r = face.grid.radius, half = r * Hex.halfWidth
+        let type = Typeface.pixel(15)
+        let text = "\\\\" + (face.accent ?? face.name)
+        let width = max(2 * half, min(type.width(text) + 10 + Slab.smallBars, face.grid.column - 6))
+        let white = face.filled || face.shot == .sent, done = face.shot == .done
+        return ZStack(alignment: .topLeading) {
+            Canvas { context, size in
+                // Le trait du bord sort de la case d'un point
+                let c = CGPoint(x: size.width / 2, y: size.height / 2)
+                let hex = Hex.outline(c, r)
+                // CORE : les traits de la grande case passent dessous
+                if face.grid.layout == .core { context.fill(hex, with: .color(Palette.noir)) }
+                if white || done { context.fill(hex, with: .color(done ? Palette.cyan : Palette.craie)) }
+                if done { context.stroke(Hex.check(c, r), with: .color(Palette.noir), style: StrokeStyle(lineWidth: r * Hex.markLine / Hex.tile, lineCap: .square, lineJoin: .miter)) }
+                if face.sort == .hole {
+                    context.stroke(hex, with: .color(Palette.cyan), style: StrokeStyle(lineWidth: Hex.line, dash: [5, 6]))
+                } else if face.sort != nil {
+                    context.stroke(hex, with: .color(face.sort == .lifted ? Palette.cyan : Palette.brume), lineWidth: face.sort == .lifted ? 3 : Hex.line)
+                } else if !face.away {
+                    let edge = done || face.accent != nil && !white ? Palette.cyan : face.instant ? Palette.brume : face.grid.layout == .core ? Palette.trait : Palette.acier
+                    context.stroke(hex, with: .color(edge), lineWidth: face.instant ? 3 : Hex.line)
+                }
+                var lines = Path()
+                if face.links.contains(.trailing) { lines.addLines([CGPoint(x: c.x + half + 3, y: c.y), CGPoint(x: size.width - 3, y: c.y)]) }
+                if face.links.contains(.leading) { lines.addLines([CGPoint(x: 3, y: c.y), CGPoint(x: c.x - half - 3, y: c.y)]) }
+                context.stroke(lines, with: .color(Palette.acier), lineWidth: Hex.line)
+            }
+            .frame(width: face.grid.column, height: 2 * r + 4)
+            .offset(y: -2)
+            if !face.away, face.sort != .hole {
+                PixelIcon(name: face.icon, size: face.grid.icon, onLight: white).opacity(done ? 0 : 1).position(x: face.grid.column / 2, y: r)
+                badge.offset(x: half)
+            }
+            Text(verbatim: text)
+                .font(type.font)
+                .foregroundStyle(Palette.noir)
+                .lineLimit(1)
+                .padding(.leading, 4)
+                .padding(.trailing, 6)
+                .frame(width: width - Slab.smallBars, height: 19, alignment: .leading)
+                .modifier(Slab(small: true))
+                .offset(x: face.grid.column / 2 - half, y: 2 * r + 8)
+                .opacity(face.sort == .hole ? 0 : 1)
+        }
+    }
+
+    /// STRIPS : l'icône en noir sur un carré, le nom en grand, sa note dessous.
+    private var strip: some View {
+        let white = face.filled || face.shot == .sent, done = face.shot == .done, live = face.accent != nil
+        let shape = CutCorner(cut: 12)
+        let edge = done || live || face.sort == .lifted ? Palette.cyan : face.instant || face.sort == .rest ? Palette.brume : Palette.trait
+        return HStack(spacing: 0) {
+            ZStack {
+                if !face.away {
+                    (done || live ? Palette.cyan : Palette.craie)
+                    if done {
+                        Canvas { context, size in
+                            context.stroke(Hex.check(CGPoint(x: size.width / 2, y: size.height / 2), face.grid.radius), with: .color(Palette.noir), style: StrokeStyle(lineWidth: 6, lineCap: .square, lineJoin: .miter))
+                        }
+                    } else { PixelIcon(name: face.icon, size: face.grid.icon, onLight: true) }
+                }
+            }
+            .frame(width: MenuGrid.square)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: face.name).font(Typeface.pixel(28).font).foregroundStyle(white ? Palette.noir : Palette.craie)
+                if !face.note.isEmpty {
+                    Text(verbatim: face.note).font(Typeface.mono(Typeface.sp(12)).font).foregroundStyle(white ? Palette.categorieSurBlanc : live ? Palette.cyan : Palette.brume)
+                }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .padding(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 14))
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(height: MenuGrid.square)
+        .background(white ? Palette.craie : Palette.noir)
+        .clipShape(shape)
+        .overlay { shape.stroke(edge, lineWidth: face.instant || face.sort == .lifted ? Hex.line : 1) }
+        .overlay(alignment: .topTrailing) { badge.padding(EdgeInsets(top: 16, leading: 0, bottom: 0, trailing: 8)) }
+        .opacity(face.sort == .hole ? 0 : 1)
+        .overlay { if face.sort == .hole { shape.stroke(Palette.cyan, style: StrokeStyle(lineWidth: Hex.line, dash: [5, 6])) } }
     }
 
     /// Le maintien se compte sur l'appui du bouton : un défilement le coupe, sans geste de plus.
@@ -595,5 +649,32 @@ private struct MenuCell: View, Equatable {
             .background(color)
             .offset(y: -(size + 4) / 2)
             .frame(width: face.grid.column / 2, alignment: .trailing)
+    }
+}
+
+/// CORE : la grande case du milieu, l'icône de la catégorie, et les traits vers les cases du dessous.
+private struct MenuCore: View {
+    let icon: String
+    let grid: MenuGrid
+    let count: Int
+
+    var body: some View {
+        let c = grid.core
+        ZStack(alignment: .topLeading) {
+            Canvas { context, _ in
+                let hex = Hex.outline(c, Hex.tile)
+                context.fill(hex, with: .color(Palette.noir))
+                context.stroke(Hex.diagonals(c, Hex.tile), with: .color(Palette.pavage), lineWidth: Hex.line)
+                var lines = hex
+                for at in 0..<count {
+                    let to = grid.center(at, of: count)
+                    if to.y > c.y + Hex.tile { lines.addLines([CGPoint(x: to.x, y: to.y - Hex.tile), to]) }
+                }
+                context.stroke(lines, with: .color(Palette.trait), lineWidth: 3)
+            }
+            PixelIcon(name: icon, size: 88, tint: Palette.categorieSurBlanc).position(x: c.x, y: c.y + 8)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

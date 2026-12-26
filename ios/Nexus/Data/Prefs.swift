@@ -23,6 +23,11 @@ enum Prefs {
     }
     /// L'onde choisie, qui ouvre aussi un PC resté déverrouillé ; nil pour IRIS et OFF.
     static var openingWave: OpeningWave? { OpeningWave(rawValue: openingStyle) }
+    /// La disposition du menu : celle d'avant le choix par défaut.
+    static var menuLayout: MenuLayout {
+        get { MenuLayout(rawValue: store.integer(forKey: "menu_layout")) ?? .grid }
+        set { store.set(newValue.rawValue, forKey: "menu_layout") }
+    }
     /// Le menu, rangé par la touche de tri.
     static var cardOrder: CardOrder {
         get { store.dictionary(forKey: "card_order") as? CardOrder ?? [:] }
