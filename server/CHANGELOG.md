@@ -1,5 +1,9 @@
 # Changelog — Nexus server
 
+## 1.11.2 — 2026-12-27
+Only the deploy script changes. No migration. On the VPS, once, after this version is deployed: the commands of "Passer le dépôt de root à son compte" in `docs/DEPLOIEMENT.md`.
+- **No more sudo for `git`, `npm` and `.env` in `/opt/nexus`.** The folder can belong to your own account: the deploy script runs `git` and `npm` as the owner of the folder. It still works while the folder belongs to root.
+
 ## 1.11.1 — 2026-12-27
 - `/health` also gives the server version, for the page that follows the apps of the VPS. No migration.
 

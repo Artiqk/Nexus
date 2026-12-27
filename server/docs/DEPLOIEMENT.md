@@ -57,11 +57,11 @@ L'app iPhone suit un autre chemin : « iOS app », lancé à la main sur `testin
 
 ### Mise en place, une seule fois
 
-Le script attend le dépôt dans `/opt/nexus` (à root, branche `testing`) et un service `nexus`.
+Le script attend le dépôt dans `/opt/nexus` (à ton compte habituel, branche `testing`) et un service `nexus`, qui tourne sous le compte `nexus`. `git` et `npm` se lancent sans sudo ; il ne reste que pour le service et `nexus-deploy`.
 
 1. Sur le VPS :
    ```
-   sudo git -C /opt/nexus pull
+   git -C /opt/nexus pull
    sudo install -m 755 /opt/nexus/server/deploy/nexus-deploy /usr/local/sbin/
    sudo nexus-deploy setup
    ```
@@ -71,6 +71,19 @@ Le script attend le dépôt dans `/opt/nexus` (à root, branche `testing`) et un
 4. Actions > Deploy > Re-run all jobs, ou la prochaine fusion.
 
 Le port SSH doit être ouvert à toutes les adresses : celles de GitHub changent.
+
+### Passer le dépôt de root à son compte
+
+Pour un `/opt/nexus` cloné avec sudo, une seule fois, depuis son compte habituel et dans cet ordre : l'ancien script ne sait pas déployer dans un dépôt qui n'est pas à root.
+
+```
+sudo install -m 755 /opt/nexus/server/deploy/nexus-deploy /usr/local/sbin/
+grep -q as_owner /usr/local/sbin/nexus-deploy && sudo find /opt/nexus -path /opt/nexus/server/data -prune -o -exec chown -h "$USER:" {} +
+sudo chown "$USER:nexus" /opt/nexus/server/.env
+sudo chmod 640 /opt/nexus/server/.env
+```
+
+`data/` reste au compte `nexus`, seul à la lire. Le serveur n'a pas besoin de redémarrer.
 
 ### Ce que ça risque
 
