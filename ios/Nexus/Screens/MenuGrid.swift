@@ -21,6 +21,9 @@ struct MenuGrid: Equatable {
     /// CORE : les sommets pris quand il y a moins de six cases, pour qu'elles se répartissent.
     private static let few: [[Int]] = [[], [0], [5, 1], [0, 2, 4], [5, 1, 2, 4], [0, 1, 2, 4, 5]]
 
+    /// CORE : au plus autant de cases tournent ; les autres restent dessous.
+    private static let belt = 8
+
     let layout: MenuLayout
     /// Celle de l'écran.
     let width: CGFloat
@@ -60,19 +63,53 @@ struct MenuGrid: Equatable {
             let left = (width - CGFloat(Self.columns) * column) / 2
             return CGPoint(x: left + (CGFloat(at % Self.columns) + 0.5) * column, y: radius + CGFloat(at / Self.columns) * row)
         case .core:
-            let from: CGPoint
-            if at < Self.ring.count {
-                from = Self.ring[count < Self.few.count ? Self.few[count][at] : at]
-            } else {
-                // Les suivantes descendent sur le pavage : à gauche, à droite, au milieu
-                let more = at - Self.ring.count, place = more % 3
-                let x: CGFloat = place == 0 ? -Self.half : place == 1 ? Self.half : 0
-                let y: CGFloat = (place == 2 ? 2 : 1.5) + CGFloat(more / 3)
-                from = CGPoint(x: x, y: y * Hex.tile)
-            }
-            return CGPoint(x: core.x + from.x, y: core.y + from.y)
+            if at < Self.belt { return turned(Double(at), of: count) }
+            // Les suivantes descendent sur le pavage : au milieu, à gauche, à droite
+            let more = at - Self.ring.count, place = more % 3
+            let x: CGFloat = place == 0 ? -Self.half : place == 1 ? Self.half : 0
+            let y: CGFloat = (place == 2 ? 2 : 1.5) + CGFloat(more / 3)
+            return CGPoint(x: core.x + x, y: core.y + y * Hex.tile)
         case .strips: return CGPoint(x: Self.stripSide + radius, y: radius + CGFloat(at) * row)
         }
+    }
+
+    /// CORE : le chemin des cases qui tournent, et l'arrêt de chacune. La septième et la huitième
+    /// l'allongent par le bas.
+    private static func path(_ count: Int) -> (nodes: [CGPoint], stops: [Int]) {
+        if count <= ring.count { return (ring, count < few.count ? few[count] : Array(0..<ring.count)) }
+        let left = CGPoint(x: -half, y: 1.5 * Hex.tile), right = CGPoint(x: half, y: 1.5 * Hex.tile)
+        var nodes = ring
+        nodes.insert(left, at: 4)
+        if count > 7 { nodes.insert(right, at: 3) }
+        return (nodes, Array(0..<nodes.count))
+    }
+
+    /// CORE : la place u du chemin, même entre deux arrêts ; au bout, le chemin recommence.
+    func turned(_ u: Double, of count: Int) -> CGPoint {
+        let (nodes, stops) = Self.path(count)
+        guard !stops.isEmpty else { return core }
+        let turns = Double(stops.count), place = u - (u / turns).rounded(.down) * turns
+        let i = min(stops.count - 1, Int(place)), next = stops[(i + 1) % stops.count]
+        let along = Double(stops[i]) + Double(next > stops[i] ? next - stops[i] : next + nodes.count - stops[i]) * (place - Double(i))
+        let node = Int(along), part = CGFloat(along - Double(node))
+        let a = nodes[node % nodes.count], b = nodes[(node + 1) % nodes.count]
+        return CGPoint(x: core.x + a.x + (b.x - a.x) * part, y: core.y + a.y + (b.y - a.y) * part)
+    }
+
+    /// CORE : combien de cases tournent.
+    func turning(_ count: Int) -> Int { layout == .core ? min(count, Self.belt) : 0 }
+
+    /// CORE : de combien d'arrêts l'anneau tourne quand le doigt, en point, avance de move. Près du
+    /// centre, un petit geste ne l'emballe pas.
+    func turn(_ point: CGPoint, _ move: CGPoint, of count: Int) -> Double {
+        let x = point.x - core.x, y = point.y - core.y
+        let reach = max(hypot(x, y), Hex.tile / 2)
+        return Double((x * move.y - y * move.x) / (reach * reach)) / (2 * .pi) * Double(turning(count))
+    }
+
+    /// CORE : le doigt est sur l'anneau, ou sur une case accrochée dessous.
+    func onRing(_ point: CGPoint, of count: Int) -> Bool {
+        hypot(point.x - core.x, point.y - core.y) < Hex.tile + radius || (0..<turning(count)).contains { distance($0, count, point) < Hex.tile / 2 }
     }
 
     /// Le coin de la case.

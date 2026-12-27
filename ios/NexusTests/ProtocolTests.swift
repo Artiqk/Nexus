@@ -337,6 +337,20 @@ final class ProtocolTests: XCTestCase {
         let core = MenuGrid(390, .core)
         // L'icône du milieu n'est pas une case
         XCTAssertFalse(core.holds(0, of: 6, core.core))
+        // L'anneau : un arrêt par case, le tour complet revient au départ, et le doigt le mène dans son sens
+        for count in 1...8 {
+            for at in 0..<count {
+                let center = core.center(at, of: count)
+                for u in [Double(at), Double(at + count), Double(at - count)] {
+                    XCTAssertEqual(core.turned(u, of: count).x, center.x, accuracy: 0.01)
+                    XCTAssertEqual(core.turned(u, of: count).y, center.y, accuracy: 0.01)
+                }
+            }
+        }
+        // De WHISPER à OPEN_URL, trois cases : le chemin passe par le sommet d'en haut à droite
+        XCTAssertEqual(core.turned(0.5, of: 3).x, core.core.x + 112.58, accuracy: 0.01)
+        XCTAssertGreaterThan(core.turn(CGPoint(x: core.core.x + 100, y: core.core.y), CGPoint(x: 0, y: 10), of: 6), 0)
+        XCTAssertFalse(core.onRing(CGPoint(x: core.core.x, y: core.core.y + 240), of: 6))
         // La grande case tombe au centre de l'écran, même sous le lecteur de MEDIA ; sur un petit écran, elle garde sa place
         XCTAssertEqual(core.shift(153, 422), 92, accuracy: 0.01)
         XCTAssertEqual(core.shift(247, 422), -2, accuracy: 0.01)

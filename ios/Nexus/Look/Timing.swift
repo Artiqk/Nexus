@@ -61,6 +61,9 @@ enum Timing {
     static let sortTab = 0.5
     /// Sur une page qui défile, le doigt reste posé un instant avant de prendre une case.
     static let sortHold = 0.15
+    /// CORE lâché : l'anneau rejoint l'arrêt le plus proche, ou court sur son élan.
+    static let ringSettle = 0.18
+    static let ringSpin = 0.75
     static let intro = 0.25
     /// Les ouvertures WAVE et TRIANGLES.
     static let openingWave = 0.75
@@ -120,6 +123,7 @@ enum Timing {
     static let pictureOpen = 0.18
     static let pictureBack = 0.16
     /// Arrivée en douceur.
+    static let outCurve = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.215, y: 0.61), endControlPoint: UnitPoint(x: 0.355, y: 1))
     static func out(_ duration: Double) -> Animation { .timingCurve(0.215, 0.61, 0.355, 1, duration: duration) }
 
     // Démarrage
