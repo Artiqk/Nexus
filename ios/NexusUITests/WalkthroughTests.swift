@@ -629,16 +629,22 @@ final class WalkthroughTests: XCTestCase {
         app.buttons["notes.txt"].tap()
         sleep(1)
         shoot("files-chosen")
-        action(0).tap()
+        // Un second toucher ouvre le fichier, le fond ne le choisit plus
+        app.buttons["notes.txt"].tap()
         see("READ ONLY")
         shoot("files-text")
         back()
-        app.buttons["notes.txt"].tap()
+        sleep(1)
+        XCTAssertTrue(app.buttons["notes.txt"].isSelected)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).tap()
+        sleep(1)
+        XCTAssertFalse(app.buttons["notes.txt"].isSelected, "the background did not unselect the file")
+        shoot("files-unselected")
         app.buttons["Tick notes.txt"].tap()
         app.buttons["Tick budget.csv"].tap()
         sleep(1)
         shoot("files-ticked")
-        action(2).tap()
+        action(0.5, 0.28).tap()
         usleep(700_000)
         shoot("transfer-running")
         XCTAssertTrue(anything("All files saved").waitForExistence(timeout: 30), "the transfer did not finish")
@@ -661,19 +667,19 @@ final class WalkthroughTests: XCTestCase {
         waitFor("Tick cat.jpg")
         sleep(1)
         shoot("files-found")
-        action(0).tap()
+        app.buttons["cat.jpg"].tap()
         see("cat.jpg, pinch")
         shoot("files-image")
         back()
         sleep(1)
-        action(1).tap()
+        action(0.12, 0.72).tap()
         XCTAssertTrue(app.textFields["new name"].waitForExistence(timeout: 20))
         sleep(1)
         shoot("files-rename")
         app.textFields["new name"].typeText("dog\n")
         waitFor("dog.jpg")
         sleep(1)
-        action(3).press(forDuration: 1)
+        action(0.88, 0.72).press(forDuration: 1)
         XCTAssertTrue(app.buttons["dog.jpg"].waitForNonExistence(timeout: 45), "holding did not delete the file")
         sleep(1)
         shoot("files-deleted")
@@ -707,6 +713,8 @@ final class WalkthroughTests: XCTestCase {
         // La première fois, iOS demande d'autoriser l'ajout aux photos
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons.element(boundBy: 1)
         if allow.waitForExistence(timeout: 30) { allow.tap() }
+        sleep(2)
+        shoot("shot-saving")
         XCTAssertTrue(app.staticTexts["saved · Photos"].waitForExistence(timeout: 45), "the screenshot was not saved")
         shoot("shot-saved")
         back()
@@ -733,8 +741,8 @@ final class WalkthroughTests: XCTestCase {
         closePage()
     }
 
-    /// Un hexagone d'actions de FILES : OPEN, RENAME, TRANSFER, DELETE.
-    private func action(_ i: Int) -> XCUICoordinate { anything("File actions").coordinate(withNormalizedOffset: CGVector(dx: (CGFloat(i) + 0.5) / 4, dy: 0.5)) }
+    /// Un hexagone d'actions de FILES : TRANSFER en haut, RENAME à gauche, DELETE à droite.
+    private func action(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate { anything("File actions").coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
 
     private func anything(_ label: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch }
 

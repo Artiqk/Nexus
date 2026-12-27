@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// FILES : le chemin, la liste d'un dossier, et en bas les quatre hexagones d'actions du fichier choisi
-/// (ui/FilesActivity.java et ui/FileZone.java sur Android). Les faits du fichier, puis la barre-minuteur,
-/// tiennent entre la liste et eux.
+/// FILES : le chemin, la liste d'un dossier, et en bas les trois hexagones d'actions du fichier choisi
+/// (ui/FilesActivity.java et ui/FileZone.java sur Android), sur les croisements du fond. Les faits du
+/// fichier tiennent de part et d'autre du premier ; la barre-minuteur ou un échec, sous lui.
 struct FilesScreen: View {
     let listed: Command
     @State private var model: FilesModel
@@ -25,17 +25,20 @@ struct FilesScreen: View {
     private static let side: CGFloat = 20
     /// La ligne d'aide, sans hexagones.
     private static let closed: CGFloat = 40
-    /// Ce que les faits ou la barre-minuteur prennent au-dessus des hexagones.
-    private static let info: CGFloat = 48
 
     init(agent: Agent, listed: Command) {
         self.listed = listed
         _model = State(initialValue: FilesModel(agent))
     }
 
-    private var middle: CGFloat { layout.size.height - max(layout.insets.bottom, 16) - 4 - ActionHex.radius }
+    /// Le croisement du premier hexagone : le plus bas qui laisse les deux autres au-dessus de la barre de gestes.
+    private var middle: CGFloat {
+        let room = layout.size.height - max(layout.insets.bottom, 16) - ActionHex.radius - ActionHex.drop - layout.center.y
+        return layout.center.y + (room / Hex.tile).rounded(.down) * Hex.tile
+    }
 
-    private var infoTop: CGFloat { middle - ActionHex.radius - Self.info }
+    /// Le bas de la liste.
+    private var infoTop: CGFloat { middle - ActionHex.radius - 4 }
 
     var body: some View {
         let closedFoot = Self.closed + max(keyboard, layout.insets.bottom)
@@ -61,12 +64,14 @@ struct FilesScreen: View {
             .padding(.top, layout.insets.top)
             .frame(width: layout.size.width, height: layout.size.height)
             facts
-            ActionHex(width: layout.size.width, usable: model.usable, count: model.ticked.count, busy: model.work?.part, holdStart: model.isDeleting ? .distantPast : model.holdStart, open: at,
+            ActionHex(usable: model.usable, count: model.ticked.count, busy: model.work?.part, holdStart: model.isDeleting ? .distantPast : model.holdStart, open: at,
                       onTap: { model.act($0) }, onHold: { model.holdDelete() }, onRelease: { model.releaseDelete() })
-                .position(x: layout.center.x, y: middle)
+                .position(x: layout.center.x, y: middle + ActionHex.drop / 2)
             if let text = model.text { TextPage(file: text) { model.text = nil } }
         }
         .frame(width: layout.size.width, height: layout.size.height)
+        .contentShape(Rectangle())
+        .onTapGesture { model.unselect() }
         .onAppear { model.start(listed) }
         .onBack { model.back() }
         .onClose { model.close() }
@@ -106,28 +111,36 @@ struct FilesScreen: View {
 
     private var facts: some View {
         let facts = model.facts
-        return Group {
+        // Entre les hexagones de RENAME et de DELETE
+        let pocket = 2 * (Hex.tile - ActionHex.radius) * Hex.halfWidth - 16
+        return ZStack(alignment: .top) {
             if let work = model.work {
-                TimerBar(caption: work.legend, since: work.since, progress: work.progress)
+                TimerBar(caption: work.legend, since: work.since, progress: work.progress).frame(width: pocket).padding(.top, middle + ActionHex.radius + 8)
+            } else if facts.failed {
+                Text(verbatim: facts.kind).foregroundStyle(Palette.alerteTexte).multilineTextAlignment(.center).lineLimit(4)
+                    .frame(width: pocket).padding(.top, middle + ActionHex.radius + 8)
             } else {
-                VStack(spacing: 0) {
-                    HStack(spacing: 10) {
-                        Text(verbatim: facts.kind).foregroundStyle(facts.failed ? Palette.alerteTexte : Palette.craie).frame(maxWidth: .infinity, alignment: .leading)
-                        Text(verbatim: facts.size).foregroundStyle(Palette.craie).layoutPriority(1)
+                HStack(spacing: 2 * ActionHex.radius * Hex.halfWidth + 16) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(verbatim: facts.kind).foregroundStyle(Palette.craie)
+                        Text(verbatim: facts.detail)
                     }
-                    HStack(spacing: 10) {
-                        Text(verbatim: facts.detail).frame(maxWidth: .infinity, alignment: .leading)
-                        Text(verbatim: facts.hint).frame(maxWidth: .infinity, alignment: .trailing)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .trailing, spacing: 0) {
+                        Text(verbatim: facts.size).foregroundStyle(Palette.craie)
+                        Text(verbatim: facts.hint)
                     }
-                    .foregroundStyle(Palette.brume)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
                 }
-                .font(Typeface.mono(Typeface.sp(11)).font)
+                .foregroundStyle(Palette.brume)
                 .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.horizontal, Self.side)
+                .padding(.top, infoTop + 8)
             }
         }
-        .padding(.horizontal, Self.side)
+        .font(Typeface.mono(Typeface.sp(11)).font)
         .frame(width: layout.size.width)
-        .padding(.top, infoTop)
         .modifier(Along(p: at, opacity: ActionHex.reveal))
         .allowsHitTesting(false)
         .accessibilityHidden(at < 1)
@@ -382,6 +395,7 @@ private struct FileList: View {
         .accessibilityLabel(file.name)
         .accessibilityValue(meta)
         .accessibilityAddTraits(white ? .isSelected : [])
+        .accessibilityActions { if white { Button("Unselect") { model.unselect() } } }
         .overlay(alignment: .leading) {
             if !isFolder, !found {
                 // La case et l'étiquette de type, sur toute la hauteur de la ligne

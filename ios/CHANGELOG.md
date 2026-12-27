@@ -1,9 +1,10 @@
 # Changelog — Nexus iPhone app
 
 ## 1.16.0 — 2026-12-27
-Mockup: `1-files-hex-v1.png`, B (`nexus/maquettes-files-hex/`).
-- **FILES: four small hexagons** replace the big one: open, rename, transfer, delete. The list shows about 4 more files while one is chosen.
-- What they do is unchanged. Delete is still held 0.5 s: its own hexagon fills with red, and the files that will go turn red.
+Mockup: `2-files-crossings-v2.png`, E (`nexus/maquettes-files-hex/`).
+- **FILES: three small hexagons on the crossings of the background** replace the big one: transfer, rename, delete. The list shows about 3 more files while one is chosen.
+- **Tap a chosen file again to open it.** Before, that second tap unselected it: now a tap on the background does, and the ticks stay.
+- Delete is still held 0.5 s: its own hexagon fills with red, and the files that will go turn red.
 
 ## 1.15.0 — 2026-12-26
 Mockup: `4-core-turn-v1.mp4` (`nexus/maquettes-menu/`).

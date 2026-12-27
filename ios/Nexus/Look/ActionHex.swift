@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Les actions de FILES, quatre petits hexagones en ligne : OPEN, RENAME, TRANSFER, et DELETE en rouge.
+/// Les actions de FILES, trois petits hexagones sur les croisements du fond : TRANSFER en haut, RENAME à
+/// gauche, DELETE en rouge à droite. OPEN n'en a pas : un second toucher sur le fichier l'ouvre.
 /// Une action qui ne peut pas servir est sombre. Chacun grandit depuis son centre, et celui de DELETE
 /// se remplit de rouge, un triangle après l'autre, pendant son maintien.
 struct ActionHex: View, Animatable {
@@ -27,8 +28,11 @@ struct ActionHex: View, Animatable {
         }
     }
 
-    /// La largeur de l'écran.
-    let width: CGFloat
+    /// Les trois hexagones, et leur croisement autour du milieu du cadre.
+    nonisolated private static let spots: [(part: Part, x: CGFloat, y: CGFloat)] = [
+        (.transfer, 0, -drop / 2), (.rename, -Hex.tile * Hex.halfWidth, drop / 2), (.delete, Hex.tile * Hex.halfWidth, drop / 2),
+    ]
+
     let usable: Set<Part>
     /// Le nombre de fichiers cochés, écrit sur TRANSFER et DELETE ; 0 : rien.
     let count: Int
@@ -48,10 +52,17 @@ struct ActionHex: View, Animatable {
     @GestureState private var touching = false
     @Environment(\.displayScale) private var scale
 
-    static let radius: CGFloat = 40
-    /// D'un centre au suivant ; moins sur un écran étroit.
-    private static let step: CGFloat = 92
-    private var size: CGSize { CGSize(width: min(4 * Self.step, width), height: 2 * Self.radius + Hex.line) }
+    nonisolated static let radius: CGFloat = 40
+    /// De TRANSFER aux deux autres : un demi-pas du pavage.
+    nonisolated static let drop = Hex.tile / 2
+    private static let size = CGSize(width: 2 * (Hex.tile + radius) * Hex.halfWidth + Hex.line, height: drop + 2 * radius + Hex.line)
+
+    /// Le fond reste libre entre les hexagones : y toucher ne choisit plus de fichier.
+    private struct Spots: Shape {
+        func path(in rect: CGRect) -> Path {
+            Path { path in for spot in ActionHex.spots { path.addPath(Hex.outline(CGPoint(x: rect.midX + spot.x, y: rect.midY + spot.y), ActionHex.radius)) } }
+        }
+    }
 
     var animatableData: Double {
         get { open }
@@ -65,13 +76,13 @@ struct ActionHex: View, Animatable {
         TimelineView(.animation(paused: holdStart == nil)) { time in
             Canvas { context, size in
                 let hold = holdStart.map { min(1, max(0, time.date.timeIntervalSince($0) / Timing.hold)) }
-                for (i, part) in Part.allCases.enumerated() {
-                    draw(context, part, CGPoint(x: size.width * (CGFloat(i) + 0.5) / 4, y: size.height / 2), hold)
+                for spot in Self.spots {
+                    draw(context, spot.part, CGPoint(x: size.width / 2 + spot.x, y: size.height / 2 + spot.y), hold)
                 }
             }
         }
-        .frame(width: size.width, height: size.height)
-        .contentShape(Rectangle())
+        .frame(width: Self.size.width, height: Self.size.height)
+        .contentShape(Spots())
         .gesture(
             DragGesture(minimumDistance: 0)
                 .updating($touching) { _, on, _ in on = true }
@@ -113,10 +124,8 @@ struct ActionHex: View, Animatable {
         if was == .delete { onRelease() }
     }
 
-    /// Chaque action a son quart de la ligne.
     private func part(at point: CGPoint) -> Part? {
-        guard CGRect(origin: .zero, size: size).contains(point) else { return nil }
-        return Part.allCases[min(3, Int(point.x / size.width * 4))]
+        Self.spots.first { hypot(point.x - Self.size.width / 2 - $0.x, point.y - Self.size.height / 2 - $0.y) <= Self.radius }?.part
     }
 
     // MARK: - Le dessin

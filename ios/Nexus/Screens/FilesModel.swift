@@ -3,8 +3,8 @@ import SwiftUI
 /// FILES : le dossier de l'utilisateur du PC, dossier par dossier (ui/FilesActivity.java sur Android).
 ///
 /// Toucher le nom d'un fichier le choisit : il passe en blanc, et les hexagones d'actions s'ouvrent.
-/// Toucher sa case le coche. TRANSFER et DELETE valent pour les fichiers cochés, sinon pour le blanc ;
-/// OPEN et RENAME, pour le blanc, sinon pour le seul coché.
+/// Un second toucher l'ouvre ; toucher le fond ne le choisit plus. Toucher sa case le coche. TRANSFER et
+/// DELETE valent pour les fichiers cochés, sinon pour le blanc ; RENAME, pour le blanc, sinon pour le seul coché.
 @MainActor @Observable
 final class FilesModel {
 
@@ -278,7 +278,7 @@ final class FilesModel {
 
     private var busy: Bool { acting || holdStart != nil || renaming != nil }
 
-    /// Une ligne touchée : un dossier s'ouvre, un fichier passe en blanc (un second toucher le laisse),
+    /// Une ligne touchée : un dossier s'ouvre, un fichier passe en blanc (un second toucher l'ouvre),
     /// un résultat ouvre son dossier et s'y choisit.
     func tap(_ file: RemoteFile, found: Bool) {
         if found {
@@ -290,8 +290,17 @@ final class FilesModel {
         if file.kind == .folder { return open(PcPath.join(path, file.name)) }
         if busy { return }
         Haptics.tap()
-        current = current == file.name ? nil : file.name
+        if current == file.name { return act(.open) }
+        current = file.name
         offer(current)
+    }
+
+    /// Le fond touché : plus de fichier en blanc. Les cases cochées restent.
+    func unselect() {
+        if busy || searching || text != nil || current == nil { return }
+        Haptics.tap()
+        current = nil
+        offer()
     }
 
     /// La case touchée : le fichier entre dans le groupe, ou en sort.
@@ -322,13 +331,15 @@ final class FilesModel {
         if let single, ticked.isEmpty {
             facts = Facts(kind: single.type, detail: Format.date(single.modified), size: Format.bytes(single.size), hint: hint)
         } else {
-            facts = Facts(kind: single.map { "open: " + $0.name } ?? "no file to open", detail: single?.type ?? "tap one",
-                          size: "\(ticked.count) ticked · " + Format.bytes(RemoteFile.total(group)), hint: hint)
+            let count = "\(ticked.count) ticked", size = Format.bytes(RemoteFile.total(group))
+            facts = if let single { Facts(kind: single.name, detail: single.type, size: count + " · " + size, hint: hint) } else {
+                Facts(kind: count, detail: "tap one to open", size: size, hint: hint)
+            }
         }
     }
 
     /// L'aide sous la liste, quand rien n'est choisi.
-    var help: String { isOpen || files.isEmpty || searching || renaming != nil ? "" : "tap a file to select it" }
+    var help: String { isOpen || files.isEmpty || searching || renaming != nil ? "" : "tap to select · tap again to open" }
 
     var usable: Set<ActionHex.Part> { Set(ActionHex.Part.allCases.filter { refusal($0) == nil }) }
 
