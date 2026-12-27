@@ -44,7 +44,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 | **Check hex** | A small hexagon used as an option box: check mark when on, empty when off (iPhone 1.2.0; Android still has the cross) | HexCheck |
 | **Tool button** | Outlined black button, white edge and word (light red for DELETE). Fills under the finger, with a tap vibration. A white label is a title, never a button (iPhone 1.2.0) | ToolTag |
 | **Diamond** | Two grid triangles under the bottom tip of the main hex: the one extra action of a screen | DiamondButton |
-| **Action hex** | A hexagon as big as the main hex, cut in up to four actions, icons only: open on top, rename on the left, delete in red on the right, transfer at the bottom. Files only, shown while a file is selected | ActionHex, FileZone |
+| **Action hex** | iPhone (1.16.0): three small hexagons on the crossings of the backdrop, radius 40, icons only, grey edge: transfer at the top, rename on the left, delete in red on the right. Android: a hexagon as big as the main hex, cut in up to four actions, icons only: open on top, rename on the left, delete in red on the right, transfer at the bottom. Files only, shown while a file is selected | ActionHex, FileZone |
 | **Rail** | The switch between two options (or three): a line, a white block under the chosen one | RailSwitch |
 | **Timer bar** | Big thin word + caption + line + elapsed time, for any job over 1 s | TimerBar |
 | **Slash block** | A still block of dark grey pixel slashes behind the arrows and DOWNLOADING... Transfer only, while files arrive | TransferActivity.slashes |
@@ -107,7 +107,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 
 ## 2. Diamond (sheet 2)
 
-- Two grid triangles under the main hex bottom tip. **One diamond per screen, max.** Files is the one exception: its **action hex** groups four actions.
+- Two grid triangles under the main hex bottom tip. **One diamond per screen, max.** Files is the one exception: its **action hex** groups several actions.
 - The main hex is the command; the diamond is the one extra action (UNLOCK, ABORT, GET, KILL, DELETE, REC).
 - **ABORT** (iPhone): comes with the timer bar, after 1 s, on every Command page whose command still runs, and stops it on the PC. Held 0.5 s. In the SHELL console, the send hex turns into a red stop, one tap. An aborted command is never red: `\\ABORTED · 6.4 s`, STOP in LOGS. If the PC could not stop it in time, its real result shows.
 - **Rest**: filled. White = normal, red = dangerous (ABORT, KILL, DELETE), steel grey = something is still missing, the hint line says what (PAIR).
@@ -120,13 +120,13 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 ### Action hex (Files)
 
 - It sits on the backdrop grid, two steps under the screen centre (one step on a short screen). The grid never moves for it.
-- Tapping a row chooses one file, the **white file**: its row is inverted, and tapping another row moves it. Open and rename always use the white file.
+- Tapping a row chooses one file, the **white file**: its row is inverted, and tapping another row moves it. iPhone (1.16.0): tapping it again opens it, and a tap on the background unselects it. Open and rename always use the white file.
 - Tapping a box (or the type tag) ticks a file: grey row, filled check hex. Ticks build the group for transfer and delete, and tapping rows does not clear them. With no tick, transfer and delete use the white file.
 - The number of ticked files shows beside the arrows and the bin.
 - While delete is held, and until it ends, the rows that will go are red.
-- An action that cannot be used is steel grey; tapping it plays the failure sound and the hint says why. Open and rename are grey when several files are ticked and none is white.
-- Delete is held: the hex fills red from the bin. The facts of the file sit on both sides of the top tip; the timer bar takes their place while an action runs.
-- Nothing selected: no hex, the list takes the full height, the hint says `tap a file to select it`.
+- An action that cannot be used is steel grey (iPhone: dark edge and icon); tapping it plays the failure sound and the hint says why. Open and rename are grey when several files are ticked and none is white.
+- Delete is held: the hex fills red from the bin (iPhone: only the hex of the bin fills). The facts of the file sit on both sides of the top tip (iPhone: of the transfer hex); the timer bar takes their place while an action runs (iPhone: under the transfer hex, like a failure).
+- Nothing selected: no hex, the list takes the full height, the hint says `tap a file to select it` (iPhone: `tap to select · tap again to open`).
 
 ### Transfer page
 
@@ -199,7 +199,7 @@ Use these words in messages, mockups, changelogs and code comments. A word names
 - A list that changes shows where things go: folders slide left going in and right going up, process rows travel to their new place.
 - On HACK, the full white hex stays `Timing.FULL_HEX_MS` before the cyan check, or its last triangle is never seen.
 - A chosen row moves to the middle of its list (Files, Processes), and stays there until a finger scrolls.
-- Files: the action hex grows from its centre while the list shrinks and brings the chosen file to its middle (`Timing.ACTIONS_OPEN_MS`), and the reverse. A transfer has no ready step: its page opens with the loader already running.
+- Files: the action hex (iPhone: each of the three) grows from its centre while the list shrinks and brings the chosen file to its middle (`Timing.ACTIONS_OPEN_MS`), and the reverse. A transfer has no ready step: its page opens with the loader already running.
 - Live values glide to the next reading, then rest.
 - Durations and easings live in `Timing` only. Everything stops with Android's "remove animations" (`Pixels.calm`).
 

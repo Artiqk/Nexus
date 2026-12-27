@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// L'hexagone d'actions de FILES, grand comme une case du fond : OPEN en haut, TRANSFER en bas
-/// (deux losanges), RENAME à gauche, DELETE à droite (deux triangles). Une partie qui ne peut pas
-/// servir est grise. Il grandit depuis son centre, et se remplit de rouge, un triangle après l'autre
-/// depuis la corbeille, pendant le maintien de DELETE.
+/// Les actions de FILES, trois petits hexagones sur les croisements du fond : TRANSFER en haut, RENAME à
+/// gauche, DELETE en rouge à droite. OPEN n'en a pas : un second toucher sur le fichier l'ouvre.
+/// Une action qui ne peut pas servir est sombre. Chacun grandit depuis son centre, et celui de DELETE
+/// se remplit de rouge, un triangle après l'autre, pendant son maintien.
 struct ActionHex: View, Animatable {
 
     enum Part: CaseIterable {
-        case open, delete, transfer, rename
+        case open, rename, transfer, delete
 
         var label: String {
             switch self {
@@ -18,35 +18,20 @@ struct ActionHex: View, Animatable {
             }
         }
 
-        /// L'icône et sa taille. Les flèches n'occupent que la moitié de leur grille : un cran plus grandes.
-        fileprivate var icon: (name: String, size: CGFloat) {
+        fileprivate var icon: String {
             switch self {
-            case .open: ("page", 48)
-            case .delete: ("trash", 48)
-            case .transfer: ("transfer", 64)
-            case .rename: ("rename", 48)
-            }
-        }
-
-        /// La place de l'icône autour du centre, en part du rayon.
-        fileprivate var place: CGPoint {
-            switch self {
-            case .open: CGPoint(x: 0, y: -0.5)
-            case .delete: CGPoint(x: 0.577, y: 0)
-            case .transfer: CGPoint(x: 0, y: 0.5)
-            case .rename: CGPoint(x: -0.577, y: 0)
-            }
-        }
-
-        fileprivate var corners: [Int] {
-            switch self {
-            case .open: [5, 0, 1]
-            case .delete: [1, 2]
-            case .transfer: [2, 3, 4]
-            case .rename: [4, 5]
+            case .open: "page"
+            case .rename: "rename"
+            case .transfer: "transfer"
+            case .delete: "trash"
             }
         }
     }
+
+    /// Les trois hexagones, et leur croisement autour du milieu du cadre.
+    nonisolated private static let spots: [(part: Part, x: CGFloat, y: CGFloat)] = [
+        (.transfer, 0, -drop / 2), (.rename, -Hex.tile * Hex.halfWidth, drop / 2), (.delete, Hex.tile * Hex.halfWidth, drop / 2),
+    ]
 
     let usable: Set<Part>
     /// Le nombre de fichiers cochés, écrit sur TRANSFER et DELETE ; 0 : rien.
@@ -67,8 +52,17 @@ struct ActionHex: View, Animatable {
     @GestureState private var touching = false
     @Environment(\.displayScale) private var scale
 
-    private static let gap: CGFloat = 4
-    private static let size = CGSize(width: 2 * Hex.tile * Hex.halfWidth + Hex.mainLine, height: 2 * Hex.tile + Hex.mainLine)
+    nonisolated static let radius: CGFloat = 40
+    /// De TRANSFER aux deux autres : un demi-pas du pavage.
+    nonisolated static let drop = Hex.tile / 2
+    private static let size = CGSize(width: 2 * (Hex.tile + radius) * Hex.halfWidth + Hex.line, height: drop + 2 * radius + Hex.line)
+
+    /// Le fond reste libre entre les hexagones : y toucher ne choisit plus de fichier.
+    private struct Spots: Shape {
+        func path(in rect: CGRect) -> Path {
+            Path { path in for spot in ActionHex.spots { path.addPath(Hex.outline(CGPoint(x: rect.midX + spot.x, y: rect.midY + spot.y), ActionHex.radius)) } }
+        }
+    }
 
     var animatableData: Double {
         get { open }
@@ -81,12 +75,14 @@ struct ActionHex: View, Animatable {
     var body: some View {
         TimelineView(.animation(paused: holdStart == nil)) { time in
             Canvas { context, size in
-                let c = CGPoint(x: size.width / 2, y: size.height / 2)
-                if let holdStart { drawHold(context, c, min(1, max(0, time.date.timeIntervalSince(holdStart) / Timing.hold))) } else { drawParts(context, c) }
+                let hold = holdStart.map { min(1, max(0, time.date.timeIntervalSince($0) / Timing.hold)) }
+                for spot in Self.spots {
+                    draw(context, spot.part, CGPoint(x: size.width / 2 + spot.x, y: size.height / 2 + spot.y), hold)
+                }
             }
         }
         .frame(width: Self.size.width, height: Self.size.height)
-        .contentShape(HexShape())
+        .contentShape(Spots())
         .gesture(
             DragGesture(minimumDistance: 0)
                 .updating($touching) { _, on, _ in on = true }
@@ -128,64 +124,40 @@ struct ActionHex: View, Animatable {
         if was == .delete { onRelease() }
     }
 
-    /// Les deux diagonales à ±30° séparent les quatre parties.
     private func part(at point: CGPoint) -> Part? {
-        let dx = point.x - Self.size.width / 2, dy = point.y - Self.size.height / 2
-        if abs(dx) > Hex.tile * Hex.halfWidth || abs(dy) > Hex.tile - abs(dx) * Hex.slope { return nil }
-        if abs(dy) < abs(dx) * Hex.slope { return dx > 0 ? .delete : .rename }
-        return dy < 0 ? .open : .transfer
+        Self.spots.first { hypot(point.x - Self.size.width / 2 - $0.x, point.y - Self.size.height / 2 - $0.y) <= Self.radius }?.part
     }
 
     // MARK: - Le dessin
 
-    private func drawHold(_ context: GraphicsContext, _ c: CGPoint, _ p: Double) {
-        let hex = Hex.outline(c, Hex.tile)
-        context.fill(hex, with: .color(Palette.noir))
-        // Le premier triangle dès l'appui, le dernier avant la fin : tous se voient
-        for k in 0..<min(6, 1 + Int(p * 6)) {
-            let slice = Hex.slice(c, Hex.tile, 1 + k)
-            context.fill(slice, with: .color(Palette.alerte))
-            context.stroke(slice, with: .color(Palette.noir), lineWidth: Self.gap)
-        }
-        context.stroke(hex, with: .color(Palette.trait), lineWidth: Hex.mainLine)
-        drawIcon(context, .delete, c, Palette.craie)
-    }
-
-    private func drawParts(_ context: GraphicsContext, _ c: CGPoint) {
+    /// hold : la part faite du maintien de DELETE. L'action qui tourne reste claire, les autres s'éteignent.
+    private func draw(_ context: GraphicsContext, _ part: Part, _ c: CGPoint, _ hold: Double?) {
         guard open > 0 else { return }
-        let r = Hex.tile * open
-        context.fill(Hex.outline(c, r), with: .color(Palette.noir))
-        for part in Part.allCases {
-            let shape = Path { path in
-                path.addLines([c] + part.corners.map { Hex.vertex(c, r, $0) })
-                path.closeSubpath()
+        let isDelete = part == .delete, hex = Hex.outline(c, Self.radius * open)
+        let on = hold != nil ? isDelete : busy != nil ? part == busy : usable.contains(part)
+        context.fill(hex, with: .color(Palette.noir))
+        if isDelete, let hold {
+            // Le premier triangle dès l'appui, le dernier avant la fin : tous se voient
+            for k in 0..<min(6, 1 + Int(hold * 6)) {
+                let slice = Hex.slice(c, Self.radius - 3, 1 + k)
+                context.fill(slice, with: .color(Palette.alerte))
+                context.stroke(slice, with: .color(Palette.noir), lineWidth: 2)
             }
-            let on = busy == nil && usable.contains(part)
-            context.fill(shape, with: .color(part == busy ? Palette.noir : !on ? Palette.acier : part == .delete ? Palette.alerte : Palette.craie))
-            if part == busy {
-                context.drawLayer { layer in
-                    layer.clip(to: shape)
-                    layer.stroke(shape, with: .color(Palette.craie), lineWidth: Self.gap + 4)
-                }
-            }
-            context.stroke(shape, with: .color(Palette.noir), lineWidth: Self.gap)
-            drawIcon(context, part, c, part == busy ? Palette.craie : !on ? Palette.categorie : part == .delete ? Palette.craie : Palette.noir)
         }
+        context.stroke(hex, with: .color(!on ? Palette.trait : isDelete ? Palette.alerte : Palette.brume), lineWidth: Hex.line)
+        drawIcon(context, part, c, !on ? Palette.trait : isDelete && hold == nil ? Palette.alerte : Palette.craie)
     }
 
-    /// L'icône au centre de sa partie, agrandie d'un multiple entier, puis le nombre de fichiers.
+    /// L'icône, agrandie d'un multiple entier, et le nombre de fichiers à sa droite.
     private func drawIcon(_ context: GraphicsContext, _ part: Part, _ c: CGPoint, _ color: Color) {
         var context = context
         context.opacity = Self.reveal(open)
-        var icon = context.resolve(Image(uiImage: PixelIcon.image(part.icon.name)).renderingMode(.template).interpolation(.none))
+        var icon = context.resolve(Image(uiImage: PixelIcon.image(part.icon)).renderingMode(.template).interpolation(.none))
         icon.shading = .color(color)
-        let side = max(1, (part.icon.size * scale / 16).rounded()) * 16 / scale
+        let counted = count > 0 && (part == .transfer || part == .delete)
+        let side = max(1, (32 * scale / 16).rounded()) * 16 / scale
         func snap(_ value: CGFloat) -> CGFloat { (value * scale).rounded() / scale }
-        context.draw(icon, in: CGRect(x: snap(c.x + part.place.x * Hex.tile - side / 2), y: snap(c.y + part.place.y * Hex.tile - side / 2), width: side, height: side))
-        guard count > 0 else { return }
-        let text = Text(verbatim: "\(count)").font(Typeface.pixel(25).font).foregroundStyle(color)
-        if part == .transfer { context.draw(text, at: CGPoint(x: c.x + 38, y: c.y + Hex.tile / 2), anchor: .leading) }
-        // Posé sur sa ligne de base : le bas du texte est sous elle de la descente de la police
-        if part == .delete { context.draw(text, at: CGPoint(x: c.x + 107, y: c.y - 29 - Typeface.pixel(25).uiFont.descender), anchor: .bottomTrailing) }
+        context.draw(icon, in: CGRect(x: snap(c.x - (counted ? 6 : 0) - side / 2), y: snap(c.y - side / 2), width: side, height: side))
+        if counted { context.draw(Text(verbatim: "\(count)").font(Typeface.pixel(22).font).foregroundStyle(color), at: CGPoint(x: c.x + 20, y: c.y)) }
     }
 }

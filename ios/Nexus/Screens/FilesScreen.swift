@@ -1,13 +1,12 @@
 import SwiftUI
 
-/// FILES : le chemin, la liste d'un dossier, et l'hexagone d'actions du fichier choisi (ui/FilesActivity.java
-/// et ui/FileZone.java sur Android). L'hexagone suit le pavage, centré sur l'écran : deux crans sous le
-/// centre, ou un seul si l'écran est trop court. Les faits du fichier, puis la barre-minuteur, tiennent
-/// de part et d'autre de sa pointe.
+/// FILES : le chemin, la liste d'un dossier, et en bas les trois hexagones d'actions du fichier choisi
+/// (ui/FilesActivity.java et ui/FileZone.java sur Android), sur les croisements du fond. Les faits du
+/// fichier tiennent de part et d'autre du premier ; la barre-minuteur ou un échec, sous lui.
 struct FilesScreen: View {
     let listed: Command
     @State private var model: FilesModel
-    /// L'ouverture de l'hexagone, de 0 à 1.
+    /// L'ouverture des hexagones, de 0 à 1.
     @State private var at = 0.0
     @State private var position = ScrollPosition(edge: .top)
     /// Le haut de la liste, dans l'écran.
@@ -24,25 +23,22 @@ struct FilesScreen: View {
     private enum Field { case search, name }
 
     private static let side: CGFloat = 20
-    /// La ligne d'aide, hexagone fermé.
+    /// La ligne d'aide, sans hexagones.
     private static let closed: CGFloat = 40
-    /// Ce que les faits prennent au-dessus de la pointe, et l'écart laissé au milieu pour elle.
-    private static let info: CGFloat = 26
-    private static let tipGap: CGFloat = 56
-    /// La pointe basse peut passer sous la barre de gestes.
-    private static let underBar: CGFloat = 24
 
     init(agent: Agent, listed: Command) {
         self.listed = listed
         _model = State(initialValue: FilesModel(agent))
     }
 
+    /// Le croisement du premier hexagone : le plus bas qui laisse les deux autres au-dessus de la barre de gestes.
     private var middle: CGFloat {
-        let c = layout.center.y, bottom = layout.size.height - layout.insets.bottom + Self.underBar
-        return c + (c + 3 * Hex.tile <= bottom ? 2 : 1) * Hex.tile
+        let room = layout.size.height - max(layout.insets.bottom, 16) - ActionHex.radius - ActionHex.drop - layout.center.y
+        return layout.center.y + (room / Hex.tile).rounded(.down) * Hex.tile
     }
 
-    private var infoTop: CGFloat { middle - Hex.tile - Self.info }
+    /// Le bas de la liste.
+    private var infoTop: CGFloat { middle - ActionHex.radius - 4 }
 
     var body: some View {
         let closedFoot = Self.closed + max(keyboard, layout.insets.bottom)
@@ -70,10 +66,12 @@ struct FilesScreen: View {
             facts
             ActionHex(usable: model.usable, count: model.ticked.count, busy: model.work?.part, holdStart: model.isDeleting ? .distantPast : model.holdStart, open: at,
                       onTap: { model.act($0) }, onHold: { model.holdDelete() }, onRelease: { model.releaseDelete() })
-                .position(x: layout.center.x, y: middle)
+                .position(x: layout.center.x, y: middle + ActionHex.drop / 2)
             if let text = model.text { TextPage(file: text) { model.text = nil } }
         }
         .frame(width: layout.size.width, height: layout.size.height)
+        .contentShape(Rectangle())
+        .onTapGesture { model.unselect() }
         .onAppear { model.start(listed) }
         .onBack { model.back() }
         .onClose { model.close() }
@@ -94,9 +92,9 @@ struct FilesScreen: View {
         }
     }
 
-    // MARK: - L'hexagone et la liste
+    // MARK: - Les hexagones et la liste
 
-    /// L'hexagone s'ouvre ou se ferme, et la liste met la ligne choisie au milieu. Une case cochée de
+    /// Les hexagones s'ouvrent ou se ferment, et la liste met la ligne choisie au milieu. Une case cochée de
     /// plus reste seulement en vue, avec une ligne de chaque côté : la suivante ne fuit pas le doigt.
     private func move() {
         let place = model.place, opening = model.isOpen && at == 0
@@ -113,28 +111,36 @@ struct FilesScreen: View {
 
     private var facts: some View {
         let facts = model.facts
-        return Group {
+        // Entre les hexagones de RENAME et de DELETE
+        let pocket = 2 * (Hex.tile - ActionHex.radius) * Hex.halfWidth - 16
+        return ZStack(alignment: .top) {
             if let work = model.work {
-                TimerBar(caption: work.legend, since: work.since, progress: work.progress)
+                TimerBar(caption: work.legend, since: work.since, progress: work.progress).frame(width: pocket).padding(.top, middle + ActionHex.radius + 8)
+            } else if facts.failed {
+                Text(verbatim: facts.kind).foregroundStyle(Palette.alerteTexte).multilineTextAlignment(.center).lineLimit(4)
+                    .frame(width: pocket).padding(.top, middle + ActionHex.radius + 8)
             } else {
-                VStack(spacing: 0) {
-                    HStack(spacing: 10) {
-                        Text(verbatim: facts.kind).foregroundStyle(facts.failed ? Palette.alerteTexte : Palette.craie).frame(maxWidth: .infinity, alignment: .leading)
-                        Text(verbatim: facts.size).foregroundStyle(Palette.craie).layoutPriority(1)
+                HStack(spacing: 2 * ActionHex.radius * Hex.halfWidth + 16) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(verbatim: facts.kind).foregroundStyle(Palette.craie)
+                        Text(verbatim: facts.detail)
                     }
-                    HStack(spacing: Self.tipGap) {
-                        Text(verbatim: facts.detail).frame(maxWidth: .infinity, alignment: .leading)
-                        Text(verbatim: facts.hint).frame(maxWidth: .infinity, alignment: .trailing)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .trailing, spacing: 0) {
+                        Text(verbatim: facts.size).foregroundStyle(Palette.craie)
+                        Text(verbatim: facts.hint)
                     }
-                    .foregroundStyle(Palette.brume)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
                 }
-                .font(Typeface.mono(Typeface.sp(11)).font)
+                .foregroundStyle(Palette.brume)
                 .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.horizontal, Self.side)
+                .padding(.top, infoTop + 8)
             }
         }
-        .padding(.horizontal, Self.side)
+        .font(Typeface.mono(Typeface.sp(11)).font)
         .frame(width: layout.size.width)
-        .padding(.top, infoTop)
         .modifier(Along(p: at, opacity: ActionHex.reveal))
         .allowsHitTesting(false)
         .accessibilityHidden(at < 1)
@@ -389,6 +395,7 @@ private struct FileList: View {
         .accessibilityLabel(file.name)
         .accessibilityValue(meta)
         .accessibilityAddTraits(white ? .isSelected : [])
+        .accessibilityActions { if white { Button("Unselect") { model.unselect() } } }
         .overlay(alignment: .leading) {
             if !isFolder, !found {
                 // La case et l'étiquette de type, sur toute la hauteur de la ligne
