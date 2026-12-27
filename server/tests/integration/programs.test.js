@@ -30,7 +30,7 @@ test('serveur, agent et application simulés dialoguent de bout en bout', async 
   const server = run('src/server.js')
   const [, adminUrl, apiUrl] = await until(() => server.output.match(/Dashboard\s+(\S+)\s+API\s+(\S+)\/api\/v1/), server.output)
   env.NEXUS_URL = apiUrl
-  assert.equal((await fetch(`${apiUrl}/health`)).status, 200)
+  assert.deepEqual(await (await fetch(`${apiUrl}/health`)).json(), { status: 'ok', version: require('../../package.json').version })
   assert.match(await (await fetch(adminUrl)).text(), /<title>\\\\NEXUS<\/title>/)
 
   const code = async (type) => (await (await fetch(`${adminUrl}/api/pairing-codes`, {

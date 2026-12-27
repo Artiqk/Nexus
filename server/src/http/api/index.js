@@ -13,6 +13,7 @@ const { pairingRoutes } = require('./routes/pairing')
 const { routineRoutes } = require('./routes/routines')
 const { unlockRoutes } = require('./routes/unlock')
 const { isUpload, uploadRoutes } = require('./routes/uploads')
+const { version } = require('../../../package.json')
 
 /** Le temps laissé à une requête pour arriver en entier. */
 const REQUEST_MAX = 5 * 60_000
@@ -47,7 +48,7 @@ function createApi({ devices, pairing, commands, views, alerts, routines, rights
   const small = express.json({ limit: '16kb' })
   app.use((req, res, next) => (req.method === 'POST' && req.path === '/api/v1/commands' ? next() : small(req, res, next)))
 
-  app.get('/health', (req, res) => { res.json({ status: 'ok' }) })
+  app.get('/health', (req, res) => { res.json({ status: 'ok', version }) })
 
   // L'ordre compte : chaque ligne « use » protège tout ce qui vient après elle.
   const v1 = express.Router()

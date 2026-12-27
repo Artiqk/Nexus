@@ -1,5 +1,8 @@
 # Changelog — Nexus server
 
+## 1.11.1 — 2026-12-27
+- `/health` also gives the server version, for the page that follows the apps of the VPS. No migration.
+
 ## 1.11.0 — 2026-12-26
 Update the server first, then the agents (1.12.0), then the iPhone app (1.13.0). Older agents and apps keep working. No migration. Mockup: `1-shell-live-v1.png` (`nexus/maquettes-shell-live/`).
 - **SHELL shows its output while it runs.** The agent sends it as it comes, and `GET /api/v1/commands/:id` gives the end of it in `output`. It stays in memory, for the phone that sent the command only, and is forgotten when the command ends.
