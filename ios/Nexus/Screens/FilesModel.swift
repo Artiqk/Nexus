@@ -2,7 +2,7 @@ import SwiftUI
 
 /// FILES : le dossier de l'utilisateur du PC, dossier par dossier (ui/FilesActivity.java sur Android).
 ///
-/// Toucher le nom d'un fichier le choisit : il passe en blanc, et l'hexagone d'actions s'ouvre.
+/// Toucher le nom d'un fichier le choisit : il passe en blanc, et les hexagones d'actions s'ouvrent.
 /// Toucher sa case le coche. TRANSFER et DELETE valent pour les fichiers cochés, sinon pour le blanc ;
 /// OPEN et RENAME, pour le blanc, sinon pour le seul coché.
 @MainActor @Observable
@@ -26,14 +26,14 @@ final class FilesModel {
 
     /// Une action en cours, à la place des faits.
     struct Work {
-        /// La partie de l'hexagone, nil pour DELETE.
+        /// L'action, nil pour DELETE.
         let part: ActionHex.Part?
         var legend: String
         var progress: Double?
         let since = Date.now
     }
 
-    /// Deux faits à gauche de la pointe de l'hexagone, deux à droite.
+    /// Deux faits à gauche, deux à droite.
     struct Facts: Equatable {
         var kind = ""
         var detail = ""
@@ -89,7 +89,7 @@ final class FilesModel {
     private(set) var place = Place(id: 0, y: nil, row: nil)
     private(set) var passage: Passage?
     private(set) var holdStart: Date?
-    /// L'hexagone d'actions est ouvert.
+    /// Les hexagones d'actions sont ouverts.
     private(set) var isOpen = false
     /// Le champ de recherche est là ; results : la liste montre ce qu'il a trouvé.
     private(set) var searching = false
@@ -312,7 +312,7 @@ final class FilesModel {
         return list.isEmpty ? current.flatMap { files[$0] }.map { [$0] } ?? [] : list
     }
 
-    /// L'hexagone et les faits pour les fichiers choisis ; row, s'il y en a une, reste en vue.
+    /// Les hexagones et les faits pour les fichiers choisis ; row, s'il y en a une, reste en vue.
     private func offer(_ row: String? = nil, from y: CGFloat? = nil) {
         place = Place(id: place.id + 1, y: y, row: row)
         isOpen = !searching && !group.isEmpty
@@ -332,7 +332,7 @@ final class FilesModel {
 
     var usable: Set<ActionHex.Part> { Set(ActionHex.Part.allCases.filter { refusal($0) == nil }) }
 
-    /// Pourquoi une partie de l'hexagone ne peut pas servir, ou nil si elle le peut.
+    /// Pourquoi une action ne peut pas servir, ou nil si elle le peut.
     private func refusal(_ part: ActionHex.Part) -> String? {
         let needs = switch part {
         case .open: CommandIds.filePreview
@@ -363,7 +363,7 @@ final class FilesModel {
         case .rename:
             renaming = single
             isOpen = false
-            // Le champ prend la place de l'hexagone
+            // Le champ prend la place des hexagones
             place = Place(id: place.id + 1, y: nil, row: place.row)
         case .transfer:
             Router.shared.push(.transfer(agent, folder: path, files: group) { [weak self] in self?.transferred() })
@@ -420,7 +420,7 @@ final class FilesModel {
         endRename()
     }
 
-    /// Le champ du nouveau nom s'en va, l'hexagone revient.
+    /// Le champ du nouveau nom s'en va, les hexagones reviennent.
     private func endRename() {
         renaming = nil
         offer(single?.name)
@@ -508,7 +508,7 @@ final class FilesModel {
 
     // MARK: - L'action en cours
 
-    /// Tout l'hexagone reste rouge pendant l'effacement.
+    /// L'hexagone de DELETE reste rouge pendant l'effacement.
     var isDeleting: Bool { work != nil && work?.part == nil }
 
     private func start(_ part: ActionHex.Part, _ legend: String) {

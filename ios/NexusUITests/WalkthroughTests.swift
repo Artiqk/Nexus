@@ -629,7 +629,7 @@ final class WalkthroughTests: XCTestCase {
         app.buttons["notes.txt"].tap()
         sleep(1)
         shoot("files-chosen")
-        action(0.5, 0.25).tap()
+        action(0).tap()
         see("READ ONLY")
         shoot("files-text")
         back()
@@ -638,7 +638,7 @@ final class WalkthroughTests: XCTestCase {
         app.buttons["Tick budget.csv"].tap()
         sleep(1)
         shoot("files-ticked")
-        action(0.5, 0.75).tap()
+        action(2).tap()
         usleep(700_000)
         shoot("transfer-running")
         XCTAssertTrue(anything("All files saved").waitForExistence(timeout: 30), "the transfer did not finish")
@@ -661,19 +661,19 @@ final class WalkthroughTests: XCTestCase {
         waitFor("Tick cat.jpg")
         sleep(1)
         shoot("files-found")
-        action(0.5, 0.25).tap()
+        action(0).tap()
         see("cat.jpg, pinch")
         shoot("files-image")
         back()
         sleep(1)
-        action(0.2, 0.5).tap()
+        action(1).tap()
         XCTAssertTrue(app.textFields["new name"].waitForExistence(timeout: 20))
         sleep(1)
         shoot("files-rename")
         app.textFields["new name"].typeText("dog\n")
         waitFor("dog.jpg")
         sleep(1)
-        action(0.8, 0.5).press(forDuration: 1)
+        action(3).press(forDuration: 1)
         XCTAssertTrue(app.buttons["dog.jpg"].waitForNonExistence(timeout: 45), "holding did not delete the file")
         sleep(1)
         shoot("files-deleted")
@@ -733,8 +733,8 @@ final class WalkthroughTests: XCTestCase {
         closePage()
     }
 
-    /// Une partie de l'hexagone d'actions de FILES.
-    private func action(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate { anything("File actions").coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+    /// Un hexagone d'actions de FILES : OPEN, RENAME, TRANSFER, DELETE.
+    private func action(_ i: Int) -> XCUICoordinate { anything("File actions").coordinate(withNormalizedOffset: CGVector(dx: (CGFloat(i) + 0.5) / 4, dy: 0.5)) }
 
     private func anything(_ label: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch }
 
