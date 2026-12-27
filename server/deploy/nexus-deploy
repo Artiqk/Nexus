@@ -17,10 +17,15 @@ AGENT=$SERVER/agent
 SELF=/usr/local/sbin/nexus-deploy
 ACCOUNT=nexus-deploy
 
+# git et npm tournent sous le compte à qui est le dépôt : git refuse le dépôt d'un autre, même à root.
+as_owner() {
+  sudo -Hu "$(stat -c %U "$REPO")" "$@"
+}
+
 # Enchaîné par && : « set -e » ne vaut pas dans une fonction appelée par « if ».
 # $1 : le commit ; $2 : son node_modules ; $3 : où ranger celui qu'il remplace.
 activate() {
-  git -C "$REPO" checkout -q -B "$BRANCH" "$1" &&
+  as_owner git -C "$REPO" checkout -q -B "$BRANCH" "$1" &&
     mv "$SERVER/node_modules" "$3" &&
     mv "$2" "$SERVER/node_modules" &&
     systemctl restart nexus &&
@@ -42,20 +47,20 @@ deploy() {
   [[ $commit =~ ^[0-9a-f]{40}$ ]] || { echo "Not a commit"; exit 2; }
   exec 9> /run/nexus-deploy.lock
   flock -w 300 9
-  work=$(mktemp -d "$REPO/.deploy-XXXXXX") # sur le même disque : node_modules se déplace d'un coup
+  work=$(as_owner mktemp -d "$REPO/.deploy-XXXXXX") # sur le même disque : node_modules se déplace d'un coup
   trap 'rm -rf "$work"' EXIT
   head -c 200M > "$work/agent.tar"
 
-  git -C "$REPO" fetch -q origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
+  as_owner git -C "$REPO" fetch -q origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
   # Une clé SSH volée ne peut donc installer que du code déjà fusionné.
-  git -C "$REPO" merge-base --is-ancestor "$commit" "origin/$BRANCH" || { echo "$commit is not on $BRANCH"; exit 2; }
+  as_owner git -C "$REPO" merge-base --is-ancestor "$commit" "origin/$BRANCH" || { echo "$commit is not on $BRANCH"; exit 2; }
 
   # Installé à part : si npm échoue, le serveur en place n'a pas bougé.
-  git -C "$REPO" show "$commit:server/package.json" > "$work/package.json"
-  git -C "$REPO" show "$commit:server/package-lock.json" > "$work/package-lock.json"
-  npm --prefix "$work" ci --omit=dev --ignore-scripts --no-audit --no-fund
+  as_owner git -C "$REPO" show "$commit:server/package.json" > "$work/package.json"
+  as_owner git -C "$REPO" show "$commit:server/package-lock.json" > "$work/package-lock.json"
+  as_owner npm --prefix "$work" ci --omit=dev --ignore-scripts --no-audit --no-fund
 
-  before=$(git -C "$REPO" rev-parse HEAD)
+  before=$(as_owner git -C "$REPO" rev-parse HEAD)
   if ! activate "$commit" "$work/node_modules" "$work/old"; then
     journalctl -u nexus -n 20 --no-pager -o cat || true
     echo "The new server did not start. Going back to $before."
@@ -69,6 +74,7 @@ deploy() {
     tar -xOf "$work/agent.tar" NexusAgent.exe > "$AGENT/new.exe"
     tar -xOf "$work/agent.tar" NexusAgent.exe.json > "$AGENT/new.exe.json"
     [ -s "$AGENT/new.exe" ] && [ -s "$AGENT/new.exe.json" ]
+    chown --reference="$REPO" "$AGENT/new.exe" "$AGENT/new.exe.json"
     mv "$AGENT/new.exe" "$AGENT/NexusAgent.exe"
     mv "$AGENT/new.exe.json" "$AGENT/NexusAgent.exe.json"
     echo "Agent $(agent_version) is ready. PCs update when you hold UPDATE in the app."
@@ -76,12 +82,13 @@ deploy() {
 }
 
 ios_app() {
-  work=$(mktemp -d "$REPO/.deploy-XXXXXX")
+  work=$(as_owner mktemp -d "$REPO/.deploy-XXXXXX")
   trap 'rm -rf "$work"' EXIT
   head -c 200M > "$work/app.tar"
   # Un envoi coupé fait échouer tar : l'app en place reste.
   tar -xOf "$work/app.tar" Nexus.ipa > "$work/Nexus.ipa"
   [ -s "$work/Nexus.ipa" ]
+  chown --reference="$REPO" "$work/Nexus.ipa"
   mv "$work/Nexus.ipa" "$AGENT/Nexus.ipa"
   echo "The iPhone app is in the dashboard."
 }
